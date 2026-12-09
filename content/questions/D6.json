@@ -1753,5 +1753,179 @@
    }
   ],
   "origin": "audit2"
+ },
+ {
+  "id": "D6-T62-011",
+  "domain": "D6",
+  "task": "6.2",
+  "skills": [
+   "6.2.5"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "One internal team's batch script is consuming most of a shared agent endpoint's capacity, slowing everyone else. What is the most direct control?",
+   "zh": "某内部团队的批处理脚本占用了共享智能体端点的大部分容量，拖慢了其他所有人。最直接的控制手段是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Enable inference tables.",
+     "zh": "启用推理表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Observes, doesn't limit.",
+     "zh": "只观察，不限制。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a Safety guardrail.",
+     "zh": "添加 Safety 护栏。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Content filter, not throughput.",
+     "zh": "这是内容过滤，不是吞吐控制。"
+    }
+   },
+   {
+    "text": {
+     "en": "Set per-user or per-group rate limits (QPM/TPM) on the endpoint through the gateway.",
+     "zh": "通过网关为端点设置按用户或按组的速率限制（QPM/TPM）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Caps the noisy consumer.",
+     "zh": "限制占用过多的使用方。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch the endpoint to scale-to-zero.",
+     "zh": "把端点切换为可缩容到零。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reduces idle cost; worsens contention.",
+     "zh": "降低空闲成本；会加剧争用。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Gateway rate limits can be set at endpoint, user, user-group or service-principal level, in queries or tokens per minute. Usage tables then show who consumes what.",
+   "zh": "网关速率限制可按端点、用户、用户组或服务主体设置，单位为每分钟查询数或 token 数。用量表随后显示谁消耗了什么。"
+  },
+  "knowledge": [
+   {
+    "en": "Noisy neighbour → gateway rate limits.",
+    "zh": "吵闹的邻居 → 网关速率限制。"
+   }
+  ],
+  "services": [
+   "rate-limits",
+   "unity-gateway"
+  ],
+  "sources": [
+   {
+    "title": "Production monitoring (MLflow 3)",
+    "url": "https://learn.microsoft.com/en-us/azure/databricks/mlflow3/genai/eval-monitor/production-monitoring"
+   },
+   {
+    "title": "Configure AI Gateway on model serving endpoints",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D6-T62-012",
+  "domain": "D6",
+  "task": "6.2",
+  "skills": [
+   "6.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A customer-facing chat agent has just launched. Which set of metrics is MOST important to monitor first?",
+   "zh": "某面向客户的聊天智能体刚刚上线。首先最应监控哪一组指标？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Training loss and perplexity.",
+     "zh": "训练损失和困惑度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Training metrics, not production.",
+     "zh": "训练指标，不是生产指标。"
+    }
+   },
+   {
+    "text": {
+     "en": "Only the number of requests per day.",
+     "zh": "只看每天的请求数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Volume alone hides failures.",
+     "zh": "只看量会掩盖故障。"
+    }
+   },
+   {
+    "text": {
+     "en": "Correctness against expected answers on all live traffic.",
+     "zh": "在所有线上流量上对照预期答案的正确率。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Live traffic has no expected answers.",
+     "zh": "线上流量没有预期答案。"
+    }
+   },
+   {
+    "text": {
+     "en": "P95 latency and error rate, safety violations, a sampled quality judge (e.g. RelevanceToQuery), and token cost per request.",
+     "zh": "P95 延迟和错误率、安全违规、抽样质量评审（如 RelevanceToQuery），以及每次请求的 token 成本。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Covers ops, safety, quality, cost.",
+     "zh": "覆盖运维、安全、质量和成本。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Production monitoring combines operational health (latency, errors, throughput), safety, reference-free quality judges on a sample, user feedback, and cost. Ground-truth metrics belong to offline evaluation.",
+   "zh": "生产监控结合运行健康度（延迟、错误、吞吐）、安全、对样本使用的无参考质量评审、用户反馈和成本。基于标准答案的指标属于离线评估。"
+  },
+  "knowledge": [
+   {
+    "en": "Monitor ops + safety + sampled quality + cost.",
+    "zh": "监控运维 + 安全 + 抽样质量 + 成本。"
+   }
+  ],
+  "services": [
+   "production-monitoring",
+   "usage-tables"
+  ],
+  "sources": [
+   {
+    "title": "Production monitoring (MLflow 3)",
+    "url": "https://learn.microsoft.com/en-us/azure/databricks/mlflow3/genai/eval-monitor/production-monitoring"
+   },
+   {
+    "title": "Configure AI Gateway on model serving endpoints",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+   }
+  ],
+  "origin": "audit3"
  }
 ]

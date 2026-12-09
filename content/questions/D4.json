@@ -2850,5 +2850,351 @@
    }
   ],
   "origin": "audit2"
+ },
+ {
+  "id": "D4-T45-005",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent loads its system prompt from the MLflow Prompt Registry. The team wants to roll out a new prompt version to production, and roll it back instantly if quality drops, without redeploying the agent. What should the agent code do?",
+   "zh": "某智能体从 MLflow Prompt Registry 加载系统提示词。团队希望把新的提示词版本发布到生产，并在质量下降时立即回滚，而无需重新部署智能体。智能体代码应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Hard-code the prompt text in agent.py and redeploy for each change.",
+     "zh": "把提示词文本硬编码在 agent.py 中，每次修改都重新部署。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Requires redeploy for every change.",
+     "zh": "每次修改都需要重新部署。"
+    }
+   },
+   {
+    "text": {
+     "en": "Load the prompt by a fixed version number, e.g. version 3.",
+     "zh": "按固定版本号加载提示词，例如第 3 版。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Pinned; changing it needs a code change.",
+     "zh": "被固定；更改需要改代码。"
+    }
+   },
+   {
+    "text": {
+     "en": "Load the prompt by alias, e.g. mlflow.genai.load_prompt('prompts:/main.support.system@production'), and move the alias between versions.",
+     "zh": "按别名加载提示词，例如 mlflow.genai.load_prompt('prompts:/main.support.system@production')，并在版本之间移动别名。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Alias indirection = promote/rollback without redeploy.",
+     "zh": "别名间接引用 = 无需重新部署即可推广/回滚。"
+    }
+   },
+   {
+    "text": {
+     "en": "Store the prompt in a Delta table column and read the latest row.",
+     "zh": "把提示词存在 Delta 表的一列中，读取最新一行。"
+    },
+    "correct": false,
+    "why": {
+     "en": "No versioning, lineage or alias semantics.",
+     "zh": "没有版本管理、血缘或别名语义。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Prompt Registry versions prompts in Unity Catalog. Code that resolves an alias picks up whichever version the alias points to, so promotion and rollback are alias moves; pinning a version is for reproducible evaluation.",
+   "zh": "Prompt Registry 在 Unity Catalog 中为提示词做版本管理。按别名解析的代码会使用别名所指向的版本，因此推广和回滚就是移动别名；固定版本号适用于可复现的评估。"
+  },
+  "knowledge": [
+   {
+    "en": "Prompts: register versions, load by alias.",
+    "zh": "提示词：注册版本，按别名加载。"
+   }
+  ],
+  "services": [
+   "prompt-registry"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D4-T45-006",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.1"
+  ],
+  "difficulty": 3,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team changes the chunk size in its ingestion code. The Delta Sync index in production must reflect the new chunks after the release. Which CI/CD step sequence is correct?",
+   "zh": "团队修改了摄取代码中的分块大小。发布后，生产环境的 Delta Sync 索引必须反映新的分块。哪种 CI/CD 步骤顺序是正确的？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Only redeploy the serving endpoint; the index updates itself from the code.",
+     "zh": "只重新部署服务端点；索引会根据代码自行更新。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The index syncs from the table, not from code.",
+     "zh": "索引从表同步，而不是从代码同步。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delete the index and let the agent rebuild it on first query.",
+     "zh": "删除索引，让智能体在第一次查询时重建。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Agents don't build indexes; causes downtime.",
+     "zh": "智能体不会建索引；还会造成停机。"
+    }
+   },
+   {
+    "text": {
+     "en": "Edit the index embeddings directly with the upsert API.",
+     "zh": "直接用 upsert API 修改索引向量。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Upsert is for Direct Vector Access indexes.",
+     "zh": "upsert 适用于 Direct Vector Access 索引。"
+    }
+   },
+   {
+    "text": {
+     "en": "Deploy the bundle, run the job that rebuilds the chunk table, then trigger the index sync and run the evaluation gate before switching traffic.",
+     "zh": "部署包，运行重建分块表的作业，然后触发索引同步，并在切换流量前运行评估门禁。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Index follows the source table; evaluate before promotion.",
+     "zh": "索引跟随源表；推广前先评估。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Code changes reach data through jobs: the bundle deploys the pipeline, the job regenerates the chunk table, and a Delta Sync index re-embeds changed rows on sync. An evaluation run then gates promotion.",
+   "zh": "代码变更通过作业作用于数据：包部署管道，作业重新生成分块表，Delta Sync 索引在同步时重新嵌入变化的行。随后由评估运行把关推广。"
+  },
+  "knowledge": [
+   {
+    "en": "Chunking change → rebuild table → sync index → evaluate → promote.",
+    "zh": "分块变更 → 重建表 → 同步索引 → 评估 → 推广。"
+   }
+  ],
+  "services": [
+   "dabs",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D4-T41-008",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A pyfunc model creates a new Vector Search client and loads a 200 MB tokenizer inside predict(). Latency per request is several seconds. What is the BEST fix?",
+   "zh": "某 pyfunc 模型在 predict() 中新建 Vector Search 客户端并加载 200 MB 的分词器。每个请求的延迟达数秒。最佳修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase the endpoint's workload size.",
+     "zh": "增大端点的工作负载规格。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Costs more; repeated work remains.",
+     "zh": "花费更多；重复工作仍在。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable scale-to-zero.",
+     "zh": "启用缩容到零。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Adds cold starts; doesn't remove per-request setup.",
+     "zh": "增加冷启动；不能消除每次请求的初始化。"
+    }
+   },
+   {
+    "text": {
+     "en": "Cache the predictions in a Delta table.",
+     "zh": "把预测结果缓存到 Delta 表中。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Doesn't fix setup cost for new inputs.",
+     "zh": "无法解决新输入的初始化成本。"
+    }
+   },
+   {
+    "text": {
+     "en": "Move client creation and tokenizer loading into load_context(), which runs once when the model loads.",
+     "zh": "把客户端创建和分词器加载移到 load_context() 中，它只在模型加载时运行一次。"
+    },
+    "correct": true,
+    "why": {
+     "en": "One-time setup belongs in load_context.",
+     "zh": "一次性初始化应放在 load_context。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "In mlflow.pyfunc.PythonModel, load_context(self, context) runs once per model load; predict runs per request. Heavy objects such as clients, models and configs belong in load_context.",
+   "zh": "在 mlflow.pyfunc.PythonModel 中，load_context(self, context) 每次加载模型只运行一次；predict 每个请求运行一次。客户端、模型、配置等重对象应放在 load_context。"
+  },
+  "knowledge": [
+   {
+    "en": "Heavy init → load_context, not predict.",
+    "zh": "重初始化 → load_context，而不是 predict。"
+   }
+  ],
+  "services": [
+   "pyfunc"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D4-T41-009",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Requirements for a RAG chain add: 'the assistant must use the last three conversation turns to resolve follow-up questions like and what about the premium plan?'. What change to the chain is needed?",
+   "zh": "某 RAG 链的需求新增：“助手必须利用最近三轮对话来解析追问，例如‘那高级套餐呢？’”。链需要做什么改动？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Pass recent chat history into the prompt (and ideally rewrite the follow-up into a standalone query before retrieval).",
+     "zh": "把最近的对话历史传入提示词（最好在检索前把追问改写成独立查询）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "History is needed for both retrieval and answering.",
+     "zh": "检索和回答都需要历史。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase num_results from 5 to 20.",
+     "zh": "把 num_results 从 5 提高到 20。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More chunks don't resolve 'what about'.",
+     "zh": "更多片段解决不了“那……呢”。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to a larger embedding model.",
+     "zh": "换用更大的嵌入模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The query itself lacks context.",
+     "zh": "查询本身缺少上下文。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a reranker.",
+     "zh": "加一个重排器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reranks results of an ambiguous query.",
+     "zh": "只是对含糊查询的结果重排。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "A follow-up like 'and the premium plan?' is ambiguous alone. Include history in the prompt and use a query-rewriting step so retrieval searches for the full intent.",
+   "zh": "像“那高级套餐呢？”这样的追问单独看是含糊的。在提示词中加入历史，并使用查询改写步骤，使检索针对完整意图进行。"
+  },
+  "knowledge": [
+   {
+    "en": "Follow-ups → chat history + query rewrite.",
+    "zh": "追问 → 对话历史 + 查询改写。"
+   }
+  ],
+  "services": [
+   "langchain",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ],
+  "origin": "audit3"
  }
 ]

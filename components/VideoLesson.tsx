@@ -1,11 +1,14 @@
 'use client';
 // Video & deep-dive tab: the narrated lesson as a YouTube video (once uploaded), the same narration as an audio file
 // with chapter jumps, and the full bilingual transcript with every slide's content.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Bi, VideoLesson as VL, VideoMedia, VideoScene } from '@/lib/types';
 import { T, useLang } from '@/lib/i18n';
 
 type L = 'en' | 'zh';
+// Deep-dive MP3s live in object storage (Cloudflare R2) when NEXT_PUBLIC_MEDIA_BASE is set; otherwise under public/audio.
+const MEDIA_BASE = (process.env.NEXT_PUBLIC_MEDIA_BASE ?? '').replace(/\/+$/, '');
+const deepAudioUrl = (id: string, lang: L) => (MEDIA_BASE ? `${MEDIA_BASE}/deep/${id}.${lang}.mp3` : `/audio/deep/${id}.${lang}.mp3`);
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function SceneVisual({ sc }: { sc: VideoScene }) {
@@ -32,10 +35,15 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
   const lang = useLang();
   const [L, setL] = useState<L>(lang === 'zh' ? 'zh' : 'en');
   const [audioOk, setAudioOk] = useState(true);
+  // The saved language arrives after hydration, so follow it when it changes; a new language gets a fresh audio attempt.
+  useEffect(() => { setL(lang === 'zh' ? 'zh' : 'en'); }, [lang]);
+  useEffect(() => { setAudioOk(true); }, [L]);
   const audio = useRef<HTMLAudioElement>(null);
   const yt = media.youtube?.both ?? media.youtube?.[L];
   const dual = !!media.youtube?.both;
-  const ch = media.chapters?.[L];
+  const rawCh = media.chapters?.[L];
+  // Consecutive scenes often share a title; show one jump button per distinct chapter.
+  const ch = rawCh ? { ...rawCh, chapters: rawCh.chapters.filter(([, title], i, all) => i === 0 || title !== all[i - 1][1]) } : undefined;
   const jump = (t: number) => { const a = audio.current; if (!a) return; a.currentTime = t; void a.play(); };
   const words = video.scenes.reduce((n, s) => n + s.lines.reduce((m, l) => m + l.en.split(' ').length, 0), 0);
   return (
@@ -64,10 +72,10 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
 
       <div className="card pad-lg col" style={{ gap: 10 }}>
         <h3 style={{ margin: 0 }}>🎧 <T v={{ en: 'Deep-dive audio', zh: '深度讲解音频' }} /></h3>
-        {audioOk ? <audio ref={audio} controls preload="metadata" src={`/audio/deep/${video.id}.${L}.mp3`} onError={() => setAudioOk(false)} style={{ width: '100%' }} />
+        {audioOk ? <audio ref={audio} controls preload="metadata" src={deepAudioUrl(video.id, L)} onError={() => setAudioOk(false)} style={{ width: '100%' }} />
           : <div className="muted small"><T v={{ en: 'Audio not rendered yet (run scripts/build_video.py).', zh: '音频尚未生成（运行 scripts/build_video.py）。' }} /></div>}
         {ch && audioOk && <div className="row">{ch.chapters.map(([t, title], i) => <button key={i} className="chip" onClick={() => jump(t)}>{fmt(t)} {title}</button>)}</div>}
-        {audioOk && <a className="chip" href={`/audio/deep/${video.id}.${L}.mp3`} download={`DB GenAI ${video.id} deep dive (${L}).mp3`}>⬇ MP3</a>}
+        {audioOk && <a className="chip" href={deepAudioUrl(video.id, L)} download={`DB GenAI ${video.id} deep dive (${L}).mp3`}>⬇ MP3</a>}
       </div>
 
       <div className="card pad-lg col" style={{ gap: 18 }}>

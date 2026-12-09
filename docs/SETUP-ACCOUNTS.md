@@ -24,17 +24,13 @@ Nothing else: the app creates its `dbg_` tables on the first request.
 
 ## 2. GitHub sign-in (same code as CCDV-P, new OAuth Apps)
 
-A GitHub OAuth App only redirects to its own callback host, so CCDV-P's client id/secret cannot be reused. Create two apps (one for the live site, one for localhost):
+CCDV-P's client id/secret cannot be reused (its redirect URIs point at its own site). Create ONE new OAuth App:
 
 GitHub → Settings → Developer settings → OAuth Apps → **New OAuth App**
-
-| | Live site | Local |
-|---|---|---|
-| Application name | DB GenAI Quest | DB GenAI Quest (local) |
-| Homepage URL | `https://<your-dbgenaiquest-domain>/` | `http://localhost:3000/` |
-| Authorization callback URL | `https://<your-dbgenaiquest-domain>/api/auth/callback/` | `http://localhost:3000/api/auth/callback/` |
-
-Keep the trailing slash. After creating each app: copy **Client ID**, click **Generate a new client secret**, copy it once.
+- Application name: `dbgenaiquest`; Homepage URL: `https://dbgenaiquest.vercel.app/`
+- **Redirect URIs** (GitHub's form allows up to 10): `https://dbgenaiquest.vercel.app/api/auth/callback/` and, via **Add redirect URI**, `http://localhost:3000/api/auth/callback/` (keep the trailing slashes).
+- Leave wildcard matching and Device Flow off; "Expire user access tokens" can stay on (the token is used once at sign-in).
+- Register, copy the Client ID, **Generate a new client secret**, copy it once. Use the same pair locally and in Vercel.
 
 Make an `AUTH_SECRET` in PowerShell:
 
@@ -53,8 +49,8 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 ```
 ANTHROPIC_API_KEY=sk-ant-...
 TUTOR_MODEL=claude-sonnet-5-5
-GITHUB_ID=<local OAuth app client id>
-GITHUB_SECRET=<local OAuth app secret>
+GITHUB_ID=<OAuth app client id>
+GITHUB_SECRET=<OAuth app secret>
 AUTH_SECRET=<from step 2>
 AUTH_ALLOWED_LOGINS=<your GitHub login>
 DATABASE_URL=<pooled Neon string>
@@ -65,7 +61,7 @@ Then `npm run dev`, open http://localhost:3000/progress/ and sign in.
 ## 5. Vercel (Production)
 
 Vercel → dbgenaiquest → Settings → Environment Variables:
-`GITHUB_ID` / `GITHUB_SECRET` (LIVE OAuth app), `AUTH_SECRET` (a different value from local is fine), `AUTH_ALLOWED_LOGINS`, `ANTHROPIC_API_KEY`, optional `TUTOR_MODEL`. `DATABASE_URL` is already there if you used Option A. Then Deployments → Redeploy.
+`GITHUB_ID` / `GITHUB_SECRET` (same OAuth app), `AUTH_SECRET` (a different value from local is fine), `AUTH_ALLOWED_LOGINS`, `ANTHROPIC_API_KEY`, optional `TUTOR_MODEL`. `DATABASE_URL` is already there if you used Option A. Then Deployments → Redeploy.
 
 ## 6. Check
 

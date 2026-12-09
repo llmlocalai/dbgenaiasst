@@ -1664,79 +1664,129 @@
   },
   {
    "id": "s6p",
-   "kind": "bullets",
+   "kind": "table",
    "title": {
     "en": "AI Search versus Lakebase Search (Academy)",
     "zh": "AI Search 与 Lakebase Search 对比（Academy 课程）"
    },
    "visual": {
-    "items": [
+    "columns": [
      {
-      "en": "| | AI Search | Lakebase Search |",
-      "zh": "| | AI Search | Lakebase Search |"
+      "en": "Aspect",
+      "zh": "维度"
      },
      {
-      "en": "|---|---|---|",
-      "zh": "|---|---|---|"
+      "en": "AI Search",
+      "zh": "AI Search"
      },
      {
-      "en": "| What | Fully managed search over UC tables and volumes | Postgres extensions in a Lakebase p…",
-      "zh": "| 定位 | 基于 UC 表和卷的全托管搜索 | Lakebase 项目中的 Po…"
-     },
-     {
-      "en": "| Modes | Vector, BM25, hybrid (RRF), hybrid + reranker | Vector, BM25, hybrid (RRF) |",
-      "zh": "| 模式 | 向量、BM25、混合（RRF）、混合 + 重排器 | 向量、BM25…"
-     },
-     {
-      "en": "| JOIN with operational data | No;",
-      "zh": "| 与业务数据 JOIN | 不能，需单独检索调用 | 能，在一个 SQL 事务中…"
-     },
-     {
-      "en": "| Permissions | UC ACLs on the index | Postgres GRANTs and row-level security |",
-      "zh": "| 权限 | 索引上的 UC ACL | Postgres GRANT 和行级安全…"
+      "en": "Lakebase Search",
+      "zh": "Lakebase Search"
      }
+    ],
+    "rows": [
+     [
+      {
+       "en": "What",
+       "zh": "定位"
+      },
+      {
+       "en": "Fully managed search over UC tables and volumes",
+       "zh": "基于 UC 表和卷的全托管搜索"
+      },
+      {
+       "en": "Postgres extensions in a Lakebase project",
+       "zh": "Lakebase 项目中的 Postgres 扩展"
+      }
+     ],
+     [
+      {
+       "en": "Modes",
+       "zh": "模式"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF), hybrid + reranker",
+       "zh": "向量、BM25、混合（RRF）、混合 + 重排器"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF)",
+       "zh": "向量、BM25、混合（RRF）"
+      }
+     ],
+     [
+      {
+       "en": "JOIN with operational data",
+       "zh": "与业务数据 JOIN"
+      },
+      {
+       "en": "No; a separate retrieval call",
+       "zh": "不能，需单独检索调用"
+      },
+      {
+       "en": "Yes; search, JOIN and filter in one SQL transaction",
+       "zh": "能，在一个 SQL 事务中完成搜索、JOIN 和过滤"
+      }
+     ],
+     [
+      {
+       "en": "Permissions",
+       "zh": "权限"
+      },
+      {
+       "en": "UC ACLs on the index",
+       "zh": "索引上的 UC ACL"
+      },
+      {
+       "en": "Postgres GRANTs and row-level security",
+       "zh": "Postgres GRANT 和行级安全"
+      }
+     ],
+     [
+      {
+       "en": "Index management",
+       "zh": "索引管理"
+      },
+      {
+       "en": "Managed; Delta Sync from UC",
+       "zh": "托管，从 UC 进行 Delta Sync"
+      },
+      {
+       "en": "You run CREATE INDEX ... USING lakebase_ann / lakebase_bm25",
+       "zh": "由你执行 CREATE INDEX ... USING lakebase_ann / lakebase_bm25"
+      }
+     ]
     ]
    },
    "lines": [
     {
-     "en": "| | AI Search | Lakebase Search |",
-     "zh": "| | AI Search | Lakebase Search |",
+     "en": "What: AI Search: Fully managed search over UC tables and volumes; Lakebase Search: Postgres extensions in a Lakebase project.",
+     "zh": "定位：AI Search：基于 UC 表和卷的全托管搜索；Lakebase Search：Lakebase 项目中的 Postgres 扩展。",
      "step": 0
     },
     {
-     "en": "|---|---|---|",
-     "zh": "|---|---|---|",
+     "en": "Modes: AI Search: Vector, BM25, hybrid (RRF), hybrid + reranker; Lakebase Search: Vector, BM25, hybrid (RRF).",
+     "zh": "模式：AI Search：向量、BM25、混合（RRF）、混合 + 重排器；Lakebase Search：向量、BM25、混合（RRF）。",
      "step": 1
     },
     {
-     "en": "| What | Fully managed search over UC tables and volumes | Postgres extensions in a Lakebase project |",
-     "zh": "| 定位 | 基于 UC 表和卷的全托管搜索 | Lakebase 项目中的 Postgres 扩展 |",
+     "en": "JOIN with operational data: AI Search: No; a separate retrieval call; Lakebase Search: Yes; search, JOIN and filter in one SQL transaction.",
+     "zh": "与业务数据 JOIN：AI Search：不能，需单独检索调用；Lakebase Search：能，在一个 SQL 事务中完成搜索、JOIN 和过滤。",
      "step": 2
     },
     {
-     "en": "| Modes | Vector, BM25, hybrid (RRF), hybrid + reranker | Vector, BM25, hybrid (RRF) |",
-     "zh": "| 模式 | 向量、BM25、混合（RRF）、混合 + 重排器 | 向量、BM25、混合（RRF） |",
+     "en": "Permissions: AI Search: UC ACLs on the index; Lakebase Search: Postgres GRANTs and row-level security.",
+     "zh": "权限：AI Search：索引上的 UC ACL；Lakebase Search：Postgres GRANT 和行级安全。",
      "step": 3
     },
     {
-     "en": "| JOIN with operational data | No; a separate retrieval call | Yes; search, JOIN and filter in one SQL transaction |",
-     "zh": "| 与业务数据 JOIN | 不能，需单独检索调用 | 能，在一个 SQL 事务中完成搜索、JOIN 和过滤 |",
+     "en": "Index management: AI Search: Managed; Delta Sync from UC; Lakebase Search: You run CREATE INDEX ... USING lakebase_ann / lakebase_bm25.",
+     "zh": "索引管理：AI Search：托管，从 UC 进行 Delta Sync；Lakebase Search：由你执行 CREATE INDEX ... USING lakebase_ann / lakebase_bm25。",
      "step": 4
-    },
-    {
-     "en": "| Permissions | UC ACLs on the index | Postgres GRANTs and row-level security |",
-     "zh": "| 权限 | 索引上的 UC ACL | Postgres GRANT 和行级安全 |",
-     "step": 5
-    },
-    {
-     "en": "| Index management | Managed; Delta Sync from UC | You run CREATE INDEX ... USING lakebase_ann / lakebase_bm25 |",
-     "zh": "| 索引管理 | 托管，从 UC 进行 Delta Sync | 由你执行 CREATE INDEX ... USING lakebase_ann / lakebase_bm25 |",
-     "step": 5
     },
     {
      "en": "Choose AI Search for document RAG, search bars and recommenders that need managed hybrid retrieval and reranking. Choose Lakebase Search when the data already lives in Postgres and you need low-latency search joined to operational rows. Lakebase CDF can also stream Postgres changes into Delta (about 15 seconds) to feed a Delta Sync index.",
      "zh": "文档 RAG、搜索栏和推荐系统需要托管的混合检索和重排时，选 AI Search。数据已经在 Postgres 中、需要与业务行关联的低延迟搜索时，选 Lakebase Search。Lakebase CDF 还能把 Postgres 的变更流式写入 Delta（约 15 秒），再供 Delta Sync 索引使用。",
-     "step": 5
+     "step": 4
     }
    ]
   },

@@ -9,14 +9,29 @@ import { pick, useLang, T } from '@/lib/i18n';
 const W = 176;
 const KIND: Record<string, string> = { user: '#38bdf8', data: '#fbbf24', external: '#94a3b8', decision: '#f472b6', service: '#ff9a3c' };
 
-function wrap(s: string, max: number, maxLines = 4) {
+// Split an over-long identifier at _ . ( / : boundaries (or hard) so it fits a line.
+function chunk(t: string, cap: number): string[] {
+  const out: string[] = [];
+  while (t.length > cap) {
+    let cut = -1;
+    for (let i = cap; i > cap / 2; i--) if ('_.(/:,-'.includes(t[i - 1])) { cut = i; break; }
+    if (cut < 0) cut = cap;
+    out.push(t.slice(0, cut)); t = t.slice(cut);
+  }
+  out.push(t);
+  return out;
+}
+
+function wrap(s: string, max: number, maxLines = 5) {
   const isCjk = /[一-鿿]/.test(s);
   const lines: string[] = [];
   if (isCjk) {
-    // CJK: split by width, but keep ASCII words (identifiers) intact where possible.
-    const toks = s.match(/[A-Za-z0-9_.()/:@\-]+|\s+|./g) ?? [];
-    let cur = ''; let w = 0; const cap = Math.floor(max * 0.62);
-    const width = (t: string) => (/[一-鿿　-〿＀-￯]/.test(t) ? t.length : t.length * 0.55);
+    // CJK: a Chinese character is about twice as wide as a Latin letter at this size.
+    const cap = Math.floor(max * 0.5);
+    const width = (t: string) => (/[一-鿿　-〿＀-￯]/.test(t) ? t.length : t.length * 0.6);
+    const raw = s.match(/[A-Za-z0-9_.()/:@\-]+|\s+|./g) ?? [];
+    const toks = raw.flatMap((t) => (width(t) > cap ? chunk(t, Math.floor(cap / 0.6)) : [t]));
+    let cur = ''; let w = 0;
     for (const t of toks) {
       const tw = width(t);
       if (w + tw > cap && cur.trim()) { lines.push(cur.trim()); cur = ''; w = 0; }
@@ -25,9 +40,10 @@ function wrap(s: string, max: number, maxLines = 4) {
     }
     if (cur.trim()) lines.push(cur.trim());
   } else {
+    const cap = max - 2;
     let cur = '';
-    for (const w of s.split(/\s+/).filter(Boolean)) {
-      if ((cur + ' ' + w).trim().length > max) { if (cur) lines.push(cur); cur = w.length > max ? w.slice(0, max - 1) + '…' : w; } else cur = (cur + ' ' + w).trim();
+    for (const word of s.split(/\s+/).filter(Boolean).flatMap((x) => (x.length > cap ? chunk(x, cap) : [x]))) {
+      if ((cur + ' ' + word).trim().length > cap) { if (cur) lines.push(cur); cur = word; } else cur = (cur + ' ' + word).trim();
     }
     if (cur) lines.push(cur);
   }
@@ -49,18 +65,21 @@ export default function Diagram({ d, names }: { d: D; names: Record<string, stri
   const seen = step !== null ? new Set(steps.slice(0, step + 1).flatMap((s) => s.nodes)) : null;
   const G = d.groups ?? [];
   const xs = d.nodes.map((n) => n.x); const ys = d.nodes.map((n) => n.y);
-  const minX = Math.max(0, Math.min(...xs.map((x) => x - W / 2 - 20), ...G.map((g) => g.x - 10))); const maxX = Math.min(1000, Math.max(...xs.map((x) => x + W / 2 + 20), ...G.map((g) => g.x + g.w + 10)));
-  const minY = Math.max(0, Math.min(...ys.map((y) => y - 60), ...G.map((g) => g.y - 10))); const maxY = Math.min(640, Math.max(...ys.map((y) => y + 60), ...G.map((g) => g.y + g.h + 10)));
+  // Fit the viewBox to every box and group (canvas coordinates may exceed 1000 after layout spreading).
+  const hs = d.nodes.map((n) => hOf(n.id));
+  const minX = Math.min(...xs.map((x) => x - W / 2 - 12), ...G.map((g) => g.x - 8)); const maxX = Math.max(...xs.map((x) => x + W / 2 + 12), ...G.map((g) => g.x + g.w + 8));
+  const minY = Math.min(...ys.map((y, i) => y - hs[i] / 2 - 14), ...G.map((g) => g.y - 26)); const maxY = Math.max(...ys.map((y, i) => y + hs[i] / 2 + 14), ...G.map((g) => g.y + g.h + 8));
   const active = (id: string) => (lit ? lit.has(id) : on ? on === id : true);
   return (
     <div className="col">
       {d.caption && <p className="small" style={{ margin: 0 }}>💡 <T v={d.caption} /></p>}
+      <div className="dg-scroll" style={{ ['--dg-min' as string]: `${Math.round((maxX - minX) * 0.6)}px` }}>
       <svg className="diagram" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} role="img" aria-label={pick(d.title, L)}>
         <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-3)" /></marker></defs>
         {G.map((g, i) => (
           <g key={`g${i}`}>
             <rect x={g.x} y={g.y} width={g.w} height={g.h} rx={14} fill={g.tone === 'blue' ? 'rgba(56,189,248,.07)' : 'rgba(255,255,255,.025)'} stroke={g.tone === 'blue' ? '#38bdf8' : 'var(--line, #475569)'} strokeDasharray={g.dashed ? '7 6' : undefined} />
-            <text x={g.x + 12} y={g.y + 20} className="dg-glabel" fill={g.tone === 'brand' ? 'var(--brand)' : 'var(--text-2, #cbd5e1)'} style={{ fontWeight: 700, fontSize: 13 }}>{pick(g.label, L)}</text>
+            <text x={g.x + 10} y={g.y - 8} className="dg-glabel" fill={g.tone === 'brand' ? 'var(--brand)' : 'var(--text-2, #cbd5e1)'} style={{ fontWeight: 700, fontSize: 13 }}>{pick(g.label, L)}</text>
           </g>
         ))}
         {d.edges.map((e, i) => {
@@ -94,6 +113,7 @@ export default function Diagram({ d, names }: { d: D; names: Record<string, stri
           );
         })}
       </svg>
+      </div>
       {steps.length > 0 && (
         <div className="card" style={{ background: 'var(--bg-2, rgba(255,255,255,.03))' }}>
           <div className="row between">

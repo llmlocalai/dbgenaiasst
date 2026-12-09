@@ -37,7 +37,10 @@ export default function Page() {
         <section key={d.id} className="card" style={{ marginBottom: 16, overflowX: 'auto' }}>
           <h2 style={{ color: w.color, marginTop: 0 }}>{w.icon} {d.id} · <T v={d.title} /> <span className="chip">{d.weight}%</span></h2>
           <table className="matrix">
-            <thead><tr><th>Objective · 目标</th><th>Sections</th><th>Cards</th><th>Questions</th><th>Features (from questions)</th><th>Sources</th></tr></thead>
+            <thead><tr>
+              <th><T v={{ en: 'Objective', zh: '目标' }} /></th><th><T v={{ en: 'Sections', zh: '小节' }} /></th><th><T v={{ en: 'Cards', zh: '抽认卡' }} /></th>
+              <th><T v={{ en: 'Questions', zh: '题目' }} /></th><th><T v={{ en: 'Features (from questions)', zh: '涉及功能（来自题目）' }} /></th><th><T v={{ en: 'Sources', zh: '来源' }} /></th>
+            </tr></thead>
             <tbody>
               {d.tasks.map((t) => [
                 <tr key={t.id} className="task-row"><td colSpan={6}><Link href={`/learn/${t.id}/`}><b>{t.id}</b> <T v={t.title} /></Link></td></tr>,

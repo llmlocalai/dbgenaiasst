@@ -258,7 +258,7 @@ def paint_map(d, sc, step, L):
     v = sc["visual"]; dg = v["diagram"]; steps = v.get("steps", [])
     if step is not None and step < 0: step = -1
     seen = set(n for s in steps[: max(step, 0)] for n in s) if step is not None else set(n["id"] for n in dg["nodes"])
-    cur = set(steps[step]) if (step is not None and step < len(steps)) else set()
+    cur = set(steps[step]) if (step is not None and 0 <= step < len(steps)) else set()
     bi = L == "bi"
     # fit the 1000x600 canvas (plus any groups) into the slide area
     xs = [n["x"] for n in dg["nodes"]] + [g["x"] for g in dg.get("groups", [])] + [g["x"] + g["w"] for g in dg.get("groups", [])]

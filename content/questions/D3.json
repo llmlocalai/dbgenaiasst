@@ -3061,5 +3061,364 @@
    }
   ],
   "origin": "audit2"
+ },
+ {
+  "id": "D3-T34-007",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A billing assistant replies 'I can't help with that request' when a customer asks how to download last month's invoice, which is a documented feature. What issue is this, and what is the likely cause?",
+   "zh": "当客户询问如何下载上个月的发票（这是有文档说明的功能）时，某账单助手回复“我无法帮助处理该请求”。这是什么问题，可能原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Over-refusal, likely from an over-broad scope rule or guardrail.",
+     "zh": "过度拒答，可能源于过宽的范围规则或护栏。"
+    },
+    "correct": true,
+    "why": {
+     "en": "A legitimate in-scope request was refused.",
+     "zh": "一个合理且在范围内的请求被拒绝了。"
+    }
+   },
+   {
+    "text": {
+     "en": "Hallucination, because the model invented a policy.",
+     "zh": "幻觉，因为模型编造了政策。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Nothing was invented; it refused.",
+     "zh": "没有编造内容；它是拒答。"
+    }
+   },
+   {
+    "text": {
+     "en": "Prompt injection by the customer.",
+     "zh": "客户发起了提示注入。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The question is benign.",
+     "zh": "这个问题是无害的。"
+    }
+   },
+   {
+    "text": {
+     "en": "Toxicity in the response.",
+     "zh": "回答中含有有害内容。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The refusal is polite, not toxic.",
+     "zh": "拒答很礼貌，并无有害内容。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Over-refusal hurts usefulness and is a quality issue. Check guardrail logs and the system prompt's scope wording; add examples of in-scope requests and re-evaluate with both safety and helpfulness judges.",
+   "zh": "过度拒答损害可用性，属于质量问题。检查护栏日志和系统提示词中的范围措辞；加入范围内请求的示例，并用安全和有用性两类评审重新评估。"
+  },
+  "knowledge": [
+   {
+    "en": "Legit request refused → over-refusal.",
+    "zh": "合理请求被拒 → 过度拒答。"
+   }
+  ],
+  "services": [
+   "guardrails",
+   "mlflow-judges"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D3-T34-008",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Before promoting a new agent version, the team wants an automated go/no-go check that is reproducible across versions. Which approach fits the evaluation phase rather than monitoring?",
+   "zh": "在推广新的智能体版本之前，团队需要一个可在各版本间复现的自动化上线/不上线检查。哪种做法属于评估阶段而不是监控阶段？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Enable production scorers at 10% sampling and wait a week.",
+     "zh": "启用 10% 采样的生产评分器，等待一周。"
+    },
+    "correct": false,
+    "why": {
+     "en": "That is monitoring live traffic.",
+     "zh": "这是监控线上流量。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run mlflow.genai.evaluate() in CI on a fixed evaluation dataset with expectations, and block promotion if scores fall below thresholds.",
+     "zh": "在 CI 中用带 expectations 的固定评估数据集运行 mlflow.genai.evaluate()，分数低于阈值则阻止推广。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Offline, curated, repeatable.",
+     "zh": "离线、精选、可复现。"
+    }
+   },
+   {
+    "text": {
+     "en": "Watch the endpoint's latency dashboard after release.",
+     "zh": "发布后观察端点延迟仪表板。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Post-release operational monitoring.",
+     "zh": "发布后的运维监控。"
+    }
+   },
+   {
+    "text": {
+     "en": "Collect thumbs-up/down feedback from users.",
+     "zh": "收集用户的点赞/点踩反馈。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Online signal, not a pre-release gate.",
+     "zh": "在线信号，不是发布前门禁。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Evaluation is offline and controlled: the same dataset compares versions fairly and can include ground truth. Monitoring runs continuously on sampled live traffic without ground truth.",
+   "zh": "评估是离线且受控的：同一数据集可公平比较版本，并可包含标准答案。监控则在抽样的线上流量上持续运行，没有标准答案。"
+  },
+  "knowledge": [
+   {
+    "en": "Pre-release gate = offline evaluate on fixed dataset.",
+    "zh": "发布前门禁 = 在固定数据集上离线评估。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "eval-datasets"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D3-T33-008",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.4"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Three LLMs were evaluated on the same 400-question set. A: correctness 0.91, P95 latency 6.8 s. B: correctness 0.88, P95 latency 1.9 s. C: correctness 0.80, P95 latency 0.9 s. The requirement is P95 under 3 s and correctness at least 0.85. Which model should be chosen?",
+   "zh": "三个 LLM 在同一组 400 道题上评估。A：正确率 0.91，P95 延迟 6.8 秒。B：正确率 0.88，P95 延迟 1.9 秒。C：正确率 0.80，P95 延迟 0.9 秒。要求 P95 低于 3 秒且正确率至少 0.85。应选择哪个模型？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Model A, because it has the highest correctness.",
+     "zh": "模型 A，因为它正确率最高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fails the latency requirement.",
+     "zh": "不满足延迟要求。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model C, because it is fastest.",
+     "zh": "模型 C，因为它最快。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fails the correctness requirement.",
+     "zh": "不满足正确率要求。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model B, the only one that meets both constraints.",
+     "zh": "模型 B，唯一同时满足两项约束的模型。"
+    },
+    "correct": true,
+    "why": {
+     "en": "0.88 ≥ 0.85 and 1.9 s < 3 s.",
+     "zh": "0.88 ≥ 0.85 且 1.9 秒 < 3 秒。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model A with a larger max_tokens.",
+     "zh": "模型 A，并调大 max_tokens。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More tokens make latency worse.",
+     "zh": "更多 token 会让延迟更差。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Choose from experiment metrics by applying hard constraints first (latency, cost, quality floor), then optimizing among the models that pass. The best single score is not the answer if it violates a requirement.",
+   "zh": "根据实验指标选模型时，先应用硬性约束（延迟、成本、质量下限），再在通过的模型中优化。若违反要求，单项最高分也不是答案。"
+  },
+  "knowledge": [
+   {
+    "en": "Constraints first, then best score.",
+    "zh": "先满足约束，再比分数。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "model-serving"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D3-T33-009",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 2,
+  "stem": {
+   "en": "A company needs an open model for a commercial product that must answer in Japanese and English. Which model-card fields should drive the choice from a model hub? (Choose two.)",
+   "zh": "某公司需要为一款商业产品选择一个开源模型，该产品必须用日语和英语回答。从模型库中选择时，应依据模型卡中的哪两个字段？（选择两项）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Number of downloads on the hub.",
+     "zh": "在模型库中的下载次数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Popularity is not fitness.",
+     "zh": "流行度不等于适用性。"
+    }
+   },
+   {
+    "text": {
+     "en": "License terms that permit commercial use.",
+     "zh": "允许商业使用的许可条款。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Commercial product.",
+     "zh": "这是商业产品。"
+    }
+   },
+   {
+    "text": {
+     "en": "The model's file size on disk only.",
+     "zh": "仅看模型在磁盘上的文件大小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Size alone says nothing about language or license.",
+     "zh": "仅大小无法说明语言或许可。"
+    }
+   },
+   {
+    "text": {
+     "en": "Supported languages and evaluation results in those languages.",
+     "zh": "支持的语言以及在这些语言上的评估结果。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Japanese is required.",
+     "zh": "需要支持日语。"
+    }
+   },
+   {
+    "text": {
+     "en": "The date the repository was last starred.",
+     "zh": "仓库最近被加星的日期。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Irrelevant metadata.",
+     "zh": "无关的元数据。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Model cards describe intended use, license, training data, languages, context length and benchmark results. Filter by hard requirements (license, language) before comparing quality.",
+   "zh": "模型卡描述预期用途、许可、训练数据、语言、上下文长度和基准结果。先按硬性要求（许可、语言）筛选，再比较质量。"
+  },
+  "knowledge": [
+   {
+    "en": "Model card: license + languages first.",
+    "zh": "模型卡：先看许可和语言。"
+   }
+  ],
+  "services": [
+   "hf-hub",
+   "marketplace"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ],
+  "origin": "audit3"
  }
 ]

@@ -2135,5 +2135,353 @@
    }
   ],
   "origin": "audit2"
+ },
+ {
+  "id": "D2-T21-009",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A RAG app indexes pages scraped from the company help site. Retrieved chunks are full of cookie banners, navigation menus and 'Was this helpful?' footers. What should be done?",
+   "zh": "某 RAG 应用索引了从公司帮助网站抓取的页面。检索到的片段充满了 Cookie 横幅、导航菜单和“这有帮助吗？”页脚。应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase chunk size so the boilerplate is diluted.",
+     "zh": "增大分块尺寸，稀释模板内容。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Noise remains and wastes tokens.",
+     "zh": "噪声仍在，浪费 token。"
+    }
+   },
+   {
+    "text": {
+     "en": "Tell the LLM to ignore menus in the prompt.",
+     "zh": "在提示词中告诉 LLM 忽略菜单。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Retrieval still ranks junk chunks.",
+     "zh": "检索仍会把垃圾片段排上来。"
+    }
+   },
+   {
+    "text": {
+     "en": "Strip boilerplate (nav, footers, banners) during parsing, keeping only the main article content, before chunking.",
+     "zh": "在解析时去除模板内容（导航、页脚、横幅），只保留正文，然后再分块。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Clean before chunk/embed.",
+     "zh": "在分块/嵌入前清理。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a reranker.",
+     "zh": "加一个重排器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reorders junk; doesn't remove it.",
+     "zh": "只是重排垃圾，不会去除它。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Extraneous content degrades embeddings and retrieval. Filter it at parse time (for example with BeautifulSoup selecting the main element) so chunks contain only meaningful text.",
+   "zh": "无关内容会降低嵌入和检索质量。在解析阶段过滤（例如用 BeautifulSoup 只选取 main 元素），使片段只包含有意义的文本。"
+  },
+  "knowledge": [
+   {
+    "en": "Remove boilerplate before chunking.",
+    "zh": "分块前去除模板内容。"
+   }
+  ],
+  "services": [
+   "beautifulsoup",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D2-T21-010",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.3"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A policy assistant gives contradictory answers. The source folder holds versions 2019, 2022 and 2025 of the same travel policy, and only 2025 is in force. What is the BEST fix?",
+   "zh": "某政策助手给出互相矛盾的答案。源文件夹中有同一份差旅政策的 2019、2022 和 2025 版，只有 2025 版现行有效。最佳修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Keep all versions and lower temperature.",
+     "zh": "保留所有版本并降低温度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Contradiction stays in the context.",
+     "zh": "矛盾仍在上下文中。"
+    }
+   },
+   {
+    "text": {
+     "en": "Keep all versions and increase k.",
+     "zh": "保留所有版本并增大 k。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Retrieves more contradictions.",
+     "zh": "会检索到更多矛盾。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune on all three versions.",
+     "zh": "用三个版本一起微调。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Bakes in the conflict.",
+     "zh": "把冲突固化进模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Index only the current authoritative version, with effective-date metadata, and archive superseded versions.",
+     "zh": "只索引现行的权威版本并附生效日期元数据，归档被取代的版本。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Remove conflicting sources.",
+     "zh": "移除相互冲突的来源。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Source selection is about knowledge and quality: include documents that are authoritative and current. Outdated duplicates produce contradictions that no prompt can reliably resolve; metadata lets you filter by date if history is needed.",
+   "zh": "来源选择关乎知识和质量：纳入权威且现行的文档。过时的重复文档会造成提示词无法可靠解决的矛盾；如需历史，可用元数据按日期过滤。"
+  },
+  "knowledge": [
+   {
+    "en": "Index current, authoritative sources only.",
+    "zh": "只索引现行、权威的来源。"
+   }
+  ],
+  "services": [
+   "delta-lake",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D2-T22-009",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Product manuals are long Markdown files with clear headings; sections are often 300–1,500 tokens. The embedding model accepts 512 tokens. Which chunking strategy fits BEST?",
+   "zh": "产品手册是带清晰标题的长 Markdown 文件；各章节通常为 300–1,500 token。嵌入模型接受 512 token。哪种分块策略最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Split by headers first, then split long sections recursively to ≤512 tokens with a small overlap, keeping the heading path as metadata.",
+     "zh": "先按标题拆分，再把长章节递归拆分到 ≤512 token 并带少量重叠，同时把标题路径作为元数据保留。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Structure-aware and fits the model.",
+     "zh": "结构感知且适配模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fixed 2,000-token chunks with no overlap.",
+     "zh": "固定 2,000 token、无重叠的分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Exceeds 512; truncated.",
+     "zh": "超过 512，会被截断。"
+    }
+   },
+   {
+    "text": {
+     "en": "One chunk per file.",
+     "zh": "每个文件一个分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Far too large to embed well.",
+     "zh": "太大，无法有效嵌入。"
+    }
+   },
+   {
+    "text": {
+     "en": "Split every sentence into its own chunk.",
+     "zh": "每个句子单独成块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Loses context; retrieval gets fragments.",
+     "zh": "丢失上下文；检索只得到碎片。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Use the document's structure (headings) for semantic boundaries, then enforce the embedding model's length limit. Heading metadata helps both filtering and the LLM's understanding.",
+   "zh": "利用文档结构（标题）确定语义边界，再强制满足嵌入模型的长度限制。标题元数据有助于过滤，也有助于 LLM 理解。"
+  },
+  "knowledge": [
+   {
+    "en": "Structure first, then size limit.",
+    "zh": "先结构，后长度限制。"
+   }
+  ],
+  "services": [
+   "text-splitters",
+   "embedding-models"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D2-T22-010",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Which sequence correctly writes chunked text into Unity Catalog so that a Delta Sync index can be built on it?",
+   "zh": "以下哪个顺序能正确地把分块文本写入 Unity Catalog，以便在其上构建 Delta Sync 索引？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Embed the files → create the index → write chunks to Delta later.",
+     "zh": "嵌入文件 → 创建索引 → 稍后再把片段写入 Delta。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Delta Sync needs the source table first.",
+     "zh": "Delta Sync 需要先有源表。"
+    }
+   },
+   {
+    "text": {
+     "en": "Parse files from a UC volume → chunk → write rows with a unique chunk id to a Delta table → enable Change Data Feed → create the Delta Sync index.",
+     "zh": "从 UC 卷解析文件 → 分块 → 把带唯一片段 id 的行写入 Delta 表 → 启用 Change Data Feed → 创建 Delta Sync 索引。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Primary key + CDF are prerequisites.",
+     "zh": "主键和 CDF 是前提。"
+    }
+   },
+   {
+    "text": {
+     "en": "Chunk → write to a CSV in a volume → create the index on the CSV.",
+     "zh": "分块 → 写成卷中的 CSV → 在 CSV 上建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Indexes sync from Delta tables, not CSVs.",
+     "zh": "索引从 Delta 表同步，而不是 CSV。"
+    }
+   },
+   {
+    "text": {
+     "en": "Write chunks without ids; the index assigns them.",
+     "zh": "写入不带 id 的片段；由索引分配 id。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A primary key column is required.",
+     "zh": "需要主键列。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "A Delta Sync index needs a Delta table in Unity Catalog with a primary key and Change Data Feed enabled. Volumes hold raw files; the chunk table is the index's source of truth.",
+   "zh": "Delta Sync 索引需要 Unity Catalog 中带主键且启用 Change Data Feed 的 Delta 表。卷存放原始文件；分块表是索引的事实来源。"
+  },
+  "knowledge": [
+   {
+    "en": "Volume → chunk table (id, CDF) → index.",
+    "zh": "卷 → 分块表（id、CDF）→ 索引。"
+   }
+  ],
+  "services": [
+   "uc-volumes",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ],
+  "origin": "audit3"
  }
 ]

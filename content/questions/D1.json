@@ -1946,5 +1946,190 @@
    }
   ],
   "origin": "audit2"
+ },
+ {
+  "id": "D1-T12-008",
+  "domain": "D1",
+  "task": "1.2",
+  "skills": [
+   "1.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Goal: 'help support agents answer customer emails faster, while a human stays responsible for what is sent'. Which input/output description BEST fits the pipeline?",
+   "zh": "目标：“帮助客服人员更快地回复客户邮件，同时由人对发送内容负责”。哪种输入/输出描述最适合该管道？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Input: the email; output: a reply sent automatically to the customer.",
+     "zh": "输入：邮件；输出：自动发送给客户的回复。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Removes the human from the loop.",
+     "zh": "把人排除在流程之外。"
+    }
+   },
+   {
+    "text": {
+     "en": "Input: the customer email plus account context; output: a draft reply with cited sources for the agent to edit and send.",
+     "zh": "输入：客户邮件加账户上下文；输出：带引用来源的回复草稿，由客服编辑后发送。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Drafts with citations keep the human in control.",
+     "zh": "带引用的草稿让人保持控制。"
+    }
+   },
+   {
+    "text": {
+     "en": "Input: all historical emails; output: a fine-tuned model.",
+     "zh": "输入：所有历史邮件；输出：一个微调模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A model is not the pipeline's output for this goal.",
+     "zh": "对这个目标来说，模型不是管道的输出。"
+    }
+   },
+   {
+    "text": {
+     "en": "Input: the email; output: a sentiment score only.",
+     "zh": "输入：邮件；输出：仅情感分数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Doesn't help write the answer.",
+     "zh": "无助于撰写回复。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Translate goals into concrete inputs and outputs: what the system receives, what it returns, and who acts on it. 'Human stays responsible' means draft-and-review, with citations so the agent can verify.",
+   "zh": "把目标转化为具体的输入和输出：系统接收什么、返回什么、由谁执行。“由人负责”意味着起草加审核，并附引用以便客服核实。"
+  },
+  "knowledge": [
+   {
+    "en": "Goal → inputs, outputs, and who acts.",
+    "zh": "目标 → 输入、输出以及由谁执行。"
+   }
+  ],
+  "services": [
+   "agent-framework",
+   "review-app"
+  ],
+  "sources": [
+   {
+    "title": "Agent system design patterns",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns"
+   },
+   {
+    "title": "RAG on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+   }
+  ],
+  "origin": "audit3"
+ },
+ {
+  "id": "D1-T12-009",
+  "domain": "D1",
+  "task": "1.2",
+  "skills": [
+   "1.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 2,
+  "stem": {
+   "en": "A chain's output feeds an order system that accepts only JSON with fields sku (string) and qty (integer). Which chain components are required to guarantee that? (Choose two.)",
+   "zh": "某链的输出要送入订单系统，该系统只接受带 sku（字符串）和 qty（整数）字段的 JSON。为保证这一点，需要哪两个链组件？（选择两项）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A retriever over the product catalog.",
+     "zh": "基于产品目录的检索器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Useful for content, not for format.",
+     "zh": "对内容有用，对格式无用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Structured output with a JSON schema on the LLM call.",
+     "zh": "在 LLM 调用上使用带 JSON schema 的结构化输出。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Constrains generation.",
+     "zh": "约束生成。"
+    }
+   },
+   {
+    "text": {
+     "en": "A higher temperature.",
+     "zh": "更高的温度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Makes format less reliable.",
+     "zh": "会让格式更不可靠。"
+    }
+   },
+   {
+    "text": {
+     "en": "An output parser that validates types before returning.",
+     "zh": "在返回前校验类型的输出解析器。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Catches anything invalid.",
+     "zh": "捕获任何无效输出。"
+    }
+   },
+   {
+    "text": {
+     "en": "A longer system prompt with no format spec.",
+     "zh": "更长但不含格式规范的系统提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Doesn't specify the schema.",
+     "zh": "没有指定 schema。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Map the required output to components: constrain the model (structured output) and validate downstream (parser). Retrieval and prompts shape content; schemas and parsers shape format.",
+   "zh": "把所需输出映射到组件：约束模型（结构化输出）并在下游校验（解析器）。检索和提示词决定内容；schema 和解析器决定格式。"
+  },
+  "knowledge": [
+   {
+    "en": "Strict output format → schema + parser.",
+    "zh": "严格输出格式 → schema + 解析器。"
+   }
+  ],
+  "services": [
+   "fm-api-ppt",
+   "langchain"
+  ],
+  "sources": [
+   {
+    "title": "Agent system design patterns",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns"
+   },
+   {
+    "title": "RAG on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+   }
+  ],
+  "origin": "audit3"
  }
 ]
