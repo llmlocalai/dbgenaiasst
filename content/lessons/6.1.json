@@ -1,0 +1,1638 @@
+{
+ "id": "6.1",
+ "domain": "D6",
+ "title": {
+  "en": "Evaluating agents: judges, scorers and SME feedback",
+  "zh": "评估智能体：评审器、Scorer 与专家反馈"
+ },
+ "summary": {
+  "en": "Agents are non-deterministic, so you cannot test them with exact-match assertions alone. MLflow 3 for GenAI evaluates them with traces, LLM judges and code-based scorers, run offline with mlflow.genai.evaluate() and online in production. This lesson covers the evaluation loop, which judges need ground truth, how to write custom scorers and judges, how to bring subject-matter experts into the loop, and how to pick a model size from metrics.",
+  "zh": "智能体具有非确定性，因此不能只靠精确匹配断言来测试。MLflow 3 for GenAI 借助追踪、LLM 评审器和基于代码的 Scorer 来评估智能体，既可通过 mlflow.genai.evaluate() 离线运行，也可在生产中在线运行。本课讲解评估闭环、哪些评审器需要真实标签、如何编写自定义 Scorer 和评审器、如何让领域专家参与进来，以及如何根据指标选择模型规模。"
+ },
+ "objectives": [
+  {
+   "en": "Run mlflow.genai.evaluate() with an evaluation dataset, a predict function and scorers, and read the results in traces.",
+   "zh": "使用评估数据集、预测函数和 Scorer 运行 mlflow.genai.evaluate()，并在追踪中解读结果。"
+  },
+  {
+   "en": "Name the built-in judges that require ground truth (expectations) and those that do not.",
+   "zh": "说出需要真实标签（expectations）的内置评审器以及不需要的评审器。"
+  },
+  {
+   "en": "Write a custom @scorer and a make_judge() judge, and align judges with SME feedback.",
+   "zh": "编写自定义 @scorer 和 make_judge() 评审器，并用专家反馈对齐评审器。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "6.1.2"
+   ],
+   "heading": {
+    "en": "The evaluation loop: traces, datasets and mlflow.genai.evaluate()",
+    "zh": "评估闭环：追踪、数据集与 mlflow.genai.evaluate()"
+   },
+   "body": {
+    "en": "MLflow 3 evaluation is built on **traces**. When an agent runs with MLflow Tracing enabled (`mlflow.<flavor>.autolog()` or `@mlflow.trace`), each request produces a trace of spans: the LLM calls, the retriever call with the chunks it returned, each tool call with its arguments and result, plus latency and token counts. Judges and scorers read those traces, so they can check not only the final answer but also what was retrieved and which tools were called.\n\nAn offline evaluation run has three ingredients:\n\n- **An evaluation dataset**: rows with `inputs` (the request) and optionally `expectations` (ground truth such as `expected_response` or `expected_facts`, or per-row guidelines). Datasets can live in Unity Catalog as MLflow evaluation datasets, built from curated questions or from production traces.\n- **A predict function** (`predict_fn`) that calls your agent for each row, or existing traces/outputs if you already have them.\n- **Scorers**: built-in judges, guideline judges, custom judges and code-based scorers.\n\n```\nresults = mlflow.genai.evaluate(\n    data=eval_dataset,\n    predict_fn=my_agent,\n    scorers=[RelevanceToQuery(), RetrievalGroundedness(), Safety(), Correctness()],\n)\n```\n\nResults land in an MLflow **evaluation run**: an aggregate score per scorer and, for each row, a trace with each judge's value and written **rationale**. Comparing two runs (for example prompt v3 against v4, or two LLMs) shows which rows improved or regressed. The same scorers can later be attached to production monitoring, so offline and online quality are measured the same way.",
+    "zh": "MLflow 3 的评估建立在**追踪（trace）**之上。当智能体在启用 MLflow Tracing（`mlflow.<flavor>.autolog()` 或 `@mlflow.trace`）的情况下运行时，每个请求都会产生由多个 span 组成的追踪：LLM 调用、检索器调用及其返回的分块、每次工具调用的参数和结果，以及延迟和 token 数。评审器和 Scorer 读取这些追踪，因此不仅能检查最终回答，还能检查检索到了什么、调用了哪些工具。\n\n一次离线评估运行包含三个要素：\n\n- **评估数据集**：每行包含 `inputs`（请求），可选包含 `expectations`（真实标签，如 `expected_response` 或 `expected_facts`，或逐行的准则）。数据集可以作为 MLflow 评估数据集存放在 Unity Catalog 中，可由人工整理的问题或生产追踪构建。\n- **预测函数**（`predict_fn`），为每一行调用你的智能体；如果已有追踪或输出，也可直接使用。\n- **Scorer**：内置评审器、准则评审器、自定义评审器和基于代码的 Scorer。\n\n```\nresults = mlflow.genai.evaluate(\n    data=eval_dataset,\n    predict_fn=my_agent,\n    scorers=[RelevanceToQuery(), RetrievalGroundedness(), Safety(), Correctness()],\n)\n```\n\n结果写入 MLflow **评估运行**：每个 Scorer 有一个汇总分数，每一行有一条追踪，附带每个评审器的取值和书面**理由（rationale）**。对比两次运行（例如提示词 v3 与 v4，或两个 LLM）可以看出哪些行改善、哪些行退化。同样的 Scorer 之后可以挂到生产监控上，使离线和在线质量用同一把尺子衡量。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "6.1.3",
+    "6.1.2"
+   ],
+   "heading": {
+    "en": "Built-in judges and which ones need ground truth",
+    "zh": "内置评审器以及哪些需要真实标签"
+   },
+   "body": {
+    "en": "This is one of the most directly testable facts in the exam. Built-in judges take `inputs` and `outputs` (and read retrieval spans from the trace where relevant). Some also need **expectations**, which is ground truth you must supply in the dataset.\n\n**No ground truth needed**\n\n- `RelevanceToQuery`: does the response address the request?\n- `RetrievalRelevance`: are the retrieved chunks relevant to the request?\n- `RetrievalGroundedness`: is the response supported by the retrieved context (a hallucination check)?\n- `Safety`: is the content free of harmful or toxic material?\n- `Guidelines`: does the response follow natural-language rules you pass in, such as \"answer in under 100 words and cite a policy\"?\n- `ToolCallEfficiency`: were tool calls free of redundancy?\n\n**Ground truth required**\n\n- `Correctness`: does the response match the expected response or expected facts?\n- `RetrievalSufficiency`: does the retrieved context contain everything needed to produce the expected facts?\n- `ToolCallCorrectness`: were the right tools called with the right arguments?\n\n`ExpectationsGuidelines` sits in between: it needs no reference answer, but the guidelines themselves are supplied per row inside `expectations`.\n\n**Multi-turn judges** evaluate a whole conversation (a session) and need no ground truth: `ConversationCompleteness`, `UserFrustration`, `KnowledgeRetention`, `ConversationalGuidelines`, `ConversationalRoleAdherence`, `ConversationalSafety` and `ConversationalToolCallEfficiency`.\n\nPractical consequence: in production you rarely have ground truth, so monitoring relies on the no-ground-truth judges (relevance, groundedness, safety, guidelines). Correctness and retrieval sufficiency belong to offline evaluation against a labelled dataset.",
+    "zh": "这是考试中最直接可考的事实之一。内置评审器读取 `inputs` 和 `outputs`（并在相关时从追踪中读取检索 span）。其中一些还需要 **expectations**，即你必须在数据集中提供的真实标签。\n\n**不需要真实标签**\n\n- `RelevanceToQuery`：回答是否回应了请求？\n- `RetrievalRelevance`：检索到的分块是否与请求相关？\n- `RetrievalGroundedness`：回答是否有检索上下文支撑（幻觉检查）？\n- `Safety`：内容是否不含有害或有毒信息？\n- `Guidelines`：回答是否遵循你传入的自然语言规则，例如“100 字以内回答并引用一项政策”？\n- `ToolCallEfficiency`：工具调用是否没有冗余？\n\n**需要真实标签**\n\n- `Correctness`：回答是否与期望回答或期望事实一致？\n- `RetrievalSufficiency`：检索上下文是否包含生成期望事实所需的全部信息？\n- `ToolCallCorrectness`：是否以正确参数调用了正确的工具？\n\n`ExpectationsGuidelines` 介于两者之间：它不需要参考答案，但准则本身需要在每一行的 `expectations` 中提供。\n\n**多轮评审器** 评估整段对话（session），不需要真实标签：`ConversationCompleteness`、`UserFrustration`、`KnowledgeRetention`、`ConversationalGuidelines`、`ConversationalRoleAdherence`、`ConversationalSafety` 和 `ConversationalToolCallEfficiency`。\n\n实际影响：生产中很少有真实标签，因此监控依赖不需要真实标签的评审器（相关性、有据性、安全、准则）。Correctness 和检索充分性属于基于标注数据集的离线评估。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "6.1.4"
+   ],
+   "heading": {
+    "en": "Custom scorers and custom judges",
+    "zh": "自定义 Scorer 与自定义评审器"
+   },
+   "body": {
+    "en": "When built-in judges do not capture a requirement, you have two tools.\n\n**Code-based scorers** with the `@scorer` decorator are plain Python functions. They can take `inputs`, `outputs`, `expectations` and `trace`, and return a bool, a number, a string label, or an `mlflow.entities.Feedback` (value plus rationale). Use them for deterministic checks: valid JSON, response length, a required citation pattern, latency from the trace, whether a specific tool span exists, or exact match on an extracted field. They are cheap and repeatable because no LLM is involved.\n\n```\n@scorer\ndef cites_policy(outputs) -> bool:\n    return \"[policy:\" in outputs\n```\n\n**Custom LLM judges** use `make_judge()` with a `name`, `instructions` that reference template variables (`{{ inputs }}`, `{{ outputs }}`, `{{ expectations }}`, `{{ trace }}`), a `feedback_value_type` (for example `bool` or a set of labels), and a judge `model` such as `databricks:/databricks-gpt-5-mini`. Including `{{ trace }}` makes it a trace-based judge that can inspect tool calls and retrieval. Use them for subjective, domain-specific criteria: \"did the agent resolve the billing dispute according to policy?\"\n\nChoosing: if the rule can be checked in code, write a code scorer (cheaper, deterministic). If it needs language understanding but is a simple pass/fail rule, a `Guidelines` judge is quickest. If it needs domain reasoning or graded labels, write a `make_judge()` judge.\n\nFor production monitoring, built-in judges and `@scorer` functions are supported; class-based `Scorer` subclasses are not, and `@scorer` functions must be defined and registered from a Databricks notebook.",
+    "zh": "当内置评审器无法覆盖某项需求时，你有两种工具。\n\n**基于代码的 Scorer** 使用 `@scorer` 装饰器，是普通的 Python 函数。它们可以接收 `inputs`、`outputs`、`expectations` 和 `trace`，返回布尔值、数值、字符串标签或 `mlflow.entities.Feedback`（值加理由）。用于确定性检查：是否为合法 JSON、回答长度、是否包含规定格式的引用、从追踪中读取的延迟、是否存在某个工具 span，或对抽取字段的精确匹配。由于不涉及 LLM，它们成本低且可重复。\n\n```\n@scorer\ndef cites_policy(outputs) -> bool:\n    return \"[policy:\" in outputs\n```\n\n**自定义 LLM 评审器** 使用 `make_judge()`，参数包括 `name`、引用模板变量（`{{ inputs }}`、`{{ outputs }}`、`{{ expectations }}`、`{{ trace }}`）的 `instructions`、`feedback_value_type`（例如 `bool` 或一组标签），以及评审 `model`，如 `databricks:/databricks-gpt-5-mini`。包含 `{{ trace }}` 会使其成为可检查工具调用和检索的基于追踪的评审器。用于主观的、领域特定的标准：“智能体是否按政策解决了账单纠纷？”\n\n如何选择：规则能用代码检查，就写代码 Scorer（更便宜、确定性）。需要语言理解但只是简单的通过/不通过规则，`Guidelines` 评审器最快。需要领域推理或分级标签，就写 `make_judge()` 评审器。\n\n在生产监控中，支持内置评审器和 `@scorer` 函数；不支持基于类的 `Scorer` 子类，且 `@scorer` 函数必须在 Databricks 笔记本中定义和注册。"
+   }
+  },
+  {
+   "id": "s4",
+   "skills": [
+    "6.1.5"
+   ],
+   "heading": {
+    "en": "Bringing SMEs into the loop",
+    "zh": "让领域专家参与闭环"
+   },
+   "body": {
+    "en": "Subject-matter experts (SMEs) know what a good answer looks like in their domain. MLflow gives them two entry points and gives you a way to turn their judgement into automated judges.\n\n- **Review App and labeling sessions**: you send a set of traces to a labeling session; SMEs open the Review App (no notebook needed), read each request, answer and retrieved context, and record feedback against a schema you define (for example pass/fail on accuracy, a 1-5 completeness score, free-text comments, or a corrected answer). They can also chat with a deployed agent and give feedback in place. Feedback is stored as **assessments** on the traces.\n- **Expectations from SMEs**: corrected answers and expected facts become ground truth in the evaluation dataset, which unlocks `Correctness` and `RetrievalSufficiency`.\n- **Judge alignment**: once SMEs have rated enough traces with the same feedback name as a judge, `judge.align(traces)` tunes the judge to agree with them (MemAlign is the default optimizer). Databricks requires at least 10 labelled traces and recommends 50 to 100, diverse reviewers, at least 30% negative examples, and clear rationales. Validate by comparing agreement with human labels before and after.\n\nThe exam scenario where SMEs disagree wildly is about **process**, not maths: write clear rubrics, calibrate the SMEs on shared examples, and only then use their aligned judgments in `mlflow.genai.evaluate()`. Averaging noisy scores, dropping every disputed case, or replacing SMEs with an unaligned LLM judge all leave the root cause in place.",
+    "zh": "领域专家（SME）知道其领域中好的回答是什么样子。MLflow 为他们提供了两个入口，也为你提供了把他们的判断转化为自动化评审器的方法。\n\n- **Review App 与标注会话（labeling session）**：你把一组追踪发送到标注会话；SME 打开 Review App（无需笔记本），阅读每个请求、回答和检索上下文，并按你定义的结构记录反馈（例如准确性的通过/不通过、1-5 分的完整性评分、自由文本评论或修正后的回答）。他们也可以与已部署的智能体对话并就地给出反馈。反馈作为**评估记录（assessment）**存储在追踪上。\n- **来自 SME 的期望**：修正后的回答和期望事实成为评估数据集中的真实标签，从而可以使用 `Correctness` 和 `RetrievalSufficiency`。\n- **评审器对齐**：当 SME 以与评审器相同的反馈名称为足够多的追踪打分后，`judge.align(traces)` 会调整评审器使其与人工判断一致（默认优化器为 MemAlign）。Databricks 要求至少 10 条已标注追踪，建议 50 到 100 条，评审者多样化、负例至少占 30%、理由清晰。通过对比对齐前后与人工标签的一致性进行验证。\n\n考试中 SME 评分差异很大的场景考的是**流程**而不是数学：先写清楚评分细则（rubric），用共享示例校准 SME，然后再把对齐后的判断用于 `mlflow.genai.evaluate()`。对噪声分数取平均、剔除所有有争议的样本，或用未经对齐的 LLM 评审器替代 SME，都没有解决根本原因。"
+   }
+  },
+  {
+   "id": "s5",
+   "skills": [
+    "6.1.1"
+   ],
+   "heading": {
+    "en": "Choosing an LLM size and architecture from metrics",
+    "zh": "根据指标选择 LLM 规模与架构"
+   },
+   "body": {
+    "en": "Evaluation is also how you choose a model. Run the same evaluation dataset and scorers against each candidate (for example an 8B, a 70B and a mixture-of-experts model behind Foundation Model APIs) and compare quality metrics alongside operational metrics captured in the traces: latency (p50/p95), tokens per request and cost.\n\nHow to read the numbers:\n\n- Pick the **smallest model that clears the quality bar** on the metrics that matter for the use case. If an 8B model scores within a point of a 70B model on correctness and groundedness, the 8B model wins on latency and cost.\n- If the larger model is clearly better only on one hard slice (multi-step reasoning, long context), consider routing: a small model by default and a large one for that slice.\n- **Mixture-of-experts (MoE)** models activate only part of their parameters per token, so they can deliver large-model quality with lower inference compute than a dense model of the same total size.\n- Task-specific metrics still apply: ROUGE for summarisation against references, exact match or F1 for extraction, perplexity as a rough language-modelling signal, and toxicity scores for safety. Benchmarks on model cards (for example MMLU) are a starting point, but your own evaluation dataset decides.\n- Context length is an architecture attribute: if prompts plus retrieved chunks exceed a model's context window, quality drops or calls fail regardless of size.",
+    "zh": "评估也是选择模型的方法。用同一个评估数据集和同一组 Scorer 对每个候选模型运行评估（例如 Foundation Model API 后面的 8B、70B 和混合专家模型），并将质量指标与追踪中记录的运行指标一起比较：延迟（p50/p95）、每个请求的 token 数和成本。\n\n如何解读数据：\n\n- 在对该用例重要的指标上，选择**达到质量门槛的最小模型**。如果 8B 模型在正确性和有据性上与 70B 模型只差一分，8B 模型在延迟和成本上胜出。\n- 如果更大的模型只在某个困难子集（多步推理、长上下文）上明显更好，可以考虑路由：默认用小模型，该子集用大模型。\n- **混合专家（MoE）**模型每个 token 只激活部分参数，因此可以用低于同等总规模稠密模型的推理计算量获得大模型的质量。\n- 任务特定指标仍然适用：摘要任务对照参考答案用 ROUGE，抽取任务用精确匹配或 F1，困惑度可作为粗略的语言建模信号，安全方面用毒性分数。模型卡上的基准（如 MMLU）只是起点，最终由你自己的评估数据集决定。\n- 上下文长度是一项架构属性：如果提示词加检索分块超出模型的上下文窗口，无论模型多大，质量都会下降或调用失败。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "6.1.2"
+   ],
+   "heading": {
+    "en": "Why agents need a different kind of testing (Academy)",
+    "zh": "为什么智能体需要不同的测试方式（Academy 课程）"
+   },
+   "body": {
+    "en": "Traditional testing assumes the same input gives the same output, checked by exact match, with behavior that is explicitly programmed. Agents break all three assumptions:\n- **non-determinism**: temperature and sampling vary the output;\n- **emergent behavior**: the model makes its own tool and reasoning choices;\n- **context dependency**: answers depend on retrieval, history and external data.\n\nSuccess becomes a **qualitative judgment**. Evaluation must also cover **intermediate steps**: multi-step reasoning, tool-calling accuracy (the right tool, the right parameters, a correct reading of the result), retrieval quality, and safety and alignment.\n\nEvaluation is **continuous**: development (rapid iteration) → pre-deployment (comprehensive validation) → production (monitoring) → dataset evolution → back to development.\n\nThe Agent Evaluation course's harness has three parts feeding `mlflow.genai.evaluate()`.\n- **Evaluation dataset**: each record has `inputs` (required), plus optional `outputs`, `expectations` (for example `expected_facts`, `expected_response`, per-row `guidelines`), `source` and `tags`.\n- **Scorers / judges**.\n- **predict_fn**. It must accept the `inputs` keys as **keyword arguments**, return JSON-serializable output, be traced, and emit **exactly one trace per call**. Omit it to score pre-generated outputs (\"answer-sheet mode\").\n\nThe workflow: validate data → call predict_fn → create traces → run scorers → aggregate and log. It returns an `EvaluationResult` with `run_id`, aggregated `metrics` and per-example `tables`.\n\nTracing is the foundation. The common span types are `CHAT_MODEL`, `AGENT`, `TOOL`, `RETRIEVER` and `CHAIN`; there are also `LLM`, `EMBEDDING`, `GUARDRAIL`, `PARSER`, `RERANKER`, `EVALUATOR`, `MEMORY`, `TASK` and `WORKFLOW`. Retrieval judges read **RETRIEVER spans**, so without traces they cannot run. MLflow traces are OpenTelemetry-compatible and can be exported to Datadog, Grafana or Splunk.",
+    "zh": "传统测试假设相同输入得到相同输出、用精确匹配来验证、行为都是显式编程的。智能体打破了这三条假设：\n- **非确定性**：温度和采样会让输出变化；\n- **涌现行为**：模型自行决定使用哪些工具、如何推理；\n- **上下文依赖**：回答取决于检索、历史和外部数据。\n\n是否成功变成了 **定性判断**。评估还必须覆盖 **中间步骤**：多步推理、工具调用准确性（选对工具、传对参数、正确理解结果）、检索质量，以及安全与对齐。\n\n评估是 **持续进行** 的：开发（快速迭代）→ 部署前（全面验证）→ 生产（监控）→ 数据集演进 → 回到开发。\n\nAgent Evaluation 课程的评估框架由三部分组成，一起交给 `mlflow.genai.evaluate()`：\n- **评估数据集**：每条记录包含 `inputs`（必填），以及可选的 `outputs`、`expectations`（如 `expected_facts`、`expected_response`、按行的 `guidelines`）、`source` 和 `tags`。\n- **评分器 / 评审器**。\n- **predict_fn**：必须以 **关键字参数** 接收 `inputs` 中的键，返回可 JSON 序列化的结果，被追踪，并且 **每次调用恰好产生一条追踪**。省略它就是对预先生成的输出打分（“答卷模式”）。\n\n流程：校验数据 → 调用 predict_fn → 生成追踪 → 运行评分器 → 汇总并记录。返回的 `EvaluationResult` 包含 `run_id`、汇总的 `metrics` 和逐条的 `tables`。\n\n追踪是基础。常见的跨度类型有 `CHAT_MODEL`、`AGENT`、`TOOL`、`RETRIEVER`、`CHAIN`，另外还有 `LLM`、`EMBEDDING`、`GUARDRAIL`、`PARSER`、`RERANKER`、`EVALUATOR`、`MEMORY`、`TASK`、`WORKFLOW`。检索类评审器读取 **RETRIEVER 跨度**，没有追踪就无法运行。MLflow 追踪兼容 OpenTelemetry，可导出到 Datadog、Grafana 或 Splunk。"
+   },
+   "course": "5062"
+  },
+  {
+   "id": "ac2",
+   "skills": [
+    "6.1.3",
+    "6.1.4"
+   ],
+   "heading": {
+    "en": "The judge spectrum and what each judge needs (Academy)",
+    "zh": "评审器谱系及各自所需输入（Academy 课程）"
+   },
+   "body": {
+    "en": "The courses order judges from fastest to most custom:\n1. **Built-in judges**: research-validated and the quickest baseline.\n2. **Guideline judges**: plain-language pass/fail rules.\n3. **Custom LLM judges** via `make_judge()`: your instructions and output type.\n4. **Code-based scorers** via `@scorer`: deterministic, with no LLM call.\n5. **Third-party scorers**.\n\n| Judge | Checks | Needs |\n|---|---|---|\n| Correctness | factual correctness vs ground truth | **expectations** |\n| Safety | harmful or offensive content | nothing extra |\n| RelevanceToQuery | the response addresses the query | nothing extra |\n| RetrievalGroundedness | the response is grounded in retrieved context | traces with RETRIEVER spans |\n| RetrievalSufficiency | the context holds enough for the expected answer | **expectations** + RETRIEVER spans |\n| RetrievalRelevance | the retrieved docs are relevant | RETRIEVER spans |\n| ToolCallCorrectness | the right tools and arguments | expectations optional |\n| Multi-turn (ConversationCompleteness, UserFrustration, KnowledgeRetention, ConversationalSafety...) | whole sessions | no ground truth |\n\nOnly **Correctness** and **RetrievalSufficiency** strictly require ground truth. Override any judge's LLM with `model=\"databricks:/catalog.schema.judge-model\"`, a model service behind Unity Gateway.\n\n**Guidelines** vs **ExpectationsGuidelines**:\n- `Guidelines(name=..., guidelines=[...])` applies the **same rules to every row**. Use it for tone, style, format and compliance.\n- `ExpectationsGuidelines()` reads **per-row** rules from `expectations.guidelines`.\n- Both return the **string `\"yes\"` or `\"no\"`**.\n\nWriting rules: refer to **\"the request\"** and **\"the response\"**. Phrase them as \"The response must...\", \"must not...\" or \"may optionally...\". Keep them specific and objectively verifiable.",
+    "zh": "课程把评审器从最快到最定制排序：\n1. **内置评审器**：经过研究验证，是最快的基线。\n2. **指南评审器**：用自然语言写的通过/不通过规则。\n3. **自定义 LLM 评审器**（`make_judge()`）：你自己的指令和输出类型。\n4. **基于代码的评分器**（`@scorer`）：确定性，不调用 LLM。\n5. **第三方评分器**。\n\n| 评审器 | 检查内容 | 所需输入 |\n|---|---|---|\n| Correctness | 相对于标准答案是否正确 | **expectations** |\n| Safety | 是否有有害或冒犯内容 | 无需额外输入 |\n| RelevanceToQuery | 回答是否切题 | 无需额外输入 |\n| RetrievalGroundedness | 回答是否基于检索到的上下文 | 含 RETRIEVER 跨度的追踪 |\n| RetrievalSufficiency | 上下文是否足以得出预期答案 | **expectations** + RETRIEVER 跨度 |\n| RetrievalRelevance | 检索到的文档是否相关 | RETRIEVER 跨度 |\n| ToolCallCorrectness | 工具和参数是否正确 | expectations 可选 |\n| 多轮评审器（ConversationCompleteness、UserFrustration、KnowledgeRetention、ConversationalSafety...） | 整个会话 | 无需标准答案 |\n\n只有 **Correctness** 和 **RetrievalSufficiency** 严格需要标准答案。任何评审器都可用 `model=\"databricks:/catalog.schema.judge-model\"`（Unity Gateway 后的模型服务）替换其 LLM。\n\n**Guidelines** 与 **ExpectationsGuidelines**：\n- `Guidelines(name=..., guidelines=[...])` 对 **每一行使用相同规则**，用于语气、风格、格式和合规。\n- `ExpectationsGuidelines()` 从 `expectations.guidelines` 读取 **按行** 的规则。\n- 两者都返回 **字符串 `\"yes\"` 或 `\"no\"`**。\n\n编写规则时用 **“the request”** 指输入、**“the response”** 指输出，句式用“The response must...”、“must not...”或“may optionally...”，要具体、可客观验证。"
+   },
+   "course": "5062"
+  },
+  {
+   "id": "ac3",
+   "skills": [
+    "6.1.4"
+   ],
+   "heading": {
+    "en": "make_judge, @scorer and Feedback rationales (Academy)",
+    "zh": "make_judge、@scorer 与 Feedback 理由（Academy 课程）"
+   },
+   "body": {
+    "en": "**Code-based scorers** (`@scorer`) are *imperative*. The function may take any of `inputs`, `outputs`, `expectations` and `trace` (the full `mlflow.entities.Trace`). It returns either a primitive (`\"yes\"`, `True` or a number) or a **`Feedback(value=..., rationale=..., metadata=...)`**. `@scorer(aggregations=[\"mean\",\"min\",\"max\"])` adds experiment-level statistics.\n\nTo run in **production monitoring**, a custom scorer must be **serializable**:\n- all imports go **inside** the function;\n- it is defined in a Databricks notebook;\n- it does **not subclass `Scorer`**;\n- it has no references to outside variables;\n- its type hints need no imports.\n\n**Custom LLM judges** (`make_judge(name, instructions, feedback_value_type, model)`) are *declarative*. You describe the criteria and MLflow calls the LLM, parses the reply and enforces the output type. Use `Literal[\"yes\",\"no\"]` for pass/fail or `Literal[\"excellent\",\"acceptable\",\"poor\"]` for categories. **Only reserved template variables** are allowed: `{{ inputs }}`, `{{ outputs }}`, `{{ expectations }}`, `{{ trace }}`. Multi-turn judges use `{{ conversation }}`, which combines **only with `{{ expectations }}`**. `model` is **required when the template uses `{{ trace }}`**.\n\nEvery judge returns a **Feedback** with a name, value, **rationale** and source. The source is `CODE` for `@scorer` and `LLM_JUDGE` for `make_judge`. It is attached to the trace as an **assessment**. Use rationales to:\n- read every failure and look for patterns;\n- spot-check passes to validate the judge's reasoning;\n- cluster common phrases into failure categories;\n- show stakeholders why.\n\nBuilt-in judges, `Guidelines`, `make_judge` and `@scorer` all work both offline and in production (`.register()` + `.start()`). **Direct `Scorer` subclasses and third-party scorers do not work in production monitoring.**",
+    "zh": "**基于代码的评分器**（`@scorer`）是 *命令式* 的。函数可以接收 `inputs`、`outputs`、`expectations` 和 `trace`（完整的 `mlflow.entities.Trace`）中的任意组合，返回原始值（`\"yes\"`、`True` 或数字），或者 **`Feedback(value=..., rationale=..., metadata=...)`**。`@scorer(aggregations=[\"mean\",\"min\",\"max\"])` 会增加实验级统计。\n\n要在 **生产监控** 中运行，自定义评分器必须 **可序列化**：\n- 所有 import 写在函数 **内部**；\n- 在 Databricks 笔记本中定义；\n- **不能继承 `Scorer` 类**；\n- 不引用外部变量；\n- 类型提示不能依赖 import。\n\n**自定义 LLM 评审器**（`make_judge(name, instructions, feedback_value_type, model)`）是 *声明式* 的：你描述标准，MLflow 负责调用 LLM、解析回复并强制输出类型。通过/不通过用 `Literal[\"yes\",\"no\"]`，分类用 `Literal[\"excellent\",\"acceptable\",\"poor\"]`。**只允许保留的模板变量**：`{{ inputs }}`、`{{ outputs }}`、`{{ expectations }}`、`{{ trace }}`。多轮评审器使用 `{{ conversation }}`，它 **只能与 `{{ expectations }}` 组合**。**模板中使用 `{{ trace }}` 时必须指定 `model`**。\n\n每个评审器都返回 **Feedback**，包含名称、值、**理由（rationale）** 和来源。`@scorer` 的来源是 `CODE`，`make_judge` 的是 `LLM_JUDGE`。它作为 **评估（assessment）** 附加在追踪上。理由的用法：\n- 阅读所有失败案例，寻找规律；\n- 抽查通过的案例，验证评审器的推理；\n- 把常见措辞归类为失败类型；\n- 向相关方解释原因。\n\n内置评审器、`Guidelines`、`make_judge` 和 `@scorer` 都能用于离线评估和生产监控（`.register()` + `.start()`）。**直接继承 `Scorer` 的子类和第三方评分器不能用于生产监控。**"
+   },
+   "course": "5062"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "MLflow 3 evaluation reads traces, so judges can check retrieval and tool calls, not just the final answer.",
+   "zh": "MLflow 3 评估读取追踪，因此评审器能检查检索和工具调用，而不只是最终回答。"
+  },
+  {
+   "en": "mlflow.genai.evaluate(data, predict_fn, scorers) produces an evaluation run with per-row values and rationales.",
+   "zh": "mlflow.genai.evaluate(data, predict_fn, scorers) 生成评估运行，包含逐行取值和理由。"
+  },
+  {
+   "en": "Ground truth required: Correctness, RetrievalSufficiency, ToolCallCorrectness.",
+   "zh": "需要真实标签：Correctness、RetrievalSufficiency、ToolCallCorrectness。"
+  },
+  {
+   "en": "No ground truth: RelevanceToQuery, RetrievalRelevance, RetrievalGroundedness, Safety, Guidelines, ToolCallEfficiency.",
+   "zh": "不需要真实标签：RelevanceToQuery、RetrievalRelevance、RetrievalGroundedness、Safety、Guidelines、ToolCallEfficiency。"
+  },
+  {
+   "en": "ExpectationsGuidelines needs per-row guidelines in expectations, not a reference answer.",
+   "zh": "ExpectationsGuidelines 需要在 expectations 中提供逐行准则，而非参考答案。"
+  },
+  {
+   "en": "Multi-turn judges (ConversationCompleteness, UserFrustration, KnowledgeRetention...) evaluate sessions and need no ground truth.",
+   "zh": "多轮评审器（ConversationCompleteness、UserFrustration、KnowledgeRetention……）评估会话，不需要真实标签。"
+  },
+  {
+   "en": "@scorer: deterministic Python checks returning bool, number, label or Feedback; supported in production monitoring.",
+   "zh": "@scorer：返回布尔、数值、标签或 Feedback 的确定性 Python 检查；支持生产监控。"
+  },
+  {
+   "en": "make_judge(): custom LLM judge with instructions using {{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}.",
+   "zh": "make_judge()：自定义 LLM 评审器，instructions 中使用 {{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }}。"
+  },
+  {
+   "en": "SMEs give feedback in the Review App through labeling sessions; feedback is stored as assessments on traces.",
+   "zh": "SME 通过标注会话在 Review App 中给出反馈；反馈作为评估记录存储在追踪上。"
+  },
+  {
+   "en": "judge.align() tunes a judge to SME labels: at least 10 traces, 50-100 recommended, MemAlign by default.",
+   "zh": "judge.align() 使评审器与 SME 标签对齐：至少 10 条追踪，建议 50-100 条，默认使用 MemAlign。"
+  },
+  {
+   "en": "Inconsistent SMEs: fix with rubrics and calibration, not averaging or dropping disputed cases.",
+   "zh": "SME 评分不一致：用评分细则和校准解决，而不是取平均或剔除争议样本。"
+  },
+  {
+   "en": "Pick the smallest model that clears the quality bar on your own evaluation set; compare latency and cost from traces.",
+   "zh": "在自己的评估集上选择达到质量门槛的最小模型；用追踪中的延迟和成本进行比较。"
+  },
+  {
+   "en": "Only Correctness and RetrievalSufficiency strictly need expectations; retrieval judges need RETRIEVER spans.",
+   "zh": "只有 Correctness 和 RetrievalSufficiency 严格需要 expectations；检索类评审器需要 RETRIEVER 跨度。"
+  },
+  {
+   "en": "predict_fn takes inputs keys as kwargs and emits exactly one trace per call; omit it to score existing outputs.",
+   "zh": "predict_fn 以关键字参数接收 inputs 的键，每次调用恰好一条追踪；省略它可对已有输出打分。"
+  },
+  {
+   "en": "Guidelines = same rules every row; ExpectationsGuidelines = per-row rules in expectations; both return 'yes'/'no'.",
+   "zh": "Guidelines = 每行相同规则；ExpectationsGuidelines = expectations 中的按行规则；两者都返回 'yes'/'no'。"
+  },
+  {
+   "en": "make_judge allows only reserved variables; {{ conversation }} pairs only with {{ expectations }}; model required with {{ trace }}.",
+   "zh": "make_judge 只允许保留变量；{{ conversation }} 只能与 {{ expectations }} 搭配；使用 {{ trace }} 时必须指定 model。"
+  },
+  {
+   "en": "Production-ready custom scorers: imports inside, notebook-defined, no Scorer subclass, no outside references.",
+   "zh": "可用于生产的自定义评分器：import 写在函数内、在笔记本中定义、不继承 Scorer、不引用外部变量。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Built-in judges and ground truth",
+    "zh": "内置评审器与真实标签"
+   },
+   "columns": [
+    {
+     "en": "Judge",
+     "zh": "评审器"
+    },
+    {
+     "en": "Checks",
+     "zh": "检查内容"
+    },
+    {
+     "en": "Ground truth?",
+     "zh": "需要真实标签？"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "RelevanceToQuery",
+       "zh": "RelevanceToQuery"
+      },
+      {
+       "en": "Answer addresses the request",
+       "zh": "回答回应了请求"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalRelevance",
+       "zh": "RetrievalRelevance"
+      },
+      {
+       "en": "Retrieved chunks are relevant",
+       "zh": "检索分块相关"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalGroundedness",
+       "zh": "RetrievalGroundedness"
+      },
+      {
+       "en": "Answer supported by context (hallucination)",
+       "zh": "回答有上下文支撑（幻觉）"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Safety",
+       "zh": "Safety"
+      },
+      {
+       "en": "No harmful or toxic content",
+       "zh": "无有害或有毒内容"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Guidelines",
+       "zh": "Guidelines"
+      },
+      {
+       "en": "Follows natural-language rules",
+       "zh": "遵循自然语言规则"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Correctness",
+       "zh": "Correctness"
+      },
+      {
+       "en": "Matches expected response or facts",
+       "zh": "与期望回答或事实一致"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalSufficiency",
+       "zh": "RetrievalSufficiency"
+      },
+      {
+       "en": "Context contains the expected facts",
+       "zh": "上下文包含期望事实"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "ToolCallCorrectness",
+       "zh": "ToolCallCorrectness"
+      },
+      {
+       "en": "Right tools and arguments",
+       "zh": "工具与参数正确"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Which evaluator to write",
+    "zh": "应编写哪种评估器"
+   },
+   "columns": [
+    {
+     "en": "Need",
+     "zh": "需求"
+    },
+    {
+     "en": "Use",
+     "zh": "使用"
+    },
+    {
+     "en": "Why",
+     "zh": "原因"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Valid JSON, length, regex, latency",
+       "zh": "合法 JSON、长度、正则、延迟"
+      },
+      {
+       "en": "@scorer",
+       "zh": "@scorer"
+      },
+      {
+       "en": "Deterministic, no LLM cost",
+       "zh": "确定性，无 LLM 成本"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Simple pass/fail rule in words",
+       "zh": "用文字描述的简单通过/不通过规则"
+      },
+      {
+       "en": "Guidelines judge",
+       "zh": "Guidelines 评审器"
+      },
+      {
+       "en": "Fastest to set up",
+       "zh": "设置最快"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Domain reasoning, graded labels, trace inspection",
+       "zh": "领域推理、分级标签、检查追踪"
+      },
+      {
+       "en": "make_judge()",
+       "zh": "make_judge()"
+      },
+      {
+       "en": "Custom instructions and output type",
+       "zh": "自定义指令与输出类型"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Judge disagrees with experts",
+       "zh": "评审器与专家意见不一致"
+      },
+      {
+       "en": "judge.align() with SME labels",
+       "zh": "用 SME 标签调用 judge.align()"
+      },
+      {
+       "en": "Learns the experts' standard",
+       "zh": "学习专家的标准"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Which judge type? (Academy 5062)",
+    "zh": "选择哪种评审器？（Academy 5062）"
+   },
+   "columns": [
+    {
+     "en": "Type",
+     "zh": "类型"
+    },
+    {
+     "en": "API",
+     "zh": "API"
+    },
+    {
+     "en": "Use for",
+     "zh": "适用"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Built-in",
+       "zh": "内置"
+      },
+      {
+       "en": "Correctness(), Safety(), ...",
+       "zh": "Correctness()、Safety() 等"
+      },
+      {
+       "en": "Quick baseline on common criteria",
+       "zh": "常见标准的快速基线"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Guideline",
+       "zh": "指南"
+      },
+      {
+       "en": "Guidelines / ExpectationsGuidelines",
+       "zh": "Guidelines / ExpectationsGuidelines"
+      },
+      {
+       "en": "Tone, policy, format rules in plain language",
+       "zh": "用自然语言写的语气、政策、格式规则"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Custom LLM",
+       "zh": "自定义 LLM"
+      },
+      {
+       "en": "make_judge(...)",
+       "zh": "make_judge(...)"
+      },
+      {
+       "en": "Domain criteria, multi-level scales",
+       "zh": "领域标准、多级评分"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Code-based",
+       "zh": "基于代码"
+      },
+      {
+       "en": "@scorer",
+       "zh": "@scorer"
+      },
+      {
+       "en": "Exact match, format, length, latency",
+       "zh": "精确匹配、格式、长度、延迟"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Choosing Correctness for production monitoring when no ground truth exists. Use groundedness, relevance, safety or guidelines instead.",
+   "zh": "在没有真实标签的生产监控中选择 Correctness。应改用有据性、相关性、安全或准则评审器。"
+  },
+  {
+   "en": "Thinking RetrievalGroundedness needs a reference answer. It compares the answer with the retrieved context.",
+   "zh": "以为 RetrievalGroundedness 需要参考答案。它是把回答与检索上下文进行比较。"
+  },
+  {
+   "en": "Confusing RetrievalRelevance (are the chunks on topic?) with RetrievalSufficiency (do they contain the expected facts?).",
+   "zh": "混淆 RetrievalRelevance（分块是否切题？）与 RetrievalSufficiency（分块是否包含期望事实？）。"
+  },
+  {
+   "en": "Using an LLM judge for a check that code can do exactly, such as valid JSON.",
+   "zh": "对能用代码精确完成的检查（如合法 JSON）使用 LLM 评审器。"
+  },
+  {
+   "en": "Registering a class-based Scorer for production monitoring. Only built-in judges and @scorer functions are supported.",
+   "zh": "为生产监控注册基于类的 Scorer。只支持内置评审器和 @scorer 函数。"
+  },
+  {
+   "en": "Averaging inconsistent SME ratings and treating the mean as ground truth.",
+   "zh": "对不一致的 SME 评分取平均并把均值当作真实标签。"
+  },
+  {
+   "en": "Picking the largest model because it scores highest, without checking whether a smaller one clears the bar at lower latency and cost.",
+   "zh": "因为最大的模型得分最高就选它，而不检查更小的模型能否以更低延迟和成本达到门槛。"
+  },
+  {
+   "en": "Writing a custom template variable like {{ context }} in make_judge; only reserved variables are allowed.",
+   "zh": "在 make_judge 中写 {{ context }} 这类自定义模板变量；只允许保留变量。"
+  },
+  {
+   "en": "Subclassing Scorer for a production monitor; class-based scorers cannot be serialized.",
+   "zh": "为生产监控继承 Scorer 类；基于类的评分器无法序列化。"
+  },
+  {
+   "en": "Expecting Guidelines to return True/False; it returns the strings 'yes' or 'no'.",
+   "zh": "以为 Guidelines 返回 True/False；它返回字符串 'yes' 或 'no'。"
+  },
+  {
+   "en": "Running RetrievalGroundedness on a predict_fn without tracing; the judge needs RETRIEVER spans.",
+   "zh": "对未追踪的 predict_fn 运行 RetrievalGroundedness；该评审器需要 RETRIEVER 跨度。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Evaluation-driven development loop",
+   "zh": "评估驱动的开发闭环"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Agent with MLflow Tracing",
+     "zh": "启用 MLflow Tracing 的智能体"
+    },
+    "service": "mlflow-tracing",
+    "x": 80,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Evaluation dataset (UC)",
+     "zh": "评估数据集（UC）"
+    },
+    "service": "eval-datasets",
+    "x": 250,
+    "y": 140,
+    "kind": "data"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "mlflow.genai.evaluate()",
+     "zh": "mlflow.genai.evaluate()"
+    },
+    "service": "mlflow-evaluate",
+    "x": 430,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "Judges + @scorer",
+     "zh": "评审器 + @scorer"
+    },
+    "service": "mlflow-judges",
+    "x": 430,
+    "y": 470,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Evaluation run: scores + rationales",
+     "zh": "评估运行：分数 + 理由"
+    },
+    "service": "mlflow",
+    "x": 620,
+    "y": 300,
+    "kind": "data"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "Fix prompt, retrieval, model?",
+     "zh": "修改提示词、检索、模型？"
+    },
+    "x": 800,
+    "y": 180,
+    "kind": "decision"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "SMEs in Review App",
+     "zh": "Review App 中的 SME"
+    },
+    "service": "review-app",
+    "x": 800,
+    "y": 440,
+    "kind": "user"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Aligned judge",
+     "zh": "已对齐评审器"
+    },
+    "service": "mlflow-scorers",
+    "x": 940,
+    "y": 300,
+    "kind": "service"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n2",
+    "to": "n3",
+    "label": {
+     "en": "inputs + expectations",
+     "zh": "输入 + 期望"
+    }
+   },
+   {
+    "from": "n1",
+    "to": "n3",
+    "label": {
+     "en": "predict_fn",
+     "zh": "predict_fn"
+    }
+   },
+   {
+    "from": "n4",
+    "to": "n3",
+    "label": {
+     "en": "scorers",
+     "zh": "评分器"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n5"
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n6",
+    "to": "n1",
+    "label": {
+     "en": "iterate",
+     "zh": "迭代"
+    }
+   },
+   {
+    "from": "n5",
+    "to": "n7",
+    "label": {
+     "en": "labeling session",
+     "zh": "标注会话"
+    }
+   },
+   {
+    "from": "n7",
+    "to": "n8",
+    "label": {
+     "en": "align()",
+     "zh": "align()"
+    }
+   },
+   {
+    "from": "n7",
+    "to": "n2",
+    "label": {
+     "en": "expected facts",
+     "zh": "期望事实"
+    }
+   },
+   {
+    "from": "n8",
+    "to": "n4"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "An insurance claims assistant that experts do not trust",
+   "zh": "专家不信任的保险理赔助手"
+  },
+  "context": {
+   "en": "Harbor Mutual's claims assistant passes its demo, but adjusters say answers are sometimes wrong and the team has no ground truth. Four adjusters rated a sample last month and disagreed widely. The team must show improvement before launch.",
+   "zh": "Harbor Mutual 的理赔助手通过了演示，但理赔员说回答有时出错，而团队没有真实标签。上个月四名理赔员给一批样本打分，分歧很大。团队必须在上线前证明有所改进。"
+  },
+  "walkthrough": [
+   {
+    "en": "Turn on MLflow Tracing so every answer is a trace with retrieval and tool spans.",
+    "zh": "开启 MLflow Tracing，使每个回答都成为包含检索和工具 span 的追踪。"
+   },
+   {
+    "en": "Run RelevanceToQuery, RetrievalGroundedness and Safety first: they need no ground truth and reveal hallucinations right away.",
+    "zh": "先运行 RelevanceToQuery、RetrievalGroundedness 和 Safety：它们不需要真实标签，能立刻发现幻觉。"
+   },
+   {
+    "en": "Write a rubric for accuracy and completeness, calibrate the four adjusters on ten shared traces, then open a labeling session in the Review App.",
+    "zh": "为准确性和完整性编写评分细则，用十条共享追踪校准四名理赔员，然后在 Review App 中开启标注会话。"
+   },
+   {
+    "en": "Turn the adjusters' corrected answers into expected facts in a UC evaluation dataset, which enables Correctness and RetrievalSufficiency.",
+    "zh": "把理赔员修正后的回答转为 UC 评估数据集中的期望事实，从而启用 Correctness 和 RetrievalSufficiency。"
+   },
+   {
+    "en": "Add a @scorer that checks every answer cites a policy section, and a make_judge() judge for \"follows claims procedure\".",
+    "zh": "添加一个检查每个回答是否引用政策条款的 @scorer，以及一个评判“是否遵循理赔流程”的 make_judge() 评审器。"
+   },
+   {
+    "en": "Align the custom judge with 60 adjuster labels, compare runs for each prompt change, and reuse the same scorers in production monitoring.",
+    "zh": "用 60 条理赔员标注对齐自定义评审器，针对每次提示词修改对比运行结果，并在生产监控中复用同样的 Scorer。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "6.1-c1",
+   "skill": "6.1.2",
+   "front": {
+    "en": "Three arguments of mlflow.genai.evaluate()",
+    "zh": "mlflow.genai.evaluate() 的三个参数"
+   },
+   "back": {
+    "en": "data, predict_fn, scorers.",
+    "zh": "数据 data、预测函数 predict_fn、评分器 scorers。"
+   }
+  },
+  {
+   "id": "6.1-c2",
+   "skill": "6.1.3",
+   "front": {
+    "en": "Which built-in judges need ground truth?",
+    "zh": "哪些内置评审器需要真实标签？"
+   },
+   "back": {
+    "en": "Correctness, RetrievalSufficiency, ToolCallCorrectness.",
+    "zh": "Correctness、RetrievalSufficiency、ToolCallCorrectness 这三个。"
+   }
+  },
+  {
+   "id": "6.1-c3",
+   "skill": "6.1.3",
+   "front": {
+    "en": "Does RetrievalGroundedness need ground truth?",
+    "zh": "RetrievalGroundedness 需要真实标签吗？"
+   },
+   "back": {
+    "en": "No. It checks the answer against the retrieved context.",
+    "zh": "不需要。它将回答与检索上下文对照检查。"
+   }
+  },
+  {
+   "id": "6.1-c4",
+   "skill": "6.1.3",
+   "front": {
+    "en": "RetrievalRelevance vs RetrievalSufficiency",
+    "zh": "RetrievalRelevance 与 RetrievalSufficiency 的区别"
+   },
+   "back": {
+    "en": "Relevance: chunks on topic (no ground truth). Sufficiency: chunks contain the expected facts (ground truth).",
+    "zh": "相关性：分块是否切题（无需真实标签）。充分性：分块是否包含期望事实（需要真实标签）。"
+   }
+  },
+  {
+   "id": "6.1-c5",
+   "skill": "6.1.2",
+   "front": {
+    "en": "What does a judge return besides a value?",
+    "zh": "评审器除了取值还返回什么？"
+   },
+   "back": {
+    "en": "A written rationale, attached to the trace as feedback.",
+    "zh": "书面理由，作为反馈附在追踪上。"
+   }
+  },
+  {
+   "id": "6.1-c6",
+   "skill": "6.1.4",
+   "front": {
+    "en": "What can a @scorer return?",
+    "zh": "@scorer 可以返回什么？"
+   },
+   "back": {
+    "en": "bool, number, string label, or Feedback (value + rationale).",
+    "zh": "布尔值、数值、字符串标签或 Feedback（值 + 理由）。"
+   }
+  },
+  {
+   "id": "6.1-c7",
+   "skill": "6.1.4",
+   "front": {
+    "en": "Template variables in make_judge() instructions",
+    "zh": "make_judge() 指令中的模板变量"
+   },
+   "back": {
+    "en": "{{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}",
+    "zh": "{{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }}（输入、输出、期望、追踪）"
+   }
+  },
+  {
+   "id": "6.1-c8",
+   "skill": "6.1.4",
+   "front": {
+    "en": "Scorer types supported in production monitoring",
+    "zh": "生产监控支持的 Scorer 类型"
+   },
+   "back": {
+    "en": "Built-in judges and @scorer functions (not class-based Scorer).",
+    "zh": "内置评审器和 @scorer 函数（不支持基于类的 Scorer）。"
+   }
+  },
+  {
+   "id": "6.1-c9",
+   "skill": "6.1.5",
+   "front": {
+    "en": "Where do SMEs give feedback without a notebook?",
+    "zh": "SME 在哪里无需笔记本即可给出反馈？"
+   },
+   "back": {
+    "en": "The Review App, through labeling sessions.",
+    "zh": "Review App，通过标注会话。"
+   }
+  },
+  {
+   "id": "6.1-c10",
+   "skill": "6.1.5",
+   "front": {
+    "en": "Minimum and recommended traces to align a judge",
+    "zh": "对齐评审器所需的最少和建议追踪数"
+   },
+   "back": {
+    "en": "At least 10; 50-100 recommended.",
+    "zh": "至少 10 条；建议 50-100 条。"
+   }
+  },
+  {
+   "id": "6.1-c11",
+   "skill": "6.1.5",
+   "front": {
+    "en": "Fix for SMEs who rate the same answer very differently",
+    "zh": "SME 对同一回答评分差异很大的解决办法"
+   },
+   "back": {
+    "en": "Clear rubrics and calibration, then use the aligned judgments in evaluate().",
+    "zh": "明确评分细则并进行校准，再把对齐后的判断用于 evaluate()。"
+   }
+  },
+  {
+   "id": "6.1-c12",
+   "skill": "6.1.1",
+   "front": {
+    "en": "Rule for choosing model size",
+    "zh": "选择模型规模的规则"
+   },
+   "back": {
+    "en": "Smallest model that clears the quality bar on your own evaluation set.",
+    "zh": "在你自己的评估集上达到质量门槛的最小模型。"
+   }
+  },
+  {
+   "id": "6.1-c13",
+   "skill": "6.1.1",
+   "front": {
+    "en": "Why can a mixture-of-experts model be cheaper to run?",
+    "zh": "为什么混合专家模型的运行成本可能更低？"
+   },
+   "back": {
+    "en": "Only part of its parameters is active per token.",
+    "zh": "每个 token 只激活部分参数。"
+   }
+  },
+  {
+   "id": "6.1-c14",
+   "skill": "6.1.3",
+   "front": {
+    "en": "Name two multi-turn judges",
+    "zh": "说出两个多轮评审器"
+   },
+   "back": {
+    "en": "ConversationCompleteness, UserFrustration (also KnowledgeRetention, ConversationalSafety...).",
+    "zh": "ConversationCompleteness、UserFrustration（还有 KnowledgeRetention、ConversationalSafety 等）。"
+   }
+  },
+  {
+   "id": "6.1-ac1",
+   "skill": "6.1.3",
+   "front": {
+    "en": "Two built-in judges that require expectations",
+    "zh": "需要 expectations 的两个内置评审器"
+   },
+   "back": {
+    "en": "Correctness and RetrievalSufficiency.",
+    "zh": "Correctness 和 RetrievalSufficiency。"
+   }
+  },
+  {
+   "id": "6.1-ac2",
+   "skill": "6.1.4",
+   "front": {
+    "en": "Reserved make_judge template variables",
+    "zh": "make_judge 的保留模板变量"
+   },
+   "back": {
+    "en": "{{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}; multi-turn: {{ conversation }}.",
+    "zh": "{{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }}；多轮：{{ conversation }}。"
+   }
+  },
+  {
+   "id": "6.1-ac3",
+   "skill": "6.1.4",
+   "front": {
+    "en": "Feedback source for @scorer vs make_judge",
+    "zh": "@scorer 与 make_judge 的 Feedback 来源"
+   },
+   "back": {
+    "en": "CODE vs LLM_JUDGE (auto-populated).",
+    "zh": "CODE 与 LLM_JUDGE（自动填充）。"
+   }
+  },
+  {
+   "id": "6.1-ac4",
+   "skill": "6.1.2",
+   "front": {
+    "en": "predict_fn requirements",
+    "zh": "predict_fn 的要求"
+   },
+   "back": {
+    "en": "Accept inputs keys as kwargs, return JSON-serializable, traced, exactly one trace per call.",
+    "zh": "以关键字参数接收 inputs 的键，返回可 JSON 序列化结果，被追踪，每次调用恰好一条追踪。"
+   }
+  },
+  {
+   "id": "6.1-ac5",
+   "skill": "6.1.4",
+   "front": {
+    "en": "Scorer kinds NOT supported in production monitoring",
+    "zh": "不支持生产监控的评分器类型"
+   },
+   "back": {
+    "en": "Direct Scorer subclasses and third-party scorers.",
+    "zh": "直接继承 Scorer 的子类和第三方评分器。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A team has no labelled answers yet and wants to detect hallucinations in a RAG agent. Which judge fits?",
+    "zh": "某团队还没有标注答案，想检测 RAG 智能体的幻觉。哪个评审器合适？"
+   },
+   "options": [
+    {
+     "en": "Correctness",
+     "zh": "Correctness"
+    },
+    {
+     "en": "RetrievalSufficiency",
+     "zh": "RetrievalSufficiency"
+    },
+    {
+     "en": "RetrievalGroundedness",
+     "zh": "RetrievalGroundedness"
+    },
+    {
+     "en": "ToolCallCorrectness",
+     "zh": "ToolCallCorrectness"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Groundedness compares the answer with retrieved context and needs no ground truth; the others all require expectations.",
+    "zh": "有据性将回答与检索上下文比较，不需要真实标签；其他三项都需要 expectations。"
+   }
+  },
+  {
+   "q": {
+    "en": "Every response must be valid JSON with a \"citation\" field. What is the most efficient evaluator?",
+    "zh": "每个回答都必须是包含“citation”字段的合法 JSON。最高效的评估器是？"
+   },
+   "options": [
+    {
+     "en": "A make_judge() judge",
+     "zh": "make_judge() 评审器"
+    },
+    {
+     "en": "A @scorer function",
+     "zh": "@scorer 函数"
+    },
+    {
+     "en": "The Safety judge",
+     "zh": "Safety 评审器"
+    },
+    {
+     "en": "A labeling session",
+     "zh": "标注会话"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "It is a deterministic check, so code is cheaper and exact; no LLM is needed.",
+    "zh": "这是确定性检查，用代码更便宜且精确，不需要 LLM。"
+   }
+  },
+  {
+   "q": {
+    "en": "Four SMEs rate the same answers very differently. What should the engineer do first?",
+    "zh": "四名 SME 对相同回答的评分差异很大。工程师首先应做什么？"
+   },
+   "options": [
+    {
+     "en": "Average the four scores",
+     "zh": "对四个分数取平均"
+    },
+    {
+     "en": "Keep only unanimous cases",
+     "zh": "只保留意见一致的样本"
+    },
+    {
+     "en": "Define rubrics and calibrate the SMEs",
+     "zh": "制定评分细则并校准 SME"
+    },
+    {
+     "en": "Replace SMEs with an LLM judge",
+     "zh": "用 LLM 评审器取代 SME"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Inconsistency comes from unclear criteria; rubrics and calibration fix the root cause.",
+    "zh": "不一致源于标准不清；评分细则和校准才能解决根本原因。"
+   }
+  },
+  {
+   "q": {
+    "en": "An 8B and a 70B model score 0.86 and 0.88 on correctness; the 8B is 4x faster and cheaper. Latency matters. Which do you choose?",
+    "zh": "8B 和 70B 模型的正确性得分分别为 0.86 和 0.88；8B 快 4 倍且更便宜。延迟很重要。你选哪个？"
+   },
+   "options": [
+    {
+     "en": "70B, because it scores higher",
+     "zh": "70B，因为得分更高"
+    },
+    {
+     "en": "8B, if 0.86 clears the quality bar",
+     "zh": "8B，前提是 0.86 达到质量门槛"
+    },
+    {
+     "en": "Neither; fine-tune both",
+     "zh": "都不选；两个都微调"
+    },
+    {
+     "en": "Average their outputs",
+     "zh": "对两者输出取平均"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Choose the smallest model that meets the bar; a two-point gap rarely justifies 4x latency and cost.",
+    "zh": "选择达到门槛的最小模型；两分的差距很少值得付出 4 倍的延迟和成本。"
+   }
+  },
+  {
+   "q": {
+    "en": "A judge must check each answer against a different checklist per question (e.g. 'must mention 30-day window' only for refund questions). Which scorer?",
+    "zh": "评审器需要按问题使用不同检查清单（例如只有退款问题才要求“必须提到 30 天期限”）。用哪个评分器？"
+   },
+   "options": [
+    {
+     "en": "Guidelines with a global rule list",
+     "zh": "带全局规则列表的 Guidelines"
+    },
+    {
+     "en": "ExpectationsGuidelines with per-row expectations.guidelines",
+     "zh": "在 expectations.guidelines 中写按行规则的 ExpectationsGuidelines"
+    },
+    {
+     "en": "Correctness",
+     "zh": "Correctness"
+    },
+    {
+     "en": "RelevanceToQuery",
+     "zh": "RelevanceToQuery"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Per-row rules live in expectations and are read by ExpectationsGuidelines.",
+    "zh": "按行规则写在 expectations 中，由 ExpectationsGuidelines 读取。"
+   }
+  },
+  {
+   "q": {
+    "en": "A make_judge template uses {{ trace }} and fails validation. What is the most likely fix?",
+    "zh": "某 make_judge 模板使用了 {{ trace }}，校验失败。最可能的修复是什么？"
+   },
+   "options": [
+    {
+     "en": "Rename the variable to {{ spans }}",
+     "zh": "把变量改名为 {{ spans }}"
+    },
+    {
+     "en": "Pass the model parameter",
+     "zh": "传入 model 参数"
+    },
+    {
+     "en": "Add {{ conversation }}",
+     "zh": "加上 {{ conversation }}"
+    },
+    {
+     "en": "Return a Feedback object manually",
+     "zh": "手动返回 Feedback 对象"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Trace-based judges require an explicit model; other templates can use the default.",
+    "zh": "基于追踪的评审器必须显式指定 model；其他模板可用默认模型。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Correctness",
+    "zh": "Correctness"
+   },
+   "def": {
+    "en": "Judge that compares the answer with expected facts",
+    "zh": "将回答与期望事实比较的评审器"
+   }
+  },
+  {
+   "term": {
+    "en": "RetrievalGroundedness",
+    "zh": "RetrievalGroundedness"
+   },
+   "def": {
+    "en": "Hallucination check against retrieved context",
+    "zh": "对照检索上下文的幻觉检查"
+   }
+  },
+  {
+   "term": {
+    "en": "Guidelines",
+    "zh": "Guidelines"
+   },
+   "def": {
+    "en": "Pass/fail against natural-language rules",
+    "zh": "按自然语言规则判定通过/不通过"
+   }
+  },
+  {
+   "term": {
+    "en": "@scorer",
+    "zh": "@scorer"
+   },
+   "def": {
+    "en": "Deterministic Python evaluator",
+    "zh": "确定性的 Python 评估器"
+   }
+  },
+  {
+   "term": {
+    "en": "make_judge()",
+    "zh": "make_judge()"
+   },
+   "def": {
+    "en": "Custom LLM judge with template variables",
+    "zh": "带模板变量的自定义 LLM 评审器"
+   }
+  },
+  {
+   "term": {
+    "en": "Labeling session",
+    "zh": "标注会话"
+   },
+   "def": {
+    "en": "Set of traces sent to SMEs in the Review App",
+    "zh": "在 Review App 中发给 SME 的一组追踪"
+   }
+  },
+  {
+   "term": {
+    "en": "judge.align()",
+    "zh": "judge.align()"
+   },
+   "def": {
+    "en": "Tunes a judge to agree with human labels",
+    "zh": "调整评审器使其与人工标签一致"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Why can't I just write unit tests for my agent like any other code?",
+   "zh": "为什么我不能像对待其他代码一样，直接给智能体写单元测试？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because the same question can get a different, equally good answer each time. Exact-match tests break. So MLflow evaluates with judges and scorers that read traces.",
+   "zh": "因为同一个问题每次可能得到不同但同样好的回答，精确匹配测试会失效。所以 MLflow 用读取追踪的评审器和 Scorer 来评估。"
+  },
+  {
+   "speaker": "A",
+   "en": "Traces meaning what exactly?",
+   "zh": "追踪具体指什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "A record of everything the agent did for one request: each LLM call, the retriever and the chunks it returned, every tool call with arguments, plus latency and tokens. Judges can look at all of it, not only the final answer.",
+   "zh": "它记录智能体为一个请求做的所有事情：每次 LLM 调用、检索器及其返回的分块、每次工具调用及参数，以及延迟和 token 数。评审器可以查看全部内容，而不只是最终回答。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I run an evaluation?",
+   "zh": "怎么运行一次评估？"
+  },
+  {
+   "speaker": "B",
+   "en": "mlflow dot genai dot evaluate, with three things: data, a predict function that calls your agent, and a list of scorers. You get an evaluation run with a score per judge and a rationale for every row.",
+   "zh": "调用 mlflow.genai.evaluate，传入三样东西：数据、调用智能体的预测函数，以及 Scorer 列表。你会得到一次评估运行，每个评审器有一个分数，每一行都有理由。"
+  },
+  {
+   "speaker": "A",
+   "en": "Here's the one I keep forgetting. Which judges need ground truth?",
+   "zh": "这个我总是记不住：哪些评审器需要真实标签？"
+  },
+  {
+   "speaker": "B",
+   "en": "Three to memorise: Correctness, RetrievalSufficiency and ToolCallCorrectness. They compare against expected answers, expected facts or expected tool calls.",
+   "zh": "要记住三个：Correctness、RetrievalSufficiency 和 ToolCallCorrectness。它们分别与期望回答、期望事实或期望工具调用进行比较。"
+  },
+  {
+   "speaker": "A",
+   "en": "And everything else?",
+   "zh": "其他的呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "RelevanceToQuery, RetrievalRelevance, RetrievalGroundedness, Safety and Guidelines need no ground truth. Groundedness is the hallucination check: it compares the answer with the retrieved context, not with a reference answer.",
+   "zh": "RelevanceToQuery、RetrievalRelevance、RetrievalGroundedness、Safety 和 Guidelines 不需要真实标签。有据性就是幻觉检查：它把回答与检索上下文比较，而不是与参考答案比较。"
+  },
+  {
+   "speaker": "A",
+   "en": "RetrievalRelevance and RetrievalSufficiency sound alike.",
+   "zh": "RetrievalRelevance 和 RetrievalSufficiency 听起来很像。"
+  },
+  {
+   "speaker": "B",
+   "en": "Relevance asks: are these chunks on topic? Sufficiency asks: do these chunks contain the facts the right answer needs? Only sufficiency needs those expected facts.",
+   "zh": "相关性问的是：这些分块切题吗？充分性问的是：这些分块是否包含正确回答所需的事实？只有充分性需要期望事实。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about whole conversations?",
+   "zh": "整段对话呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Multi-turn judges like ConversationCompleteness, UserFrustration and KnowledgeRetention score a session. None of them need ground truth.",
+   "zh": "ConversationCompleteness、UserFrustration 和 KnowledgeRetention 等多轮评审器对整个会话打分，都不需要真实标签。"
+  },
+  {
+   "speaker": "A",
+   "en": "When do I write my own scorer?",
+   "zh": "什么时候要自己写 Scorer？"
+  },
+  {
+   "speaker": "B",
+   "en": "If you can check it in code, use the scorer decorator: valid JSON, a citation pattern, a latency limit. It's deterministic and costs nothing in tokens. If it needs judgement, use make_judge with instructions that reference inputs, outputs, expectations or the trace.",
+   "zh": "如果能用代码检查，就用 scorer 装饰器：合法 JSON、引用格式、延迟上限。它是确定性的，不消耗 token。如果需要判断，就用 make_judge，在指令中引用输入、输出、期望或追踪。"
+  },
+  {
+   "speaker": "A",
+   "en": "Any catch for production?",
+   "zh": "生产环境有什么限制吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "Production monitoring supports built-in judges and scorer-decorated functions, defined from a Databricks notebook. Class-based scorers aren't supported there.",
+   "zh": "生产监控支持内置评审器和在 Databricks 笔记本中定义的 scorer 装饰函数。基于类的 Scorer 在那里不受支持。"
+  },
+  {
+   "speaker": "A",
+   "en": "Now the humans. How do subject-matter experts help?",
+   "zh": "现在说说人。领域专家如何参与？"
+  },
+  {
+   "speaker": "B",
+   "en": "You send traces to a labeling session, and the experts review them in the Review App, no notebook needed. Their ratings become assessments on the traces, and their corrected answers become expected facts in your dataset.",
+   "zh": "你把追踪发送到标注会话，专家在 Review App 中审阅，无需笔记本。他们的评分成为追踪上的评估记录，修正后的回答成为数据集中的期望事实。"
+  },
+  {
+   "speaker": "A",
+   "en": "And then my LLM judge learns from them?",
+   "zh": "然后我的 LLM 评审器会向他们学习？"
+  },
+  {
+   "speaker": "B",
+   "en": "With judge dot align. Give it at least ten labelled traces, ideally fifty to a hundred, with diverse reviewers and plenty of negative examples. MemAlign is the default optimizer.",
+   "zh": "用 judge.align。至少提供十条已标注追踪，最好五十到一百条，评审者要多样，并包含足够的负例。默认优化器是 MemAlign。"
+  },
+  {
+   "speaker": "A",
+   "en": "The sample question had four experts who disagreed. What's the answer pattern?",
+   "zh": "样题里有四位专家意见不一。答题思路是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Fix the process: clear rubrics, calibrate the experts, then use their aligned judgments in evaluate. Averaging, dropping disputed cases, or trusting an unaligned judge don't fix the cause.",
+   "zh": "修正流程：明确评分细则，校准专家，再把对齐后的判断用于 evaluate。取平均、剔除争议样本或信任未对齐的评审器都无法解决根本原因。"
+  },
+  {
+   "speaker": "A",
+   "en": "Last objective: choosing a model size from metrics.",
+   "zh": "最后一个目标：根据指标选择模型规模。"
+  },
+  {
+   "speaker": "B",
+   "en": "Run the same dataset and scorers on each candidate, then compare quality with latency and cost from the traces. Pick the smallest model that clears the bar. Mixture-of-experts models can give big-model quality with less compute per token.",
+   "zh": "在每个候选模型上运行相同的数据集和 Scorer，然后把质量与追踪中的延迟和成本一起比较。选择达到门槛的最小模型。混合专家模型能以每个 token 更少的计算量提供接近大模型的质量。"
+  },
+  {
+   "speaker": "A",
+   "en": "Give me the thirty-second version.",
+   "zh": "给我一个三十秒版本。"
+  },
+  {
+   "speaker": "B",
+   "en": "Trace everything, evaluate with evaluate. Correctness, sufficiency and tool-call correctness need ground truth; the rest don't. Code scorers for rules, make_judge for judgement, SMEs in the Review App, align your judge, and pick the smallest model that passes.",
+   "zh": "全面追踪，用 evaluate 评估。正确性、充分性和工具调用正确性需要真实标签，其余不需要。规则用代码 Scorer，判断用 make_judge，专家用 Review App，对齐评审器，并选择能通过的最小模型。"
+  },
+  {
+   "speaker": "A",
+   "en": "Which built-in judges need ground truth?",
+   "zh": "哪些内置评审器需要标准答案？"
+  },
+  {
+   "speaker": "B",
+   "en": "Strictly, two: Correctness and RetrievalSufficiency. The retrieval judges also need traces with retriever spans. Safety and relevance need nothing extra.",
+   "zh": "严格来说只有两个：Correctness 和 RetrievalSufficiency。检索类评审器还需要带检索器跨度的追踪。安全性和相关性不需要额外输入。"
+  },
+  {
+   "speaker": "A",
+   "en": "And when I write my own judge?",
+   "zh": "那我自己写评审器呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "make judge only takes reserved variables: inputs, outputs, expectations, trace. If you use trace you must name the model. For deterministic checks use the scorer decorator, keep imports inside the function, and never subclass Scorer if you want it in production.",
+   "zh": "make_judge 只接受保留变量：inputs、outputs、expectations、trace。用了 trace 就必须指定模型。确定性检查用 scorer 装饰器，import 写在函数内部；想用于生产就不要继承 Scorer。"
+  }
+ ],
+ "services": [
+  "mlflow",
+  "mlflow-tracing",
+  "mlflow-evaluate",
+  "mlflow-judges",
+  "mlflow-scorers",
+  "guidelines-judge",
+  "eval-datasets",
+  "review-app",
+  "fm-api-ppt"
+ ],
+ "sources": [
+  {
+   "title": "Built-in LLM judges",
+   "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+  },
+  {
+   "title": "Create a custom judge using make_judge()",
+   "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-judge/create-custom-judge"
+  },
+  {
+   "title": "Creating custom scorers",
+   "url": "https://docs.databricks.com/aws/mlflow3/genai/eval-monitor/custom-scorers"
+  },
+  {
+   "title": "Align LLM judges with human feedback",
+   "url": "https://docs.databricks.com/gcp/en/mlflow3/genai/eval-monitor/align-judges"
+  },
+  {
+   "title": "Agent Evaluation on Databricks (course)",
+   "url": "https://www.databricks.com/training/catalog/agent-evaluation-on-databricks-5062"
+  },
+  {
+   "title": "Databricks Academy: Agent Evaluation (5062)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5062"
+  },
+  {
+   "title": "Databricks Academy: Deploying and Monitoring Agent Applications (5855)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5855"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "mlflow.genai.evaluate() harness (course 5062)",
+    "zh": "mlflow.genai.evaluate() 评估框架（5062 课程）"
+   },
+   "nodes": [
+    {
+     "id": "d",
+     "label": {
+      "en": "Evaluation dataset: inputs, expectations, outputs",
+      "zh": "评估数据集：inputs、expectations、outputs"
+     },
+     "x": 100,
+     "y": 110,
+     "kind": "data",
+     "service": "eval-datasets"
+    },
+    {
+     "id": "s",
+     "label": {
+      "en": "Scorers: built-in, Guidelines, make_judge, @scorer",
+      "zh": "评分器：内置、Guidelines、make_judge、@scorer"
+     },
+     "x": 100,
+     "y": 250,
+     "kind": "service",
+     "service": "mlflow-scorers"
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "predict_fn: kwargs, one trace per call (optional)",
+      "zh": "predict_fn：关键字参数，每次一条追踪（可选）"
+     },
+     "x": 100,
+     "y": 390,
+     "kind": "service"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "mlflow.genai.evaluate()",
+      "zh": "mlflow.genai.evaluate()"
+     },
+     "x": 420,
+     "y": 250,
+     "kind": "decision",
+     "service": "mlflow-evaluate"
+    },
+    {
+     "id": "t",
+     "label": {
+      "en": "Traces with spans",
+      "zh": "带跨度的追踪"
+     },
+     "x": 680,
+     "y": 390,
+     "kind": "data",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "EvaluationResult: run_id, metrics, tables",
+      "zh": "EvaluationResult：run_id、metrics、tables"
+     },
+     "x": 900,
+     "y": 250,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "d",
+     "to": "e"
+    },
+    {
+     "from": "s",
+     "to": "e"
+    },
+    {
+     "from": "p",
+     "to": "e"
+    },
+    {
+     "from": "e",
+     "to": "t",
+     "label": {
+      "en": "creates",
+      "zh": "生成"
+     }
+    },
+    {
+     "from": "t",
+     "to": "e",
+     "label": {
+      "en": "judges read spans",
+      "zh": "评审器读取跨度"
+     }
+    },
+    {
+     "from": "e",
+     "to": "r"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "What a judge reads and returns (course 5062)",
+    "zh": "评审器读取什么、返回什么（5062 课程）"
+   },
+   "nodes": [
+    {
+     "id": "in",
+     "label": {
+      "en": "Reads: inputs, outputs, expectations, trace",
+      "zh": "读取：inputs、outputs、expectations、trace"
+     },
+     "x": 100,
+     "y": 250,
+     "kind": "data"
+    },
+    {
+     "id": "j",
+     "label": {
+      "en": "make_judge: instructions + feedback_value_type + model",
+      "zh": "make_judge：instructions + feedback_value_type + model"
+     },
+     "x": 450,
+     "y": 250,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "fb",
+     "label": {
+      "en": "Feedback: name, value, rationale, source=LLM_JUDGE",
+      "zh": "Feedback：name、value、rationale、source=LLM_JUDGE"
+     },
+     "x": 800,
+     "y": 250,
+     "kind": "decision"
+    },
+    {
+     "id": "as",
+     "label": {
+      "en": "Attached to the trace as an assessment",
+      "zh": "作为评估附加到追踪上"
+     },
+     "x": 800,
+     "y": 450,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "in",
+     "to": "j"
+    },
+    {
+     "from": "j",
+     "to": "fb"
+    },
+    {
+     "from": "fb",
+     "to": "as"
+    }
+   ]
+  }
+ ]
+}

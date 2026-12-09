@@ -1,0 +1,1190 @@
+{
+ "id": "2.1",
+ "domain": "D2",
+ "title": {
+  "en": "Source documents: selection, extraction and cleanup",
+  "zh": "源文档：选择、提取与清理"
+ },
+ "summary": {
+  "en": "A RAG application can only be as good as the text it retrieves. This lesson covers choosing which source documents to include, extracting their content with the right Python package or Databricks function for each format, and filtering out the headers, footers, boilerplate, navigation and duplicates that pollute retrieval and waste context.",
+  "zh": "RAG 应用的质量上限取决于它检索到的文本。本课讲解如何选择要纳入的源文档、针对每种格式用合适的 Python 包或 Databricks 函数提取内容，以及如何过滤掉污染检索、浪费上下文的页眉、页脚、样板文字、导航和重复内容。"
+ },
+ "objectives": [
+  {
+   "en": "Decide which source documents provide the knowledge and quality a RAG application needs.",
+   "zh": "判断哪些源文档能提供 RAG 应用所需的知识和质量。"
+  },
+  {
+   "en": "Choose the right extraction package or function for PDF, scanned, HTML, Office and other formats.",
+   "zh": "为 PDF、扫描件、HTML、Office 等格式选择合适的提取包或函数。"
+  },
+  {
+   "en": "Filter extraneous content that degrades retrieval quality.",
+   "zh": "过滤会降低检索质量的无关内容。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "2.1.3"
+   ],
+   "heading": {
+    "en": "Identifying the right source documents",
+    "zh": "确定合适的源文档"
+   },
+   "body": {
+    "en": "Start from the questions the application must answer, not from the files that happen to be available. List representative user questions (they also become the evaluation set), then ask, for each one, where the authoritative answer lives.\n\nGood sources are:\n\n- **Authoritative**: the official, approved version (the current policy manual, not a forwarded email about it).\n- **Current**: the latest version, with superseded versions excluded or labelled, so retrieval does not mix old and new rules.\n- **Relevant and in scope**: covering the questions users ask; documents about unrelated products add noise and false matches.\n- **Complete enough**: if questions need both the product manual and the release notes, both must be indexed; a gap leads to hallucinated or \"I don't know\" answers.\n- **Permissible**: you have the right to use them (licence, confidentiality) and access controls can be preserved.\n- **Parseable**: text can be extracted with acceptable quality; a 1990s scan may need OCR or may not be worth including.\n\nStructured facts (prices, balances, inventory) usually belong in tables queried through Genie or a tool, not in documents. If two sources disagree, pick the system of record or add metadata (version, effective date, region) so the retriever can filter.\n\nOn Databricks, land raw files in a **Unity Catalog volume** so they are governed and auditable, record source metadata (path, title, version, date, owner, access group) alongside the extracted text, and keep the raw file so you can re-parse when your extraction improves. A useful exam heuristic: when answer quality is poor because the knowledge is missing, the fix is adding the right source, not changing the model or the prompt.",
+    "zh": "要从应用必须回答的问题出发，而不是从手头碰巧有的文件出发。列出有代表性的用户问题（它们也会成为评估集），然后针对每个问题确认权威答案存放在哪里。\n\n好的来源应当是：\n\n- **权威的**：正式批准的版本（当前的政策手册，而不是转发讨论它的邮件）。\n- **最新的**：最新版本，并排除或标注已被取代的版本，避免检索把新旧规则混在一起。\n- **相关且在范围内**：覆盖用户会问的问题；与产品无关的文档只会增加噪声和误匹配。\n- **足够完整**：如果问题同时需要产品手册和发布说明，两者都必须建立索引；缺失会导致幻觉或“我不知道”的回答。\n- **允许使用的**：你有权使用（许可、保密性），且可以保留访问控制。\n- **可解析的**：能以可接受的质量提取文本；上世纪 90 年代的扫描件可能需要 OCR，也可能不值得纳入。\n\n结构化事实（价格、余额、库存）通常应放在通过 Genie 或工具查询的表中，而不是放在文档里。如果两个来源相互矛盾，选择记录系统，或添加元数据（版本、生效日期、地区）以便检索器过滤。\n\n在 Databricks 上，把原始文件存放在 **Unity Catalog 卷** 中，使其受治理且可审计；在提取文本旁边记录来源元数据（路径、标题、版本、日期、负责人、访问组）；并保留原始文件，以便提取方法改进后重新解析。一个有用的考试经验：当回答质量差是因为缺少知识时，修复方法是加入正确的来源，而不是更换模型或提示词。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "2.1.2"
+   ],
+   "heading": {
+    "en": "Extracting content: packages and functions by format",
+    "zh": "提取内容：按格式选择包和函数"
+   },
+   "body": {
+    "en": "The exam gives a source format and asks which package extracts it best. Match the tool to the format and to what must be preserved.\n\n- **Digital PDFs (text layer present)**: **PyMuPDF** (`fitz`) or **pypdf** extract text page by page; PyMuPDF is fast and also returns blocks, fonts and positions, which help drop headers and footers. **pdfplumber** is good at tables.\n- **Scanned PDFs and images (no text layer)**: you need **OCR**. **pytesseract** (a wrapper around Tesseract) is the classic package; PDF pages are rendered to images first (for example with `pdf2image` or PyMuPDF). Plain text extractors return nothing useful on scans.\n- **Mixed, complex layouts** (multi-column, tables, figures, forms): **unstructured** (`partition_pdf`, `partition_html`, `partition_docx`) detects element types such as Title, NarrativeText, Table, Header and Footer, which makes filtering and structure-aware chunking easier.\n- **Databricks-native**: `ai_parse_document` (SQL / Python) reads the binary content of PDF, image, Word and PowerPoint files from a UC volume and returns a VARIANT of **elements** with types (text, table, figure, title, section_header, page_header, page_footer, page_number, footnote), bounding boxes and AI-generated figure descriptions. Tables come back as HTML. Limits: 500 pages and 100 MB per file. It runs in serverless SQL or a job at scale, with no OCR library to manage.\n- **HTML / web pages**: **BeautifulSoup** (`bs4`) parses the DOM so you can keep `<main>`/`<article>` text and drop `<nav>`, `<footer>`, scripts and ads. Markdown and plain text need no special parser.\n- **Word**: `python-docx`; **PowerPoint**: `python-pptx`; **Excel/CSV**: pandas (but tabular data is often better as a table for Genie).\n- **Email**: Python's `email` module or `unstructured.partition_email`.\n\nRead the binary files with `spark.read.format(\"binaryFile\")` or `read_files(..., format => 'binaryFile')` from a volume, apply the parser in a UDF or `ai_parse_document`, and write text plus metadata to a Delta table.",
+    "zh": "考试会给出某种源格式，问哪个包提取效果最好。要根据格式以及需要保留的内容选择工具。\n\n- **数字 PDF（有文本层）**：**PyMuPDF**（`fitz`）或 **pypdf** 逐页提取文本；PyMuPDF 速度快，还会返回文本块、字体和位置，有助于去掉页眉页脚。**pdfplumber** 擅长表格。\n- **扫描 PDF 和图片（无文本层）**：需要 **OCR**。**pytesseract**（Tesseract 的封装）是经典的包；PDF 页面需先渲染为图片（例如用 `pdf2image` 或 PyMuPDF）。普通文本提取器在扫描件上提取不到有用内容。\n- **混合、复杂版式**（多栏、表格、图片、表单）：**unstructured**（`partition_pdf`、`partition_html`、`partition_docx`）能识别 Title、NarrativeText、Table、Header、Footer 等元素类型，便于过滤和按结构分块。\n- **Databricks 原生**：`ai_parse_document`（SQL / Python）从 UC 卷读取 PDF、图片、Word 和 PowerPoint 文件的二进制内容，返回由 **elements** 组成的 VARIANT，带有类型（text、table、figure、title、section_header、page_header、page_footer、page_number、footnote）、边界框和 AI 生成的图片描述。表格以 HTML 形式返回。限制：每个文件 500 页、100 MB。它可在无服务器 SQL 或作业中大规模运行，无需管理 OCR 库。\n- **HTML / 网页**：**BeautifulSoup**（`bs4`）解析 DOM，可保留 `<main>`/`<article>` 文本，去掉 `<nav>`、`<footer>`、脚本和广告。Markdown 和纯文本无需专门解析器。\n- **Word**：`python-docx`；**PowerPoint**：`python-pptx`；**Excel/CSV**：pandas（但表格数据往往更适合作为表交给 Genie）。\n- **邮件**：Python 的 `email` 模块或 `unstructured.partition_email`。\n\n用 `spark.read.format(\"binaryFile\")` 或 `read_files(..., format => 'binaryFile')` 从卷中读取二进制文件，在 UDF 或 `ai_parse_document` 中应用解析器，并把文本和元数据写入 Delta 表。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "2.1.1"
+   ],
+   "heading": {
+    "en": "Filtering extraneous content",
+    "zh": "过滤无关内容"
+   },
+   "body": {
+    "en": "Extraneous text hurts RAG twice: it creates chunks that match queries for the wrong reasons (every chunk containing \"Confidential - Acme Corp 2026\" looks similar), and it wastes context tokens that should hold the answer. Typical noise and how to remove it:\n\n- **Repeated page headers, footers, page numbers and watermarks**: drop elements typed `page_header`, `page_footer` and `page_number` by `ai_parse_document` or `unstructured`, or remove lines that repeat on most pages.\n- **Boilerplate**: legal disclaimers, copyright notices, \"printed on\" stamps, email signatures and reply chains. Remove with rules or patterns, or keep once as document metadata rather than in every chunk.\n- **Navigation and layout from HTML**: menus, breadcrumbs, cookie banners, sidebars, \"related articles\", scripts and styles. Keep only the main content node.\n- **Tables of contents, indexes and blank pages**: they match many queries but answer none.\n- **Duplicates and near-duplicates**: the same document in several folders, or many versions. Deduplicate by hash and keep the current version, or tag versions so the retriever can filter.\n- **Extraction artifacts**: broken hyphenation, ligatures, garbled OCR, stray characters, repeated whitespace. Normalise text and drop chunks with low OCR confidence or very low alphabetic ratio.\n- **Out-of-scope sections**: appendices or languages users never ask about.\n\nKeep useful structure while cleaning: section titles become metadata or are prepended to chunks; tables are kept intact (or converted to Markdown/HTML) rather than flattened into word soup; figure descriptions can be indexed if users ask about diagrams.\n\nCleaning is measured, not guessed: compare retrieval metrics (recall@k, precision) and groundedness on the evaluation set before and after filtering. If retrieved chunks are full of headers or legal text, filtering is the fix; a bigger LLM will not help.",
+    "zh": "无关文本对 RAG 有双重伤害：它会产生因错误原因与查询匹配的分块（每个包含“Confidential - Acme Corp 2026”的分块看起来都很相似），还会浪费本应容纳答案的上下文 token。典型噪声及去除方法：\n\n- **重复的页眉、页脚、页码和水印**：删除 `ai_parse_document` 或 `unstructured` 标注为 `page_header`、`page_footer`、`page_number` 的元素，或删除在大多数页面上重复出现的行。\n- **样板文字**：法律免责声明、版权声明、“打印于”印记、邮件签名和回复链。用规则或模式删除，或者只作为文档元数据保留一次，而不是出现在每个分块中。\n- **HTML 中的导航和版式元素**：菜单、面包屑、Cookie 横幅、侧边栏、“相关文章”、脚本和样式。只保留主体内容节点。\n- **目录、索引和空白页**：它们能匹配很多查询，却回答不了任何问题。\n- **重复和近似重复**：同一文档出现在多个文件夹中，或存在多个版本。按哈希去重并保留当前版本，或给版本打标签，以便检索器过滤。\n- **提取伪影**：断开的连字符、连字、乱码的 OCR、杂散字符、重复空白。对文本做规范化，并丢弃 OCR 置信度低或字母比例过低的分块。\n- **不在范围内的章节**：用户从不询问的附录或语言。\n\n清理时要保留有用的结构：章节标题作为元数据或添加到分块开头；表格保持完整（或转换为 Markdown/HTML），而不是被打平成杂乱的单词；如果用户会问图表相关问题，可以为图片描述建立索引。\n\n清理效果要靠衡量而不是猜测：在评估集上比较过滤前后的检索指标（recall@k、精确率）和有据性。如果检索到的分块充满页眉或法律文字，修复方法是过滤；换更大的 LLM 无济于事。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "2.1.2",
+    "2.1.1"
+   ],
+   "heading": {
+    "en": "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)",
+    "zh": "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
+   },
+   "body": {
+    "en": "The RAG course processes raw PDFs with SQL-callable **AI Functions**, so no Python parsing library is needed.\n\n1. **Parse**:\n```sql\nSELECT path, ai_parse_document(content, MAP('version','2.0')) AS parsed\nFROM READ_FILES('/Volumes/.../listings.pdf', format => 'binaryFile')\n```\n`READ_FILES(..., format => 'binaryFile')` supplies the `content` bytes. The output is a **VARIANT** containing `document:elements`, `document:pages`, `error_status` and `metadata`. Each element has a `type` (`title`, `text`, `section_header`, tables as HTML), `content`, `bbox`, `page_id` and `confidence`. It uses OCR plus layout analysis, and it adds figure descriptions. **Pin the version** with `MAP('version','2.0')` so the schema does not change under you.\n2. **Flatten**: `LATERAL variant_explode(parsed:document:elements) AS element`, then `element.value:content::STRING`. The `:` operator navigates a VARIANT and `::` casts. `variant_explode` returns `pos`, `key` and `value` columns, and it returns **no rows** for NULL input (use `variant_explode_outer` to keep the row).\n3. **Filter extraneous content**: drop short elements such as headers and page numbers. The demo keeps `LENGTH(content) > 50` for classification and `> 100` for extraction, because extraction needs more surrounding text.\n4. **Classify**: `ai_classify(content, '[\"pricing_information\",\"location_details\",...]')` returns a VARIANT. Read the top label as `cls:response[0]`. You can also route whole documents, for example labeling them invoice, receipt, contract or report.\n5. **Extract**: `ai_extract(content, '[\"property_name\",\"neighborhood\"]')`. Read a field as `ext:response.property_name`. Each value comes wrapped as `{\"value\": ...}`, with null when the chunk lacks that field. The metadata shows version `2.1`.\n\nThe course names two pipelines:\n- **Parse → Classify → Extract** produces structured tables.\n- **Parse → ai_prep_search → AI Search** produces retrieval data.\n\nClassify, extract and chunk can run in parallel off the same parsed VARIANT. Join the labels and fields onto the chunk table as **metadata columns for filtering**.\n\nA Knowledge Assistant runs its own parse-and-chunk pipeline over UC volumes, so you only wire these functions yourself for custom pipelines.",
+    "zh": "RAG 课程用可在 SQL 中调用的 **AI 函数** 处理原始 PDF，无需 Python 解析库。\n\n1. **解析**：\n```sql\nSELECT path, ai_parse_document(content, MAP('version','2.0')) AS parsed\nFROM READ_FILES('/Volumes/.../listings.pdf', format => 'binaryFile')\n```\n`READ_FILES(..., format => 'binaryFile')` 提供 `content` 字节。输出是 **VARIANT**，包含 `document:elements`、`document:pages`、`error_status` 和 `metadata`。每个元素都有 `type`（`title`、`text`、`section_header`，表格为 HTML）、`content`、`bbox`、`page_id` 和 `confidence`。它使用 OCR 加版面分析，并会生成图片描述。用 `MAP('version','2.0')` **固定版本**，避免输出 schema 在不知情时发生变化。\n2. **展开**：`LATERAL variant_explode(parsed:document:elements) AS element`，再取 `element.value:content::STRING`。`:` 用于在 VARIANT 中导航，`::` 用于类型转换。`variant_explode` 返回 `pos`、`key`、`value` 三列；输入为 NULL 时 **不产生任何行**（要保留该行请用 `variant_explode_outer`）。\n3. **过滤无关内容**：去掉标题、页码等短元素。演示中分类保留 `LENGTH(content) > 50`，抽取保留 `> 100`，因为抽取需要更多上下文。\n4. **分类**：`ai_classify(content, '[\"pricing_information\",\"location_details\",...]')` 返回 VARIANT，用 `cls:response[0]` 读取首选标签。也可以对整份文档分类路由，例如标为发票、收据、合同或报告。\n5. **抽取**：`ai_extract(content, '[\"property_name\",\"neighborhood\"]')`，用 `ext:response.property_name` 读取字段。每个值都包装为 `{\"value\": ...}`，该块缺少此字段时为 null；metadata 显示版本为 `2.1`。\n\n课程区分两条管道：\n- **解析 → 分类 → 抽取** 产出结构化表。\n- **解析 → ai_prep_search → AI Search** 产出检索数据。\n\n分类、抽取和切块可以基于同一个解析结果 VARIANT 并行运行。把标签和字段关联到块表上，作为 **用于过滤的元数据列**。\n\nKnowledge Assistant 会对 UC 卷自行执行解析和切块，只有自定义管道才需要你亲自串联这些函数。"
+   },
+   "course": "5857"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Choose sources from the questions users ask: authoritative, current, relevant, complete, permitted and parseable.",
+   "zh": "从用户会问的问题出发选择来源：权威、最新、相关、完整、允许使用且可解析。"
+  },
+  {
+   "en": "Missing knowledge is fixed by adding the right source, not by changing the model or prompt.",
+   "zh": "知识缺失要通过加入正确来源来修复，而不是更换模型或提示词。"
+  },
+  {
+   "en": "Structured facts belong in tables (Genie/tools), not in the document index.",
+   "zh": "结构化事实应放在表中（Genie/工具），而不是文档索引里。"
+  },
+  {
+   "en": "Land raw files in a Unity Catalog volume and keep source metadata with the text.",
+   "zh": "把原始文件放在 Unity Catalog 卷中，并在文本旁保留来源元数据。"
+  },
+  {
+   "en": "Digital PDF: PyMuPDF or pypdf; tables: pdfplumber; scanned: OCR with pytesseract.",
+   "zh": "数字 PDF：PyMuPDF 或 pypdf；表格：pdfplumber；扫描件：用 pytesseract 做 OCR。"
+  },
+  {
+   "en": "HTML: BeautifulSoup to keep main content; Word: python-docx; PowerPoint: python-pptx.",
+   "zh": "HTML：用 BeautifulSoup 保留主体内容；Word：python-docx；PowerPoint：python-pptx。"
+  },
+  {
+   "en": "unstructured detects element types (Title, NarrativeText, Table, Header, Footer) for many formats.",
+   "zh": "unstructured 能识别多种格式中的元素类型（Title、NarrativeText、Table、Header、Footer）。"
+  },
+  {
+   "en": "ai_parse_document parses PDF, images, Word and PowerPoint into typed elements; limit 500 pages / 100 MB.",
+   "zh": "ai_parse_document 把 PDF、图片、Word 和 PowerPoint 解析为带类型的元素；限制为 500 页 / 100 MB。"
+  },
+  {
+   "en": "Drop page headers, footers, page numbers, boilerplate, navigation, TOCs and duplicates.",
+   "zh": "删除页眉、页脚、页码、样板文字、导航、目录和重复内容。"
+  },
+  {
+   "en": "Keep structure: section titles as metadata, tables intact.",
+   "zh": "保留结构：章节标题作为元数据，表格保持完整。"
+  },
+  {
+   "en": "Judge cleaning by retrieval metrics on the evaluation set before and after.",
+   "zh": "用评估集上清理前后的检索指标来评判清理效果。"
+  },
+  {
+   "en": "ai_parse_document(content, MAP('version','2.0')) over READ_FILES(..., format=>'binaryFile') returns a VARIANT with document:elements and pages.",
+   "zh": "对 READ_FILES(..., format=>'binaryFile') 使用 ai_parse_document(content, MAP('version','2.0'))，返回包含 document:elements 和 pages 的 VARIANT。"
+  },
+  {
+   "en": "Flatten with LATERAL variant_explode(parsed:document:elements); filter short elements before classify/extract.",
+   "zh": "用 LATERAL variant_explode(parsed:document:elements) 展开；在分类/抽取前过滤短元素。"
+  },
+  {
+   "en": "ai_classify → cls:response[0]; ai_extract → ext:response.field, values wrapped as {\"value\": ...}.",
+   "zh": "ai_classify → cls:response[0]；ai_extract → ext:response.field，值包装为 {\"value\": ...}。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Format to extraction tool",
+    "zh": "格式与提取工具"
+   },
+   "columns": [
+    {
+     "en": "Source",
+     "zh": "来源"
+    },
+    {
+     "en": "Tool",
+     "zh": "工具"
+    },
+    {
+     "en": "Why",
+     "zh": "原因"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Digital PDF",
+       "zh": "数字 PDF"
+      },
+      {
+       "en": "PyMuPDF / pypdf",
+       "zh": "PyMuPDF / pypdf 库"
+      },
+      {
+       "en": "Fast text layer extraction with positions",
+       "zh": "快速提取文本层并带位置"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Scanned PDF or image",
+       "zh": "扫描 PDF 或图片"
+      },
+      {
+       "en": "pytesseract (OCR) or ai_parse_document",
+       "zh": "pytesseract（OCR）或 ai_parse_document"
+      },
+      {
+       "en": "No text layer to read",
+       "zh": "没有可读取的文本层"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Complex layout with tables",
+       "zh": "带表格的复杂版式"
+      },
+      {
+       "en": "unstructured / pdfplumber / ai_parse_document",
+       "zh": "unstructured / pdfplumber / ai_parse_document 工具"
+      },
+      {
+       "en": "Element types, tables kept",
+       "zh": "保留元素类型和表格"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Web pages",
+       "zh": "网页"
+      },
+      {
+       "en": "BeautifulSoup",
+       "zh": "BeautifulSoup 库"
+      },
+      {
+       "en": "Strip nav, scripts, footers via DOM",
+       "zh": "通过 DOM 去掉导航、脚本和页脚"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Word / PowerPoint",
+       "zh": "Word / PowerPoint 文件"
+      },
+      {
+       "en": "python-docx / python-pptx",
+       "zh": "python-docx / python-pptx 库"
+      },
+      {
+       "en": "Native Office structure",
+       "zh": "原生 Office 结构"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Noise and the fix",
+    "zh": "噪声与修复方法"
+   },
+   "columns": [
+    {
+     "en": "Noise",
+     "zh": "噪声"
+    },
+    {
+     "en": "Fix",
+     "zh": "修复方法"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Repeated headers, footers, page numbers",
+       "zh": "重复的页眉、页脚、页码"
+      },
+      {
+       "en": "Drop page_header / page_footer / page_number elements",
+       "zh": "删除 page_header / page_footer / page_number 元素"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Legal boilerplate in every chunk",
+       "zh": "每个分块中都有法律样板文字"
+      },
+      {
+       "en": "Remove by pattern; keep once as metadata",
+       "zh": "按模式删除；作为元数据保留一次"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Menus and cookie banners",
+       "zh": "菜单和 Cookie 横幅"
+      },
+      {
+       "en": "Keep only <main>/<article> with BeautifulSoup",
+       "zh": "用 BeautifulSoup 只保留 <main>/<article>"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Old and new versions both indexed",
+       "zh": "新旧版本都被索引"
+      },
+      {
+       "en": "Deduplicate; tag version/effective date and filter",
+       "zh": "去重；标注版本/生效日期并过滤"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Running a text extractor such as pypdf on scanned PDFs; they have no text layer and need OCR.",
+   "zh": "对扫描 PDF 使用 pypdf 等文本提取器；它们没有文本层，需要 OCR。"
+  },
+  {
+   "en": "Indexing every file in a shared drive instead of the authoritative, current sources.",
+   "zh": "把共享盘里的所有文件都建立索引，而不是只索引权威、最新的来源。"
+  },
+  {
+   "en": "Leaving headers, footers and disclaimers in every chunk, which makes unrelated chunks look similar.",
+   "zh": "在每个分块中保留页眉、页脚和免责声明，使不相关的分块看起来很相似。"
+  },
+  {
+   "en": "Indexing superseded policy versions alongside current ones without version metadata.",
+   "zh": "在没有版本元数据的情况下，把已被取代的政策版本与当前版本一起索引。"
+  },
+  {
+   "en": "Flattening tables into word soup instead of keeping them as Markdown or HTML.",
+   "zh": "把表格打平成杂乱的单词，而不是保留为 Markdown 或 HTML。"
+  },
+  {
+   "en": "Answering a missing-knowledge problem with a larger model.",
+   "zh": "用更大的模型来解决知识缺失问题。"
+  },
+  {
+   "en": "Putting live prices or balances in the vector index instead of querying the table.",
+   "zh": "把实时价格或余额放进向量索引，而不是查询表。"
+  },
+  {
+   "en": "Leaving ai_parse_document on the moving default version; pin MAP('version','2.0') for a stable schema.",
+   "zh": "让 ai_parse_document 使用会变化的默认版本；应固定 MAP('version','2.0') 以保证 schema 稳定。"
+  },
+  {
+   "en": "Expecting variant_explode to return a NULL row for NULL input; it returns no rows (use variant_explode_outer).",
+   "zh": "以为 variant_explode 对 NULL 输入会返回一行 NULL；它不返回任何行（应使用 variant_explode_outer）。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "From raw files to clean text in Delta",
+   "zh": "从原始文件到 Delta 中的干净文本"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Raw files in UC volume (PDF, scans, HTML, DOCX)",
+     "zh": "UC 卷中的原始文件（PDF、扫描件、HTML、DOCX）"
+    },
+    "service": "uc-volumes",
+    "x": 70,
+    "y": 300,
+    "kind": "data"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Route by format",
+     "zh": "按格式分流"
+    },
+    "x": 250,
+    "y": 300,
+    "kind": "decision"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "ai_parse_document / PyMuPDF",
+     "zh": "ai_parse_document / PyMuPDF 工具"
+    },
+    "service": "ai-parse-document",
+    "x": 450,
+    "y": 110,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "OCR: pytesseract",
+     "zh": "光学识别：pytesseract"
+    },
+    "service": "pytesseract",
+    "x": 450,
+    "y": 250,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "HTML: BeautifulSoup",
+     "zh": "网页：BeautifulSoup"
+    },
+    "service": "beautifulsoup",
+    "x": 450,
+    "y": 390,
+    "kind": "service"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "Office: unstructured / python-docx",
+     "zh": "Office 文件：unstructured / python-docx 库"
+    },
+    "service": "unstructured",
+    "x": 450,
+    "y": 530,
+    "kind": "service"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "Filter: headers, footers, boilerplate, duplicates",
+     "zh": "过滤：页眉、页脚、样板文字、重复"
+    },
+    "x": 700,
+    "y": 300,
+    "kind": "decision"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Delta table: text + metadata",
+     "zh": "Delta 表：文本 + 元数据"
+    },
+    "service": "delta-lake",
+    "x": 910,
+    "y": 300,
+    "kind": "data"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2",
+    "label": {
+     "en": "binaryFile",
+     "zh": "binaryFile 读取"
+    }
+   },
+   {
+    "from": "n2",
+    "to": "n3"
+   },
+   {
+    "from": "n2",
+    "to": "n4"
+   },
+   {
+    "from": "n2",
+    "to": "n5"
+   },
+   {
+    "from": "n2",
+    "to": "n6"
+   },
+   {
+    "from": "n3",
+    "to": "n7"
+   },
+   {
+    "from": "n4",
+    "to": "n7"
+   },
+   {
+    "from": "n5",
+    "to": "n7"
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n8"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "A maintenance assistant built from a messy archive",
+   "zh": "基于杂乱档案构建的维护助手"
+  },
+  "context": {
+   "en": "Coastal Rail wants technicians to ask questions about rolling-stock maintenance. The archive has 12,000 files: current manuals as digital PDFs, 1990s procedures as scanned PDFs, an intranet wiki in HTML, and three copies of most manuals in different folders. Early tests retrieve chunks full of 'Coastal Rail Confidential - Page 12 of 340'.",
+   "zh": "Coastal Rail 希望技术人员能就机车车辆维护提问。档案中有 12,000 个文件：当前手册是数字 PDF，上世纪 90 年代的规程是扫描 PDF，内网 wiki 是 HTML，而且大多数手册在不同文件夹中各有三份。早期测试检索到的分块满是“Coastal Rail Confidential - Page 12 of 340”。"
+  },
+  "walkthrough": [
+   {
+    "en": "List 100 real technician questions and map each to its authoritative source; drop out-of-scope folders.",
+    "zh": "列出 100 个真实的技术人员问题，并将每个问题映射到权威来源；剔除不在范围内的文件夹。"
+   },
+   {
+    "en": "Deduplicate by file hash and keep the current version, tagging version and fleet as metadata.",
+    "zh": "按文件哈希去重并保留当前版本，把版本和车队作为元数据标注。"
+   },
+   {
+    "en": "Parse digital PDFs and scans with ai_parse_document (or PyMuPDF plus pytesseract), and the wiki with BeautifulSoup.",
+    "zh": "用 ai_parse_document（或 PyMuPDF 加 pytesseract）解析数字 PDF 和扫描件，用 BeautifulSoup 解析 wiki。"
+   },
+   {
+    "en": "Drop page_header, page_footer and page_number elements and the confidentiality line; keep tables as HTML.",
+    "zh": "删除 page_header、page_footer 和 page_number 元素以及保密声明行；表格保留为 HTML。"
+   },
+   {
+    "en": "Compare recall@5 on the 100 questions before and after cleaning to confirm the gain.",
+    "zh": "在这 100 个问题上比较清理前后的 recall@5，以确认效果提升。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "2.1-c1",
+   "skill": "2.1.3",
+   "front": {
+    "en": "Six qualities of a good RAG source",
+    "zh": "优质 RAG 来源的六个特性"
+   },
+   "back": {
+    "en": "Authoritative, current, relevant, complete, permitted, parseable.",
+    "zh": "权威、最新、相关、完整、允许使用、可解析。"
+   }
+  },
+  {
+   "id": "2.1-c2",
+   "skill": "2.1.3",
+   "front": {
+    "en": "Answers say 'I don't know' because the info isn't indexed. Fix?",
+    "zh": "因信息未被索引，回答总说“我不知道”。如何修复？"
+   },
+   "back": {
+    "en": "Add the missing authoritative source.",
+    "zh": "加入缺失的权威来源。"
+   }
+  },
+  {
+   "id": "2.1-c3",
+   "skill": "2.1.3",
+   "front": {
+    "en": "Where should raw files land on Databricks?",
+    "zh": "在 Databricks 上原始文件应存放在哪里？"
+   },
+   "back": {
+    "en": "A Unity Catalog volume.",
+    "zh": "Unity Catalog 卷。"
+   }
+  },
+  {
+   "id": "2.1-c4",
+   "skill": "2.1.2",
+   "front": {
+    "en": "Package for OCR on scanned PDFs",
+    "zh": "用于扫描 PDF OCR 的包"
+   },
+   "back": {
+    "en": "pytesseract (Tesseract OCR).",
+    "zh": "pytesseract（Tesseract 光学字符识别）。"
+   }
+  },
+  {
+   "id": "2.1-c5",
+   "skill": "2.1.2",
+   "front": {
+    "en": "Fast text extraction from digital PDFs",
+    "zh": "从数字 PDF 快速提取文本"
+   },
+   "back": {
+    "en": "PyMuPDF (fitz) or pypdf.",
+    "zh": "PyMuPDF（fitz）或 pypdf 库。"
+   }
+  },
+  {
+   "id": "2.1-c6",
+   "skill": "2.1.2",
+   "front": {
+    "en": "Package to strip navigation from HTML",
+    "zh": "去除 HTML 导航的包"
+   },
+   "back": {
+    "en": "BeautifulSoup (bs4).",
+    "zh": "BeautifulSoup（bs4）库。"
+   }
+  },
+  {
+   "id": "2.1-c7",
+   "skill": "2.1.2",
+   "front": {
+    "en": "Library that returns typed elements (Title, Table, Header) across formats",
+    "zh": "跨格式返回带类型元素（Title、Table、Header）的库"
+   },
+   "back": {
+    "en": "unstructured.",
+    "zh": "unstructured 库。"
+   }
+  },
+  {
+   "id": "2.1-c8",
+   "skill": "2.1.2",
+   "front": {
+    "en": "ai_parse_document input and output",
+    "zh": "ai_parse_document 的输入与输出"
+   },
+   "back": {
+    "en": "Binary file content in; VARIANT of typed elements out.",
+    "zh": "输入二进制文件内容；输出由带类型元素组成的 VARIANT。"
+   }
+  },
+  {
+   "id": "2.1-c9",
+   "skill": "2.1.2",
+   "front": {
+    "en": "ai_parse_document limits",
+    "zh": "ai_parse_document 的限制"
+   },
+   "back": {
+    "en": "500 pages and 100 MB per file.",
+    "zh": "每个文件 500 页、100 MB。"
+   }
+  },
+  {
+   "id": "2.1-c10",
+   "skill": "2.1.1",
+   "front": {
+    "en": "Element types to drop as noise",
+    "zh": "作为噪声删除的元素类型"
+   },
+   "back": {
+    "en": "page_header, page_footer, page_number.",
+    "zh": "page_header、page_footer、page_number 元素。"
+   }
+  },
+  {
+   "id": "2.1-c11",
+   "skill": "2.1.1",
+   "front": {
+    "en": "Why does boilerplate hurt retrieval?",
+    "zh": "为什么样板文字会损害检索？"
+   },
+   "back": {
+    "en": "It makes unrelated chunks similar and wastes context.",
+    "zh": "它让不相关的分块变得相似，并浪费上下文。"
+   }
+  },
+  {
+   "id": "2.1-c12",
+   "skill": "2.1.1",
+   "front": {
+    "en": "How to confirm cleaning helped",
+    "zh": "如何确认清理有效"
+   },
+   "back": {
+    "en": "Compare retrieval metrics on the eval set before and after.",
+    "zh": "比较清理前后在评估集上的检索指标。"
+   }
+  },
+  {
+   "id": "2.1-ac1",
+   "skill": "2.1.2",
+   "front": {
+    "en": "SQL function that turns PDF bytes into layout-aware VARIANT",
+    "zh": "把 PDF 字节转换为带版面信息的 VARIANT 的 SQL 函数"
+   },
+   "back": {
+    "en": "ai_parse_document (pin MAP('version','2.0')).",
+    "zh": "ai_parse_document（固定 MAP('version','2.0')）。"
+   }
+  },
+  {
+   "id": "2.1-ac2",
+   "skill": "2.1.2",
+   "front": {
+    "en": "Read the top ai_classify label",
+    "zh": "读取 ai_classify 的首选标签"
+   },
+   "back": {
+    "en": "cls:response[0]",
+    "zh": "cls:response[0]"
+   }
+  },
+  {
+   "id": "2.1-ac3",
+   "skill": "2.1.1",
+   "front": {
+    "en": "Why filter LENGTH(content) > 50/100 before classify/extract?",
+    "zh": "为什么在分类/抽取前过滤 LENGTH(content) > 50/100？"
+   },
+   "back": {
+    "en": "Drops headers and page numbers; extraction needs more context so its threshold is higher.",
+    "zh": "去掉标题和页码等短元素；抽取需要更多上下文，因此阈值更高。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A team extracts text from 5,000 scanned insurance forms with pypdf and gets empty strings. Best fix?",
+    "zh": "团队用 pypdf 从 5,000 份扫描保险表单中提取文本，结果都是空字符串。最佳修复方法是？"
+   },
+   "options": [
+    {
+     "en": "Use a larger LLM",
+     "zh": "使用更大的 LLM"
+    },
+    {
+     "en": "Apply OCR (pytesseract) or ai_parse_document",
+     "zh": "使用 OCR（pytesseract）或 ai_parse_document"
+    },
+    {
+     "en": "Increase chunk size",
+     "zh": "增大分块大小"
+    },
+    {
+     "en": "Switch to BeautifulSoup",
+     "zh": "改用 BeautifulSoup"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Scans have no text layer; OCR-capable parsing is required.",
+    "zh": "扫描件没有文本层；需要支持 OCR 的解析。"
+   }
+  },
+  {
+   "q": {
+    "en": "Retrieved chunks are dominated by 'Confidential - Page N of M' and legal disclaimers. What should be done?",
+    "zh": "检索到的分块大多是“Confidential - Page N of M”和法律免责声明。应该怎么做？"
+   },
+   "options": [
+    {
+     "en": "Filter page headers, footers and boilerplate before chunking",
+     "zh": "在分块前过滤页眉、页脚和样板文字"
+    },
+    {
+     "en": "Increase top-k",
+     "zh": "增大 top-k"
+    },
+    {
+     "en": "Raise temperature",
+     "zh": "调高 temperature"
+    },
+    {
+     "en": "Add more documents",
+     "zh": "加入更多文档"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Repeated noise creates false matches; remove it at extraction.",
+    "zh": "重复噪声会产生误匹配；应在提取阶段去除。"
+   }
+  },
+  {
+   "q": {
+    "en": "Users ask about refund rules; answers mix the 2023 and 2026 policies. Most effective fix?",
+    "zh": "用户询问退款规则；回答混合了 2023 年和 2026 年的政策。最有效的修复方法是？"
+   },
+   "options": [
+    {
+     "en": "Lower temperature",
+     "zh": "降低 temperature"
+    },
+    {
+     "en": "Keep only the current policy or tag versions and filter by effective date",
+     "zh": "只保留当前政策，或标注版本并按生效日期过滤"
+    },
+    {
+     "en": "Use a longer context model",
+     "zh": "使用上下文更长的模型"
+    },
+    {
+     "en": "Add few-shot examples",
+     "zh": "加入少样本示例"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Source currency and version metadata fix conflicting retrieval.",
+    "zh": "来源的时效性和版本元数据可解决检索冲突。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which package keeps the article body and removes menus and cookie banners from crawled intranet pages?",
+    "zh": "哪个包能保留抓取的内网页面正文，并去掉菜单和 Cookie 横幅？"
+   },
+   "options": [
+    {
+     "en": "pytesseract",
+     "zh": "pytesseract 库"
+    },
+    {
+     "en": "python-pptx",
+     "zh": "python-pptx 库"
+    },
+    {
+     "en": "BeautifulSoup",
+     "zh": "BeautifulSoup 库"
+    },
+    {
+     "en": "pypdf",
+     "zh": "pypdf 库"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "BeautifulSoup parses the HTML DOM so you can keep main content nodes.",
+    "zh": "BeautifulSoup 解析 HTML DOM，可保留主体内容节点。"
+   }
+  },
+  {
+   "q": {
+    "en": "After ai_extract, a field shows {\"value\": null}. What does that mean?",
+    "zh": "ai_extract 之后某字段显示 {\"value\": null}。这表示什么？"
+   },
+   "options": [
+    {
+     "en": "The function failed for the whole document",
+     "zh": "整份文档的函数调用失败"
+    },
+    {
+     "en": "That chunk does not contain the requested field",
+     "zh": "该块中不包含所请求的字段"
+    },
+    {
+     "en": "The parser version is wrong",
+     "zh": "解析器版本错误"
+    },
+    {
+     "en": "variant_explode dropped the row",
+     "zh": "variant_explode 丢掉了这一行"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Each extracted field is wrapped as {\"value\": ...}; null means the field was not found in that text.",
+    "zh": "每个抽取字段都包装为 {\"value\": ...}；null 表示在该文本中未找到此字段。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "pytesseract",
+    "zh": "pytesseract 库"
+   },
+   "def": {
+    "en": "OCR for scanned pages and images",
+    "zh": "用于扫描页面和图片的 OCR"
+   }
+  },
+  {
+   "term": {
+    "en": "PyMuPDF",
+    "zh": "PyMuPDF 库"
+   },
+   "def": {
+    "en": "Fast PDF text and layout extraction",
+    "zh": "快速提取 PDF 文本和版式"
+   }
+  },
+  {
+   "term": {
+    "en": "BeautifulSoup",
+    "zh": "BeautifulSoup 库"
+   },
+   "def": {
+    "en": "HTML DOM parsing to keep main content",
+    "zh": "解析 HTML DOM 以保留主体内容"
+   }
+  },
+  {
+   "term": {
+    "en": "unstructured",
+    "zh": "unstructured 库"
+   },
+   "def": {
+    "en": "Partitions many formats into typed elements",
+    "zh": "把多种格式切分为带类型的元素"
+   }
+  },
+  {
+   "term": {
+    "en": "ai_parse_document",
+    "zh": "ai_parse_document 函数"
+   },
+   "def": {
+    "en": "Databricks function returning typed layout elements",
+    "zh": "返回带类型版式元素的 Databricks 函数"
+   }
+  },
+  {
+   "term": {
+    "en": "Boilerplate",
+    "zh": "样板文字"
+   },
+   "def": {
+    "en": "Repeated legal or template text that adds noise",
+    "zh": "会增加噪声的重复法律或模板文字"
+   }
+  },
+  {
+   "term": {
+    "en": "Authoritative source",
+    "zh": "权威来源"
+   },
+   "def": {
+    "en": "The approved, current system of record",
+    "zh": "经过批准的、最新的记录系统"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Data prep sounds boring. Why is it fourteen percent of the exam?",
+   "zh": "数据准备听起来很枯燥。为什么占考试的百分之十四？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because RAG quality starts here. If the right text isn't in the index, or it's buried in noise, no model can fix it.",
+   "zh": "因为 RAG 的质量从这里开始。如果正确的文本不在索引中，或被埋没在噪声里，任何模型都救不回来。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I pick source documents?",
+   "zh": "我该如何挑选源文档？"
+  },
+  {
+   "speaker": "B",
+   "en": "Start from real user questions and find where each answer officially lives. Keep sources that are authoritative, current, relevant, complete, permitted and parseable.",
+   "zh": "从真实的用户问题出发，找到每个答案的官方出处。保留权威、最新、相关、完整、允许使用且可解析的来源。"
+  },
+  {
+   "speaker": "A",
+   "en": "And if answers say 'I don't know'?",
+   "zh": "如果回答总说“我不知道”呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Often the knowledge simply isn't indexed. The fix is adding the source, not a bigger model.",
+   "zh": "往往只是知识根本没被索引。修复方法是加入来源，而不是换更大的模型。"
+  },
+  {
+   "speaker": "A",
+   "en": "Now extraction. Which package for which format?",
+   "zh": "现在讲提取。哪种格式用哪个包？"
+  },
+  {
+   "speaker": "B",
+   "en": "Digital PDFs: PyMuPDF or pypdf. Scans: OCR with pytesseract. Web pages: BeautifulSoup. Word and PowerPoint: python-docx and python-pptx. Messy mixed layouts: unstructured.",
+   "zh": "数字 PDF：PyMuPDF 或 pypdf。扫描件：用 pytesseract 做 OCR。网页：BeautifulSoup。Word 和 PowerPoint：python-docx 和 python-pptx。杂乱的混合版式：unstructured。"
+  },
+  {
+   "speaker": "A",
+   "en": "Is there a Databricks-native option?",
+   "zh": "有 Databricks 原生的选项吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "ai_parse_document. Give it binary content from a volume and it returns typed elements: titles, tables as HTML, figures with descriptions, and also page headers and footers so you can drop them. Up to 500 pages and 100 megabytes per file.",
+   "zh": "ai_parse_document。把卷中的二进制内容交给它，它会返回带类型的元素：标题、HTML 格式的表格、带描述的图片，还有页眉和页脚，方便你删掉它们。每个文件最多 500 页、100 兆字节。"
+  },
+  {
+   "speaker": "A",
+   "en": "What's the classic trap?",
+   "zh": "经典陷阱是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Running pypdf on scanned forms. There's no text layer, so you get empty strings. That's an OCR job.",
+   "zh": "对扫描表单使用 pypdf。没有文本层，所以只能得到空字符串。这是 OCR 的活。"
+  },
+  {
+   "speaker": "A",
+   "en": "Then filtering. What counts as extraneous?",
+   "zh": "然后是过滤。什么算无关内容？"
+  },
+  {
+   "speaker": "B",
+   "en": "Headers, footers, page numbers, watermarks, legal boilerplate, navigation menus, tables of contents, duplicates and old versions, and OCR garbage.",
+   "zh": "页眉、页脚、页码、水印、法律样板文字、导航菜单、目录、重复内容和旧版本，以及 OCR 乱码。"
+  },
+  {
+   "speaker": "A",
+   "en": "Why does a footer hurt so much?",
+   "zh": "为什么一个页脚危害这么大？"
+  },
+  {
+   "speaker": "B",
+   "en": "If every chunk says 'Confidential, page 12 of 340', every chunk looks similar to every other one, and they also waste context tokens.",
+   "zh": "如果每个分块都写着“机密，第 12 页，共 340 页”，所有分块彼此都会显得相似，而且还浪费上下文 token。"
+  },
+  {
+   "speaker": "A",
+   "en": "Should I strip everything that isn't prose?",
+   "zh": "我应该删掉所有非正文的内容吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "No. Keep useful structure: section titles as metadata, tables intact as Markdown or HTML. Just remove the noise.",
+   "zh": "不。保留有用的结构：章节标题作为元数据，表格完整保留为 Markdown 或 HTML。只去除噪声。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I prove cleaning helped?",
+   "zh": "我如何证明清理有效？"
+  },
+  {
+   "speaker": "B",
+   "en": "Measure recall at k and groundedness on the evaluation set before and after. Data prep is evaluated like everything else.",
+   "zh": "在评估集上衡量清理前后的 recall@k 和有据性。数据准备和其他环节一样需要评估。"
+  },
+  {
+   "speaker": "A",
+   "en": "The RAG course never imported a PDF library. How did it parse?",
+   "zh": "RAG 课程根本没导入 PDF 库，它是怎么解析的？"
+  },
+  {
+   "speaker": "B",
+   "en": "With SQL. ai_parse_document reads binary files from a volume and returns a VARIANT with elements and pages. You pin version two point oh, explode the elements, filter out short ones, then classify or extract.",
+   "zh": "用 SQL。ai_parse_document 从卷中读取二进制文件，返回包含元素和页面的 VARIANT。固定 2.0 版本，展开元素，过滤掉过短的元素，然后分类或抽取。"
+  }
+ ],
+ "services": [
+  "uc-volumes",
+  "ai-parse-document",
+  "pymupdf",
+  "pytesseract",
+  "unstructured",
+  "beautifulsoup",
+  "delta-lake",
+  "ai-search",
+  "genie"
+ ],
+ "sources": [
+  {
+   "title": "ai_parse_document function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+  },
+  {
+   "title": "Build an unstructured data pipeline for RAG",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+  },
+  {
+   "title": "Unstructured open-source library",
+   "url": "https://docs.unstructured.io/open-source/introduction/overview"
+  },
+  {
+   "title": "PyMuPDF documentation",
+   "url": "https://pymupdf.readthedocs.io/"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  },
+  {
+   "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Document processing with AI Functions (course 5857)",
+    "zh": "用 AI 函数处理文档（5857 课程）"
+   },
+   "nodes": [
+    {
+     "id": "pdf",
+     "label": {
+      "en": "Raw PDF in UC Volume",
+      "zh": "UC 卷中的原始 PDF"
+     },
+     "x": 80,
+     "y": 250,
+     "kind": "data",
+     "service": "uc-volumes"
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "ai_parse_document → VARIANT",
+      "zh": "ai_parse_document → VARIANT"
+     },
+     "x": 320,
+     "y": 250,
+     "kind": "service"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "ai_prep_search: semantic chunks",
+      "zh": "ai_prep_search：语义切块"
+     },
+     "x": 600,
+     "y": 90,
+     "kind": "service"
+    },
+    {
+     "id": "cl",
+     "label": {
+      "en": "ai_classify: category",
+      "zh": "ai_classify：类别"
+     },
+     "x": 600,
+     "y": 250,
+     "kind": "service"
+    },
+    {
+     "id": "x",
+     "label": {
+      "en": "ai_extract: fields",
+      "zh": "ai_extract：字段"
+     },
+     "x": 600,
+     "y": 410,
+     "kind": "service"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "Enriched chunks (labels + fields as metadata)",
+      "zh": "富化后的块（标签 + 字段作为元数据）"
+     },
+     "x": 860,
+     "y": 250,
+     "kind": "data"
+    },
+    {
+     "id": "vs",
+     "label": {
+      "en": "AI Search index",
+      "zh": "AI Search 索引"
+     },
+     "x": 860,
+     "y": 430,
+     "kind": "service",
+     "service": "ai-search"
+    }
+   ],
+   "edges": [
+    {
+     "from": "pdf",
+     "to": "p"
+    },
+    {
+     "from": "p",
+     "to": "c"
+    },
+    {
+     "from": "p",
+     "to": "cl"
+    },
+    {
+     "from": "p",
+     "to": "x"
+    },
+    {
+     "from": "c",
+     "to": "e"
+    },
+    {
+     "from": "cl",
+     "to": "e"
+    },
+    {
+     "from": "x",
+     "to": "e"
+    },
+    {
+     "from": "e",
+     "to": "vs"
+    }
+   ]
+  }
+ ]
+}

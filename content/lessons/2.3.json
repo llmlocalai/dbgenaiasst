@@ -1,0 +1,1026 @@
+{
+ "id": "2.3",
+ "domain": "D2",
+ "title": {
+  "en": "Retrieval evaluation and re-ranking",
+  "zh": "检索评估与重排序"
+ },
+ "summary": {
+  "en": "If the retriever does not return the right chunks, the LLM cannot give the right answer. This lesson covers how to measure retrieval on its own, with ranking metrics (precision@k, recall@k, hit rate, MRR, NDCG) and MLflow judges for retrieval relevance and sufficiency, and how a re-ranker improves the order of candidates before they reach the prompt.",
+  "zh": "如果检索器没有返回正确的分块，LLM 就无法给出正确的答案。本课讲解如何单独衡量检索效果：使用排序指标（precision@k、recall@k、命中率、MRR、NDCG）以及 MLflow 中针对检索相关性与充分性的评审器；还讲解重排序器如何在候选结果进入提示词之前改进其排序。"
+ },
+ "objectives": [
+  {
+   "en": "Choose metrics and tools to evaluate retrieval separately from generation.",
+   "zh": "选择用于把检索与生成分开评估的指标和工具。"
+  },
+  {
+   "en": "Interpret retrieval metrics to diagnose chunking, embedding or filtering problems.",
+   "zh": "解读检索指标，以诊断分块、嵌入或过滤问题。"
+  },
+  {
+   "en": "Explain when and how a re-ranker improves retrieval, and its cost.",
+   "zh": "解释重排序器何时以及如何改进检索，以及它的代价。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "2.3.1"
+   ],
+   "heading": {
+    "en": "Measuring retrieval",
+    "zh": "衡量检索效果"
+   },
+   "body": {
+    "en": "A RAG failure has two possible origins: the retriever missed the evidence, or the generator misused it. Evaluate them separately so you fix the right stage.\n\n**Ranking metrics with labelled data.** Build an evaluation set of questions, each with the ids of the chunks or documents that contain the answer (the **ground truth**). Run the retriever and compare its top-k list with the expected ids.\n\n- **Precision@k**: of the k retrieved chunks, what fraction are relevant. Low precision means noise in the prompt.\n- **Recall@k**: of all relevant chunks, what fraction appear in the top k. Low recall means the evidence never reaches the LLM; this is usually the most important retrieval metric for RAG.\n- **Hit rate@k**: the share of questions with at least one relevant chunk in the top k.\n- **MRR (mean reciprocal rank)**: the average of 1/rank of the first relevant chunk. It rewards putting the right chunk first.\n- **NDCG@k**: a rank-weighted score that handles graded relevance; it rewards relevant chunks near the top.\n\nIn MLflow, a retriever can be evaluated with built-in retrieval metrics (precision_at_k, recall_at_k, ndcg_at_k) given expected document ids, and spans of type RETRIEVER in a trace record exactly which chunks were returned.\n\n**LLM judges without full labels.** `mlflow.genai.evaluate` offers retrieval judges that read the trace:\n\n- **RetrievalRelevance**: is each retrieved chunk relevant to the question? No ground truth needed.\n- **RetrievalSufficiency**: do the retrieved chunks contain everything needed for the expected answer? Requires expected facts or an expected response.\n- **RetrievalGroundedness**: is the final answer supported by the retrieved chunks? This checks the generator.\n\nUse the metrics diagnostically. Low recall points to chunking, the embedding model, missing sources or over-restrictive filters. Good recall but poor MRR points to ranking, so add hybrid search or a re-ranker. Good retrieval but unsupported answers points to the prompt or the LLM. Compare variants (chunk size, embedding model, k, hybrid on or off) on the same evaluation set and track them as MLflow runs.",
+    "zh": "RAG 失败有两种可能的根源：检索器漏掉了证据，或生成器误用了证据。要把两者分开评估，才能修复正确的阶段。\n\n**基于标注数据的排序指标。** 构建一个由问题组成的评估集，每个问题都带有包含答案的分块或文档 id（即 **真实值**）。运行检索器，把它的 top-k 列表与预期 id 进行比较。\n\n- **Precision@k**：在检索到的 k 个分块中，相关分块所占比例。精确率低意味着提示词中有噪声。\n- **Recall@k**：在所有相关分块中，出现在前 k 个结果中的比例。召回率低意味着证据根本没有到达 LLM；对 RAG 来说，这通常是最重要的检索指标。\n- **命中率@k**：前 k 个结果中至少有一个相关分块的问题所占比例。\n- **MRR（平均倒数排名）**：第一个相关分块排名倒数的平均值。它奖励把正确分块排在首位。\n- **NDCG@k**：按排名加权、可处理分级相关性的分数；它奖励排在前面的相关分块。\n\n在 MLflow 中，给出预期文档 id 后，可以用内置检索指标（precision_at_k、recall_at_k、ndcg_at_k）评估检索器，追踪中 RETRIEVER 类型的跨度会准确记录返回了哪些分块。\n\n**无需完整标注的 LLM 评审器。** `mlflow.genai.evaluate` 提供读取追踪的检索评审器：\n\n- **RetrievalRelevance**：每个检索到的分块与问题相关吗？不需要真实值。\n- **RetrievalSufficiency**：检索到的分块是否包含得出预期答案所需的全部信息？需要预期事实或预期回答。\n- **RetrievalGroundedness**：最终回答是否由检索到的分块支撑？这检查的是生成器。\n\n要用指标来诊断。召回率低指向分块、嵌入模型、来源缺失或过滤过严。召回率好但 MRR 差指向排序问题，应加入混合搜索或重排序器。检索良好但回答缺乏依据，则指向提示词或 LLM。在同一个评估集上比较各种变体（分块大小、嵌入模型、k、是否开启混合搜索），并作为 MLflow 运行进行跟踪。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "2.3.2"
+   ],
+   "heading": {
+    "en": "Re-ranking in the retrieval process",
+    "zh": "检索过程中的重排序"
+   },
+   "body": {
+    "en": "Vector search is fast because it compares a query vector with precomputed chunk vectors (a **bi-encoder**): query and chunk are embedded independently, so subtle relationships between them are lost. A **re-ranker** (usually a **cross-encoder**) reads the query and each candidate chunk together and scores how well the chunk answers the query. It is far more accurate per pair, but too slow to run over millions of chunks.\n\nSo retrieval becomes **two-stage**:\n\n1. **Recall stage**: vector (or hybrid) search returns a generous candidate set, for example the top 50.\n2. **Precision stage**: the re-ranker scores those 50 and keeps the best few, for example the top 5, which go into the prompt.\n\nBenefits: better precision and MRR, fewer irrelevant chunks in the prompt (less noise, fewer tokens, lower cost per LLM call), and better use of a small context window. Costs: extra latency per query (tens to hundreds of milliseconds), extra compute, and one more component to monitor. A re-ranker cannot recover a chunk that the first stage never retrieved, so it fixes ordering problems, not recall problems.\n\nOn Databricks, AI Search (Vector Search) offers a built-in **reranker**: pass a reranker configuration with `columns_to_rerank` (for example the text and title columns) to the similarity search call. Databricks reports quality gains of around 10% on its benchmarks with latency staying in the sub-second range. Alternatives include a cross-encoder model served on Model Serving, or an LLM asked to rank candidates (accurate but costly). **Hybrid search** (`query_type=\"HYBRID\"`) combines keyword and vector scores and is complementary: it helps exact identifiers like part numbers reach the candidate set, and the re-ranker then orders them.\n\nWhen to add re-ranking: recall@50 is good but the right chunk is often not in the top 5; prompts are filled with marginal chunks; or you must cut k to save tokens without losing quality. Confirm with MRR, precision@k and end-to-end answer correctness before and after.",
+    "zh": "向量搜索之所以快，是因为它把查询向量与预先计算好的分块向量进行比较（**双编码器**）：查询和分块是分别嵌入的，因此两者之间的细微关系会丢失。**重排序器**（通常是 **交叉编码器**）把查询和每个候选分块放在一起阅读，并为该分块回答查询的程度打分。它对每一对的判断准确得多，但太慢，无法在数百万个分块上运行。\n\n因此检索变成 **两阶段**：\n\n1. **召回阶段**：向量（或混合）搜索返回较宽松的候选集，例如前 50 个。\n2. **精排阶段**：重排序器为这 50 个打分并保留最好的几个，例如前 5 个，放入提示词。\n\n好处：精确率和 MRR 更好，提示词中的无关分块更少（噪声更少、token 更少、每次 LLM 调用成本更低），并能更好地利用较小的上下文窗口。代价：每次查询额外增加延迟（几十到几百毫秒）、额外计算，以及多一个需要监控的组件。重排序器无法找回第一阶段从未检索到的分块，因此它解决的是排序问题，而不是召回问题。\n\n在 Databricks 上，AI Search（Vector Search）提供内置 **重排序器**：在相似度搜索调用中传入带 `columns_to_rerank`（例如文本列和标题列）的重排序配置。Databricks 报告在其基准测试上质量提升约 10%，延迟仍保持在亚秒级。替代方案包括在 Model Serving 上部署的交叉编码器模型，或让 LLM 对候选结果排序（准确但成本高）。**混合搜索**（`query_type=\"HYBRID\"`）结合关键词和向量分数，与重排序互补：它帮助零件号等精确标识符进入候选集，再由重排序器排序。\n\n何时加入重排序：recall@50 良好但正确分块常常不在前 5；提示词被边缘分块填满；或者你必须减小 k 以节省 token 而又不损失质量。加入前后都要用 MRR、precision@k 和端到端回答正确性来确认。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "2.3.2",
+    "2.3.1"
+   ],
+   "heading": {
+    "en": "Hybrid retrieval, RRF and the reranker in the Academy course",
+    "zh": "Academy 课程中的混合检索、RRF 与重排器"
+   },
+   "body": {
+    "en": "The RAG course frames retrieval as **search, then rank**:\n- **Vector (semantic)** search finds meaning even with zero shared words. \"laptop won't power on\" matches \"machine is dead, no lights\". AI Search scores L2 distance as `1/(1+distance²)`, which ranks the same as cosine on normalized vectors.\n- **Keyword (BM25)** search ranks exact-term matches. It is best for names, codes, SKUs and error strings. BM25 combines term frequency, inverse document frequency (rare terms weigh more) and length normalization.\n- **Hybrid** search runs both and merges them with **Reciprocal Rank Fusion (RRF)**. Results ranked well by either signal surface, and results ranked well by both rise to the top. It is a strong default when queries mix intent with specific terms.\n- **Reranker**: available only in AI Search, as hybrid plus reranker. It re-scores the fused candidate set with a stronger model before the top-k reaches the LLM.\n\nThe retrieval pipeline stage in the course is \"Search & Rank: vector search → rerank → evidence set\". The **feedback loop** then uses traces, LLM judges and human feedback to tune retrieval. A judge such as **RetrievalSufficiency** checks whether the retrieved context contains what the expected answer needs; it requires expectations.",
+    "zh": "RAG 课程把检索描述为 **先搜索，再排序**：\n- **向量（语义）** 搜索即使没有共同词也能按含义找到结果，例如“laptop won't power on”能匹配“machine is dead, no lights”。AI Search 把 L2 距离打分为 `1/(1+distance²)`，在归一化向量上与余弦排名一致。\n- **关键词（BM25）** 搜索按精确词项匹配排序，最适合名称、代码、SKU 和错误信息。BM25 综合了词频、逆文档频率（稀有词权重更高）和长度归一化。\n- **混合** 搜索同时运行两者，并用 **倒数排名融合（RRF）** 合并：任一信号排名靠前的结果会出现，两者都靠前的结果会升到最前。当查询既有意图又有特定词项时，这是很好的默认选择。\n- **重排器**：仅 AI Search 提供（混合 + 重排器）。它在 top-k 交给 LLM 之前，用更强的模型对融合后的候选集重新打分。\n\n课程中检索管道的这一阶段是“搜索与排序：向量搜索 → 重排 → 证据集”。随后的 **反馈循环** 利用追踪、LLM 评审器和人工反馈来调优检索。像 **RetrievalSufficiency** 这样的评审器检查检索到的上下文是否包含预期答案所需内容，它需要 expectations。"
+   },
+   "course": "5857"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Evaluate retrieval separately from generation to know which stage failed.",
+   "zh": "把检索与生成分开评估，才能知道是哪个阶段失败。"
+  },
+  {
+   "en": "Precision@k = relevant share of retrieved; recall@k = share of relevant that were retrieved.",
+   "zh": "Precision@k = 检索结果中相关的比例；recall@k = 相关分块中被检索到的比例。"
+  },
+  {
+   "en": "Recall is usually the most important RAG retrieval metric: missing evidence cannot be recovered later.",
+   "zh": "召回率通常是 RAG 最重要的检索指标：缺失的证据之后无法找回。"
+  },
+  {
+   "en": "MRR and NDCG reward putting relevant chunks near the top.",
+   "zh": "MRR 和 NDCG 奖励把相关分块排在靠前位置。"
+  },
+  {
+   "en": "Ranking metrics need ground-truth chunk or document ids per question.",
+   "zh": "排序指标需要每个问题的真实分块或文档 id。"
+  },
+  {
+   "en": "RetrievalRelevance needs no ground truth; RetrievalSufficiency needs expected facts or answers.",
+   "zh": "RetrievalRelevance 不需要真实值；RetrievalSufficiency 需要预期事实或回答。"
+  },
+  {
+   "en": "Low recall: fix chunking, embeddings, sources or filters. Good recall, poor MRR: add hybrid or re-ranking.",
+   "zh": "召回率低：修复分块、嵌入、来源或过滤。召回率好但 MRR 差：加入混合搜索或重排序。"
+  },
+  {
+   "en": "A re-ranker (cross-encoder) scores query and chunk together; more accurate than vector similarity but slower.",
+   "zh": "重排序器（交叉编码器）把查询和分块放在一起打分；比向量相似度更准确但更慢。"
+  },
+  {
+   "en": "Two-stage retrieval: retrieve many candidates, re-rank, keep the top few for the prompt.",
+   "zh": "两阶段检索：检索较多候选结果，重排序，只保留前几个放入提示词。"
+  },
+  {
+   "en": "A re-ranker cannot fix recall: it only reorders what was retrieved.",
+   "zh": "重排序器无法修复召回：它只能对已检索到的结果重新排序。"
+  },
+  {
+   "en": "AI Search has a built-in reranker (columns_to_rerank), roughly 10% quality gain at sub-second latency.",
+   "zh": "AI Search 内置重排序器（columns_to_rerank），在亚秒级延迟下约有 10% 的质量提升。"
+  },
+  {
+   "en": "Hybrid = vector + BM25 fused with Reciprocal Rank Fusion; reranker (AI Search only) re-scores the fused candidates.",
+   "zh": "混合 = 向量 + BM25 用倒数排名融合；重排器（仅 AI Search）对融合候选重新打分。"
+  },
+  {
+   "en": "BM25 wins on exact terms (SKUs, error codes, names); vectors win on paraphrases.",
+   "zh": "BM25 擅长精确词项（SKU、错误码、名称）；向量擅长同义改写。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Retrieval metrics",
+    "zh": "检索指标"
+   },
+   "columns": [
+    {
+     "en": "Metric",
+     "zh": "指标"
+    },
+    {
+     "en": "Question it answers",
+     "zh": "回答的问题"
+    },
+    {
+     "en": "Needs labels?",
+     "zh": "需要标注吗？"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Precision@k",
+       "zh": "Precision@k 指标"
+      },
+      {
+       "en": "How much of the top k is relevant?",
+       "zh": "前 k 个中有多少是相关的？"
+      },
+      {
+       "en": "Yes (relevant ids)",
+       "zh": "需要（相关 id）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Recall@k",
+       "zh": "Recall@k 指标"
+      },
+      {
+       "en": "Did the evidence make it into the top k?",
+       "zh": "证据是否进入了前 k 个？"
+      },
+      {
+       "en": "Yes",
+       "zh": "需要"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "MRR",
+       "zh": "MRR 指标"
+      },
+      {
+       "en": "How high is the first relevant chunk?",
+       "zh": "第一个相关分块排得多高？"
+      },
+      {
+       "en": "Yes",
+       "zh": "需要"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalRelevance judge",
+       "zh": "RetrievalRelevance 评审器"
+      },
+      {
+       "en": "Is each chunk relevant to the question?",
+       "zh": "每个分块都与问题相关吗？"
+      },
+      {
+       "en": "No",
+       "zh": "不需要"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalSufficiency judge",
+       "zh": "RetrievalSufficiency 评审器"
+      },
+      {
+       "en": "Do chunks contain everything needed?",
+       "zh": "分块是否包含所需的全部信息？"
+      },
+      {
+       "en": "Yes (expected facts)",
+       "zh": "需要（预期事实）"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Bi-encoder search vs cross-encoder re-ranker",
+    "zh": "双编码器搜索与交叉编码器重排序"
+   },
+   "columns": [
+    {
+     "en": "Aspect",
+     "zh": "方面"
+    },
+    {
+     "en": "Vector search (bi-encoder)",
+     "zh": "向量搜索（双编码器）"
+    },
+    {
+     "en": "Re-ranker (cross-encoder)",
+     "zh": "重排序器（交叉编码器）"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Input",
+       "zh": "输入"
+      },
+      {
+       "en": "Query and chunk embedded separately",
+       "zh": "查询和分块分别嵌入"
+      },
+      {
+       "en": "Query and chunk read together",
+       "zh": "查询和分块一起读取"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Speed",
+       "zh": "速度"
+      },
+      {
+       "en": "Milliseconds over millions",
+       "zh": "在数百万条上毫秒级"
+      },
+      {
+       "en": "Slower; only a few dozen candidates",
+       "zh": "较慢；只处理几十个候选"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Accuracy",
+       "zh": "准确度"
+      },
+      {
+       "en": "Good for recall",
+       "zh": "适合召回"
+      },
+      {
+       "en": "Better ordering and precision",
+       "zh": "排序和精确率更好"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Role",
+       "zh": "角色"
+      },
+      {
+       "en": "Stage 1: candidates",
+       "zh": "第一阶段：候选结果"
+      },
+      {
+       "en": "Stage 2: final top few",
+       "zh": "第二阶段：最终前几个"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Judging retrieval only by final answer quality, so you cannot tell whether retrieval or generation failed.",
+   "zh": "只根据最终回答质量评判检索，因而无法区分是检索还是生成失败。"
+  },
+  {
+   "en": "Adding a re-ranker to fix low recall; it cannot reorder chunks that were never retrieved.",
+   "zh": "加入重排序器来修复低召回；它无法对从未检索到的分块重新排序。"
+  },
+  {
+   "en": "Expecting RetrievalSufficiency to work without expected facts or responses.",
+   "zh": "期望 RetrievalSufficiency 在没有预期事实或回答时也能工作。"
+  },
+  {
+   "en": "Re-ranking only the top 5 candidates; re-rank a larger set (e.g. 50) and keep the top 5.",
+   "zh": "只对前 5 个候选重排序；应对更大的集合（例如 50 个）重排序再保留前 5 个。"
+  },
+  {
+   "en": "Ignoring the latency and compute cost a re-ranker adds.",
+   "zh": "忽略重排序器带来的延迟和计算成本。"
+  },
+  {
+   "en": "Comparing chunking variants on different question sets.",
+   "zh": "在不同的问题集上比较分块变体。"
+  },
+  {
+   "en": "Optimising precision@k while recall@k collapses.",
+   "zh": "在优化 precision@k 的同时让 recall@k 大幅下降。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Two-stage retrieval with evaluation",
+   "zh": "带评估的两阶段检索"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "User question",
+     "zh": "用户问题"
+    },
+    "x": 60,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Stage 1: AI Search hybrid, top 50",
+     "zh": "第一阶段：AI Search 混合搜索，前 50"
+    },
+    "service": "hybrid-search",
+    "x": 260,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Stage 2: reranker, keep top 5",
+     "zh": "第二阶段：重排序器，保留前 5"
+    },
+    "service": "reranker",
+    "x": 470,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "LLM generates cited answer",
+     "zh": "LLM 生成带引用的回答"
+    },
+    "service": "model-serving",
+    "x": 680,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Eval set: questions + expected doc ids",
+     "zh": "评估集：问题 + 预期文档 id"
+    },
+    "service": "eval-datasets",
+    "x": 260,
+    "y": 520,
+    "kind": "data"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "Recall@50 checks stage 1",
+     "zh": "Recall@50 检查第一阶段"
+    },
+    "service": "mlflow-evaluate",
+    "x": 260,
+    "y": 110,
+    "kind": "decision"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "MRR / precision@5 checks stage 2",
+     "zh": "MRR / precision@5 检查第二阶段"
+    },
+    "service": "mlflow-evaluate",
+    "x": 470,
+    "y": 110,
+    "kind": "decision"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Groundedness / correctness judges",
+     "zh": "有据性 / 正确性评审器"
+    },
+    "service": "mlflow-judges",
+    "x": 680,
+    "y": 110,
+    "kind": "decision"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n2",
+    "to": "n3",
+    "label": {
+     "en": "50 candidates",
+     "zh": "50 个候选"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n4",
+    "label": {
+     "en": "top 5",
+     "zh": "前 5 个"
+    }
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n5",
+    "to": "n7"
+   },
+   {
+    "from": "n2",
+    "to": "n6"
+   },
+   {
+    "from": "n3",
+    "to": "n7"
+   },
+   {
+    "from": "n4",
+    "to": "n8"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Finding why a parts assistant gives wrong answers",
+   "zh": "找出零件助手答错的原因"
+  },
+  "context": {
+   "en": "An aerospace supplier's parts assistant answers 62% of evaluation questions correctly. The team has 300 questions with expected document ids. Results: recall@50 = 0.93, recall@5 = 0.58, MRR = 0.41, and groundedness is high for the answers that are correct. Users often search by exact part numbers such as 'AX-7731-B'.",
+   "zh": "一家航空航天供应商的零件助手在评估问题上的正确率为 62%。团队有 300 个带预期文档 id 的问题。结果：recall@50 = 0.93，recall@5 = 0.58，MRR = 0.41，回答正确的部分有据性很高。用户经常按“AX-7731-B”这样的精确零件号搜索。"
+  },
+  "walkthrough": [
+   {
+    "en": "Recall@50 is high, so the evidence is in the candidate set: this is not a chunking or source problem.",
+    "zh": "recall@50 很高，说明证据在候选集中：这不是分块或来源问题。"
+   },
+   {
+    "en": "Recall@5 and MRR are low, so the right chunk is ranked too low: a ranking problem.",
+    "zh": "recall@5 和 MRR 较低，说明正确分块排得太靠后：这是排序问题。"
+   },
+   {
+    "en": "Turn on hybrid search so exact part numbers score highly.",
+    "zh": "开启混合搜索，使精确零件号获得高分。"
+   },
+   {
+    "en": "Enable the AI Search reranker on the title and text columns over the top 50, keeping 5.",
+    "zh": "对前 50 个结果在标题和文本列上启用 AI Search 重排序器，保留 5 个。"
+   },
+   {
+    "en": "Re-run the same 300 questions; track recall@5, MRR, answer correctness and p95 latency as MLflow runs.",
+    "zh": "重新运行同样的 300 个问题；以 MLflow 运行跟踪 recall@5、MRR、回答正确性和 p95 延迟。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "2.3-c1",
+   "skill": "2.3.1",
+   "front": {
+    "en": "Precision@k",
+    "zh": "Precision@k 指标"
+   },
+   "back": {
+    "en": "Share of the top k retrieved chunks that are relevant.",
+    "zh": "前 k 个检索分块中相关分块的比例。"
+   }
+  },
+  {
+   "id": "2.3-c2",
+   "skill": "2.3.1",
+   "front": {
+    "en": "Recall@k",
+    "zh": "Recall@k 指标"
+   },
+   "back": {
+    "en": "Share of all relevant chunks that appear in the top k.",
+    "zh": "所有相关分块中出现在前 k 个里的比例。"
+   }
+  },
+  {
+   "id": "2.3-c3",
+   "skill": "2.3.1",
+   "front": {
+    "en": "MRR",
+    "zh": "MRR 指标"
+   },
+   "back": {
+    "en": "Mean of 1/rank of the first relevant result.",
+    "zh": "第一个相关结果排名倒数的平均值。"
+   }
+  },
+  {
+   "id": "2.3-c4",
+   "skill": "2.3.1",
+   "front": {
+    "en": "What do ranking metrics require?",
+    "zh": "排序指标需要什么？"
+   },
+   "back": {
+    "en": "Ground-truth relevant ids per question.",
+    "zh": "每个问题的真实相关 id。"
+   }
+  },
+  {
+   "id": "2.3-c5",
+   "skill": "2.3.1",
+   "front": {
+    "en": "Retrieval judge with no ground truth",
+    "zh": "不需要真实值的检索评审器"
+   },
+   "back": {
+    "en": "RetrievalRelevance.",
+    "zh": "RetrievalRelevance（检索相关性）。"
+   }
+  },
+  {
+   "id": "2.3-c6",
+   "skill": "2.3.1",
+   "front": {
+    "en": "Retrieval judge that needs expected facts",
+    "zh": "需要预期事实的检索评审器"
+   },
+   "back": {
+    "en": "RetrievalSufficiency.",
+    "zh": "RetrievalSufficiency（检索充分性）。"
+   }
+  },
+  {
+   "id": "2.3-c7",
+   "skill": "2.3.1",
+   "front": {
+    "en": "High recall@50, low MRR means...",
+    "zh": "recall@50 高、MRR 低意味着……"
+   },
+   "back": {
+    "en": "A ranking problem: add hybrid search or a re-ranker.",
+    "zh": "排序问题：加入混合搜索或重排序器。"
+   }
+  },
+  {
+   "id": "2.3-c8",
+   "skill": "2.3.2",
+   "front": {
+    "en": "Bi-encoder vs cross-encoder",
+    "zh": "双编码器与交叉编码器"
+   },
+   "back": {
+    "en": "Bi: embed separately, fast. Cross: read pair together, accurate, slow.",
+    "zh": "双编码器：分别嵌入，速度快。交叉编码器：成对一起读，准确但慢。"
+   }
+  },
+  {
+   "id": "2.3-c9",
+   "skill": "2.3.2",
+   "front": {
+    "en": "Two stages of retrieval",
+    "zh": "检索的两个阶段"
+   },
+   "back": {
+    "en": "Recall many candidates, then re-rank and keep a few.",
+    "zh": "先召回较多候选，再重排序并保留少数。"
+   }
+  },
+  {
+   "id": "2.3-c10",
+   "skill": "2.3.2",
+   "front": {
+    "en": "Can a re-ranker fix low recall?",
+    "zh": "重排序器能修复低召回吗？"
+   },
+   "back": {
+    "en": "No; it only reorders retrieved candidates.",
+    "zh": "不能；它只能对已检索的候选重新排序。"
+   }
+  },
+  {
+   "id": "2.3-c11",
+   "skill": "2.3.2",
+   "front": {
+    "en": "AI Search reranker parameter",
+    "zh": "AI Search 重排序器参数"
+   },
+   "back": {
+    "en": "columns_to_rerank (e.g. text, title).",
+    "zh": "columns_to_rerank（例如 text、title 列）。"
+   }
+  },
+  {
+   "id": "2.3-c12",
+   "skill": "2.3.2",
+   "front": {
+    "en": "Costs of re-ranking",
+    "zh": "重排序的代价"
+   },
+   "back": {
+    "en": "Added latency, compute and monitoring.",
+    "zh": "增加延迟、计算和监控负担。"
+   }
+  },
+  {
+   "id": "2.3-ac1",
+   "skill": "2.3.2",
+   "front": {
+    "en": "How hybrid search merges vector and keyword lists",
+    "zh": "混合搜索如何合并向量与关键词结果"
+   },
+   "back": {
+    "en": "Reciprocal Rank Fusion (RRF).",
+    "zh": "倒数排名融合（RRF）。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "Recall@50 is 0.95 but recall@5 is 0.55 and the prompt can hold only five chunks. Best improvement?",
+    "zh": "recall@50 为 0.95，但 recall@5 只有 0.55，提示词只能容纳 5 个分块。最佳改进是？"
+   },
+   "options": [
+    {
+     "en": "Re-chunk with smaller chunks",
+     "zh": "用更小的分块重新分块"
+    },
+    {
+     "en": "Re-rank the top 50 and keep the best 5",
+     "zh": "对前 50 个重排序并保留最好的 5 个"
+    },
+    {
+     "en": "Switch to a larger LLM",
+     "zh": "换更大的 LLM"
+    },
+    {
+     "en": "Increase temperature",
+     "zh": "调高 temperature"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "The evidence is retrieved but ranked low; re-ranking fixes order.",
+    "zh": "证据已被检索到但排名靠后；重排序可修复排序。"
+   }
+  },
+  {
+   "q": {
+    "en": "Recall@50 is 0.40 on a well-labelled evaluation set. Which change is least likely to help?",
+    "zh": "在标注良好的评估集上 recall@50 只有 0.40。哪种改动最不可能有帮助？"
+   },
+   "options": [
+    {
+     "en": "Adding a re-ranker",
+     "zh": "加入重排序器"
+    },
+    {
+     "en": "Revisiting chunking and the embedding model",
+     "zh": "重新审视分块和嵌入模型"
+    },
+    {
+     "en": "Indexing missing sources",
+     "zh": "为缺失的来源建立索引"
+    },
+    {
+     "en": "Relaxing over-restrictive filters",
+     "zh": "放宽过严的过滤"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "A re-ranker cannot surface chunks that stage 1 never retrieved.",
+    "zh": "重排序器无法让第一阶段从未检索到的分块浮现出来。"
+   }
+  },
+  {
+   "q": {
+    "en": "A team has no labelled relevant ids yet but wants to know if retrieved chunks relate to user questions. Which tool fits?",
+    "zh": "团队还没有标注的相关 id，但想知道检索到的分块是否与用户问题相关。哪种工具合适？"
+   },
+   "options": [
+    {
+     "en": "Recall@k",
+     "zh": "Recall@k 指标"
+    },
+    {
+     "en": "RetrievalRelevance judge in mlflow.genai.evaluate",
+     "zh": "mlflow.genai.evaluate 中的 RetrievalRelevance 评审器"
+    },
+    {
+     "en": "RetrievalSufficiency judge",
+     "zh": "RetrievalSufficiency 评审器"
+    },
+    {
+     "en": "NDCG@k",
+     "zh": "NDCG@k 指标"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "RetrievalRelevance judges each chunk against the question without ground truth.",
+    "zh": "RetrievalRelevance 无需真实值即可针对问题评判每个分块。"
+   }
+  },
+  {
+   "q": {
+    "en": "Why is a cross-encoder re-ranker not used to search the whole index directly?",
+    "zh": "为什么不直接用交叉编码器重排序器搜索整个索引？"
+   },
+   "options": [
+    {
+     "en": "It cannot read text",
+     "zh": "它无法读取文本"
+    },
+    {
+     "en": "Scoring every query-chunk pair over millions of chunks is too slow",
+     "zh": "在数百万个分块上为每个查询-分块对打分太慢"
+    },
+    {
+     "en": "It needs ground truth",
+     "zh": "它需要真实值"
+    },
+    {
+     "en": "It only works on images",
+     "zh": "它只适用于图片"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Cross-encoders are accurate per pair but expensive, so they score only a small candidate set.",
+    "zh": "交叉编码器对每一对都很准确但代价高，因此只对少量候选打分。"
+   }
+  },
+  {
+   "q": {
+    "en": "Users search error code 'E-4012' and get semantically similar but wrong manuals. Best fix?",
+    "zh": "用户搜索错误码“E-4012”，得到语义相近但错误的手册。最佳修复？"
+   },
+   "options": [
+    {
+     "en": "Increase chunk size",
+     "zh": "增大块大小"
+    },
+    {
+     "en": "Switch to hybrid search (BM25 + vector with RRF), optionally with the reranker",
+     "zh": "改用混合搜索（BM25 + 向量，RRF 融合），可选加重排器"
+    },
+    {
+     "en": "Use a larger LLM",
+     "zh": "使用更大的 LLM"
+    },
+    {
+     "en": "Lower num_results",
+     "zh": "降低 num_results"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Exact codes need keyword matching; hybrid keeps semantic recall while BM25 pins the exact term.",
+    "zh": "精确代码需要关键词匹配；混合搜索在保留语义召回的同时由 BM25 锁定精确词项。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Precision@k",
+    "zh": "Precision@k 指标"
+   },
+   "def": {
+    "en": "Relevant share of the top k",
+    "zh": "前 k 个中相关的比例"
+   }
+  },
+  {
+   "term": {
+    "en": "Recall@k",
+    "zh": "Recall@k 指标"
+   },
+   "def": {
+    "en": "Share of relevant items found in the top k",
+    "zh": "在前 k 个中找到的相关条目比例"
+   }
+  },
+  {
+   "term": {
+    "en": "MRR",
+    "zh": "MRR 指标"
+   },
+   "def": {
+    "en": "Rewards the first relevant hit ranking high",
+    "zh": "奖励第一个相关命中排名靠前"
+   }
+  },
+  {
+   "term": {
+    "en": "Cross-encoder",
+    "zh": "交叉编码器"
+   },
+   "def": {
+    "en": "Scores query and chunk together",
+    "zh": "把查询和分块放在一起打分"
+   }
+  },
+  {
+   "term": {
+    "en": "Bi-encoder",
+    "zh": "双编码器"
+   },
+   "def": {
+    "en": "Embeds query and chunk separately",
+    "zh": "分别嵌入查询和分块"
+   }
+  },
+  {
+   "term": {
+    "en": "RetrievalSufficiency",
+    "zh": "RetrievalSufficiency 评审器"
+   },
+   "def": {
+    "en": "Judge: do chunks hold all needed facts?",
+    "zh": "评审器：分块是否包含所需的全部事实？"
+   }
+  },
+  {
+   "term": {
+    "en": "Hybrid search",
+    "zh": "混合搜索"
+   },
+   "def": {
+    "en": "Combines keyword and vector scores",
+    "zh": "结合关键词和向量分数"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "My RAG app gives wrong answers. Where do I look first?",
+   "zh": "我的 RAG 应用回答错误。我应该先看哪里？"
+  },
+  {
+   "speaker": "B",
+   "en": "Split the problem. Either the retriever missed the evidence, or the model misused it. Measure retrieval by itself first.",
+   "zh": "把问题拆开。要么检索器漏掉了证据，要么模型误用了证据。先单独衡量检索。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I measure retrieval?",
+   "zh": "如何衡量检索？"
+  },
+  {
+   "speaker": "B",
+   "en": "With a labelled set: questions plus the ids of chunks that hold the answer. Then precision at k, recall at k, hit rate, MRR and NDCG.",
+   "zh": "用一个标注集：问题加上包含答案的分块 id。然后计算 precision@k、recall@k、命中率、MRR 和 NDCG。"
+  },
+  {
+   "speaker": "A",
+   "en": "Which one matters most?",
+   "zh": "哪个最重要？"
+  },
+  {
+   "speaker": "B",
+   "en": "Usually recall. If the evidence isn't in what you retrieve, nothing downstream can recover it.",
+   "zh": "通常是召回率。如果证据不在检索结果中，下游任何环节都无法挽回。"
+  },
+  {
+   "speaker": "A",
+   "en": "What if I don't have labels yet?",
+   "zh": "如果我还没有标注呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Use MLflow's RetrievalRelevance judge, which checks each chunk against the question with no ground truth. RetrievalSufficiency is stronger but needs expected facts.",
+   "zh": "使用 MLflow 的 RetrievalRelevance 评审器，它无需真实值就能根据问题检查每个分块。RetrievalSufficiency 更强，但需要预期事实。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I read the numbers?",
+   "zh": "如何解读这些数字？"
+  },
+  {
+   "speaker": "B",
+   "en": "Low recall at fifty means chunking, embeddings, missing sources or filters. High recall at fifty but low MRR means the right chunk is there but ranked too low.",
+   "zh": "recall@50 低，说明是分块、嵌入、来源缺失或过滤的问题。recall@50 高但 MRR 低，说明正确分块在里面，只是排得太靠后。"
+  },
+  {
+   "speaker": "A",
+   "en": "And that's where re-ranking comes in.",
+   "zh": "这就是重排序登场的地方。"
+  },
+  {
+   "speaker": "B",
+   "en": "Yes. Vector search is a bi-encoder: query and chunk are embedded separately, which is fast but coarse. A re-ranker is a cross-encoder that reads them together, which is much more accurate per pair.",
+   "zh": "对。向量搜索是双编码器：查询和分块分别嵌入，速度快但粗糙。重排序器是交叉编码器，把两者放在一起读，对每一对都准确得多。"
+  },
+  {
+   "speaker": "A",
+   "en": "So why not use it for everything?",
+   "zh": "那为什么不全用它？"
+  },
+  {
+   "speaker": "B",
+   "en": "Too slow over millions of chunks. So retrieve fifty with vector or hybrid search, re-rank them, and keep the top five.",
+   "zh": "在数百万个分块上太慢了。所以先用向量或混合搜索取回五十个，再重排序，保留前五个。"
+  },
+  {
+   "speaker": "A",
+   "en": "Does Databricks have one built in?",
+   "zh": "Databricks 有内置的吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "AI Search has a reranker option where you list columns to rerank. Databricks cites around ten percent better quality with sub-second latency.",
+   "zh": "AI Search 有重排序选项，可以列出要重排序的列。Databricks 称质量提升约百分之十，延迟仍在亚秒级。"
+  },
+  {
+   "speaker": "A",
+   "en": "What's the classic trap?",
+   "zh": "经典陷阱是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Adding a re-ranker to fix low recall. It can only reorder what was retrieved. If the evidence isn't in the candidates, fix chunking or sources.",
+   "zh": "用重排序器去修复低召回。它只能对已检索到的结果重新排序。如果证据不在候选中，就去修分块或来源。"
+  },
+  {
+   "speaker": "A",
+   "en": "Summary?",
+   "zh": "总结？"
+  },
+  {
+   "speaker": "B",
+   "en": "Measure retrieval on its own, use recall to check the first stage and MRR to check ordering, and re-rank a generous candidate set when ordering is the problem.",
+   "zh": "单独衡量检索，用召回率检查第一阶段，用 MRR 检查排序，当排序是问题时，对较宽松的候选集进行重排序。"
+  }
+ ],
+ "services": [
+  "ai-search",
+  "hybrid-search",
+  "reranker",
+  "mlflow-evaluate",
+  "mlflow-judges",
+  "mlflow-tracing",
+  "eval-datasets",
+  "model-serving"
+ ],
+ "sources": [
+  {
+   "title": "Vector Search reranker",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+  },
+  {
+   "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+   "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+  },
+  {
+   "title": "Evaluate retrieval quality (AI cookbook)",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/evaluate-assess-performance"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  },
+  {
+   "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ]
+}

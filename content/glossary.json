@@ -1,0 +1,2016 @@
+[
+ {
+  "id": "retrieval-augmented-generation-rag",
+  "term": {
+   "en": "Retrieval-augmented generation (RAG)",
+   "zh": "检索增强生成（RAG）"
+  },
+  "def": {
+   "en": "Retrieve relevant chunks at query time and pass them to the LLM as context so answers are grounded and citable.",
+   "zh": "在查询时检索相关块并作为上下文传给 LLM，使回答有依据且可引用。"
+  },
+  "services": [
+   "ai-search"
+  ],
+  "tasks": [
+   "1.1",
+   "4.1"
+  ]
+ },
+ {
+  "id": "chunk",
+  "term": {
+   "en": "Chunk",
+   "zh": "块"
+  },
+  "def": {
+   "en": "A piece of a document sized for embedding and retrieval.",
+   "zh": "为嵌入和检索而切分的文档片段。"
+  },
+  "services": [
+   "text-splitters"
+  ],
+  "tasks": [
+   "2.1"
+  ]
+ },
+ {
+  "id": "chunk-overlap",
+  "term": {
+   "en": "Chunk overlap",
+   "zh": "块重叠"
+  },
+  "def": {
+   "en": "Characters or tokens repeated between neighbouring chunks to keep context across boundaries.",
+   "zh": "相邻块之间重复的字符或 token，用于跨边界保留上下文。"
+  },
+  "services": [
+   "text-splitters"
+  ],
+  "tasks": [
+   "2.1"
+  ]
+ },
+ {
+  "id": "embedding",
+  "term": {
+   "en": "Embedding",
+   "zh": "嵌入"
+  },
+  "def": {
+   "en": "A numeric vector representing text meaning so similar texts are close together.",
+   "zh": "表示文本语义的数值向量，相似文本在空间中彼此接近。"
+  },
+  "services": [
+   "embedding-models"
+  ],
+  "tasks": [
+   "2.1",
+   "4.2"
+  ]
+ },
+ {
+  "id": "context-window",
+  "term": {
+   "en": "Context window",
+   "zh": "上下文窗口"
+  },
+  "def": {
+   "en": "The maximum number of tokens a model can read at once.",
+   "zh": "模型一次能读取的最大 token 数。"
+  },
+  "services": [
+   "embedding-models"
+  ],
+  "tasks": [
+   "2.1",
+   "3.3"
+  ]
+ },
+ {
+  "id": "hnsw",
+  "term": {
+   "en": "HNSW",
+   "zh": "HNSW 分层可导航小世界图"
+  },
+  "def": {
+   "en": "Hierarchical Navigable Small World graph: the approximate nearest neighbour algorithm used by AI Search.",
+   "zh": "分层可导航小世界图：AI Search 使用的近似最近邻算法。"
+  },
+  "services": [
+   "ai-search"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "ivf-rabitq",
+  "term": {
+   "en": "IVF + RaBitQ",
+   "zh": "IVF + RaBitQ 量化"
+  },
+  "def": {
+   "en": "Inverted-file index with RaBitQ quantization used by Lakebase Search.",
+   "zh": "Lakebase 搜索使用的倒排文件索引加 RaBitQ 量化。"
+  },
+  "services": [
+   "lakebase-search"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "approximate-nearest-neighbour-ann",
+  "term": {
+   "en": "Approximate nearest neighbour (ANN)",
+   "zh": "近似最近邻（ANN）"
+  },
+  "def": {
+   "en": "Fast vector search that trades a little recall for much lower latency.",
+   "zh": "以少量召回损失换取大幅降低延迟的快速向量搜索。"
+  },
+  "services": [
+   "ai-search"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "cosine-similarity",
+  "term": {
+   "en": "Cosine similarity",
+   "zh": "余弦相似度"
+  },
+  "def": {
+   "en": "Similarity by the angle between vectors; equals inner product on normalized vectors.",
+   "zh": "按向量夹角衡量相似度；在归一化向量上等于内积。"
+  },
+  "services": [
+   "ai-search",
+   "lakebase-search"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "delta-sync-index",
+  "term": {
+   "en": "Delta Sync index",
+   "zh": "Delta Sync 索引"
+  },
+  "def": {
+   "en": "AI Search index that syncs from a Delta table with Change Data Feed.",
+   "zh": "从启用变更数据馈送的 Delta 表同步的 AI Search 索引。"
+  },
+  "services": [
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "direct-vector-access-index",
+  "term": {
+   "en": "Direct Vector Access index",
+   "zh": "直接向量访问索引"
+  },
+  "def": {
+   "en": "AI Search index written directly via API with no source table.",
+   "zh": "通过 API 直接写入、没有源表的 AI Search 索引。"
+  },
+  "services": [
+   "direct-access-index"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "managed-embeddings",
+  "term": {
+   "en": "Managed embeddings",
+   "zh": "托管嵌入"
+  },
+  "def": {
+   "en": "Databricks computes embeddings from a text column using an embedding endpoint.",
+   "zh": "Databricks 使用嵌入端点从文本列计算嵌入。"
+  },
+  "services": [
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "self-managed-embeddings",
+  "term": {
+   "en": "Self-managed embeddings",
+   "zh": "自管嵌入"
+  },
+  "def": {
+   "en": "You supply the vector column; switching to managed needs a new index.",
+   "zh": "由你提供向量列；改为托管需新建索引。"
+  },
+  "services": [
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "triggered-sync",
+  "term": {
+   "en": "TRIGGERED sync",
+   "zh": "TRIGGERED 同步"
+  },
+  "def": {
+   "en": "Index updates only when a sync is called; cheaper for batch updates.",
+   "zh": "只在调用同步时更新索引；对批量更新更省钱。"
+  },
+  "services": [
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2",
+   "4.5"
+  ]
+ },
+ {
+  "id": "continuous-sync",
+  "term": {
+   "en": "CONTINUOUS sync",
+   "zh": "CONTINUOUS 同步"
+  },
+  "def": {
+   "en": "Index keeps syncing within seconds of table changes at higher cost.",
+   "zh": "表变化后数秒内持续同步，成本更高。"
+  },
+  "services": [
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "change-data-feed-cdf",
+  "term": {
+   "en": "Change Data Feed (CDF)",
+   "zh": "变更数据馈送（CDF）"
+  },
+  "def": {
+   "en": "Delta feature that records row-level changes; required for Delta Sync.",
+   "zh": "记录行级变更的 Delta 功能；Delta Sync 的必要条件。"
+  },
+  "services": [
+   "change-data-feed"
+  ],
+  "tasks": [
+   "2.3",
+   "4.2"
+  ]
+ },
+ {
+  "id": "hybrid-search",
+  "term": {
+   "en": "Hybrid search",
+   "zh": "混合搜索"
+  },
+  "def": {
+   "en": "Combines keyword and vector scores; helps exact IDs and rare terms.",
+   "zh": "结合关键词和向量得分；有助于精确 ID 和罕见词。"
+  },
+  "services": [
+   "hybrid-search"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "reranker",
+  "term": {
+   "en": "Reranker",
+   "zh": "重排器"
+  },
+  "def": {
+   "en": "Second-stage model that reorders retrieved candidates by relevance.",
+   "zh": "按相关性对检索候选重新排序的第二阶段模型。"
+  },
+  "services": [
+   "reranker"
+  ],
+  "tasks": [
+   "3.2",
+   "4.2"
+  ]
+ },
+ {
+  "id": "metadata-filter",
+  "term": {
+   "en": "Metadata filter",
+   "zh": "元数据过滤"
+  },
+  "def": {
+   "en": "Restricts retrieval by column values such as date, product or status.",
+   "zh": "按日期、产品或状态等列值限制检索范围。"
+  },
+  "services": [
+   "ai-search"
+  ],
+  "tasks": [
+   "4.2",
+   "5.1"
+  ]
+ },
+ {
+  "id": "num-results-top-k",
+  "term": {
+   "en": "num_results (top-k)",
+   "zh": "num_results（前 k 个）"
+  },
+  "def": {
+   "en": "How many chunks retrieval returns to the model.",
+   "zh": "检索返回给模型的块数量。"
+  },
+  "services": [
+   "ai-search"
+  ],
+  "tasks": [
+   "3.2"
+  ]
+ },
+ {
+  "id": "ai-parse-document",
+  "term": {
+   "en": "ai_parse_document",
+   "zh": "ai_parse_document 文档解析"
+  },
+  "def": {
+   "en": "SQL function that parses documents into structured VARIANT output.",
+   "zh": "把文档解析为结构化 VARIANT 输出的 SQL 函数。"
+  },
+  "services": [
+   "ai-parse-document"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "variant-explode",
+  "term": {
+   "en": "variant_explode",
+   "zh": "variant_explode 展开"
+  },
+  "def": {
+   "en": "Table function that expands a VARIANT array into rows, e.g. parsed elements.",
+   "zh": "把 VARIANT 数组展开为多行的表函数，例如解析出的元素。"
+  },
+  "services": [
+   "ai-parse-document"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "ai-prep-search",
+  "term": {
+   "en": "ai_prep_search",
+   "zh": "ai_prep_search 检索预处理"
+  },
+  "def": {
+   "en": "AI Function that chunks parsed content into chunk_to_embed and chunk_to_retrieve.",
+   "zh": "把解析内容切成 chunk_to_embed 与 chunk_to_retrieve 的 AI 函数。"
+  },
+  "services": [
+   "ai-functions"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "chunk-to-embed-vs-chunk-to-retrieve",
+  "term": {
+   "en": "chunk_to_embed vs chunk_to_retrieve",
+   "zh": "chunk_to_embed 与 chunk_to_retrieve"
+  },
+  "def": {
+   "en": "Text used for the vector vs the richer text returned to the LLM.",
+   "zh": "用于生成向量的文本，与返回给 LLM 的更丰富文本。"
+  },
+  "services": [
+   "ai-functions"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "ai-query",
+  "term": {
+   "en": "ai_query",
+   "zh": "ai_query 通用推理函数"
+  },
+  "def": {
+   "en": "SQL function that calls any serving endpoint per row; used for batch inference.",
+   "zh": "对每行调用任意服务端点的 SQL 函数；用于批量推理。"
+  },
+  "services": [
+   "ai-query"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "ai-classify",
+  "term": {
+   "en": "ai_classify",
+   "zh": "ai_classify 分类函数"
+  },
+  "def": {
+   "en": "AI Function that assigns one of given labels to text.",
+   "zh": "为文本分配给定标签之一的 AI 函数。"
+  },
+  "services": [
+   "ai-functions"
+  ],
+  "tasks": [
+   "2.2",
+   "4.3"
+  ]
+ },
+ {
+  "id": "ai-extract",
+  "term": {
+   "en": "ai_extract",
+   "zh": "ai_extract 抽取函数"
+  },
+  "def": {
+   "en": "AI Function that pulls named entities or fields from text.",
+   "zh": "从文本中抽取命名实体或字段的 AI 函数。"
+  },
+  "services": [
+   "ai-functions"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "ai-mask",
+  "term": {
+   "en": "ai_mask",
+   "zh": "ai_mask 掩码函数"
+  },
+  "def": {
+   "en": "AI Function that redacts specified entity types in text.",
+   "zh": "遮盖文本中指定实体类型的 AI 函数。"
+  },
+  "services": [
+   "ai-functions"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "ocr",
+  "term": {
+   "en": "OCR",
+   "zh": "光学字符识别（OCR）"
+  },
+  "def": {
+   "en": "Optical character recognition: extracting text from images or scans.",
+   "zh": "光学字符识别：从图片或扫描件中提取文本。"
+  },
+  "services": [
+   "pytesseract"
+  ],
+  "tasks": [
+   "2.2"
+  ]
+ },
+ {
+  "id": "unity-catalog-volume",
+  "term": {
+   "en": "Unity Catalog volume",
+   "zh": "Unity Catalog 卷"
+  },
+  "def": {
+   "en": "Governed storage for files under /Volumes/catalog/schema/volume.",
+   "zh": "位于 /Volumes/catalog/schema/volume 下的受治理文件存储。"
+  },
+  "services": [
+   "uc-volumes"
+  ],
+  "tasks": [
+   "2.1"
+  ]
+ },
+ {
+  "id": "prompt-engineering",
+  "term": {
+   "en": "Prompt engineering",
+   "zh": "提示工程"
+  },
+  "def": {
+   "en": "Designing instructions, examples and format to steer model output.",
+   "zh": "设计指令、示例和格式以引导模型输出。"
+  },
+  "services": [
+   "prompt-registry"
+  ],
+  "tasks": [
+   "1.1",
+   "3.3"
+  ]
+ },
+ {
+  "id": "few-shot-prompting",
+  "term": {
+   "en": "Few-shot prompting",
+   "zh": "少样本提示"
+  },
+  "def": {
+   "en": "Including worked examples in the prompt to show the desired output.",
+   "zh": "在提示中加入示例以展示期望输出。"
+  },
+  "services": [],
+  "tasks": [
+   "1.1",
+   "3.3"
+  ]
+ },
+ {
+  "id": "chain-of-thought",
+  "term": {
+   "en": "Chain-of-thought",
+   "zh": "思维链"
+  },
+  "def": {
+   "en": "Asking the model to reason step by step before answering.",
+   "zh": "要求模型在回答前逐步推理。"
+  },
+  "services": [],
+  "tasks": [
+   "1.1"
+  ]
+ },
+ {
+  "id": "system-prompt",
+  "term": {
+   "en": "System prompt",
+   "zh": "系统提示词"
+  },
+  "def": {
+   "en": "Instructions that set the model's role, rules and format for every turn.",
+   "zh": "为每一轮设定模型角色、规则和格式的指令。"
+  },
+  "services": [],
+  "tasks": [
+   "1.1",
+   "3.3"
+  ]
+ },
+ {
+  "id": "structured-output",
+  "term": {
+   "en": "Structured output",
+   "zh": "结构化输出"
+  },
+  "def": {
+   "en": "Constraining responses to a JSON schema (response_format).",
+   "zh": "把响应约束为 JSON schema（response_format）。"
+  },
+  "services": [
+   "model-serving"
+  ],
+  "tasks": [
+   "1.1",
+   "3.3"
+  ]
+ },
+ {
+  "id": "hallucination",
+  "term": {
+   "en": "Hallucination",
+   "zh": "幻觉"
+  },
+  "def": {
+   "en": "A fluent answer not supported by facts or retrieved context.",
+   "zh": "流畅但没有事实或检索上下文支持的回答。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "1.1",
+   "6.1"
+  ]
+ },
+ {
+  "id": "groundedness",
+  "term": {
+   "en": "Groundedness",
+   "zh": "依据性"
+  },
+  "def": {
+   "en": "Whether the answer is supported by the retrieved context.",
+   "zh": "回答是否得到检索上下文的支持。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "prompt-injection",
+  "term": {
+   "en": "Prompt injection",
+   "zh": "提示词注入"
+  },
+  "def": {
+   "en": "User or document text that tries to override the system's instructions.",
+   "zh": "试图覆盖系统指令的用户或文档文本。"
+  },
+  "services": [
+   "guardrails"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "jailbreak",
+  "term": {
+   "en": "Jailbreak",
+   "zh": "越狱"
+  },
+  "def": {
+   "en": "Prompts crafted to bypass a model's safety behaviour.",
+   "zh": "为绕过模型安全行为而构造的提示。"
+  },
+  "services": [
+   "guardrails",
+   "llama-guard"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "guardrail",
+  "term": {
+   "en": "Guardrail",
+   "zh": "护栏"
+  },
+  "def": {
+   "en": "A check on inputs or outputs that blocks, masks or flags unsafe content.",
+   "zh": "对输入或输出的检查，用于拦截、掩码或标记不安全内容。"
+  },
+  "services": [
+   "guardrails"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "pii",
+  "term": {
+   "en": "PII",
+   "zh": "个人身份信息（PII）"
+  },
+  "def": {
+   "en": "Personally identifiable information such as names, emails, SSNs.",
+   "zh": "姓名、邮箱、社保号等可识别个人身份的信息。"
+  },
+  "services": [
+   "guardrails",
+   "column-masks"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "column-mask",
+  "term": {
+   "en": "Column mask",
+   "zh": "列掩码"
+  },
+  "def": {
+   "en": "UC function that returns a masked value per caller for a column.",
+   "zh": "按调用者为某列返回掩码值的 UC 函数。"
+  },
+  "services": [
+   "column-masks"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "row-filter",
+  "term": {
+   "en": "Row filter",
+   "zh": "行过滤"
+  },
+  "def": {
+   "en": "UC function that hides rows a caller may not see.",
+   "zh": "隐藏调用者无权查看的行的 UC 函数。"
+  },
+  "services": [
+   "column-masks"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "least-privilege",
+  "term": {
+   "en": "Least privilege",
+   "zh": "最小权限"
+  },
+  "def": {
+   "en": "Give each identity only the access it needs.",
+   "zh": "只授予每个身份所需的访问权限。"
+  },
+  "services": [
+   "unity-catalog"
+  ],
+  "tasks": [
+   "4.3",
+   "5.1"
+  ]
+ },
+ {
+  "id": "service-principal",
+  "term": {
+   "en": "Service principal",
+   "zh": "服务主体"
+  },
+  "def": {
+   "en": "A non-human identity that apps, jobs and endpoints run as.",
+   "zh": "应用、作业和端点运行时使用的非人类身份。"
+  },
+  "services": [
+   "databricks-apps"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "on-behalf-of-user-auth",
+  "term": {
+   "en": "On-behalf-of-user auth",
+   "zh": "代表用户认证"
+  },
+  "def": {
+   "en": "The agent calls resources with the end user's identity and permissions.",
+   "zh": "智能体以终端用户的身份和权限调用资源。"
+  },
+  "services": [
+   "databricks-apps",
+   "agent-framework"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "automatic-auth-passthrough",
+  "term": {
+   "en": "Automatic auth passthrough",
+   "zh": "自动认证透传"
+  },
+  "def": {
+   "en": "Resources declared at log time get short-lived credentials on the serving endpoint.",
+   "zh": "在记录时声明的资源会在服务端点获得短期凭证。"
+  },
+  "services": [
+   "agent-framework"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "execute-privilege",
+  "term": {
+   "en": "EXECUTE privilege",
+   "zh": "EXECUTE 权限"
+  },
+  "def": {
+   "en": "UC privilege to call functions, model services and MCP services.",
+   "zh": "调用函数、模型服务和 MCP 服务的 UC 权限。"
+  },
+  "services": [
+   "unity-catalog"
+  ],
+  "tasks": [
+   "4.3",
+   "4.4"
+  ]
+ },
+ {
+  "id": "unity-gateway",
+  "term": {
+   "en": "Unity Gateway",
+   "zh": "Unity Gateway 网关"
+  },
+  "def": {
+   "en": "Governance for model and MCP services (formerly AI Gateway).",
+   "zh": "模型与 MCP 服务的治理层（原 AI Gateway）。"
+  },
+  "services": [
+   "unity-gateway"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ]
+ },
+ {
+  "id": "fallback",
+  "term": {
+   "en": "Fallback",
+   "zh": "回退"
+  },
+  "def": {
+   "en": "Rerouting to another model when the primary returns 429 or 5xx.",
+   "zh": "主模型返回 429 或 5xx 时改路由到另一个模型。"
+  },
+  "services": [
+   "unity-gateway"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "rate-limit",
+  "term": {
+   "en": "Rate limit",
+   "zh": "速率限制"
+  },
+  "def": {
+   "en": "Cap on queries or tokens per minute per user, group or endpoint.",
+   "zh": "按用户、组或端点限制每分钟查询或 token 数。"
+  },
+  "services": [
+   "rate-limits"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "inference-table",
+  "term": {
+   "en": "Inference table",
+   "zh": "推理表"
+  },
+  "def": {
+   "en": "Delta table logging endpoint requests and responses.",
+   "zh": "记录端点请求和响应的 Delta 表。"
+  },
+  "services": [
+   "inference-tables"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "usage-table",
+  "term": {
+   "en": "Usage table",
+   "zh": "使用情况表"
+  },
+  "def": {
+   "en": "System table of token usage per requester and endpoint.",
+   "zh": "按请求者和端点记录 token 用量的系统表。"
+  },
+  "services": [
+   "usage-tables"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "pay-per-token",
+  "term": {
+   "en": "Pay-per-token",
+   "zh": "按 token 计费"
+  },
+  "def": {
+   "en": "Shared foundation model endpoints billed per token.",
+   "zh": "按 token 计费的共享基础模型端点。"
+  },
+  "services": [
+   "fm-api-ppt"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "provisioned-throughput",
+  "term": {
+   "en": "Provisioned throughput",
+   "zh": "预置吞吐量"
+  },
+  "def": {
+   "en": "Dedicated model capacity with performance guarantees.",
+   "zh": "具备性能保障的专用模型容量。"
+  },
+  "services": [
+   "fm-api-pt"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "external-model",
+  "term": {
+   "en": "External model",
+   "zh": "外部模型"
+  },
+  "def": {
+   "en": "Serving endpoint that proxies a third-party provider's model.",
+   "zh": "代理第三方提供商模型的服务端点。"
+  },
+  "services": [
+   "external-models"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "scale-to-zero",
+  "term": {
+   "en": "Scale to zero",
+   "zh": "缩容至零"
+  },
+  "def": {
+   "en": "Endpoint stops compute when idle; first request has cold-start latency.",
+   "zh": "空闲时停止计算；首个请求有冷启动延迟。"
+  },
+  "services": [
+   "model-serving"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ]
+ },
+ {
+  "id": "batch-inference",
+  "term": {
+   "en": "Batch inference",
+   "zh": "批量推理"
+  },
+  "def": {
+   "en": "Running a model over many rows offline rather than per request.",
+   "zh": "离线对大量行运行模型，而不是逐请求。"
+  },
+  "services": [
+   "batch-inference"
+  ],
+  "tasks": [
+   "4.3"
+  ]
+ },
+ {
+  "id": "pyfunc",
+  "term": {
+   "en": "pyfunc",
+   "zh": "pyfunc 通用模型"
+  },
+  "def": {
+   "en": "MLflow's generic Python model flavor with load_context and predict.",
+   "zh": "MLflow 带 load_context 和 predict 的通用 Python 模型类型。"
+  },
+  "services": [
+   "pyfunc"
+  ],
+  "tasks": [
+   "4.1"
+  ]
+ },
+ {
+  "id": "models-from-code",
+  "term": {
+   "en": "Models from code",
+   "zh": "代码即模型"
+  },
+  "def": {
+   "en": "Logging a Python file as the model definition instead of pickling objects.",
+   "zh": "把 Python 文件记录为模型定义，而不是序列化对象。"
+  },
+  "services": [
+   "pyfunc"
+  ],
+  "tasks": [
+   "4.1"
+  ]
+ },
+ {
+  "id": "responsesagent",
+  "term": {
+   "en": "ResponsesAgent",
+   "zh": "ResponsesAgent 智能体接口"
+  },
+  "def": {
+   "en": "MLflow's OpenAI Responses-compatible agent interface.",
+   "zh": "MLflow 兼容 OpenAI Responses 的智能体接口。"
+  },
+  "services": [
+   "responses-agent"
+  ],
+  "tasks": [
+   "3.1",
+   "4.1"
+  ]
+ },
+ {
+  "id": "model-alias",
+  "term": {
+   "en": "Model alias",
+   "zh": "模型别名"
+  },
+  "def": {
+   "en": "Mutable pointer such as @champion to a registered model version.",
+   "zh": "指向已注册模型版本的可变指针，如 @champion。"
+  },
+  "services": [
+   "model-registry-uc"
+  ],
+  "tasks": [
+   "4.1"
+  ]
+ },
+ {
+  "id": "three-level-name",
+  "term": {
+   "en": "Three-level name",
+   "zh": "三级名称"
+  },
+  "def": {
+   "en": "catalog.schema.object naming used by Unity Catalog.",
+   "zh": "Unity Catalog 使用的 catalog.schema.object 命名。"
+  },
+  "services": [
+   "unity-catalog"
+  ],
+  "tasks": [
+   "4.1"
+  ]
+ },
+ {
+  "id": "agent",
+  "term": {
+   "en": "Agent",
+   "zh": "智能体"
+  },
+  "def": {
+   "en": "An LLM that decides which tools to call in a loop to finish a task.",
+   "zh": "在循环中决定调用哪些工具以完成任务的 LLM。"
+  },
+  "services": [
+   "agent-framework"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ]
+ },
+ {
+  "id": "tool-calling",
+  "term": {
+   "en": "Tool calling",
+   "zh": "工具调用"
+  },
+  "def": {
+   "en": "The model emits a structured call to a named tool with arguments.",
+   "zh": "模型以结构化方式调用带参数的指定工具。"
+  },
+  "services": [
+   "uc-functions"
+  ],
+  "tasks": [
+   "3.1"
+  ]
+ },
+ {
+  "id": "handoff",
+  "term": {
+   "en": "Handoff",
+   "zh": "交接"
+  },
+  "def": {
+   "en": "Transferring control of the conversation to another agent (transfer_to_{name}).",
+   "zh": "把对话控制权转交给另一个智能体（transfer_to_{name}）。"
+  },
+  "services": [
+   "openai-agents-sdk"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ]
+ },
+ {
+  "id": "agents-as-tools",
+  "term": {
+   "en": "Agents as tools",
+   "zh": "智能体即工具"
+  },
+  "def": {
+   "en": "An orchestrator calls sub-agents as tools and keeps control of the answer.",
+   "zh": "编排者把子智能体当作工具调用，并保持对回答的控制。"
+  },
+  "services": [
+   "openai-agents-sdk"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ]
+ },
+ {
+  "id": "multi-agent-system",
+  "term": {
+   "en": "Multi-agent system",
+   "zh": "多智能体系统"
+  },
+  "def": {
+   "en": "Several specialised agents coordinated by a supervisor or handoffs.",
+   "zh": "由监督者或交接协调的多个专用智能体。"
+  },
+  "services": [
+   "supervisor-agent"
+  ],
+  "tasks": [
+   "1.3"
+  ]
+ },
+ {
+  "id": "react",
+  "term": {
+   "en": "ReAct",
+   "zh": "ReAct 推理-行动"
+  },
+  "def": {
+   "en": "Reason-act loop: think, call a tool, observe, repeat.",
+   "zh": "推理-行动循环：思考、调用工具、观察、重复。"
+  },
+  "services": [
+   "agent-framework"
+  ],
+  "tasks": [
+   "1.3"
+  ]
+ },
+ {
+  "id": "model-context-protocol-mcp",
+  "term": {
+   "en": "Model Context Protocol (MCP)",
+   "zh": "模型上下文协议（MCP）"
+  },
+  "def": {
+   "en": "Open standard for exposing tools and resources to LLM clients.",
+   "zh": "向 LLM 客户端暴露工具和资源的开放标准。"
+  },
+  "services": [
+   "mcp-managed"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "managed-mcp-server",
+  "term": {
+   "en": "Managed MCP server",
+   "zh": "托管 MCP 服务器"
+  },
+  "def": {
+   "en": "Databricks-hosted MCP for Genie, UC functions, AI Search and SQL.",
+   "zh": "由 Databricks 托管、面向 Genie、UC 函数、AI Search 和 SQL 的 MCP。"
+  },
+  "services": [
+   "mcp-managed"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "external-mcp-server",
+  "term": {
+   "en": "External MCP server",
+   "zh": "外部 MCP 服务器"
+  },
+  "def": {
+   "en": "Third-party MCP reached via a UC connection.",
+   "zh": "通过 UC 连接访问的第三方 MCP。"
+  },
+  "services": [
+   "mcp-external"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "custom-mcp-server",
+  "term": {
+   "en": "Custom MCP server",
+   "zh": "自定义 MCP 服务器"
+  },
+  "def": {
+   "en": "Your own MCP code hosted on Databricks Apps.",
+   "zh": "托管在 Databricks Apps 上的自有 MCP 代码。"
+  },
+  "services": [
+   "mcp-custom"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "iserror",
+  "term": {
+   "en": "isError",
+   "zh": "isError 错误标志"
+  },
+  "def": {
+   "en": "MCP tool result flag that reports a tool failure to the model.",
+   "zh": "MCP 工具结果中向模型报告工具失败的标志。"
+  },
+  "services": [
+   "mcp-custom"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "databricksmcpclient",
+  "term": {
+   "en": "DatabricksMCPClient",
+   "zh": "DatabricksMCPClient 同步客户端"
+  },
+  "def": {
+   "en": "Synchronous MCP client for notebooks and scripts.",
+   "zh": "用于笔记本和脚本的同步 MCP 客户端。"
+  },
+  "services": [
+   "mcp-managed"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "mcpserver",
+  "term": {
+   "en": "McpServer",
+   "zh": "McpServer 异步客户端"
+  },
+  "def": {
+   "en": "Async MCP connection for agent apps; open per request.",
+   "zh": "面向智能体应用的异步 MCP 连接；每请求打开。"
+  },
+  "services": [
+   "mcp-managed",
+   "openai-agents-sdk"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "short-term-memory",
+  "term": {
+   "en": "Short-term memory",
+   "zh": "短期记忆"
+  },
+  "def": {
+   "en": "The conversation history within a session.",
+   "zh": "会话内的对话历史。"
+  },
+  "services": [
+   "lakebase"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "long-term-memory",
+  "term": {
+   "en": "Long-term memory",
+   "zh": "长期记忆"
+  },
+  "def": {
+   "en": "Facts kept across sessions, e.g. in Lakebase keyed by user.",
+   "zh": "跨会话保存的事实，例如以用户为键存在 Lakebase 中。"
+  },
+  "services": [
+   "lakebase"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "checkpoint",
+  "term": {
+   "en": "Checkpoint",
+   "zh": "检查点"
+  },
+  "def": {
+   "en": "Saved agent state that allows resuming a thread.",
+   "zh": "可让线程恢复的智能体状态快照。"
+  },
+  "services": [
+   "lakebase",
+   "langchain"
+  ],
+  "tasks": [
+   "4.4"
+  ]
+ },
+ {
+  "id": "genie-agent",
+  "term": {
+   "en": "Genie Agent",
+   "zh": "Genie 智能体"
+  },
+  "def": {
+   "en": "Natural-language-to-SQL agent over tables (formerly Genie space).",
+   "zh": "面向表的自然语言转 SQL 智能体（原 Genie 空间）。"
+  },
+  "services": [
+   "genie"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ]
+ },
+ {
+  "id": "knowledge-assistant",
+  "term": {
+   "en": "Knowledge Assistant",
+   "zh": "知识助手"
+  },
+  "def": {
+   "en": "Agent Bricks document Q&A template (legacy; up to 10 sources).",
+   "zh": "Agent Bricks 文档问答模板（旧版；最多 10 个来源）。"
+  },
+  "services": [
+   "knowledge-assistant"
+  ],
+  "tasks": [
+   "1.2"
+  ]
+ },
+ {
+  "id": "supervisor-agent",
+  "term": {
+   "en": "Supervisor Agent",
+   "zh": "监督智能体"
+  },
+  "def": {
+   "en": "Agent Bricks multi-agent router (formerly Multi-Agent Supervisor; legacy).",
+   "zh": "Agent Bricks 多智能体路由器（原 Multi-Agent Supervisor；旧版）。"
+  },
+  "services": [
+   "supervisor-agent"
+  ],
+  "tasks": [
+   "1.3"
+  ]
+ },
+ {
+  "id": "agent-bricks-cli",
+  "term": {
+   "en": "Agent Bricks CLI",
+   "zh": "Agent Bricks 命令行"
+  },
+  "def": {
+   "en": "Code-first flow: init, dev, deploy with agent.toml.",
+   "zh": "代码优先流程：init、dev、deploy，配合 agent.toml。"
+  },
+  "services": [
+   "agent-bricks"
+  ],
+  "tasks": [
+   "3.1"
+  ]
+ },
+ {
+  "id": "databricks-apps",
+  "term": {
+   "en": "Databricks Apps",
+   "zh": "Databricks Apps 应用"
+  },
+  "def": {
+   "en": "Serverless hosting for web apps and agents with OAuth and a service principal.",
+   "zh": "带 OAuth 和服务主体的 Web 应用与智能体无服务器托管。"
+  },
+  "services": [
+   "databricks-apps"
+  ],
+  "tasks": [
+   "4.3",
+   "4.4"
+  ]
+ },
+ {
+  "id": "app-yaml-valuefrom",
+  "term": {
+   "en": "app.yaml valueFrom",
+   "zh": "app.yaml 的 valueFrom"
+  },
+  "def": {
+   "en": "Injects a declared resource (endpoint, secret) into an app environment variable.",
+   "zh": "把已声明资源（端点、密钥）注入应用环境变量。"
+  },
+  "services": [
+   "databricks-apps"
+  ],
+  "tasks": [
+   "4.5"
+  ]
+ },
+ {
+  "id": "declarative-automation-bundles",
+  "term": {
+   "en": "Declarative Automation Bundles",
+   "zh": "声明式自动化包"
+  },
+  "def": {
+   "en": "IaC bundles (formerly Databricks Asset Bundles) defined in databricks.yml.",
+   "zh": "在 databricks.yml 中定义的 IaC 包（原 Databricks Asset Bundles）。"
+  },
+  "services": [
+   "dabs"
+  ],
+  "tasks": [
+   "4.5"
+  ]
+ },
+ {
+  "id": "bundle-deploy-bundle-run",
+  "term": {
+   "en": "bundle deploy / bundle run",
+   "zh": "bundle deploy / bundle run 部署与运行"
+  },
+  "def": {
+   "en": "Deploy creates resources and uploads code; run starts the app or job.",
+   "zh": "deploy 创建资源并上传代码；run 启动应用或作业。"
+  },
+  "services": [
+   "dabs"
+  ],
+  "tasks": [
+   "4.5"
+  ]
+ },
+ {
+  "id": "prompt-registry",
+  "term": {
+   "en": "Prompt Registry",
+   "zh": "提示词注册表"
+  },
+  "def": {
+   "en": "Versioned, immutable prompts in UC with aliases.",
+   "zh": "存放在 UC 中、带别名、不可变的版本化提示词。"
+  },
+  "services": [
+   "prompt-registry"
+  ],
+  "tasks": [
+   "4.5"
+  ]
+ },
+ {
+  "id": "mlflow-trace",
+  "term": {
+   "en": "MLflow Trace",
+   "zh": "MLflow 追踪"
+  },
+  "def": {
+   "en": "Record of one request as nested spans with inputs, outputs and timing.",
+   "zh": "把一个请求记录为嵌套 span，含输入、输出和耗时。"
+  },
+  "services": [
+   "mlflow-tracing"
+  ],
+  "tasks": [
+   "6.1",
+   "6.2"
+  ]
+ },
+ {
+  "id": "span",
+  "term": {
+   "en": "Span",
+   "zh": "Span 跨度"
+  },
+  "def": {
+   "en": "One step in a trace, such as an LLM call, retrieval or tool call.",
+   "zh": "追踪中的一个步骤，如 LLM 调用、检索或工具调用。"
+  },
+  "services": [
+   "mlflow-tracing"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "otel-tables",
+  "term": {
+   "en": "otel tables",
+   "zh": "otel 追踪表"
+  },
+  "def": {
+   "en": "UC trace storage: otel_spans, otel_logs, otel_annotations, otel_metrics.",
+   "zh": "UC 追踪存储：otel_spans、otel_logs、otel_annotations、otel_metrics。"
+  },
+  "services": [
+   "mlflow-tracing"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "llm-judge",
+  "term": {
+   "en": "LLM judge",
+   "zh": "LLM 评审器"
+  },
+  "def": {
+   "en": "An LLM that scores another model's output against criteria.",
+   "zh": "按标准为另一个模型的输出打分的 LLM。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "correctness-judge",
+  "term": {
+   "en": "Correctness judge",
+   "zh": "Correctness 正确性评审器"
+  },
+  "def": {
+   "en": "Compares the answer with expected facts or response; needs ground truth.",
+   "zh": "把回答与预期事实或答案比较；需要标准答案。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "retrievalsufficiency",
+  "term": {
+   "en": "RetrievalSufficiency",
+   "zh": "RetrievalSufficiency 检索充分性"
+  },
+  "def": {
+   "en": "Checks retrieved context contains the expected facts; needs ground truth.",
+   "zh": "检查检索上下文是否包含预期事实；需要标准答案。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "retrievalrelevance",
+  "term": {
+   "en": "RetrievalRelevance",
+   "zh": "RetrievalRelevance 检索相关性"
+  },
+  "def": {
+   "en": "Judges whether each retrieved chunk is relevant to the query.",
+   "zh": "判断每个检索块是否与问题相关。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "retrievalgroundedness",
+  "term": {
+   "en": "RetrievalGroundedness",
+   "zh": "RetrievalGroundedness 检索依据性"
+  },
+  "def": {
+   "en": "Judges whether the answer is supported by retrieved context.",
+   "zh": "判断回答是否得到检索上下文支持。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "relevancetoquery",
+  "term": {
+   "en": "RelevanceToQuery",
+   "zh": "RelevanceToQuery 问题相关性"
+  },
+  "def": {
+   "en": "Judges whether the answer addresses the question.",
+   "zh": "判断回答是否回应了问题。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "guidelines-judge",
+  "term": {
+   "en": "Guidelines judge",
+   "zh": "Guidelines 准则评审器"
+  },
+  "def": {
+   "en": "Pass/fail against natural-language rules; no ground truth.",
+   "zh": "按自然语言规则判定通过/失败；无需标准答案。"
+  },
+  "services": [
+   "guidelines-judge"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "make-judge",
+  "term": {
+   "en": "make_judge",
+   "zh": "make_judge 自定义评审器"
+  },
+  "def": {
+   "en": "Creates a custom LLM judge from instructions with {{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}.",
+   "zh": "用含 {{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }} 的指令创建自定义 LLM 评审器。"
+  },
+  "services": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "scorer",
+  "term": {
+   "en": "@scorer",
+   "zh": "@scorer 评分装饰器"
+  },
+  "def": {
+   "en": "Decorator that turns a Python function into a custom scorer.",
+   "zh": "把 Python 函数变为自定义评分器的装饰器。"
+  },
+  "services": [
+   "mlflow-scorers"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "expectations",
+  "term": {
+   "en": "Expectations",
+   "zh": "Expectations 预期"
+  },
+  "def": {
+   "en": "Ground-truth fields in eval data: expected_facts, expected_response, guidelines.",
+   "zh": "评估数据中的标准答案字段：expected_facts、expected_response、guidelines。"
+  },
+  "services": [
+   "eval-datasets"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "evaluation-dataset",
+  "term": {
+   "en": "Evaluation dataset",
+   "zh": "评估数据集"
+  },
+  "def": {
+   "en": "Versioned set of inputs and expectations used to compare agent versions.",
+   "zh": "用于比较智能体版本的、带版本的输入与预期集合。"
+  },
+  "services": [
+   "eval-datasets"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "predict-fn",
+  "term": {
+   "en": "predict_fn",
+   "zh": "predict_fn 预测函数"
+  },
+  "def": {
+   "en": "Function evaluate() calls per row: kwargs in, JSON out, one trace per call.",
+   "zh": "evaluate() 每行调用的函数：关键字参数输入、JSON 输出、每次一条追踪。"
+  },
+  "services": [
+   "mlflow-evaluate"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "labeling-session",
+  "term": {
+   "en": "Labeling session",
+   "zh": "标注会话"
+  },
+  "def": {
+   "en": "Review App session where SMEs label traces with a schema.",
+   "zh": "专家在 Review App 中按 schema 标注追踪的会话。"
+  },
+  "services": [
+   "review-app"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "judge-alignment",
+  "term": {
+   "en": "Judge alignment",
+   "zh": "评审器校准"
+  },
+  "def": {
+   "en": "Tuning a judge so its scores agree with expert labels.",
+   "zh": "调整评审器，使其得分与专家标注一致。"
+  },
+  "services": [
+   "review-app",
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ]
+ },
+ {
+  "id": "sampling-rate",
+  "term": {
+   "en": "Sampling rate",
+   "zh": "采样率"
+  },
+  "def": {
+   "en": "Fraction of production traces a scorer evaluates (sample_rate).",
+   "zh": "评分器评估的生产追踪比例（sample_rate）。"
+  },
+  "services": [
+   "production-monitoring"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "scorer-lifecycle",
+  "term": {
+   "en": "Scorer lifecycle",
+   "zh": "评分器生命周期"
+  },
+  "def": {
+   "en": "register → start → update → stop → delete; max 20 per experiment.",
+   "zh": "register → start → update → stop → delete；每个实验最多 20 个。"
+  },
+  "services": [
+   "mlflow-scorers"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "metric-backfill",
+  "term": {
+   "en": "Metric backfill",
+   "zh": "指标回填"
+  },
+  "def": {
+   "en": "backfill_scorers() applies new scorers to historical traces.",
+   "zh": "backfill_scorers() 把新评分器应用到历史追踪。"
+  },
+  "services": [
+   "production-monitoring"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "p95-latency",
+  "term": {
+   "en": "p95 latency",
+   "zh": "p95 延迟"
+  },
+  "def": {
+   "en": "Latency under which 95% of requests complete.",
+   "zh": "95% 的请求在此延迟内完成。"
+  },
+  "services": [
+   "production-monitoring"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "time-to-first-token",
+  "term": {
+   "en": "Time to first token",
+   "zh": "首 token 时间"
+  },
+  "def": {
+   "en": "Delay before the first streamed token appears.",
+   "zh": "第一个流式 token 出现之前的延迟。"
+  },
+  "services": [
+   "model-serving"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "budget-policy",
+  "term": {
+   "en": "Budget policy",
+   "zh": "预算策略"
+  },
+  "def": {
+   "en": "Attributes serverless spend to an owner for tracking and alerts.",
+   "zh": "把无服务器支出归属到负责人，用于跟踪和告警。"
+  },
+  "services": [
+   "budget-policies"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ },
+ {
+  "id": "data-license",
+  "term": {
+   "en": "Data license",
+   "zh": "数据许可"
+  },
+  "def": {
+   "en": "Terms that govern how a dataset or model may be used (e.g. CC BY-NC).",
+   "zh": "规定数据集或模型使用方式的条款（如 CC BY-NC）。"
+  },
+  "services": [
+   "hf-hub",
+   "marketplace"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "data-lineage",
+  "term": {
+   "en": "Data lineage",
+   "zh": "数据血缘"
+  },
+  "def": {
+   "en": "Tracking how data flows from sources to tables, indexes and models.",
+   "zh": "追踪数据如何从来源流向表、索引和模型。"
+  },
+  "services": [
+   "unity-catalog"
+  ],
+  "tasks": [
+   "5.1"
+  ]
+ },
+ {
+  "id": "fine-tuning",
+  "term": {
+   "en": "Fine-tuning",
+   "zh": "微调"
+  },
+  "def": {
+   "en": "Further training a model on your data to change style or format.",
+   "zh": "在你的数据上继续训练模型以改变风格或格式。"
+  },
+  "services": [
+   "fine-tuning"
+  ],
+  "tasks": [
+   "1.2"
+  ]
+ },
+ {
+  "id": "mteb",
+  "term": {
+   "en": "MTEB",
+   "zh": "MTEB 嵌入基准"
+  },
+  "def": {
+   "en": "Massive Text Embedding Benchmark used to compare embedding models.",
+   "zh": "用于比较嵌入模型的大规模文本嵌入基准。"
+  },
+  "services": [
+   "embedding-models",
+   "hf-hub"
+  ],
+  "tasks": [
+   "4.2"
+  ]
+ },
+ {
+  "id": "temperature",
+  "term": {
+   "en": "Temperature",
+   "zh": "温度"
+  },
+  "def": {
+   "en": "Sampling parameter; lower is more deterministic.",
+   "zh": "采样参数；越低越确定。"
+  },
+  "services": [],
+  "tasks": [
+   "3.3"
+  ]
+ },
+ {
+  "id": "token",
+  "term": {
+   "en": "Token",
+   "zh": "Token 词元"
+  },
+  "def": {
+   "en": "The unit of text models read and bill by.",
+   "zh": "模型读取和计费的文本单位。"
+  },
+  "services": [
+   "usage-tables"
+  ],
+  "tasks": [
+   "6.2"
+  ]
+ }
+]

@@ -1,0 +1,1172 @@
+{
+ "id": "2.2",
+ "domain": "D2",
+ "title": {
+  "en": "Chunking strategies and writing chunks to Delta in Unity Catalog",
+  "zh": "分块策略与将分块写入 Unity Catalog 中的 Delta"
+ },
+ "summary": {
+  "en": "Chunking decides what a retriever can find and what the LLM sees. This lesson covers choosing a chunk strategy and size for a document's structure and the embedding model's limits, the exact sequence for writing chunks into a governed Delta table that a Vector Search / AI Search index can sync from, and advanced patterns such as parent-document retrieval, hierarchical chunks and contextual headers.",
+  "zh": "分块决定了检索器能找到什么、LLM 能看到什么。本课讲解如何根据文档结构和嵌入模型的限制选择分块策略和大小、把分块写入可供 Vector Search / AI Search 索引同步的受治理 Delta 表的确切步骤，以及父文档检索、分层分块、上下文标题等高级模式。"
+ },
+ "objectives": [
+  {
+   "en": "Choose a chunking strategy and size for a document structure and model constraints.",
+   "zh": "根据文档结构和模型约束选择分块策略与大小。"
+  },
+  {
+   "en": "Write chunked text to a Delta table in Unity Catalog in the right order for index sync.",
+   "zh": "以正确顺序把分块文本写入 Unity Catalog 中的 Delta 表，以便索引同步。"
+  },
+  {
+   "en": "Apply advanced chunking (parent-child, hierarchical, contextual) to improve retrieval.",
+   "zh": "应用高级分块（父子、分层、上下文）来改进检索。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "2.2.1"
+   ],
+   "heading": {
+    "en": "Choosing a chunking strategy and size",
+    "zh": "选择分块策略与大小"
+   },
+   "body": {
+    "en": "A chunk is the unit that is embedded, retrieved and pasted into the prompt. Two forces pull in opposite directions: **small chunks** give precise embeddings and precise matches but can lose the context needed to answer; **large chunks** carry more context but blur the embedding (one vector for many topics) and consume the LLM's context window.\n\nStrategies, from simplest to most structure-aware:\n\n- **Fixed-size** (by characters or tokens) with **overlap** (often 10-20%) so a sentence split across a boundary still appears whole in one chunk. Simple and predictable; ignores structure.\n- **Recursive character splitting** (LangChain `RecursiveCharacterTextSplitter`): tries to split on paragraphs, then lines, then sentences, then words, until chunks fit the size. A strong default for prose.\n- **Sentence or paragraph based**: keeps natural units together; good for FAQs and short articles.\n- **Document-structure aware**: splits on Markdown/HTML headers, document sections, or `ai_parse_document` elements, and keeps the section title with each chunk. Best for manuals, policies and contracts with clear headings. Tables and code blocks are kept whole.\n- **Semantic chunking**: embeds sentences and starts a new chunk where meaning shifts. Better boundaries for unstructured text, at more compute cost.\n\nSizing rules the exam checks:\n\n- A chunk **must fit the embedding model's maximum input**, or the overflow is silently truncated and never searchable. For example, `databricks-bge-large-en` accepts 512 tokens while `databricks-gte-large-en` accepts 8,192 tokens. Measure in tokens with the model's tokenizer, not characters.\n- **Top-k times chunk size** must fit in the LLM's context window alongside the instructions, history and answer.\n- Match chunk size to **question type**: short factual questions favour smaller chunks; questions that need a whole procedure favour larger or section-level chunks.\n- Choose by **evaluation**, not intuition: build two or three variants, measure retrieval recall@k and answer quality on the evaluation set, and keep the winner (lesson 3.2).",
+    "zh": "分块是被嵌入、检索并放入提示词的单位。两种力量方向相反：**小分块** 嵌入更精确、匹配更准，但可能丢失回答所需的上下文；**大分块** 携带更多上下文，但会让嵌入变得模糊（一个向量代表多个主题），还会占用 LLM 的上下文窗口。\n\n各种策略，从最简单到最能感知结构：\n\n- **固定大小**（按字符或 token）加 **重叠**（通常 10-20%），使跨边界被切开的句子仍能在某个分块中完整出现。简单可预测，但忽略结构。\n- **递归字符切分**（LangChain `RecursiveCharacterTextSplitter`）：依次尝试按段落、行、句子、单词切分，直到分块满足大小。对普通文本是很好的默认选择。\n- **按句子或段落**：把自然单元放在一起；适合 FAQ 和短文章。\n- **感知文档结构**：按 Markdown/HTML 标题、文档章节或 `ai_parse_document` 元素切分，并在每个分块中保留章节标题。最适合标题清晰的手册、政策和合同。表格和代码块保持完整。\n- **语义分块**：对句子做嵌入，在语义发生转变处开始新分块。对非结构化文本边界更好，但计算成本更高。\n\n考试会检查的大小规则：\n\n- 分块 **必须在嵌入模型的最大输入范围内**，否则超出部分会被悄悄截断，永远无法被搜索到。例如 `databricks-bge-large-en` 接受 512 个 token，而 `databricks-gte-large-en` 接受 8,192 个 token。要用模型的分词器按 token 计算，而不是按字符。\n- **top-k 乘以分块大小** 必须能与指令、历史和答案一起放入 LLM 的上下文窗口。\n- 让分块大小与 **问题类型** 匹配：简短的事实类问题适合较小分块；需要完整流程的问题适合较大或章节级分块。\n- 要依据 **评估** 而不是直觉来选择：构建两三个变体，在评估集上衡量检索 recall@k 和回答质量，保留最优者（见第 3.2 课）。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "2.2.2"
+   ],
+   "heading": {
+    "en": "Writing chunks to Delta in Unity Catalog",
+    "zh": "把分块写入 Unity Catalog 中的 Delta"
+   },
+   "body": {
+    "en": "The exam asks for the correct **sequence of operations** to go from files to a table that a Delta Sync index can use. The canonical pipeline is:\n\n1. **Read** raw files from a Unity Catalog volume as binary (`read_files(... format => 'binaryFile')` or `spark.read.format(\"binaryFile\")`), often incrementally with Auto Loader or a Lakeflow pipeline.\n2. **Parse** to text (`ai_parse_document`, or a Python parser in a UDF), and write the parsed documents to a Delta table keyed by document id, with metadata (path, title, version, date, access group).\n3. **Chunk** each document with a UDF (often a pandas UDF that returns an array of chunks) and **explode** into one row per chunk.\n4. **Add a unique primary key** per chunk (for example a hash of doc id + chunk index) and carry the metadata columns (doc id, source URL, section title, page) needed for filtering and citations.\n5. **Write** to a managed Delta table in Unity Catalog with a three-level name, for example `catalog.schema.docs_chunks`, using `saveAsTable` or `MERGE` for incremental updates so changed documents replace their old chunks.\n6. **Enable Change Data Feed** on the table: `ALTER TABLE ... SET TBLPROPERTIES (delta.enableChangeDataFeed = true)` (or set it at creation). Delta Sync indexes require it.\n7. **Create the index** (Delta Sync) on an AI Search endpoint, specifying the primary key, the text column and an embedding model endpoint (managed embeddings) or a precomputed embedding column (self-managed), then **sync**.\n\nDetails that distinguish right and wrong answers: the primary key must be unique and stable; the source table must be Delta in Unity Catalog (not a CSV or a Hive metastore table); CDF must be enabled before the index can sync; and for a triggered index the pipeline must call `sync()` after each write. Store the raw text column you will display and cite, not only the vectors. Grant read access on the table and index to the agent's identity.",
+    "zh": "考试会问从文件到可供 Delta Sync 索引使用的表的正确 **操作顺序**。标准管道如下：\n\n1. **读取**：以二进制形式从 Unity Catalog 卷读取原始文件（`read_files(... format => 'binaryFile')` 或 `spark.read.format(\"binaryFile\")`），通常用 Auto Loader 或 Lakeflow 管道增量读取。\n2. **解析**：转为文本（`ai_parse_document`，或在 UDF 中使用 Python 解析器），把解析后的文档写入以文档 id 为键的 Delta 表，并附带元数据（路径、标题、版本、日期、访问组）。\n3. **分块**：用 UDF（通常是返回分块数组的 pandas UDF）对每个文档分块，并 **explode** 为每个分块一行。\n4. **为每个分块添加唯一主键**（例如文档 id + 分块序号的哈希），并带上过滤和引用所需的元数据列（文档 id、来源 URL、章节标题、页码）。\n5. **写入** Unity Catalog 中带三级名称的托管 Delta 表，例如 `catalog.schema.docs_chunks`，使用 `saveAsTable`，增量更新时使用 `MERGE`，使变更的文档替换其旧分块。\n6. **在表上启用变更数据馈送**：`ALTER TABLE ... SET TBLPROPERTIES (delta.enableChangeDataFeed = true)`（或在创建时设置）。Delta Sync 索引需要它。\n7. **创建索引**（Delta Sync）：在 AI Search 端点上指定主键、文本列，以及嵌入模型端点（托管嵌入）或预先计算好的嵌入列（自管理），然后 **同步**。\n\n区分正误答案的细节：主键必须唯一且稳定；源表必须是 Unity Catalog 中的 Delta 表（不能是 CSV 或 Hive metastore 表）；必须先启用 CDF，索引才能同步；对于触发式索引，管道每次写入后都必须调用 `sync()`。要保存用于展示和引用的原始文本列，而不仅仅是向量。把表和索引的读取权限授予智能体的身份。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "2.2.3"
+   ],
+   "heading": {
+    "en": "Advanced chunking for better retrieval",
+    "zh": "用高级分块改进检索"
+   },
+   "body": {
+    "en": "When basic chunking forces a trade-off between precise matching and enough context, advanced strategies decouple **what you search** from **what you return**.\n\n- **Parent-document (small-to-big) retrieval**: index small child chunks (for example 200 tokens) for precise matching, but return the larger parent section (for example 1,500 tokens) they belong to. Store a `parent_id` on each child and look up the parent text after retrieval.\n- **Sentence-window retrieval**: embed single sentences, then return each hit with the N sentences before and after it.\n- **Hierarchical chunking**: chunk at several levels (document summary, section, paragraph) and search the levels in order, or route broad questions to summaries and specific ones to paragraphs.\n- **Multi-vector / summary indexing**: index an LLM-written summary or hypothetical questions for each chunk, and return the original chunk. This helps when user wording differs from document wording.\n- **Contextual chunk headers**: prepend the document title and section path (\"Employee Handbook > Leave > Parental leave\") to each chunk before embedding, so a chunk that says \"eligible employees may take 16 weeks\" still matches \"parental leave\". Contextual retrieval goes further and has an LLM write a one-sentence context for each chunk.\n- **Metadata enrichment and filters**: attach product, region, version, date and access-group columns and filter at query time, so retrieval searches only the relevant subset.\n- **Table- and code-aware chunking**: keep each table or code block in one chunk with its caption; optionally index a natural-language description of the table.\n- **Hybrid search and re-ranking** complement chunking: keyword matching catches exact identifiers, and a re-ranker reorders candidates (lesson 2.3).\n\nThe exam pattern: if answers lack surrounding context but matching is accurate, return parents or windows; if chunks are retrieved for the wrong product or version, add metadata and filters; if chunks lose their meaning out of context, add contextual headers. Always confirm with retrieval metrics.",
+    "zh": "当基础分块迫使你在精确匹配与足够上下文之间取舍时，高级策略会把 **搜索的内容** 与 **返回的内容** 解耦。\n\n- **父文档（由小到大）检索**：为精确匹配而索引小的子分块（例如 200 个 token），但返回其所属的更大父章节（例如 1,500 个 token）。在每个子分块上存储 `parent_id`，检索后再查找父文本。\n- **句子窗口检索**：对单个句子做嵌入，然后返回每个命中句子及其前后 N 句。\n- **分层分块**：在多个层级（文档摘要、章节、段落）分块，并按顺序搜索各层级，或把宽泛问题路由到摘要、具体问题路由到段落。\n- **多向量 / 摘要索引**：为每个分块索引由 LLM 写的摘要或假设性问题，返回原始分块。当用户措辞与文档措辞不同时很有帮助。\n- **上下文分块标题**：在嵌入前，把文档标题和章节路径（“员工手册 > 休假 > 育儿假”）加到每个分块开头，使写着“符合条件的员工可休 16 周”的分块仍能匹配“育儿假”。上下文检索更进一步，让 LLM 为每个分块写一句上下文说明。\n- **元数据丰富与过滤**：附加产品、地区、版本、日期和访问组等列，并在查询时过滤，使检索只搜索相关子集。\n- **感知表格和代码的分块**：把每个表格或代码块连同其标题放在一个分块中；可选地为表格的自然语言描述建立索引。\n- **混合搜索和重排序** 是分块的补充：关键词匹配能捕获精确的标识符，重排序器会对候选结果重新排序（见第 2.3 课）。\n\n考试的出题规律：如果匹配准确但回答缺少周边上下文，就返回父分块或窗口；如果检索到错误产品或版本的分块，就加元数据和过滤；如果分块脱离上下文后失去含义，就加上下文标题。始终用检索指标来确认。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "2.2.1",
+    "2.2.3"
+   ],
+   "heading": {
+    "en": "ai_prep_search and the embed-versus-retrieve split (Academy)",
+    "zh": "ai_prep_search 与“嵌入列/检索列”分离（Academy 课程）"
+   },
+   "body": {
+    "en": "`ai_prep_search(parsed_text)` uses AI models to split text at **semantic boundaries**. You don't pick a character count. For each chunk it returns `chunk_to_embed`, `chunk_to_retrieve`, `chunk_id` and `chunk_position`.\n- **chunk_to_embed** is context-enriched text, for example \"Title: House Rules > Section: Pets > The fee...\". It answers *what is this chunk about?*, so the vector lands in the right region.\n- **chunk_to_retrieve** is the raw original text, for example \"The fee is $50 per pet per night. Max 2 pets.\" This is what the LLM reads. Prepending headers would waste context tokens and add formatting noise.\n- The rule: **optimize for findability when embedding, optimize for readability when retrieving.**\n\nPrinciples that hold for any chunking method:\n- Chunks must fit the embedding model's context window (often 512 tokens). Text past the limit is **silently truncated**.\n- Use about **10 to 20% overlap** so facts at boundaries are not lost.\n- Smaller chunks are precise but lose context. Larger chunks keep context but dilute the signal.\n- **Lost in the middle**: LLMs overlook details buried deep in long contexts, which is another reason to prefer focused chunks.",
+    "zh": "`ai_prep_search(parsed_text)` 借助 AI 模型在 **语义边界** 处切分文本，无需你指定字符数。它为每个块返回 `chunk_to_embed`、`chunk_to_retrieve`、`chunk_id` 和 `chunk_position`。\n- **chunk_to_embed** 是加了上下文的文本，例如“Title: House Rules > Section: Pets > The fee...”。它回答 *这个块讲的是什么？*，让向量落在正确的区域。\n- **chunk_to_retrieve** 是原始文本，例如“The fee is $50 per pet per night. Max 2 pets.”，这是交给 LLM 阅读的内容。前面加标题只会浪费上下文 token，并带来格式噪声。\n- 原则：**嵌入时追求可被找到，检索时追求可读。**\n\n适用于任何切块方式的原则：\n- 块必须放得进嵌入模型的上下文窗口（常见为 512 token），超出部分会被 **静默截断**。\n- 使用约 **10% 到 20% 的重叠**，避免边界上的信息丢失。\n- 小块更精确但缺少上下文，大块保留上下文但稀释信号。\n- **迷失在中间（Lost in the middle）**：LLM 容易忽略长上下文深处的细节，这也是偏好聚焦小块的原因。"
+   },
+   "course": "5857"
+  },
+  {
+   "id": "ac2",
+   "skills": [
+    "2.2.2"
+   ],
+   "heading": {
+    "en": "Writing chunks and keeping the index in sync (Academy)",
+    "zh": "写入块并保持索引同步（Academy 课程）"
+   },
+   "body": {
+    "en": "Write the chunks to a **Delta table in Unity Catalog**, then enable Change Data Feed:\n```sql\nALTER TABLE chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true)\n```\nCDF is **required for Delta Sync indexes on standard endpoints**. It records only the diff (`_change_type`, `_commit_version`, `_commit_timestamp`), so the index processes inserts, updates and **deletes** incrementally. Without it, stale or deleted chunks keep being retrieved, which is a hallucination risk. Storage-optimized endpoints partially rebuild on each sync.\n\nCreating the index runs four steps: read the source table → compute embeddings on the embedding column → build the ANN index → store the synced columns. The parameters to know:\n- `endpoint_name`, `source_table_name`, `index_name` (a UC three-level name);\n- `pipeline_type`: **TRIGGERED** syncs on `index.sync()` or from the UI, which suits batch updates. **CONTINUOUS** syncs automatically for near-real-time freshness at more compute;\n- `primary_key`;\n- `embedding_source_column`, which is `chunk_to_embed`;\n- `embedding_model_endpoint_name`, for example `databricks-gte-large-en`;\n- `columns_to_sync`, which includes `chunk_to_retrieve` and the metadata to return and filter on.",
+    "zh": "把块写入 **Unity Catalog 中的 Delta 表**，然后启用变更数据馈送：\n```sql\nALTER TABLE chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true)\n```\n**标准端点上的 Delta Sync 索引必须启用 CDF**。它只记录差异（`_change_type`、`_commit_version`、`_commit_timestamp`），因此索引能增量处理插入、更新和 **删除**。没有 CDF 时，过期或已删除的块仍会被检索到，带来幻觉风险。存储优化型端点每次同步会部分重建。\n\n创建索引时依次执行四步：读取源表 → 对嵌入列计算嵌入 → 构建 ANN 索引 → 存储同步列。需要掌握的参数：\n- `endpoint_name`、`source_table_name`、`index_name`（UC 三级名称）；\n- `pipeline_type`：**TRIGGERED** 在调用 `index.sync()` 或通过 UI 时同步，适合批量更新；**CONTINUOUS** 自动同步，新鲜度接近实时，但消耗更多计算；\n- `primary_key`；\n- `embedding_source_column`，即 `chunk_to_embed`；\n- `embedding_model_endpoint_name`，例如 `databricks-gte-large-en`；\n- `columns_to_sync`，包括 `chunk_to_retrieve` 以及需要返回和过滤的元数据。"
+   },
+   "course": "5857"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Small chunks match precisely but lose context; large chunks carry context but blur embeddings and use context window.",
+   "zh": "小分块匹配精确但丢失上下文；大分块携带上下文但会模糊嵌入并占用上下文窗口。"
+  },
+  {
+   "en": "Recursive character splitting with 10-20% overlap is a strong default for prose.",
+   "zh": "带 10-20% 重叠的递归字符切分是普通文本的良好默认选择。"
+  },
+  {
+   "en": "Structure-aware chunking (headers, sections, parsed elements) suits manuals, policies and contracts; keep tables whole.",
+   "zh": "感知结构的分块（标题、章节、解析元素）适合手册、政策和合同；表格保持完整。"
+  },
+  {
+   "en": "Chunks must fit the embedding model's max tokens (bge-large-en 512; gte-large-en 8,192) or text is truncated.",
+   "zh": "分块必须在嵌入模型的最大 token 数以内（bge-large-en 为 512；gte-large-en 为 8,192），否则文本会被截断。"
+  },
+  {
+   "en": "top-k x chunk size must fit the LLM context window with instructions and history.",
+   "zh": "top-k 乘以分块大小必须能与指令和历史一起放入 LLM 上下文窗口。"
+  },
+  {
+   "en": "Pipeline: read binary from volume, parse, chunk + explode, add unique key and metadata, write Delta in UC, enable CDF, create index, sync.",
+   "zh": "管道：从卷读取二进制、解析、分块并 explode、添加唯一键和元数据、写入 UC 中的 Delta、启用 CDF、创建索引、同步。"
+  },
+  {
+   "en": "Delta Sync indexes require Change Data Feed on the source table and a unique primary key.",
+   "zh": "Delta Sync 索引要求源表启用变更数据馈送，并有唯一主键。"
+  },
+  {
+   "en": "Use MERGE for incremental updates so changed documents replace their old chunks.",
+   "zh": "增量更新时使用 MERGE，使变更的文档替换其旧分块。"
+  },
+  {
+   "en": "Parent-document retrieval searches small chunks and returns the larger parent.",
+   "zh": "父文档检索搜索小分块，返回更大的父分块。"
+  },
+  {
+   "en": "Contextual chunk headers prepend title and section path so chunks keep their meaning.",
+   "zh": "上下文分块标题会在分块前加上标题和章节路径，使分块保持其含义。"
+  },
+  {
+   "en": "Choose chunking by retrieval and answer metrics on the evaluation set.",
+   "zh": "依据评估集上的检索和回答指标选择分块方式。"
+  },
+  {
+   "en": "ai_prep_search gives chunk_to_embed (context-enriched, for vectors) and chunk_to_retrieve (raw, for the LLM).",
+   "zh": "ai_prep_search 产出 chunk_to_embed（加上下文，用于向量）和 chunk_to_retrieve（原文，用于 LLM）。"
+  },
+  {
+   "en": "Enable CDF on the chunk table; required for Delta Sync on standard endpoints and stops deleted chunks being retrieved.",
+   "zh": "在块表上启用 CDF；标准端点上的 Delta Sync 必需，并防止已删除的块被检索到。"
+  },
+  {
+   "en": "TRIGGERED = sync on demand (batch); CONTINUOUS = automatic near-real-time, more compute.",
+   "zh": "TRIGGERED = 按需同步（批量）；CONTINUOUS = 自动近实时，计算更多。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Chunking strategies",
+    "zh": "分块策略"
+   },
+   "columns": [
+    {
+     "en": "Strategy",
+     "zh": "策略"
+    },
+    {
+     "en": "Best for",
+     "zh": "最适合"
+    },
+    {
+     "en": "Weakness",
+     "zh": "弱点"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Fixed-size + overlap",
+       "zh": "固定大小 + 重叠"
+      },
+      {
+       "en": "Uniform text, quick baseline",
+       "zh": "格式统一的文本、快速基线"
+      },
+      {
+       "en": "Cuts across sections",
+       "zh": "会跨章节切断"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Recursive character",
+       "zh": "递归字符"
+      },
+      {
+       "en": "General prose",
+       "zh": "一般文本"
+      },
+      {
+       "en": "Still ignores headings",
+       "zh": "仍然忽略标题"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Structure-aware",
+       "zh": "感知结构"
+      },
+      {
+       "en": "Manuals, policies, contracts",
+       "zh": "手册、政策、合同"
+      },
+      {
+       "en": "Needs reliable parsing",
+       "zh": "需要可靠的解析"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Semantic",
+       "zh": "语义分块"
+      },
+      {
+       "en": "Unstructured long text",
+       "zh": "非结构化长文本"
+      },
+      {
+       "en": "Extra embedding cost",
+       "zh": "额外的嵌入成本"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Parent-document",
+       "zh": "父文档"
+      },
+      {
+       "en": "Precise match + full context",
+       "zh": "精确匹配 + 完整上下文"
+      },
+      {
+       "en": "Extra lookup and storage",
+       "zh": "额外的查找和存储"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Symptom to chunking fix",
+    "zh": "症状与分块修复"
+   },
+   "columns": [
+    {
+     "en": "Symptom",
+     "zh": "症状"
+    },
+    {
+     "en": "Fix",
+     "zh": "修复方法"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Right passage found but answer lacks surrounding steps",
+       "zh": "找到了正确段落，但回答缺少前后步骤"
+      },
+      {
+       "en": "Parent-document or sentence-window retrieval",
+       "zh": "父文档或句子窗口检索"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Text after token 512 never retrieved",
+       "zh": "第 512 个 token 之后的文本从未被检索到"
+      },
+      {
+       "en": "Smaller chunks or a longer-context embedding model",
+       "zh": "更小的分块或更长上下文的嵌入模型"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Chunks from other products retrieved",
+       "zh": "检索到其他产品的分块"
+      },
+      {
+       "en": "Metadata columns + query filters",
+       "zh": "元数据列 + 查询过滤"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Chunk says 'it' and 'this plan' with no subject",
+       "zh": "分块中只有“它”“该方案”而没有主语"
+      },
+      {
+       "en": "Contextual chunk headers",
+       "zh": "上下文分块标题"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Chunks longer than the embedding model's limit, so the tail is silently truncated.",
+   "zh": "分块超过嵌入模型的限制，导致尾部被悄悄截断。"
+  },
+  {
+   "en": "Creating a Delta Sync index on a table without Change Data Feed enabled.",
+   "zh": "在未启用变更数据馈送的表上创建 Delta Sync 索引。"
+  },
+  {
+   "en": "Using a non-unique or unstable primary key such as the chunk text or a row number that changes.",
+   "zh": "使用不唯一或不稳定的主键，例如分块文本或会变化的行号。"
+  },
+  {
+   "en": "Appending updated documents without removing their old chunks (use MERGE).",
+   "zh": "追加更新后的文档却不删除其旧分块（应使用 MERGE）。"
+  },
+  {
+   "en": "Choosing a chunk size by intuition instead of evaluation.",
+   "zh": "凭直觉而不是评估来选择分块大小。"
+  },
+  {
+   "en": "Splitting tables row by row so each chunk lacks the header.",
+   "zh": "逐行切分表格，导致每个分块都缺少表头。"
+  },
+  {
+   "en": "Setting top-k and chunk size so high that the prompt overflows the LLM context window.",
+   "zh": "把 top-k 和分块大小设得过高，导致提示词超出 LLM 上下文窗口。"
+  },
+  {
+   "en": "Embedding the raw chunk_to_retrieve text and sending the header-prefixed chunk_to_embed to the LLM; it is the other way round.",
+   "zh": "对原文 chunk_to_retrieve 做嵌入、却把带标题前缀的 chunk_to_embed 交给 LLM；应当反过来。"
+  },
+  {
+   "en": "Building a Delta Sync index on a chunk table without Change Data Feed; deletes never propagate.",
+   "zh": "在未启用变更数据馈送的块表上建 Delta Sync 索引；删除永远不会同步。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Files to a synced index: the write sequence",
+   "zh": "从文件到已同步索引：写入顺序"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "1. Read binary from UC volume",
+     "zh": "1. 从 UC 卷读取二进制"
+    },
+    "service": "uc-volumes",
+    "x": 70,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "2. Parse (ai_parse_document)",
+     "zh": "2. 解析（ai_parse_document）"
+    },
+    "service": "ai-parse-document",
+    "x": 250,
+    "y": 150,
+    "kind": "service"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "3. Chunk UDF + explode",
+     "zh": "3. 分块 UDF + explode"
+    },
+    "service": "text-splitters",
+    "x": 440,
+    "y": 150,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "4. Add chunk_id + metadata",
+     "zh": "4. 添加 chunk_id + 元数据"
+    },
+    "x": 630,
+    "y": 150,
+    "kind": "decision"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "5. MERGE into catalog.schema.chunks",
+     "zh": "5. MERGE 到 catalog.schema.chunks"
+    },
+    "service": "delta-lake",
+    "x": 820,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "6. Enable Change Data Feed",
+     "zh": "6. 启用变更数据馈送"
+    },
+    "service": "change-data-feed",
+    "x": 820,
+    "y": 420,
+    "kind": "data"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "7. Delta Sync index + embedding endpoint",
+     "zh": "7. Delta Sync 索引 + 嵌入端点"
+    },
+    "service": "delta-sync-index",
+    "x": 560,
+    "y": 420,
+    "kind": "service"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Sync, then query with filters",
+     "zh": "同步，然后带过滤查询"
+    },
+    "service": "ai-search",
+    "x": 300,
+    "y": 420,
+    "kind": "service"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n2",
+    "to": "n3"
+   },
+   {
+    "from": "n3",
+    "to": "n4"
+   },
+   {
+    "from": "n4",
+    "to": "n5"
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n8",
+    "label": {
+     "en": "index.sync()",
+     "zh": "index.sync() 调用"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Chunking a benefits handbook",
+   "zh": "为福利手册分块"
+  },
+  "context": {
+   "en": "A healthcare employer indexes a 300-page benefits handbook with clear headings, many tables of plan costs, and short Q&A boxes. First tests with 2,000-character fixed chunks retrieve the right page but answers miss eligibility conditions in the next paragraph, and table chunks lose their column headers. The index uses databricks-bge-large-en.",
+   "zh": "一家医疗行业雇主为一本 300 页的福利手册建立索引，该手册标题清晰，有许多计划费用表和简短的问答框。最初使用 2,000 字符固定分块测试时，能检索到正确的页面，但回答漏掉了下一段中的资格条件，表格分块也丢失了列标题。索引使用的是 databricks-bge-large-en。"
+  },
+  "walkthrough": [
+   {
+    "en": "Check sizes: 2,000 characters can exceed 512 tokens for bge-large-en, so tails are truncated.",
+    "zh": "检查大小：2,000 个字符可能超过 bge-large-en 的 512 token，导致尾部被截断。"
+   },
+   {
+    "en": "Switch to header-aware chunking from ai_parse_document elements, keeping each table whole with its caption.",
+    "zh": "改为基于 ai_parse_document 元素的感知标题分块，每个表格连同标题完整保留。"
+   },
+   {
+    "en": "Index ~250-token child chunks with a parent_id and return the parent section to the LLM.",
+    "zh": "以约 250 token 的子分块建立索引并带上 parent_id，向 LLM 返回父章节。"
+   },
+   {
+    "en": "Prepend 'Handbook > section > subsection' headers and add plan and year metadata for filtering.",
+    "zh": "在分块前加上“手册 > 章节 > 小节”标题，并添加计划和年份元数据用于过滤。"
+   },
+   {
+    "en": "MERGE into a CDF-enabled Delta table, sync the index, and compare recall@5 with the old version.",
+    "zh": "MERGE 到已启用 CDF 的 Delta 表，同步索引，并与旧版本比较 recall@5。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "2.2-c1",
+   "skill": "2.2.1",
+   "front": {
+    "en": "Trade-off of small vs large chunks",
+    "zh": "小分块与大分块的取舍"
+   },
+   "back": {
+    "en": "Small: precise match, less context. Large: more context, blurrier embedding, more tokens.",
+    "zh": "小：匹配精确，上下文少。大：上下文多，嵌入更模糊，占用 token 更多。"
+   }
+  },
+  {
+   "id": "2.2-c2",
+   "skill": "2.2.1",
+   "front": {
+    "en": "Why add overlap between chunks?",
+    "zh": "为什么分块之间要有重叠？"
+   },
+   "back": {
+    "en": "So sentences cut at a boundary appear whole in one chunk.",
+    "zh": "使在边界处被切开的句子能在某个分块中完整出现。"
+   }
+  },
+  {
+   "id": "2.2-c3",
+   "skill": "2.2.1",
+   "front": {
+    "en": "Max input of databricks-bge-large-en vs gte-large-en",
+    "zh": "databricks-bge-large-en 与 gte-large-en 的最大输入"
+   },
+   "back": {
+    "en": "512 tokens vs 8,192 tokens.",
+    "zh": "512 个 token 与 8,192 个 token。"
+   }
+  },
+  {
+   "id": "2.2-c4",
+   "skill": "2.2.1",
+   "front": {
+    "en": "Best strategy for a manual with clear headings",
+    "zh": "标题清晰的手册的最佳策略"
+   },
+   "back": {
+    "en": "Structure-aware chunking by section, keeping titles.",
+    "zh": "按章节进行感知结构的分块，并保留标题。"
+   }
+  },
+  {
+   "id": "2.2-c5",
+   "skill": "2.2.2",
+   "front": {
+    "en": "Table property required for Delta Sync",
+    "zh": "Delta Sync 所需的表属性"
+   },
+   "back": {
+    "en": "delta.enableChangeDataFeed = true.",
+    "zh": "delta.enableChangeDataFeed = true（启用变更数据馈送）。"
+   }
+  },
+  {
+   "id": "2.2-c6",
+   "skill": "2.2.2",
+   "front": {
+    "en": "What must every chunk row have?",
+    "zh": "每个分块行必须有什么？"
+   },
+   "back": {
+    "en": "A unique, stable primary key plus text and metadata.",
+    "zh": "唯一且稳定的主键，以及文本和元数据。"
+   }
+  },
+  {
+   "id": "2.2-c7",
+   "skill": "2.2.2",
+   "front": {
+    "en": "Write pattern for updated documents",
+    "zh": "更新文档的写入模式"
+   },
+   "back": {
+    "en": "MERGE so old chunks are replaced.",
+    "zh": "使用 MERGE 替换旧分块。"
+   }
+  },
+  {
+   "id": "2.2-c8",
+   "skill": "2.2.2",
+   "front": {
+    "en": "Order: chunk, CDF, index, write?",
+    "zh": "顺序：分块、CDF、索引、写入？"
+   },
+   "back": {
+    "en": "Chunk, write Delta (UC), enable CDF, create index, sync.",
+    "zh": "分块、写入 Delta（UC）、启用 CDF、创建索引、同步。"
+   }
+  },
+  {
+   "id": "2.2-c9",
+   "skill": "2.2.3",
+   "front": {
+    "en": "Parent-document retrieval",
+    "zh": "父文档检索"
+   },
+   "back": {
+    "en": "Search small child chunks, return the larger parent.",
+    "zh": "搜索小的子分块，返回更大的父分块。"
+   }
+  },
+  {
+   "id": "2.2-c10",
+   "skill": "2.2.3",
+   "front": {
+    "en": "Contextual chunk header",
+    "zh": "上下文分块标题"
+   },
+   "back": {
+    "en": "Title and section path prepended before embedding.",
+    "zh": "在嵌入前添加的标题和章节路径。"
+   }
+  },
+  {
+   "id": "2.2-c11",
+   "skill": "2.2.3",
+   "front": {
+    "en": "Wrong product's chunks retrieved: fix?",
+    "zh": "检索到错误产品的分块：如何修复？"
+   },
+   "back": {
+    "en": "Metadata columns and query-time filters.",
+    "zh": "元数据列和查询时过滤。"
+   }
+  },
+  {
+   "id": "2.2-c12",
+   "skill": "2.2.3",
+   "front": {
+    "en": "Multi-vector indexing",
+    "zh": "多向量索引"
+   },
+   "back": {
+    "en": "Index summaries or hypothetical questions; return the original chunk.",
+    "zh": "为摘要或假设性问题建立索引；返回原始分块。"
+   }
+  },
+  {
+   "id": "2.2-ac1",
+   "skill": "2.2.3",
+   "front": {
+    "en": "chunk_to_embed vs chunk_to_retrieve",
+    "zh": "chunk_to_embed 与 chunk_to_retrieve"
+   },
+   "back": {
+    "en": "Embed: context-enriched for findability. Retrieve: raw text for readability.",
+    "zh": "嵌入：加上下文以便被找到。检索：原文以便阅读。"
+   }
+  },
+  {
+   "id": "2.2-ac2",
+   "skill": "2.2.2",
+   "front": {
+    "en": "Table property needed for incremental Delta Sync",
+    "zh": "增量 Delta Sync 所需的表属性"
+   },
+   "back": {
+    "en": "delta.enableChangeDataFeed = true.",
+    "zh": "表属性 delta.enableChangeDataFeed = true。"
+   }
+  },
+  {
+   "id": "2.2-ac3",
+   "skill": "2.2.1",
+   "front": {
+    "en": "Typical overlap between chunks",
+    "zh": "块之间的典型重叠比例"
+   },
+   "back": {
+    "en": "About 10–20%.",
+    "zh": "约 10%–20%。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "Index sync fails right after a team writes chunks to catalog.schema.chunks. What is the most likely missing step?",
+    "zh": "团队把分块写入 catalog.schema.chunks 后，索引同步立即失败。最可能缺少哪一步？"
+   },
+   "options": [
+    {
+     "en": "Enable Change Data Feed on the table",
+     "zh": "在表上启用变更数据馈送"
+    },
+    {
+     "en": "Increase chunk overlap",
+     "zh": "增大分块重叠"
+    },
+    {
+     "en": "Add a re-ranker",
+     "zh": "添加重排序器"
+    },
+    {
+     "en": "Lower temperature",
+     "zh": "降低 temperature"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Delta Sync indexes read changes through CDF; it must be enabled on the source table.",
+    "zh": "Delta Sync 索引通过 CDF 读取变更；源表必须启用它。"
+   }
+  },
+  {
+   "q": {
+    "en": "Retrieval finds the right paragraph, but answers omit conditions stated in the following paragraphs. Best fix?",
+    "zh": "检索能找到正确段落，但回答遗漏了后续段落中的条件。最佳修复方法是？"
+   },
+   "options": [
+    {
+     "en": "Smaller chunks",
+     "zh": "更小的分块"
+    },
+    {
+     "en": "Parent-document retrieval returning the full section",
+     "zh": "返回完整章节的父文档检索"
+    },
+    {
+     "en": "Higher temperature",
+     "zh": "更高的 temperature"
+    },
+    {
+     "en": "Remove metadata",
+     "zh": "删除元数据"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Keep precise matching and return the parent for full context.",
+    "zh": "保留精确匹配，同时返回父分块以提供完整上下文。"
+   }
+  },
+  {
+   "q": {
+    "en": "Chunks average 1,500 tokens and the index uses databricks-bge-large-en. Users report content late in sections is never found. Why?",
+    "zh": "分块平均 1,500 个 token，索引使用 databricks-bge-large-en。用户反映章节靠后的内容从未被找到。原因是？"
+   },
+   "options": [
+    {
+     "en": "Top-k is too low",
+     "zh": "top-k 太小"
+    },
+    {
+     "en": "Text beyond the 512-token embedding limit is truncated",
+     "zh": "超过 512 token 嵌入限制的文本被截断了"
+    },
+    {
+     "en": "CDF is off",
+     "zh": "CDF 未开启"
+    },
+    {
+     "en": "The LLM is too small",
+     "zh": "LLM 太小"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Chunks must fit the embedding model's input; reduce size or use a longer-context model.",
+    "zh": "分块必须在嵌入模型的输入范围内；缩小分块或改用更长上下文的模型。"
+   }
+  },
+  {
+   "q": {
+    "en": "When documents are re-parsed after an update, duplicate stale chunks appear in results. What should the write step use?",
+    "zh": "文档更新后重新解析，结果中出现了重复的过时分块。写入步骤应使用什么？"
+   },
+   "options": [
+    {
+     "en": "Append mode",
+     "zh": "追加模式"
+    },
+    {
+     "en": "MERGE keyed on doc id and chunk id, deleting removed chunks",
+     "zh": "以文档 id 和分块 id 为键执行 MERGE，并删除已移除的分块"
+    },
+    {
+     "en": "A new catalog each time",
+     "zh": "每次使用新目录"
+    },
+    {
+     "en": "Overwrite the index manually",
+     "zh": "手动覆盖索引"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "MERGE keeps the table consistent so CDF propagates updates and deletes to the index.",
+    "zh": "MERGE 保持表的一致性，使 CDF 能把更新和删除传播到索引。"
+   }
+  },
+  {
+   "q": {
+    "en": "Answers cite a policy that was deleted from the source table last week. Most likely cause?",
+    "zh": "回答引用了上周已从源表删除的政策。最可能的原因？"
+   },
+   "options": [
+    {
+     "en": "Chunk overlap is too large",
+     "zh": "块重叠过大"
+    },
+    {
+     "en": "Change Data Feed was not enabled on the chunk table",
+     "zh": "块表未启用变更数据馈送"
+    },
+    {
+     "en": "The index uses CONTINUOUS sync",
+     "zh": "索引使用 CONTINUOUS 同步"
+    },
+    {
+     "en": "chunk_to_retrieve was synced",
+     "zh": "同步了 chunk_to_retrieve"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Without CDF, deletes are not propagated incrementally, so stale chunks stay in the index.",
+    "zh": "没有 CDF，删除不会增量同步，过期的块会留在索引中。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Chunk overlap",
+    "zh": "分块重叠"
+   },
+   "def": {
+    "en": "Shared tokens between neighbouring chunks",
+    "zh": "相邻分块之间共享的 token"
+   }
+  },
+  {
+   "term": {
+    "en": "Recursive splitter",
+    "zh": "递归切分器"
+   },
+   "def": {
+    "en": "Splits by paragraph, line, sentence, word in order",
+    "zh": "依次按段落、行、句子、单词切分"
+   }
+  },
+  {
+   "term": {
+    "en": "Change Data Feed",
+    "zh": "变更数据馈送"
+   },
+   "def": {
+    "en": "Row-level change log Delta Sync reads",
+    "zh": "Delta Sync 读取的行级变更日志"
+   }
+  },
+  {
+   "term": {
+    "en": "Primary key",
+    "zh": "主键"
+   },
+   "def": {
+    "en": "Unique, stable id for each chunk row",
+    "zh": "每个分块行唯一且稳定的 id"
+   }
+  },
+  {
+   "term": {
+    "en": "Parent-document retrieval",
+    "zh": "父文档检索"
+   },
+   "def": {
+    "en": "Match on child, return parent",
+    "zh": "匹配子分块，返回父分块"
+   }
+  },
+  {
+   "term": {
+    "en": "Contextual header",
+    "zh": "上下文标题"
+   },
+   "def": {
+    "en": "Title and section path added to a chunk",
+    "zh": "添加到分块中的标题和章节路径"
+   }
+  },
+  {
+   "term": {
+    "en": "Semantic chunking",
+    "zh": "语义分块"
+   },
+   "def": {
+    "en": "Boundaries where embedding meaning shifts",
+    "zh": "在嵌入语义发生变化处划分边界"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Chunking. Is there a magic size?",
+   "zh": "分块。有没有一个神奇的大小？"
+  },
+  {
+   "speaker": "B",
+   "en": "No. Small chunks match precisely but lose context. Big chunks keep context but blur the embedding and eat the context window. You pick by evaluation.",
+   "zh": "没有。小分块匹配精确但丢失上下文。大分块保留上下文，但会模糊嵌入并占用上下文窗口。要依据评估来选择。"
+  },
+  {
+   "speaker": "A",
+   "en": "What strategies should I know?",
+   "zh": "我应该了解哪些策略？"
+  },
+  {
+   "speaker": "B",
+   "en": "Fixed size with overlap, recursive character splitting, sentence or paragraph, structure-aware by headings, and semantic chunking where meaning shifts.",
+   "zh": "带重叠的固定大小、递归字符切分、按句子或段落、按标题感知结构，以及在语义变化处切分的语义分块。"
+  },
+  {
+   "speaker": "A",
+   "en": "Which one for a policy manual?",
+   "zh": "政策手册用哪一种？"
+  },
+  {
+   "speaker": "B",
+   "en": "Structure-aware. Split by section, keep the heading with the chunk, and never split a table.",
+   "zh": "感知结构的分块。按章节切分，把标题和分块放在一起，绝不切开表格。"
+  },
+  {
+   "speaker": "A",
+   "en": "Any hard limits?",
+   "zh": "有硬性限制吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "Two. A chunk must fit the embedding model's input, like 512 tokens for bge-large or 8,192 for gte-large, or the rest is truncated. And top-k times chunk size must fit the LLM's context.",
+   "zh": "有两个。分块必须在嵌入模型的输入范围内，比如 bge-large 为 512 token、gte-large 为 8,192 token，否则其余部分会被截断。另外，top-k 乘以分块大小必须能放入 LLM 的上下文。"
+  },
+  {
+   "speaker": "A",
+   "en": "Now writing to Delta. What's the sequence?",
+   "zh": "现在讲写入 Delta。顺序是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Read binary files from a volume, parse, chunk and explode, add a unique chunk id and metadata, write or merge into a Delta table in Unity Catalog, enable Change Data Feed, create the Delta Sync index, and sync.",
+   "zh": "从卷中读取二进制文件、解析、分块并 explode、添加唯一的分块 id 和元数据、写入或合并到 Unity Catalog 中的 Delta 表、启用变更数据馈送、创建 Delta Sync 索引，然后同步。"
+  },
+  {
+   "speaker": "A",
+   "en": "What breaks most often?",
+   "zh": "最常出问题的是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Forgetting Change Data Feed, a primary key that isn't unique, and appending updates so stale chunks pile up. Use MERGE.",
+   "zh": "忘了启用变更数据馈送、主键不唯一，以及以追加方式更新导致过时分块越积越多。要用 MERGE。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the advanced strategies?",
+   "zh": "高级策略呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Parent-document: search small, return big. Sentence windows. Hierarchical levels. Summaries or hypothetical questions as extra vectors. Contextual headers. And metadata filters.",
+   "zh": "父文档：搜索小的，返回大的。句子窗口。分层级别。把摘要或假设性问题作为额外向量。上下文标题。还有元数据过滤。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I match a symptom to a fix?",
+   "zh": "如何把症状对应到修复方法？"
+  },
+  {
+   "speaker": "B",
+   "en": "Right passage but missing context: return parents. Wrong product: filters. Chunk says 'it' with no subject: contextual headers. Late text never found: truncation, so shrink chunks.",
+   "zh": "段落正确但缺少上下文：返回父分块。产品不对：加过滤。分块只说“它”而没有主语：加上下文标题。靠后的文本从未被找到：是截断问题，就缩小分块。"
+  },
+  {
+   "speaker": "A",
+   "en": "Final word?",
+   "zh": "最后一句？"
+  },
+  {
+   "speaker": "B",
+   "en": "Chunk for the structure, fit the model, write in order with CDF, and let retrieval metrics decide.",
+   "zh": "按结构分块，适配模型，按顺序写入并启用 CDF，让检索指标来做决定。"
+  },
+  {
+   "speaker": "A",
+   "en": "What is the difference between the two chunk columns ai_prep_search gives you?",
+   "zh": "ai_prep_search 给出的两个块列有什么区别？"
+  },
+  {
+   "speaker": "B",
+   "en": "Chunk to embed has headers added so the vector knows what the chunk is about. Chunk to retrieve is the clean original that the model reads. Findability for one, readability for the other.",
+   "zh": "chunk_to_embed 加了标题，让向量知道这个块讲什么；chunk_to_retrieve 是干净的原文，供模型阅读。一个为了被找到，一个为了可读。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the one table property never to forget?",
+   "zh": "还有哪个表属性绝对不能忘？"
+  },
+  {
+   "speaker": "B",
+   "en": "Change data feed. Without it a Delta Sync index on a standard endpoint can't sync incrementally, and deleted chunks keep coming back.",
+   "zh": "变更数据馈送。没有它，标准端点上的 Delta Sync 索引无法增量同步，已删除的块会一直出现。"
+  }
+ ],
+ "services": [
+  "text-splitters",
+  "langchain",
+  "ai-parse-document",
+  "uc-volumes",
+  "delta-lake",
+  "change-data-feed",
+  "delta-sync-index",
+  "ai-search",
+  "embedding-models",
+  "lakeflow-jobs"
+ ],
+ "sources": [
+  {
+   "title": "Build an unstructured data pipeline for RAG (chunking)",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+  },
+  {
+   "title": "Create and query a Vector Search index",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+  },
+  {
+   "title": "Delta Lake change data feed",
+   "url": "https://docs.databricks.com/aws/en/delta/delta-change-data-feed"
+  },
+  {
+   "title": "Foundation Model APIs: supported embedding models",
+   "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  },
+  {
+   "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Chunks to AI Search index with CDF (course 5857)",
+    "zh": "通过 CDF 把块同步到 AI Search 索引（5857 课程）"
+   },
+   "nodes": [
+    {
+     "id": "t",
+     "label": {
+      "en": "Delta chunk table (CDF on)",
+      "zh": "Delta 块表（启用 CDF）"
+     },
+     "x": 80,
+     "y": 200,
+     "kind": "data",
+     "service": "delta-lake"
+    },
+    {
+     "id": "cdf",
+     "label": {
+      "en": "Change Data Feed: _change_type, _commit_version",
+      "zh": "变更数据馈送：_change_type、_commit_version"
+     },
+     "x": 330,
+     "y": 200,
+     "kind": "data"
+    },
+    {
+     "id": "emb",
+     "label": {
+      "en": "Embed chunk_to_embed (databricks-gte-large-en)",
+      "zh": "嵌入 chunk_to_embed（databricks-gte-large-en）"
+     },
+     "x": 580,
+     "y": 200,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "idx",
+     "label": {
+      "en": "ANN index + synced columns (chunk_to_retrieve, metadata)",
+      "zh": "ANN 索引 + 同步列（chunk_to_retrieve、元数据）"
+     },
+     "x": 840,
+     "y": 200,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "TRIGGERED: index.sync() | CONTINUOUS: automatic",
+      "zh": "TRIGGERED：index.sync() | CONTINUOUS：自动"
+     },
+     "x": 580,
+     "y": 420,
+     "kind": "decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "t",
+     "to": "cdf",
+     "label": {
+      "en": "inserts/updates/deletes",
+      "zh": "插入/更新/删除"
+     }
+    },
+    {
+     "from": "cdf",
+     "to": "emb",
+     "label": {
+      "en": "changed rows only",
+      "zh": "仅变更行"
+     }
+    },
+    {
+     "from": "emb",
+     "to": "idx"
+    },
+    {
+     "from": "m",
+     "to": "cdf",
+     "label": {
+      "en": "when",
+      "zh": "何时"
+     }
+    }
+   ]
+  }
+ ]
+}

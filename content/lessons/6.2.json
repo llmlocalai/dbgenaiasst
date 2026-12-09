@@ -1,0 +1,1708 @@
+{
+ "id": "6.2",
+ "domain": "D6",
+ "title": {
+  "en": "Production monitoring, inference tables, gateway and cost",
+  "zh": "生产监控、推理表、网关与成本"
+ },
+ "summary": {
+  "en": "Evaluation tells you whether an agent is ready; monitoring tells you whether it stays good once real users arrive. This lesson covers what to monitor, how inference tables and MLflow traces capture live traffic, how production monitoring runs scorers on a sample of traces, how Unity Gateway (formerly AI Gateway) adds usage tracking and rate limits, and which Databricks features control LLM cost.",
+  "zh": "评估告诉你智能体是否已准备好上线；监控告诉你真实用户到来后它是否依然表现良好。本课讲解应监控什么、推理表和 MLflow 追踪如何记录线上流量、生产监控如何对抽样追踪运行 Scorer、Unity Gateway（原 AI Gateway）如何提供用量跟踪和速率限制，以及哪些 Databricks 功能可以控制 LLM 成本。"
+ },
+ "objectives": [
+  {
+   "en": "Select quality, operational and cost metrics for a given deployment scenario.",
+   "zh": "为给定部署场景选择质量、运行和成本指标。"
+  },
+  {
+   "en": "Use inference tables, traces and production monitoring scorers to assess a live RAG app or agent.",
+   "zh": "使用推理表、追踪和生产监控 Scorer 评估线上 RAG 应用或智能体。"
+  },
+  {
+   "en": "Configure gateway usage tracking and rate limits, and choose cost controls such as pay-per-token, provisioned throughput and batch inference.",
+   "zh": "配置网关用量跟踪和速率限制，并选择按 token 付费、预置吞吐量和批量推理等成本控制手段。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "6.2.1",
+    "3.4.3"
+   ],
+   "heading": {
+    "en": "Evaluation versus monitoring, and what to watch",
+    "zh": "评估与监控的区别，以及应关注什么"
+   },
+   "body": {
+    "en": "The GenAI lifecycle has two quality phases that the exam asks you to compare.\n\n- **Evaluation (offline, pre-deployment)**: a curated dataset, often with ground truth, scored with `mlflow.genai.evaluate()` to compare versions and decide whether to ship. It is controlled and repeatable.\n- **Monitoring (online, post-deployment)**: real, unlabelled traffic, scored continuously on a sample of traces, plus operational telemetry. It detects drift, new kinds of questions, regressions after a data change, abuse and cost spikes.\n\nThe same scorers should run in both phases, so a groundedness score in production means the same thing it meant in testing. Production traces that fail become new rows in the evaluation dataset: monitoring feeds evaluation.\n\nWhich metrics to pick depends on the scenario:\n\n- **Quality** (from judges on sampled traces): groundedness for RAG, relevance to query, safety, guideline adherence, tool-call efficiency for agents, and multi-turn judges such as user frustration for chat.\n- **User feedback**: thumbs up/down and comments captured through the app or Review App.\n- **Operational**: request volume, error rate (4xx/5xx, 429 rate-limit hits), latency p50/p95, time to first token for streaming chat, and retrieval latency.\n- **Cost**: input and output tokens per request, tokens per user or team, and endpoint compute (provisioned throughput units, GPU hours).\n\nScenario cues: a customer-facing chatbot needs safety and latency at the top; an internal research agent cares more about groundedness and tool-call success; a batch summarisation job cares about throughput and cost per document, not time to first token.",
+    "zh": "GenAI 生命周期有两个质量阶段，考试要求你对二者进行比较。\n\n- **评估（离线、部署前）**：使用人工整理的数据集（通常带真实标签），通过 `mlflow.genai.evaluate()` 打分，以比较不同版本并决定是否发布。它可控且可重复。\n- **监控（在线、部署后）**：针对真实的、无标签的流量，持续对抽样追踪打分，并结合运行遥测数据。它能发现漂移、新类型的问题、数据变化后的退化、滥用以及成本激增。\n\n两个阶段应运行同样的 Scorer，这样生产中的有据性分数与测试时含义一致。生产中失败的追踪会成为评估数据集的新行：监控反哺评估。\n\n选择哪些指标取决于场景：\n\n- **质量**（来自评审器对抽样追踪的判定）：RAG 的有据性、与查询的相关性、安全、准则遵循、智能体的工具调用效率，以及聊天场景中用户挫败感等多轮评审器。\n- **用户反馈**：通过应用或 Review App 收集的点赞/点踩和评论。\n- **运行**：请求量、错误率（4xx/5xx、429 限流）、延迟 p50/p95、流式聊天的首 token 时间，以及检索延迟。\n- **成本**：每个请求的输入和输出 token 数、每个用户或团队的 token 数，以及端点计算资源（预置吞吐量单元、GPU 小时）。\n\n场景提示：面向客户的聊天机器人最看重安全和延迟；内部研究智能体更关心有据性和工具调用成功率；批量摘要作业关心吞吐量和每份文档的成本，而非首 token 时间。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "6.2.2",
+    "6.2.4"
+   ],
+   "heading": {
+    "en": "Inference tables, traces and production monitoring",
+    "zh": "推理表、追踪与生产监控"
+   },
+   "body": {
+    "en": "Two complementary records capture live traffic.\n\n**Inference tables** (payload logging) write every request and response of a Model Serving endpoint to a Delta table in Unity Catalog. You enable them on the endpoint and need CREATE TABLE on the target schema. Data appears in under about an hour, payloads larger than 1 MiB are not logged, and streaming responses are aggregated. Because it is a Delta table, you can query it with SQL, join it with feedback, build dashboards, and turn failing rows into evaluation data. This is the \"inference logging\" the exam refers to for assessing a deployed RAG app.\n\n**MLflow traces** go further: for agents built with the Agent Framework, every request produces a trace with retrieval and tool spans, logged to an MLflow experiment (and can be stored in Unity Catalog). Agents deployed with `agents.deploy()` get inference tables and tracing wired up for you.\n\n**Production monitoring** (formerly Lakehouse Monitoring for GenAI, often called Agent Monitoring) runs scorers on those traces continuously:\n\n```\nsafety = Safety().register(name=\"safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n```\n\n- Built-in judges, custom judges, `@scorer` functions and multi-turn judges can all be registered and started on an experiment, up to 20 at a time.\n- Use `sample_rate=1.0` for critical checks like safety, about 0.05 to 0.2 for expensive LLM judges.\n- `filter_string` limits which traces are scored.\n- Results attach to each trace as feedback and feed monitoring dashboards; allow 15 to 20 minutes for first results. Scorers can also be backfilled over historical traces.\n\nTo assess a deployed RAG app, combine them: query the inference table or traces for slow or failed requests, read the retrieval spans to see whether the right chunks came back, and watch groundedness and relevance trends from monitoring.",
+    "zh": "有两类互补的记录用于捕获线上流量。\n\n**推理表**（payload 日志）把 Model Serving 端点的每个请求和响应写入 Unity Catalog 中的 Delta 表。在端点上启用，并需要目标 schema 的 CREATE TABLE 权限。数据约在一小时内出现，超过 1 MiB 的 payload 不会被记录，流式响应会被汇总。由于它是 Delta 表，你可以用 SQL 查询、与反馈关联、构建仪表板，并把失败的行转为评估数据。这就是考试中用于评估已部署 RAG 应用的“推理日志”。\n\n**MLflow 追踪** 更进一步：对于用 Agent Framework 构建的智能体，每个请求都会产生包含检索和工具 span 的追踪，记录到 MLflow 实验中（也可存储在 Unity Catalog 中）。用 `agents.deploy()` 部署的智能体会自动配好推理表和追踪。\n\n**生产监控**（原 Lakehouse Monitoring for GenAI，常被称为 Agent Monitoring）持续在这些追踪上运行 Scorer：\n\n```\nsafety = Safety().register(name=\"safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n```\n\n- 内置评审器、自定义评审器、`@scorer` 函数和多轮评审器都可以在实验上注册并启动，同时最多 20 个。\n- 对安全等关键检查使用 `sample_rate=1.0`，对昂贵的 LLM 评审器使用约 0.05 到 0.2。\n- `filter_string` 用于限定对哪些追踪打分。\n- 结果作为反馈附在每条追踪上，并进入监控仪表板；首批结果需要 15 到 20 分钟。Scorer 也可以回填历史追踪。\n\n评估已部署的 RAG 应用时应结合使用：查询推理表或追踪找出缓慢或失败的请求，阅读检索 span 查看是否取回了正确的分块，并从监控中观察有据性和相关性的趋势。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "6.2.5"
+   ],
+   "heading": {
+    "en": "Unity Gateway: usage tables, inference tables and rate limits",
+    "zh": "Unity Gateway：用量表、推理表与速率限制"
+   },
+   "body": {
+    "en": "The exam's **AI Gateway** is now called **Unity Gateway** (the older endpoint-level configuration is documented as legacy). It sits in front of serving endpoints and adds governance without code changes.\n\n- **Usage tracking** writes token counts per request to system tables: `system.serving.endpoint_usage`, joined to `system.serving.served_entities` on `served_entity_id` for model metadata. Records usually arrive within an hour, and you can send a `usage_context` map (for example team or project) to attribute cost. Only account admins can query these system tables by default.\n- **Payload logging** is the inference table described above.\n- **Rate limits** in **queries per minute (QPM)** or **tokens per minute (TPM)**, set for the whole endpoint, per user (default), per specific user or service principal, or per user group. User-specific limits override group limits; if both QPM and TPM apply, the stricter wins; exceeding a limit returns HTTP 429. TPM limits cannot be applied to custom model or agent endpoints. Up to 20 limits, 5 of them for groups.\n- **Guardrails**, **traffic splitting** and **fallbacks** (fallbacks to external models on 429 or 5xx, up to two).\n\nFeature support differs by endpoint type, which is testable: payload logging works on every type, including Databricks agent endpoints, but usage tracking, rate limiting and guardrails are not available on agent endpoints. For an agent deployed with the Agent Framework, put the gateway features on the **LLM endpoints the agent calls** (for example the Foundation Model API endpoint), and use inference tables plus MLflow traces on the agent endpoint itself.",
+    "zh": "考试中的 **AI Gateway** 现在称为 **Unity Gateway**（较早的端点级配置在文档中标为旧版）。它位于服务端点前面，无需修改代码即可提供治理能力。\n\n- **用量跟踪** 将每个请求的 token 数写入系统表：`system.serving.endpoint_usage`，并通过 `served_entity_id` 与 `system.serving.served_entities` 关联以获取模型元数据。记录通常在一小时内到达，你可以发送 `usage_context` 映射（例如团队或项目）来归属成本。默认只有账户管理员可以查询这些系统表。\n- **Payload 日志** 即上文所述的推理表。\n- **速率限制** 以**每分钟查询数（QPM）**或**每分钟 token 数（TPM）**计，可针对整个端点、每个用户（默认）、特定用户或服务主体，或用户组设置。用户级限制优先于组级限制；QPM 和 TPM 同时适用时以更严格者为准；超出限制返回 HTTP 429。TPM 限制不能用于自定义模型或智能体端点。最多 20 条限制，其中组限制最多 5 条。\n- **防护机制**、**流量拆分** 和 **回退**（在 429 或 5xx 时回退到外部模型，最多两个）。\n\n不同端点类型支持的功能不同，这一点可考：payload 日志适用于所有类型，包括 Databricks 智能体端点；但用量跟踪、速率限制和防护机制在智能体端点上不可用。对于用 Agent Framework 部署的智能体，应把网关功能放在**智能体所调用的 LLM 端点**上（例如 Foundation Model API 端点），并在智能体端点本身使用推理表加 MLflow 追踪。"
+   }
+  },
+  {
+   "id": "s4",
+   "skills": [
+    "6.2.3"
+   ],
+   "heading": {
+    "en": "Controlling LLM cost on Databricks",
+    "zh": "在 Databricks 上控制 LLM 成本"
+   },
+   "body": {
+    "en": "Cost questions usually hide one lever that matches the workload's shape.\n\n- **Pay-per-token Foundation Model APIs**: no idle cost, ideal for development, spiky or low-volume traffic. Rate limits and usage tracking keep spend visible.\n- **Provisioned throughput**: reserved capacity for a model with guaranteed throughput, for steady high-volume production or fine-tuned models. You pay for capacity whether or not it is used, so it is wasteful for sporadic traffic.\n- **Batch inference with `ai_query()`**: for large offline jobs (summarise a million tickets overnight) run the model over a table from SQL or a job instead of calling a real-time endpoint row by row. It is cheaper and simpler.\n- **Scale to zero** on custom and CPU endpoints for dev and test, but not for latency-critical production because of cold starts.\n- **Right-size the model**: the smallest model that clears the quality bar, or route easy requests to a small model.\n- **Fewer tokens**: shorter system prompts, fewer and smaller retrieved chunks (`num_results`), output length limits, and caching repeated answers.\n- **Governance controls**: gateway rate limits per user or group to stop runaway usage, `usage_context` tags plus `system.serving.endpoint_usage` and billing system tables for chargeback, and **serverless budget policies** to tag serverless spend.\n- **Sample expensive monitoring judges** (for example 10%) rather than scoring every trace.\n\nExam pattern: \"lowest cost for sporadic internal use\" points to pay-per-token; \"predictable high-volume production with a fine-tuned model\" points to provisioned throughput; \"nightly job over a large table\" points to `ai_query()` batch inference.",
+    "zh": "成本类题目通常隐藏着一个与工作负载形态相匹配的手段。\n\n- **按 token 付费的 Foundation Model API**：没有闲置成本，适合开发、突发或低流量场景。速率限制和用量跟踪让花费可见。\n- **预置吞吐量**：为模型预留具备保证吞吐量的容量，适用于稳定的高流量生产环境或微调模型。无论是否使用都要为容量付费，因此对零星流量来说是浪费。\n- **使用 `ai_query()` 的批量推理**：对于大型离线作业（例如一夜之间汇总一百万张工单），在 SQL 或作业中对整张表运行模型，而不是逐行调用实时端点。更便宜也更简单。\n- **缩容到零**：用于开发和测试中的自定义端点和 CPU 端点，但由于冷启动问题，不适用于延迟敏感的生产环境。\n- **合理选择模型规模**：选用达到质量门槛的最小模型，或把简单请求路由到小模型。\n- **减少 token**：更短的系统提示词、更少更小的检索分块（`num_results`）、输出长度限制，以及缓存重复回答。\n- **治理控制**：按用户或用户组设置网关速率限制以防止失控使用，用 `usage_context` 标签加 `system.serving.endpoint_usage` 和计费系统表进行成本分摊，并用**无服务器预算策略**为无服务器开销打标签。\n- **对昂贵的监控评审器抽样**（例如 10%），而不是对每条追踪都打分。\n\n考试规律：“零星内部使用的最低成本”指向按 token 付费；“使用微调模型、可预测的大流量生产”指向预置吞吐量；“对大表运行的夜间作业”指向 `ai_query()` 批量推理。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "6.2.1",
+    "6.2.4"
+   ],
+   "heading": {
+    "en": "Offline gates and online monitoring as one loop (Academy)",
+    "zh": "离线把关与在线监控构成一个闭环（Academy 课程）"
+   },
+   "body": {
+    "en": "**Offline evaluation** is controlled and reproducible. You curate use cases and edge cases, define expectations, run the agent, apply several scorers, then analyze and iterate. Use it for **quality gates**, **A/B comparisons**, **hypothesis tests** (\"does the new prompt cut hallucinations?\") and **rapid iteration**. Its limits: static datasets go stale and cannot show real scale or diversity.\n\n**Online evaluation** is real-world and continuous. You deploy with tracing, capture traces in an MLflow experiment, auto-score with `.register()` + `.start()`, alert, and mine examples. Use it for **generalization checks**, **drift detection**, **user insight** and **dataset mining**. Its limits: users may hit failures first, and root causes are harder to attribute.\n\nThe feedback loop: offline eval → deploy with monitoring → analyze traces for failures and edge cases → augment the dataset → re-evaluate and redeploy. On Model Serving, **Unity Gateway-enabled inference tables** feed production interactions back into that dataset.\n\nUnity Catalog governs the loop:\n- **agent registration** tracks dependencies, and aliases like `@champion` handle promotion;\n- **datasets** are versioned in UC;\n- **traces** are queryable with SQL;\n- **lineage** links datasets → metrics → versions.",
+    "zh": "**离线评估** 可控且可复现：整理用例和边界情况，定义 expectations，运行智能体，应用多个评分器，然后分析并迭代。适用于 **质量门禁**、**A/B 对比**、**假设检验**（“新提示词能减少幻觉吗？”）和 **快速迭代**。局限是静态数据集会过时，无法体现真实规模和多样性。\n\n**在线评估** 贴近真实且持续进行：带追踪部署，在 MLflow 实验中捕获追踪，用 `.register()` + `.start()` 自动评分，发出告警并挖掘样例。适用于 **泛化检查**、**漂移检测**、**用户洞察** 和 **数据集挖掘**。局限是用户可能先遇到故障，根因也更难定位。\n\n反馈闭环：离线评估 → 带监控部署 → 分析追踪中的失败和边界情况 → 扩充数据集 → 重新评估并重新部署。在 Model Serving 上，**启用 Unity Gateway 的推理表** 会把生产交互回流到数据集中。\n\nUnity Catalog 负责治理整个闭环：\n- **智能体注册** 跟踪依赖，并用 `@champion` 等别名完成推广；\n- **数据集** 在 UC 中有版本管理；\n- **追踪** 可用 SQL 查询；\n- **血缘** 把数据集 → 指标 → 版本串联起来。"
+   },
+   "course": "5062"
+  },
+  {
+   "id": "ac2",
+   "skills": [
+    "6.2.4",
+    "6.2.1"
+   ],
+   "heading": {
+    "en": "Production scorers: register, start, sample, backfill (Academy)",
+    "zh": "生产评分器：注册、启动、采样、回填（Academy 课程）"
+   },
+   "body": {
+    "en": "```python\nfrom mlflow.genai.scorers import Safety, ScorerSamplingConfig\nsafety = Safety(model=\"databricks:/cat.schema.judge-model\").register(name=\"safety_v1\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\nsafety = safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\nsafety = safety.stop()      # paused, history kept, restartable with .start()\ndelete_scorer(name=\"safety_v1\")   # permanent; no need to stop first\n```\n**Lifecycle**: Created → `.register()` → Registered → `.start()` → Running (`.update()` loops here) → `.stop()` → Stopped → `delete_scorer()`. Every method **returns a new instance**, so always reassign. `.update()` works only on an **active** scorer; restart a stopped one with `.start()`. The `.register(name=...)` name must be unique in the experiment, and an experiment holds **at most 20 scorers**. `get_scorer(name)` and `list_scorers()` resolve against the **active experiment**.\n\n**Sampling**:\n- safety and cheap checks: **100%**;\n- LLM judges: **5 to 20%** (5% is still statistically meaningful at scale);\n- while tuning: **30 to 50%**, dialed back once stable.\n\n**Monitoring job identity**: the job runs as the **user who registered the first scorer**. That user needs **CAN USE** on the SQL warehouse and **CAN EDIT** on the experiment. The UC trace tables need **MODIFY + SELECT granted explicitly**, because `ALL_PRIVILEGES` is not enough. Scorers run on serverless compute under the default **serverless budget policy**; if that policy is disabled, registering fails with `PERMISSION_DENIED`.\n\n**Multi-turn judges** score a **session**: the traces sharing the trace metadata `mlflow.trace.session`, set with `mlflow.update_current_trace(session_id=..., user=...)`. A session counts as complete after **5 minutes of inactivity**, and assessments attach to the **first trace**.\n\n**Metric backfill**: `from databricks.agents.scorers import backfill_scorers`. The scorers must be registered and started. With no time window it covers the **last 7 days**. It returns a `job_id` and creates a Metric Backfill Computation Job.",
+    "zh": "```python\nfrom mlflow.genai.scorers import Safety, ScorerSamplingConfig\nsafety = Safety(model=\"databricks:/cat.schema.judge-model\").register(name=\"safety_v1\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\nsafety = safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\nsafety = safety.stop()      # 暂停，保留历史，可用 .start() 重启\ndelete_scorer(name=\"safety_v1\")   # 永久删除；无需先停止\n```\n**生命周期**：已创建 → `.register()` → 已注册 → `.start()` → 运行中（可循环调用 `.update()`）→ `.stop()` → 已停止 → `delete_scorer()`。每个方法都 **返回新实例**，务必重新赋值。`.update()` 只能用于 **运行中** 的评分器；已停止的要用 `.start()` 重启。`.register(name=...)` 的名称在实验内必须唯一，每个实验 **最多 20 个评分器**。`get_scorer(name)` 和 `list_scorers()` 都基于 **当前激活的实验**。\n\n**采样**：\n- 安全和低成本检查：**100%**；\n- LLM 评审器：**5% 到 20%**（大规模下 5% 仍有统计意义）；\n- 调优期间：**30% 到 50%**，稳定后再调低。\n\n**监控作业身份**：作业以 **注册第一个评分器的用户** 身份运行，该用户需要 SQL 仓库的 **CAN USE** 和实验的 **CAN EDIT**。UC 追踪表需要 **显式授予 MODIFY + SELECT**，`ALL_PRIVILEGES` 不够。评分器在无服务器计算上按默认 **无服务器预算策略** 运行；如果该策略被禁用，注册会报 `PERMISSION_DENIED`。\n\n**多轮评审器** 针对 **会话** 打分，即共享追踪元数据 `mlflow.trace.session` 的一组追踪，可用 `mlflow.update_current_trace(session_id=..., user=...)` 设置。会话在 **5 分钟无活动** 后视为结束，评估结果附加在 **第一条追踪** 上。\n\n**指标回填**：`from databricks.agents.scorers import backfill_scorers`。评分器必须已注册并启动。不指定时间窗口时只覆盖 **最近 7 天**。它返回 `job_id`，并创建一个“Metric Backfill Computation Job”。"
+   },
+   "course": "5855"
+  },
+  {
+   "id": "ac3",
+   "skills": [
+    "6.2.2",
+    "6.2.4"
+   ],
+   "heading": {
+    "en": "Traces in Unity Catalog and production tracing settings (Academy)",
+    "zh": "Unity Catalog 中的追踪与生产追踪设置（Academy 课程）"
+   },
+   "body": {
+    "en": "Databricks recommends storing production traces in **Unity Catalog Delta tables in OpenTelemetry format**. You get no per-experiment trace limit, SQL access and UC permissions instead of experiment ACLs. Bind the location **when you create the experiment**, because it **cannot be added or reassigned later**:\n```python\nos.environ[\"MLFLOW_TRACING_SQL_WAREHOUSE_ID\"] = \"<id>\"\nmlflow.set_experiment(experiment_name=\"my-agent\",\n    trace_location=UnityCatalog(catalog_name=\"prod\", schema_name=\"agents\", table_prefix=\"agent\"))\n```\nThis needs MLflow 3.14+ and a SQL warehouse. It creates **four tables**:\n- `agent_otel_spans`: one row per span;\n- `agent_otel_logs`;\n- `agent_otel_annotations`: assessments and feedback;\n- `agent_otel_metrics`.\n\nIt also creates **two views**: `trace_unified` (one row per trace with full detail) and `trace_metadata` (tags and assessments only, for fast filtering).\n\nLimits and rules:\n- ingestion is capped at **200 traces/s per workspace** and **100 MB/s per table**;\n- anyone who can read the tables sees **all** traces in them;\n- for production scorers, set the warehouse on the experiment with `mlflow.tracing.set_databricks_monitoring_sql_warehouse_id()`, because the env var only affects your own process.\n\n**Production tracing settings**:\n- install `mlflow-tracing` **instead of** (not alongside) full `mlflow`;\n- `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING` is on by default outside notebooks;\n- `MLFLOW_TRACE_SAMPLING_RATIO=0.1` exports 10% of traces.\n\nAttach business context during the request with `span.set_attributes({...})` or `update_current_trace`, because it cannot be added later. Query with `mlflow.search_traces(locations=[experiment_id], filter_string=\"trace.status = 'ERROR'\")` or `\"trace.execution_time_ms > 5000\"`. The **`trace.` prefix is required**, and the result is a pandas DataFrame. Use SQL over the UC tables for BI dashboards.",
+    "zh": "Databricks 推荐把生产追踪以 **OpenTelemetry 格式存放在 Unity Catalog Delta 表中**：没有按实验的追踪数量限制，可用 SQL 查询，并用 UC 权限代替实验 ACL。存储位置要在 **创建实验时** 绑定，因为 **之后无法添加或更改**：\n```python\nos.environ[\"MLFLOW_TRACING_SQL_WAREHOUSE_ID\"] = \"<id>\"\nmlflow.set_experiment(experiment_name=\"my-agent\",\n    trace_location=UnityCatalog(catalog_name=\"prod\", schema_name=\"agents\", table_prefix=\"agent\"))\n```\n这需要 MLflow 3.14 及以上版本和一个 SQL 仓库，会创建 **四张表**：\n- `agent_otel_spans`：每个跨度一行；\n- `agent_otel_logs`；\n- `agent_otel_annotations`：评估和反馈；\n- `agent_otel_metrics`。\n\n另外还有 **两个视图**：`trace_unified`（每条追踪一行，信息完整）和 `trace_metadata`（只有标签和评估，便于快速过滤）。\n\n限制与规则：\n- 写入上限为 **每个工作区每秒 200 条追踪**、**每张表每秒 100 MB**；\n- 能读这些表的人可以看到其中 **全部** 追踪；\n- 生产评分器所用的仓库要通过 `mlflow.tracing.set_databricks_monitoring_sql_warehouse_id()` 设置在实验上，环境变量只影响你自己的进程。\n\n**生产追踪设置**：\n- 安装 `mlflow-tracing` **替代**（而不是同时安装）完整的 `mlflow`；\n- `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING` 在笔记本之外默认开启；\n- `MLFLOW_TRACE_SAMPLING_RATIO=0.1` 只导出 10% 的追踪。\n\n业务上下文要在请求进行时用 `span.set_attributes({...})` 或 `update_current_trace` 附加，事后无法补加。查询时使用 `mlflow.search_traces(locations=[experiment_id], filter_string=\"trace.status = 'ERROR'\")` 或 `\"trace.execution_time_ms > 5000\"`，**必须带 `trace.` 前缀**，结果是 pandas DataFrame。BI 仪表板则对 UC 表使用 SQL。"
+   },
+   "course": "5855"
+  },
+  {
+   "id": "ac4",
+   "skills": [
+    "6.2.5",
+    "6.2.3"
+   ],
+   "heading": {
+    "en": "Unity Gateway: budgets, rate limits, fallbacks and model services (Academy)",
+    "zh": "Unity Gateway：预算、限流、回退与模型服务（Academy 课程）"
+   },
+   "body": {
+    "en": "**Unity Gateway** (formerly AI Gateway) is the central governance layer for **LLM endpoints, MCP servers and coding agents** such as Cursor, Claude Code and Codex CLI. Its capabilities:\n- **rate limits**: QPM and TPM, per endpoint and per user or group;\n- **guardrails**: input and output safety filters, plus masking of sensitive data;\n- **usage tracking**: tokens and cost in **billable usage system tables**, by model service, model, principal and tags;\n- **payload logging**: **inference tables** in UC Delta;\n- **traffic splitting**: A/B tests and gradual rollouts;\n- **fallbacks**: on **429 or 5xx** a request goes to the next model, and any 200 is logged;\n- **MCP on-behalf-of** execution.\n\nThe course diagram shows **budget policies with hard spend caps and chargeback**. A consumer that reaches its cap (for example $15k of $15k) is **blocked**.\n\n**Model services** are now the recommended way to govern LLM access. A model service is a **Unity Catalog securable**, defined once in `catalog.schema`, shared across the metastore, discoverable in Catalog Explorer and permissioned centrally. They replace per-workspace serving endpoints with duplicated permissions. You enable Gateway features per endpoint; in the new Unity Gateway, usage tracking is **on by default**. Because the code only names the model service (`DatabricksOpenAI(use_ai_gateway=True)`), changing limits or guardrails needs **no code change**.",
+    "zh": "**Unity Gateway**（旧称 AI Gateway）是 **LLM 端点、MCP 服务器和编码智能体**（如 Cursor、Claude Code、Codex CLI）的集中治理层。它的能力包括：\n- **限流**：QPM 和 TPM，可按端点、按用户或用户组设置；\n- **护栏**：输入和输出安全过滤，以及敏感数据掩码；\n- **用量跟踪**：在 **可计费用量系统表** 中按模型服务、模型、主体和标签记录 token 与成本；\n- **请求日志**：写入 UC Delta 的 **推理表**；\n- **流量拆分**：A/B 测试和逐步发布；\n- **回退**：遇到 **429 或 5xx** 时转到下一个模型，任何 200 结果都会被记录；\n- **MCP 代表用户执行**。\n\n课程图示展示了带 **硬性支出上限和成本分摊** 的 **预算策略**：某个使用方达到上限（例如已用 $15k / $15k）后会被 **阻止**。\n\n**模型服务** 现在是治理 LLM 访问的推荐方式。模型服务是 **Unity Catalog 安全对象**：在 `catalog.schema` 中定义一次，在整个 metastore 内共享，可在 Catalog Explorer 中发现，权限集中管理。它取代了每个工作区各自的服务端点及重复的权限设置。Gateway 功能按端点启用；在新版 Unity Gateway 中，用量跟踪 **默认开启**。由于代码只引用模型服务名称（`DatabricksOpenAI(use_ai_gateway=True)`），修改限额或护栏 **无需改代码**。"
+   },
+   "course": "5856"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Evaluation is offline on curated (often labelled) data; monitoring is online on sampled, unlabelled live traffic. Use the same scorers in both.",
+   "zh": "评估是在人工整理（常带标签）的数据上离线进行；监控是在抽样、无标签的线上流量上在线进行。两者使用相同的 Scorer。"
+  },
+  {
+   "en": "Inference tables log every request and response of a serving endpoint to a UC Delta table; payloads over 1 MiB are not logged.",
+   "zh": "推理表将服务端点的每个请求和响应记录到 UC Delta 表；超过 1 MiB 的 payload 不被记录。"
+  },
+  {
+   "en": "Production monitoring: scorer.register() then .start(sampling_config=ScorerSamplingConfig(sample_rate=...)); up to 20 scorers per experiment.",
+   "zh": "生产监控：scorer.register() 后调用 .start(sampling_config=ScorerSamplingConfig(sample_rate=...))；每个实验最多 20 个 Scorer。"
+  },
+  {
+   "en": "Use sample_rate 1.0 for safety-critical scorers and about 0.05-0.2 for expensive LLM judges.",
+   "zh": "对安全关键的 Scorer 使用 sample_rate 1.0，对昂贵的 LLM 评审器使用约 0.05-0.2。"
+  },
+  {
+   "en": "AI Gateway = Unity Gateway. Usage tracking writes to system.serving.endpoint_usage (join served_entities).",
+   "zh": "AI Gateway = Unity Gateway。用量跟踪写入 system.serving.endpoint_usage（关联 served_entities）。"
+  },
+  {
+   "en": "Rate limits use QPM or TPM per endpoint, user, service principal or group; exceeding them returns 429.",
+   "zh": "速率限制以 QPM 或 TPM 计，可针对端点、用户、服务主体或用户组；超出返回 429。"
+  },
+  {
+   "en": "Agent endpoints support payload logging but not gateway usage tracking, rate limits or guardrails; apply those to the LLM endpoints the agent calls.",
+   "zh": "智能体端点支持 payload 日志，但不支持网关用量跟踪、速率限制或防护；应将它们应用于智能体调用的 LLM 端点。"
+  },
+  {
+   "en": "Pay-per-token for sporadic traffic; provisioned throughput for steady high volume or fine-tuned models.",
+   "zh": "零星流量用按 token 付费；稳定大流量或微调模型用预置吞吐量。"
+  },
+  {
+   "en": "Large offline jobs: ai_query() batch inference over a table, not row-by-row real-time calls.",
+   "zh": "大型离线作业：对表执行 ai_query() 批量推理，而不是逐行实时调用。"
+  },
+  {
+   "en": "Cost levers: smaller models, fewer tokens, scale to zero in dev, rate limits, usage_context tags, budget policies.",
+   "zh": "成本手段：更小的模型、更少的 token、开发环境缩容到零、速率限制、usage_context 标签、预算策略。"
+  },
+  {
+   "en": "Every scorer lifecycle call returns a new instance; reassign. Max 20 scorers per experiment.",
+   "zh": "评分器的每个生命周期调用都返回新实例，务必重新赋值。每个实验最多 20 个评分器。"
+  },
+  {
+   "en": "Sample safety at 100%, LLM judges 5–20%, development 30–50%.",
+   "zh": "安全检查采样 100%，LLM 评审器 5–20%，开发期 30–50%。"
+  },
+  {
+   "en": "backfill_scorers (databricks.agents.scorers) needs registered + started scorers; default window is the last 7 days.",
+   "zh": "backfill_scorers（databricks.agents.scorers）需要已注册并启动的评分器；默认窗口为最近 7 天。"
+  },
+  {
+   "en": "UC trace location is set at experiment creation and can't be changed; trace tables need explicit MODIFY + SELECT.",
+   "zh": "UC 追踪位置在创建实验时设定且不能更改；追踪表需要显式授予 MODIFY + SELECT。"
+  },
+  {
+   "en": "search_traces filter strings need the trace. prefix (trace.status, trace.execution_time_ms).",
+   "zh": "search_traces 的过滤字符串需要 trace. 前缀（trace.status、trace.execution_time_ms）。"
+  },
+  {
+   "en": "Unity Gateway fallbacks trigger on 429/5xx; usage lands in billable usage system tables; payloads in inference tables.",
+   "zh": "Unity Gateway 在 429/5xx 时触发回退；用量写入可计费用量系统表；请求内容写入推理表。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Evaluation versus monitoring",
+    "zh": "评估与监控"
+   },
+   "columns": [
+    {
+     "en": "Aspect",
+     "zh": "方面"
+    },
+    {
+     "en": "Evaluation",
+     "zh": "评估"
+    },
+    {
+     "en": "Monitoring",
+     "zh": "监控"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "When",
+       "zh": "时机"
+      },
+      {
+       "en": "Before deployment, per change",
+       "zh": "部署前，每次变更"
+      },
+      {
+       "en": "After deployment, continuously",
+       "zh": "部署后，持续进行"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Data",
+       "zh": "数据"
+      },
+      {
+       "en": "Curated dataset, often with ground truth",
+       "zh": "人工整理的数据集，常带真实标签"
+      },
+      {
+       "en": "Sampled live traces, no ground truth",
+       "zh": "抽样的线上追踪，无真实标签"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "API",
+       "zh": "API"
+      },
+      {
+       "en": "mlflow.genai.evaluate()",
+       "zh": "mlflow.genai.evaluate()"
+      },
+      {
+       "en": "scorer.register().start()",
+       "zh": "scorer.register().start()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Judges",
+       "zh": "评审器"
+      },
+      {
+       "en": "All, including Correctness",
+       "zh": "全部，包括 Correctness"
+      },
+      {
+       "en": "No-ground-truth judges, guidelines, @scorer",
+       "zh": "无需真实标签的评审器、准则、@scorer"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Goal",
+       "zh": "目标"
+      },
+      {
+       "en": "Decide whether to ship",
+       "zh": "决定是否发布"
+      },
+      {
+       "en": "Detect drift, regressions, abuse, cost spikes",
+       "zh": "发现漂移、退化、滥用、成本激增"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Serving cost options",
+    "zh": "服务成本选项"
+   },
+   "columns": [
+    {
+     "en": "Option",
+     "zh": "选项"
+    },
+    {
+     "en": "Pay for",
+     "zh": "付费方式"
+    },
+    {
+     "en": "Best for",
+     "zh": "最适合"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Pay-per-token FM API",
+       "zh": "按 token 付费的 FM API"
+      },
+      {
+       "en": "Tokens used",
+       "zh": "实际使用的 token"
+      },
+      {
+       "en": "Dev, spiky or low volume",
+       "zh": "开发、突发或低流量"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Provisioned throughput",
+       "zh": "预置吞吐量"
+      },
+      {
+       "en": "Reserved capacity",
+       "zh": "预留容量"
+      },
+      {
+       "en": "Steady high volume, fine-tuned models",
+       "zh": "稳定大流量、微调模型"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "ai_query() batch",
+       "zh": "ai_query() 批量"
+      },
+      {
+       "en": "Job compute + tokens",
+       "zh": "作业计算 + token"
+      },
+      {
+       "en": "Large offline tables",
+       "zh": "大型离线表"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Custom endpoint with scale to zero",
+       "zh": "可缩容到零的自定义端点"
+      },
+      {
+       "en": "Compute while running",
+       "zh": "运行时的计算"
+      },
+      {
+       "en": "Dev and test, not latency-critical",
+       "zh": "开发测试，非延迟敏感"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Offline vs online evaluation (Academy 5062)",
+    "zh": "离线评估与在线评估（Academy 5062）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Offline",
+     "zh": "离线"
+    },
+    {
+     "en": "Online",
+     "zh": "在线"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Data",
+       "zh": "数据"
+      },
+      {
+       "en": "Curated datasets",
+       "zh": "精选数据集"
+      },
+      {
+       "en": "Production traffic traces",
+       "zh": "生产流量追踪"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Use for",
+       "zh": "用途"
+      },
+      {
+       "en": "Quality gates, A/B, hypothesis tests",
+       "zh": "质量门禁、A/B、假设检验"
+      },
+      {
+       "en": "Drift, generalization, user insight, dataset mining",
+       "zh": "漂移、泛化、用户洞察、数据集挖掘"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Mechanism",
+       "zh": "机制"
+      },
+      {
+       "en": "mlflow.genai.evaluate()",
+       "zh": "mlflow.genai.evaluate()"
+      },
+      {
+       "en": ".register() + .start() with sampling",
+       "zh": "带采样的 .register() + .start()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Limitation",
+       "zh": "局限"
+      },
+      {
+       "en": "Stale, not real scale",
+       "zh": "会过时，规模不真实"
+      },
+      {
+       "en": "Users see failures first",
+       "zh": "用户先遇到故障"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Using Correctness as a production monitoring judge when no ground truth exists.",
+   "zh": "在没有真实标签的情况下把 Correctness 用作生产监控评审器。"
+  },
+  {
+   "en": "Setting rate limits or gateway guardrails directly on a Databricks agent endpoint; they are not supported there.",
+   "zh": "直接在 Databricks 智能体端点上设置速率限制或网关防护；它们在那里不受支持。"
+  },
+  {
+   "en": "Choosing provisioned throughput for a few hundred requests a day; you pay for idle capacity.",
+   "zh": "每天只有几百个请求却选择预置吞吐量；你要为闲置容量付费。"
+  },
+  {
+   "en": "Calling a real-time endpoint row by row for a nightly million-row job instead of ai_query() batch inference.",
+   "zh": "对百万行的夜间作业逐行调用实时端点，而不是使用 ai_query() 批量推理。"
+  },
+  {
+   "en": "Scoring 100% of traces with an expensive LLM judge when sampling would give the same trend.",
+   "zh": "在抽样即可得到相同趋势时，用昂贵的 LLM 评审器给 100% 的追踪打分。"
+  },
+  {
+   "en": "Expecting inference tables to show data instantly or to log payloads larger than 1 MiB.",
+   "zh": "以为推理表会即时显示数据，或会记录超过 1 MiB 的 payload。"
+  },
+  {
+   "en": "Using scale to zero on a latency-critical production endpoint.",
+   "zh": "在延迟敏感的生产端点上使用缩容到零。"
+  },
+  {
+   "en": "Calling safety.stop() without reassigning, then assuming the scorer stopped; the variable still holds the running instance.",
+   "zh": "调用 safety.stop() 却不重新赋值，就以为评分器已停止；变量仍指向运行中的实例。"
+  },
+  {
+   "en": "Granting ALL_PRIVILEGES on the trace tables and expecting monitoring to work; MODIFY and SELECT must be explicit.",
+   "zh": "对追踪表授予 ALL_PRIVILEGES 并以为监控能工作；必须显式授予 MODIFY 和 SELECT。"
+  },
+  {
+   "en": "Calling .update() on a stopped scorer; use .start() with the new sampling config.",
+   "zh": "对已停止的评分器调用 .update()；应使用带新采样配置的 .start()。"
+  },
+  {
+   "en": "Filtering search_traces with \"status = 'ERROR'\"; the trace. prefix is required.",
+   "zh": "用 \"status = 'ERROR'\" 过滤 search_traces；必须带 trace. 前缀。"
+  },
+  {
+   "en": "Expecting backfill to cover all history by default; without start_time it only covers 7 days.",
+   "zh": "以为回填默认覆盖全部历史；不指定 start_time 时只覆盖 7 天。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Monitoring a deployed agent",
+   "zh": "监控已部署的智能体"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Users / app",
+     "zh": "用户 / 应用"
+    },
+    "x": 50,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Agent endpoint (Model Serving)",
+     "zh": "智能体端点（Model Serving）"
+    },
+    "service": "model-serving",
+    "x": 230,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Unity Gateway: rate limits, usage, guardrails",
+     "zh": "Unity Gateway：限流、用量、防护"
+    },
+    "service": "unity-gateway",
+    "x": 420,
+    "y": 140,
+    "kind": "decision"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "FM API LLM endpoint",
+     "zh": "FM API LLM 端点"
+    },
+    "service": "fm-api-ppt",
+    "x": 620,
+    "y": 140,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Inference table (UC Delta)",
+     "zh": "推理表（UC Delta）"
+    },
+    "service": "inference-tables",
+    "x": 420,
+    "y": 460,
+    "kind": "data"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "MLflow traces",
+     "zh": "MLflow 追踪"
+    },
+    "service": "mlflow-tracing",
+    "x": 620,
+    "y": 380,
+    "kind": "data"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "Production monitoring scorers (sampled)",
+     "zh": "生产监控 Scorer（抽样）"
+    },
+    "service": "production-monitoring",
+    "x": 820,
+    "y": 380,
+    "kind": "service"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "system.serving.endpoint_usage",
+     "zh": "system.serving.endpoint_usage"
+    },
+    "service": "usage-tables",
+    "x": 820,
+    "y": 140,
+    "kind": "data"
+   },
+   {
+    "id": "n9",
+    "label": {
+     "en": "Dashboards + new eval rows",
+     "zh": "仪表板 + 新评估数据"
+    },
+    "service": "eval-datasets",
+    "x": 950,
+    "y": 520,
+    "kind": "data"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n2",
+    "to": "n3",
+    "label": {
+     "en": "LLM call",
+     "zh": "LLM 调用"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n4"
+   },
+   {
+    "from": "n3",
+    "to": "n8",
+    "label": {
+     "en": "tokens",
+     "zh": "token"
+    }
+   },
+   {
+    "from": "n2",
+    "to": "n5",
+    "label": {
+     "en": "payloads",
+     "zh": "payload"
+    }
+   },
+   {
+    "from": "n2",
+    "to": "n6",
+    "label": {
+     "en": "spans",
+     "zh": "span"
+    }
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n9"
+   },
+   {
+    "from": "n5",
+    "to": "n9"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Costs doubled after launch",
+   "zh": "上线后成本翻倍"
+  },
+  "context": {
+   "en": "Lumen Bank launched an internal policy agent on Databricks. A month later the LLM bill doubled, a few users complain about slow answers, and compliance wants proof that answers stay grounded. The agent calls a pay-per-token Foundation Model API endpoint and was deployed with agents.deploy().",
+   "zh": "Lumen Bank 在 Databricks 上上线了一个内部政策智能体。一个月后，LLM 账单翻倍，少数用户抱怨回答很慢，合规部门要求证明回答始终有据可依。该智能体调用按 token 付费的 Foundation Model API 端点，并通过 agents.deploy() 部署。"
+  },
+  "walkthrough": [
+   {
+    "en": "Query system.serving.endpoint_usage joined with served_entities, grouped by usage_context team tag, to find who drives the token growth.",
+    "zh": "查询 system.serving.endpoint_usage 并关联 served_entities，按 usage_context 团队标签分组，找出 token 增长的来源。"
+   },
+   {
+    "en": "Discover that one team runs a nightly script that calls the agent for 200,000 documents; move it to an ai_query() batch job.",
+    "zh": "发现某团队每晚运行脚本，为 20 万份文档调用智能体；把它改为 ai_query() 批量作业。"
+   },
+   {
+    "en": "Set per-user and per-group TPM rate limits on the FM API endpoint through Unity Gateway (not on the agent endpoint).",
+    "zh": "通过 Unity Gateway 在 FM API 端点（而非智能体端点）上设置按用户和按组的 TPM 速率限制。"
+   },
+   {
+    "en": "Use the inference table and traces to find slow requests; retrieval spans show num_results set to 50, so reduce it to 8.",
+    "zh": "用推理表和追踪找出慢请求；检索 span 显示 num_results 设为 50，于是将其降为 8。"
+   },
+   {
+    "en": "Register Safety at sample_rate 1.0 and RetrievalGroundedness at 0.2 in production monitoring for compliance.",
+    "zh": "为满足合规要求，在生产监控中以 sample_rate 1.0 注册 Safety，以 0.2 注册 RetrievalGroundedness。"
+   },
+   {
+    "en": "Add ungrounded traces to the evaluation dataset and re-run mlflow.genai.evaluate() before the next release.",
+    "zh": "将无据的追踪加入评估数据集，并在下次发布前重新运行 mlflow.genai.evaluate()。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "6.2-c1",
+   "skill": "6.2.2",
+   "front": {
+    "en": "What is an inference table?",
+    "zh": "什么是推理表？"
+   },
+   "back": {
+    "en": "A UC Delta table that logs every request and response of a serving endpoint.",
+    "zh": "记录服务端点每个请求和响应的 UC Delta 表。"
+   }
+  },
+  {
+   "id": "6.2-c2",
+   "skill": "6.2.2",
+   "front": {
+    "en": "Payload size not logged by inference tables",
+    "zh": "推理表不记录的 payload 大小"
+   },
+   "back": {
+    "en": "Larger than 1 MiB.",
+    "zh": "大于 1 MiB。"
+   }
+  },
+  {
+   "id": "6.2-c3",
+   "skill": "6.2.4",
+   "front": {
+    "en": "Two calls to put a scorer into production monitoring",
+    "zh": "将 Scorer 投入生产监控的两个调用"
+   },
+   "back": {
+    "en": ".register(name=...) then .start(sampling_config=...).",
+    "zh": "先 .register(name=...)，再 .start(sampling_config=...)。"
+   }
+  },
+  {
+   "id": "6.2-c4",
+   "skill": "6.2.4",
+   "front": {
+    "en": "Sample rate for safety vs expensive judges",
+    "zh": "安全评审器与昂贵评审器的抽样率"
+   },
+   "back": {
+    "en": "Safety 1.0; expensive LLM judges about 0.05-0.2.",
+    "zh": "安全 1.0；昂贵 LLM 评审器约 0.05-0.2。"
+   }
+  },
+  {
+   "id": "6.2-c5",
+   "skill": "6.2.5",
+   "front": {
+    "en": "System table for per-request token usage",
+    "zh": "记录每个请求 token 用量的系统表"
+   },
+   "back": {
+    "en": "system.serving.endpoint_usage (join system.serving.served_entities).",
+    "zh": "system.serving.endpoint_usage（关联 system.serving.served_entities）。"
+   }
+  },
+  {
+   "id": "6.2-c6",
+   "skill": "6.2.5",
+   "front": {
+    "en": "Two rate-limit units",
+    "zh": "两种速率限制单位"
+   },
+   "back": {
+    "en": "QPM (queries per minute) and TPM (tokens per minute).",
+    "zh": "QPM（每分钟查询数）和 TPM（每分钟 token 数）。"
+   }
+  },
+  {
+   "id": "6.2-c7",
+   "skill": "6.2.5",
+   "front": {
+    "en": "HTTP status when a rate limit is hit",
+    "zh": "触发速率限制时的 HTTP 状态码"
+   },
+   "back": {
+    "en": "429.",
+    "zh": "429（请求过多）。"
+   }
+  },
+  {
+   "id": "6.2-c8",
+   "skill": "6.2.5",
+   "front": {
+    "en": "Gateway features NOT available on agent endpoints",
+    "zh": "智能体端点上不可用的网关功能"
+   },
+   "back": {
+    "en": "Usage tracking, rate limits, guardrails (payload logging is available).",
+    "zh": "用量跟踪、速率限制、防护（payload 日志可用）。"
+   }
+  },
+  {
+   "id": "6.2-c9",
+   "skill": "6.2.3",
+   "front": {
+    "en": "Cheapest serving for sporadic low traffic",
+    "zh": "零星低流量最便宜的服务方式"
+   },
+   "back": {
+    "en": "Pay-per-token Foundation Model APIs.",
+    "zh": "按 token 付费的 Foundation Model API。"
+   }
+  },
+  {
+   "id": "6.2-c10",
+   "skill": "6.2.3",
+   "front": {
+    "en": "When is provisioned throughput right?",
+    "zh": "何时适合预置吞吐量？"
+   },
+   "back": {
+    "en": "Steady high-volume production or serving a fine-tuned model with guaranteed throughput.",
+    "zh": "稳定大流量生产，或需要保证吞吐量地部署微调模型。"
+   }
+  },
+  {
+   "id": "6.2-c11",
+   "skill": "6.2.1",
+   "front": {
+    "en": "Key metric for streaming chat UX",
+    "zh": "流式聊天体验的关键指标"
+   },
+   "back": {
+    "en": "Time to first token (plus p95 latency).",
+    "zh": "首 token 时间（以及 p95 延迟）。"
+   }
+  },
+  {
+   "id": "6.2-c12",
+   "skill": "3.4.3",
+   "front": {
+    "en": "Evaluation vs monitoring in one line",
+    "zh": "一句话说明评估与监控的区别"
+   },
+   "back": {
+    "en": "Evaluation: offline, curated, decide to ship. Monitoring: online, sampled live traffic, detect drift.",
+    "zh": "评估：离线、人工整理数据、决定是否发布。监控：在线、抽样线上流量、发现漂移。"
+   }
+  },
+  {
+   "id": "6.2-c13",
+   "skill": "6.2.3",
+   "front": {
+    "en": "Field to tag requests for chargeback",
+    "zh": "用于成本分摊的请求标记字段"
+   },
+   "back": {
+    "en": "usage_context (map, up to 10 KiB).",
+    "zh": "usage_context（映射，最大 10 KiB）。"
+   }
+  },
+  {
+   "id": "6.2-ac1",
+   "skill": "6.2.4",
+   "front": {
+    "en": "Recommended sample rate for LLM-judge scorers in production",
+    "zh": "生产中 LLM 评审器评分器的推荐采样率"
+   },
+   "back": {
+    "en": "5–20% (safety 100%).",
+    "zh": "5–20%（安全检查 100%）。"
+   }
+  },
+  {
+   "id": "6.2-ac2",
+   "skill": "6.2.4",
+   "front": {
+    "en": "Module for backfill_scorers",
+    "zh": "backfill_scorers 所在模块"
+   },
+   "back": {
+    "en": "databricks.agents.scorers (default window: last 7 days).",
+    "zh": "databricks.agents.scorers（默认窗口：最近 7 天）。"
+   }
+  },
+  {
+   "id": "6.2-ac3",
+   "skill": "6.2.2",
+   "front": {
+    "en": "Four Delta tables created for UC trace storage",
+    "zh": "UC 追踪存储创建的四张 Delta 表"
+   },
+   "back": {
+    "en": "<prefix>_otel_spans, _otel_logs, _otel_annotations, _otel_metrics.",
+    "zh": "四张表：<prefix>_otel_spans、_otel_logs、_otel_annotations、_otel_metrics。"
+   }
+  },
+  {
+   "id": "6.2-ac4",
+   "skill": "6.2.4",
+   "front": {
+    "en": "Trace metadata key that groups a multi-turn session",
+    "zh": "把多轮会话归组的追踪元数据键"
+   },
+   "back": {
+    "en": "mlflow.trace.session (set via update_current_trace(session_id=...)).",
+    "zh": "mlflow.trace.session（通过 update_current_trace(session_id=...) 设置）。"
+   }
+  },
+  {
+   "id": "6.2-ac5",
+   "skill": "6.2.5",
+   "front": {
+    "en": "Unity Gateway fallback trigger codes",
+    "zh": "Unity Gateway 回退触发状态码"
+   },
+   "back": {
+    "en": "429 and 5xx.",
+    "zh": "429 和 5xx。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "An agent deployed with Agent Framework must have per-user token limits. Where do you configure them?",
+    "zh": "用 Agent Framework 部署的智能体需要按用户限制 token。应在哪里配置？"
+   },
+   "options": [
+    {
+     "en": "On the agent endpoint's gateway settings",
+     "zh": "在智能体端点的网关设置中"
+    },
+    {
+     "en": "On the Foundation Model API endpoint the agent calls, through Unity Gateway",
+     "zh": "通过 Unity Gateway 在智能体调用的 Foundation Model API 端点上"
+    },
+    {
+     "en": "In the inference table",
+     "zh": "在推理表中"
+    },
+    {
+     "en": "In the evaluation dataset",
+     "zh": "在评估数据集中"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Rate limits are not supported on agent endpoints; apply them to the LLM endpoint the agent uses.",
+    "zh": "智能体端点不支持速率限制；应在智能体使用的 LLM 端点上设置。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which table shows token counts per request for chargeback?",
+    "zh": "哪张表显示每个请求的 token 数，可用于成本分摊？"
+   },
+   "options": [
+    {
+     "en": "system.serving.endpoint_usage",
+     "zh": "system.serving.endpoint_usage"
+    },
+    {
+     "en": "The vector index write-back table",
+     "zh": "向量索引回写表"
+    },
+    {
+     "en": "system.access.audit only",
+     "zh": "仅 system.access.audit"
+    },
+    {
+     "en": "The MLflow evaluation run",
+     "zh": "MLflow 评估运行"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Gateway usage tracking writes per-request token counts to system.serving.endpoint_usage.",
+    "zh": "网关用量跟踪将每个请求的 token 数写入 system.serving.endpoint_usage。"
+   }
+  },
+  {
+   "q": {
+    "en": "A team summarises 2 million archived tickets once. What is most cost-effective?",
+    "zh": "某团队需一次性汇总 200 万张归档工单。最具成本效益的方式是？"
+   },
+   "options": [
+    {
+     "en": "Provisioned throughput endpoint called row by row",
+     "zh": "逐行调用预置吞吐量端点"
+    },
+    {
+     "en": "ai_query() batch inference over the ticket table",
+     "zh": "对工单表执行 ai_query() 批量推理"
+    },
+    {
+     "en": "A Databricks App that loops over tickets",
+     "zh": "遍历工单的 Databricks App"
+    },
+    {
+     "en": "Real-time agent endpoint with high QPS",
+     "zh": "高 QPS 的实时智能体端点"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "A one-off large offline workload fits batch inference with ai_query() rather than real-time serving.",
+    "zh": "一次性大型离线工作负载适合用 ai_query() 批量推理，而非实时服务。"
+   }
+  },
+  {
+   "q": {
+    "en": "Monitoring must check every response for safety and groundedness without big judge costs. What configuration?",
+    "zh": "监控需要检查每个回答的安全性和有据性，又不能产生巨大的评审成本。如何配置？"
+   },
+   "options": [
+    {
+     "en": "Safety at 1.0, groundedness at a lower sample rate",
+     "zh": "Safety 设为 1.0，有据性用较低抽样率"
+    },
+    {
+     "en": "Both at 1.0 with Correctness",
+     "zh": "两者都设为 1.0 并加上 Correctness"
+    },
+    {
+     "en": "Both at 0.01",
+     "zh": "两者都设为 0.01"
+    },
+    {
+     "en": "Only offline evaluation",
+     "zh": "只做离线评估"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Critical safety checks run on all traces; expensive quality judges run on a sample that still shows trends.",
+    "zh": "关键的安全检查覆盖所有追踪；昂贵的质量评审器在仍能显示趋势的样本上运行。"
+   }
+  },
+  {
+   "q": {
+    "en": "A new hallucination judge must score last month's production traces. What do you do?",
+    "zh": "新的幻觉评审器需要对上个月的生产追踪打分。应该怎么做？"
+   },
+   "options": [
+    {
+     "en": "Re-send last month's requests to the agent",
+     "zh": "把上个月的请求重新发给智能体"
+    },
+    {
+     "en": "Register and start the scorer, then backfill_scorers with a start_time a month back",
+     "zh": "注册并启动评分器，然后用一个月前的 start_time 调用 backfill_scorers"
+    },
+    {
+     "en": "Call backfill_scorers on an unregistered make_judge",
+     "zh": "对未注册的 make_judge 调用 backfill_scorers"
+    },
+    {
+     "en": "Set MLFLOW_TRACE_SAMPLING_RATIO=1.0",
+     "zh": "设置 MLFLOW_TRACE_SAMPLING_RATIO=1.0"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Backfill needs a registered, started scorer and defaults to 7 days, so pass start_time.",
+    "zh": "回填需要已注册并启动的评分器，默认只覆盖 7 天，因此要传 start_time。"
+   }
+  },
+  {
+   "q": {
+    "en": "A team wants to move an existing experiment's traces into Unity Catalog tables. What happens?",
+    "zh": "团队想把现有实验的追踪改存到 Unity Catalog 表中。结果会怎样？"
+   },
+   "options": [
+    {
+     "en": "Call set_experiment again with trace_location",
+     "zh": "再次调用带 trace_location 的 set_experiment"
+    },
+    {
+     "en": "They must create a new experiment with trace_location; existing experiments can't be rebound",
+     "zh": "必须新建带 trace_location 的实验；现有实验不能重新绑定"
+    },
+    {
+     "en": "Grant ALL_PRIVILEGES and it migrates",
+     "zh": "授予 ALL_PRIVILEGES 后会自动迁移"
+    },
+    {
+     "en": "Set MLFLOW_TRACING_SQL_WAREHOUSE_ID only",
+     "zh": "只设置 MLFLOW_TRACING_SQL_WAREHOUSE_ID"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "The UC trace location is chosen at creation and cannot be added or reassigned later.",
+    "zh": "UC 追踪位置在创建时选定，之后无法添加或更改。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Inference table",
+    "zh": "推理表"
+   },
+   "def": {
+    "en": "Delta table of endpoint requests and responses",
+    "zh": "记录端点请求与响应的 Delta 表"
+   }
+  },
+  {
+   "term": {
+    "en": "endpoint_usage",
+    "zh": "endpoint_usage"
+   },
+   "def": {
+    "en": "System table of token usage per request",
+    "zh": "按请求记录 token 用量的系统表"
+   }
+  },
+  {
+   "term": {
+    "en": "TPM",
+    "zh": "TPM"
+   },
+   "def": {
+    "en": "Tokens-per-minute rate limit",
+    "zh": "每分钟 token 数速率限制"
+   }
+  },
+  {
+   "term": {
+    "en": "sample_rate",
+    "zh": "sample_rate"
+   },
+   "def": {
+    "en": "Fraction of traces a monitoring scorer evaluates",
+    "zh": "监控 Scorer 评估的追踪比例"
+   }
+  },
+  {
+   "term": {
+    "en": "Provisioned throughput",
+    "zh": "预置吞吐量"
+   },
+   "def": {
+    "en": "Reserved model capacity billed whether used or not",
+    "zh": "无论是否使用都计费的预留模型容量"
+   }
+  },
+  {
+   "term": {
+    "en": "ai_query()",
+    "zh": "ai_query()"
+   },
+   "def": {
+    "en": "SQL function for batch LLM inference over a table",
+    "zh": "对表进行批量 LLM 推理的 SQL 函数"
+   }
+  },
+  {
+   "term": {
+    "en": "Fallback",
+    "zh": "回退"
+   },
+   "def": {
+    "en": "Gateway retries on another external model after 429 or 5xx",
+    "zh": "网关在 429 或 5xx 后改用另一外部模型重试"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "We evaluated the agent before launch. Why do I need monitoring too?",
+   "zh": "我们上线前已经评估过智能体了。为什么还需要监控？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because real users ask questions your dataset never imagined, documents change, and traffic spikes. Evaluation decides whether to ship. Monitoring tells you whether it stays good.",
+   "zh": "因为真实用户会问数据集从未设想过的问题，文档会变化，流量会激增。评估决定是否发布，监控告诉你它是否一直表现良好。"
+  },
+  {
+   "speaker": "A",
+   "en": "What's the core difference for the exam?",
+   "zh": "考试中二者的核心区别是什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Evaluation is offline, on a curated dataset that often has ground truth. Monitoring is online, on a sample of live traces with no ground truth. Use the same scorers in both so the numbers mean the same thing.",
+   "zh": "评估是离线的，基于通常带真实标签的人工整理数据集。监控是在线的，基于无真实标签的线上追踪样本。两者使用相同的 Scorer，这样数字含义一致。"
+  },
+  {
+   "speaker": "A",
+   "en": "Where does live traffic get recorded?",
+   "zh": "线上流量记录在哪里？"
+  },
+  {
+   "speaker": "B",
+   "en": "Two places. Inference tables log every request and response from a serving endpoint into a Unity Catalog Delta table. And MLflow traces capture the inside of each request: retrieval, tool calls, latency.",
+   "zh": "两个地方。推理表把服务端点的每个请求和响应记录到 Unity Catalog 的 Delta 表中。MLflow 追踪则记录每个请求的内部情况：检索、工具调用、延迟。"
+  },
+  {
+   "speaker": "A",
+   "en": "Any limits on inference tables?",
+   "zh": "推理表有什么限制吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "Data shows up within about an hour, not instantly, and payloads bigger than one mebibyte aren't logged.",
+   "zh": "数据大约一小时内出现，不是即时的；超过一 MiB 的 payload 不会被记录。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I score live traffic?",
+   "zh": "怎么给线上流量打分？"
+  },
+  {
+   "speaker": "B",
+   "en": "Production monitoring. Take a scorer, call register, then start with a sampling config. Safety at a sample rate of one, expensive LLM judges at five to twenty percent. Up to twenty scorers per experiment.",
+   "zh": "用生产监控。拿一个 Scorer，调用 register，再用抽样配置调用 start。安全检查抽样率设为一，昂贵的 LLM 评审器设为百分之五到二十。每个实验最多二十个 Scorer。"
+  },
+  {
+   "speaker": "A",
+   "en": "And Correctness in production?",
+   "zh": "那生产中用 Correctness 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Usually not possible: it needs ground truth that live traffic doesn't have. Use groundedness, relevance, safety and guidelines instead.",
+   "zh": "通常不行：它需要线上流量没有的真实标签。改用有据性、相关性、安全和准则评审器。"
+  },
+  {
+   "speaker": "A",
+   "en": "The exam keeps saying AI Gateway. Is that still a thing?",
+   "zh": "考试里一直说 AI Gateway。它还存在吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "It's now Unity Gateway. Same job: usage tracking, payload logging, rate limits, guardrails, traffic splitting and fallbacks in front of serving endpoints.",
+   "zh": "现在叫 Unity Gateway。职责不变：在服务端点前提供用量跟踪、payload 日志、速率限制、防护、流量拆分和回退。"
+  },
+  {
+   "speaker": "A",
+   "en": "Where does usage go?",
+   "zh": "用量数据存在哪里？"
+  },
+  {
+   "speaker": "B",
+   "en": "System tables: system dot serving dot endpoint usage, with token counts per request, joined to served entities for model details. Add a usage context tag like team name to do chargeback.",
+   "zh": "系统表：system.serving.endpoint_usage，记录每个请求的 token 数，并关联 served_entities 获取模型详情。加上团队名之类的 usage_context 标签即可做成本分摊。"
+  },
+  {
+   "speaker": "A",
+   "en": "And rate limits?",
+   "zh": "速率限制呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Queries per minute or tokens per minute, for the whole endpoint, per user, per service principal or per group. Hit the limit and you get a four twenty-nine.",
+   "zh": "按每分钟查询数或每分钟 token 数，可针对整个端点、每个用户、每个服务主体或每个用户组。超出限制会返回 429。"
+  },
+  {
+   "speaker": "A",
+   "en": "Can I put those on my agent endpoint?",
+   "zh": "我能把这些设在智能体端点上吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "That's the trap. Agent endpoints support payload logging, but not usage tracking, rate limits or guardrails. Put those on the LLM endpoint the agent calls.",
+   "zh": "这就是陷阱。智能体端点支持 payload 日志，但不支持用量跟踪、速率限制或防护。应把它们设在智能体调用的 LLM 端点上。"
+  },
+  {
+   "speaker": "A",
+   "en": "Finally, cost. Give me the decision rules.",
+   "zh": "最后说成本。给我决策规则。"
+  },
+  {
+   "speaker": "B",
+   "en": "Sporadic traffic: pay-per-token. Steady high volume or a fine-tuned model: provisioned throughput. A big offline table: ai query batch inference. Dev endpoints: scale to zero. Then shrink tokens and model size, and rate-limit heavy users.",
+   "zh": "零星流量：按 token 付费。稳定大流量或微调模型：预置吞吐量。大型离线表：ai_query 批量推理。开发端点：缩容到零。然后减少 token 和模型规模，并对重度用户限流。"
+  },
+  {
+   "speaker": "A",
+   "en": "What metrics do I put on the dashboard?",
+   "zh": "仪表板上放哪些指标？"
+  },
+  {
+   "speaker": "B",
+   "en": "Quality from judges, user feedback, errors including 429s, p95 latency and time to first token, and tokens per request and per team.",
+   "zh": "来自评审器的质量、用户反馈、包括 429 在内的错误、p95 延迟和首 token 时间，以及每个请求和每个团队的 token 数。"
+  },
+  {
+   "speaker": "A",
+   "en": "Summary?",
+   "zh": "总结一下？"
+  },
+  {
+   "speaker": "B",
+   "en": "Evaluate offline, monitor online with the same scorers. Inference tables and traces record traffic. Unity Gateway tracks usage and limits rate, but on the LLM endpoint, not the agent. And match the serving option to the workload's shape.",
+   "zh": "离线评估、在线监控，使用相同的 Scorer。推理表和追踪记录流量。Unity Gateway 跟踪用量并限流，但要设在 LLM 端点而非智能体端点。并根据工作负载形态选择服务方式。"
+  },
+  {
+   "speaker": "A",
+   "en": "The monitoring lecture had a lot of API. What sticks?",
+   "zh": "监控那一讲 API 很多，什么最该记住？"
+  },
+  {
+   "speaker": "B",
+   "en": "Register, then start with a sampling config, and always reassign because every call returns a new object. Safety at a hundred percent, LLM judges around five to twenty.",
+   "zh": "先注册，再带采样配置启动，而且永远要重新赋值，因为每次调用都返回新对象。安全检查百分之百，LLM 评审器大约百分之五到二十。"
+  },
+  {
+   "speaker": "A",
+   "en": "And old traces?",
+   "zh": "旧追踪呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "backfill_scorers from databricks dot agents dot scorers. Without a start time it only looks back seven days.",
+   "zh": "用 databricks.agents.scorers 里的 backfill_scorers。不给开始时间的话只回溯七天。"
+  },
+  {
+   "speaker": "A",
+   "en": "Where should production traces live?",
+   "zh": "生产追踪应该放在哪里？"
+  },
+  {
+   "speaker": "B",
+   "en": "In Unity Catalog tables, chosen when you create the experiment. Four otel tables, explicit modify and select grants, and a SQL warehouse.",
+   "zh": "放在 Unity Catalog 表里，在创建实验时选定。四张 otel 表，显式授予 modify 和 select，再加一个 SQL 仓库。"
+  }
+ ],
+ "services": [
+  "production-monitoring",
+  "inference-tables",
+  "mlflow-tracing",
+  "unity-gateway",
+  "usage-tables",
+  "rate-limits",
+  "fm-api-ppt",
+  "fm-api-pt",
+  "ai-query",
+  "batch-inference",
+  "budget-policies",
+  "model-serving"
+ ],
+ "sources": [
+  {
+   "title": "Production monitoring (MLflow 3)",
+   "url": "https://learn.microsoft.com/en-us/azure/databricks/mlflow3/genai/eval-monitor/production-monitoring"
+  },
+  {
+   "title": "Configure AI Gateway on model serving endpoints",
+   "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+  },
+  {
+   "title": "AI Gateway for serving endpoints (overview)",
+   "url": "https://docs.databricks.com/aws/en/ai-gateway/overview-serving-endpoints"
+  },
+  {
+   "title": "Deploying and Monitoring Agent Applications on Databricks (course)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5855/deploying-and-monitoring-agent-applications-on-databricks"
+  },
+  {
+   "title": "Databricks Academy: Agent Evaluation (5062)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5062"
+  },
+  {
+   "title": "Databricks Academy: Deploying and Monitoring Agent Applications (5855)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5855"
+  },
+  {
+   "title": "Databricks Academy: Building Agentic Applications on Databricks (5856)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5856"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Offline ↔ online evaluation loop (course 5062)",
+    "zh": "离线 ↔ 在线评估闭环（5062 课程）"
+   },
+   "nodes": [
+    {
+     "id": "o1",
+     "label": {
+      "en": "Offline: curated dataset → agent → scorers → gate",
+      "zh": "离线：精选数据集 → 智能体 → 评分器 → 门禁"
+     },
+     "x": 120,
+     "y": 130,
+     "kind": "decision",
+     "service": "mlflow-evaluate"
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "Deploy with tracing (Unity Gateway)",
+      "zh": "带追踪部署（Unity Gateway）"
+     },
+     "x": 480,
+     "y": 130,
+     "kind": "service",
+     "service": "databricks-apps"
+    },
+    {
+     "id": "on",
+     "label": {
+      "en": "Online: traces → .register()/.start() scorers → alerts",
+      "zh": "在线：追踪 → .register()/.start() 评分器 → 告警"
+     },
+     "x": 840,
+     "y": 130,
+     "kind": "service",
+     "service": "production-monitoring"
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Analyze failures & edge cases",
+      "zh": "分析失败和边界情况"
+     },
+     "x": 840,
+     "y": 380,
+     "kind": "data",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "Augment dataset (UC, versioned)",
+      "zh": "扩充数据集（UC，带版本）"
+     },
+     "x": 480,
+     "y": 380,
+     "kind": "data",
+     "service": "eval-datasets"
+    }
+   ],
+   "edges": [
+    {
+     "from": "o1",
+     "to": "d"
+    },
+    {
+     "from": "d",
+     "to": "on"
+    },
+    {
+     "from": "on",
+     "to": "a"
+    },
+    {
+     "from": "a",
+     "to": "g"
+    },
+    {
+     "from": "g",
+     "to": "o1",
+     "label": {
+      "en": "re-evaluate",
+      "zh": "重新评估"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Scorer lifecycle state machine (course 5855)",
+    "zh": "评分器生命周期状态机（5855 课程）"
+   },
+   "nodes": [
+    {
+     "id": "c",
+     "label": {
+      "en": "Created (code only)",
+      "zh": "已创建（仅代码）"
+     },
+     "x": 80,
+     "y": 250,
+     "kind": "external"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Registered",
+      "zh": "已注册"
+     },
+     "x": 300,
+     "y": 250,
+     "kind": "data"
+    },
+    {
+     "id": "run",
+     "label": {
+      "en": "Running (.update() self-loop)",
+      "zh": "运行中（可 .update()）"
+     },
+     "x": 540,
+     "y": 250,
+     "kind": "service",
+     "service": "mlflow-scorers"
+    },
+    {
+     "id": "s",
+     "label": {
+      "en": "Stopped (restartable, history kept)",
+      "zh": "已停止（可重启，保留历史）"
+     },
+     "x": 780,
+     "y": 140,
+     "kind": "decision"
+    },
+    {
+     "id": "x",
+     "label": {
+      "en": "Deleted",
+      "zh": "已删除"
+     },
+     "x": 780,
+     "y": 380,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "c",
+     "to": "r",
+     "label": {
+      "en": ".register()",
+      "zh": ".register()"
+     }
+    },
+    {
+     "from": "r",
+     "to": "run",
+     "label": {
+      "en": ".start()",
+      "zh": ".start()"
+     }
+    },
+    {
+     "from": "run",
+     "to": "s",
+     "label": {
+      "en": ".stop()",
+      "zh": ".stop()"
+     }
+    },
+    {
+     "from": "s",
+     "to": "run",
+     "label": {
+      "en": ".start()",
+      "zh": ".start()"
+     }
+    },
+    {
+     "from": "run",
+     "to": "x",
+     "label": {
+      "en": "delete_scorer()",
+      "zh": "delete_scorer()"
+     }
+    },
+    {
+     "from": "s",
+     "to": "x",
+     "label": {
+      "en": "delete_scorer()",
+      "zh": "delete_scorer()"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Unity Gateway fallback chain (course 5856)",
+    "zh": "Unity Gateway 回退链（5856 课程）"
+   },
+   "nodes": [
+    {
+     "id": "cl",
+     "label": {
+      "en": "Client request",
+      "zh": "客户端请求"
+     },
+     "x": 80,
+     "y": 250,
+     "kind": "user"
+    },
+    {
+     "id": "m1",
+     "label": {
+      "en": "Model 1 (primary)",
+      "zh": "模型 1（主路由）"
+     },
+     "x": 340,
+     "y": 250,
+     "kind": "service",
+     "service": "unity-gateway"
+    },
+    {
+     "id": "m2",
+     "label": {
+      "en": "Model 2 (first fallback)",
+      "zh": "模型 2（第一回退）"
+     },
+     "x": 600,
+     "y": 250,
+     "kind": "service"
+    },
+    {
+     "id": "m3",
+     "label": {
+      "en": "Model 3 (last fallback)",
+      "zh": "模型 3（最后回退）"
+     },
+     "x": 860,
+     "y": 250,
+     "kind": "service"
+    },
+    {
+     "id": "log",
+     "label": {
+      "en": "200 → inference + usage tables",
+      "zh": "200 → 推理表 + 用量表"
+     },
+     "x": 600,
+     "y": 450,
+     "kind": "data",
+     "service": "inference-tables"
+    }
+   ],
+   "edges": [
+    {
+     "from": "cl",
+     "to": "m1"
+    },
+    {
+     "from": "m1",
+     "to": "m2",
+     "label": {
+      "en": "429/5xx",
+      "zh": "429/5xx"
+     }
+    },
+    {
+     "from": "m2",
+     "to": "m3",
+     "label": {
+      "en": "429/5xx",
+      "zh": "429/5xx"
+     }
+    },
+    {
+     "from": "m1",
+     "to": "log",
+     "label": {
+      "en": "200",
+      "zh": "200"
+     }
+    },
+    {
+     "from": "m2",
+     "to": "log"
+    },
+    {
+     "from": "m3",
+     "to": "log"
+    }
+   ]
+  }
+ ]
+}

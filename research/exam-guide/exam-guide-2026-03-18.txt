@@ -1,0 +1,437 @@
+Databricks Exam Guide
+
+Databricks Certified
+Generative AI Engineer Associate
+                                 Provide Exam Guide Feedback
+
+
+
+Update Information
+Updates                                           Date
+
+Exam Published                                    March 18, 2026
+
+Exam Guide Updated                                March 18, 2026
+
+Please check the exam guide on our webpages two weeks before your exam date to ensure you are
+preparing for the current version of the exam.
+
+
+
+Purpose of this Exam Guide
+The purpose of this exam guide is to give you an overview of the exam and what it covers, to help
+you determine your exam readiness. This document is updated whenever there are changes to the
+exam (and indicates when those changes take effect) so that you can prepare with confidence.
+This guide covers the exam version that is live as of the effective date listed above.
+
+
+
+Audience Description
+The Databricks Certified Generative AI Engineer Associate certification exam assesses an
+individual's ability to design and implement LLM-enabled solutions using Databricks. This includes
+problem decomposition to break down complex requirements into manageable tasks as well as
+choosing appropriate models, tools, and approaches from the current generative AI landscape for
+developing comprehensive solutions. It also assesses Databricks-specific tools such as Vector
+Search for semantic similarity searches, Model Serving for deploying models and solutions, MLflow
+for managing solution lifecycle, and Unity Catalog for data governance. Individuals who pass this
+exam can be expected to build and deploy performant RAG applications and LLM chains that take
+full advantage of Databricks and its toolset.
+About the Exam
+
+ Item                                        Detail
+
+ Number of scored items                      45 scored multiple-choice and multiple-selection
+                                             questions
+
+ Possible unscored items                     Up to 10 unscored items may be included (see "Unscored
+                                             content" below)
+
+ Total number of questions you may see       45 scored questions plus unscored items
+
+ Time limit                                  90 minutes (additional time is already factored in to
+                                             account for unscored items)
+
+ Registration fee                            USD 200, plus applicable taxes as required per local law
+
+ Delivery method                             Online proctored
+
+ Languages offered                           English; Japanese; Brazilian Portuguese (pt-BR); Korean
+
+ Test aides                                  None allowed
+
+ Prerequisite                                None required; but related training highly recommended
+
+ Recommended experience                      Six months of hands-on experience in Databricks Platform
+                                             with the listed exam outline are highly recommended
+
+ Validity                                    2 years
+
+Recertification: Recertification is required every [two] years to maintain your certified status. To
+recertify, you must take the current live exam.
+
+Unscored content: Exams may include unscored items to gather statistical information for future
+use. These items are not identified on the exam and do not affect your score, and additional time is
+factored into the time limit to account for them.
+
+
+
+Recommended Preparation
+Training
+   ●​ Instructor-led: Generative AI Engineering with Databricks
+   ●​ Self-paced (available in Databricks Academy):
+          ●​ Building RAG Agents with Agent Bricks
+          ●​ Building Agentic Applications on Databricks​
+          ●​ Agent Evaluation on Databricks
+          ●​ Deploying and Monitoring Agent Applications on Databricks
+AI Prep Guide - Any Databricks Exam
+The Databricks AI Prep Guide shows you how to turn the AI chatbot you already use into a
+personalized tutor for any Databricks certification: prime it with the official exam guide, catch the
+outdated answers AI tends to give, find your weak spots, and pair it all with the hands-on practice
+every Databricks exam demands.
+
+
+Hands-On Practice
+Not sure what to practice? The AI Prep Guide (see the AI Prep Guide section above) includes a
+prompt under “Step 5 — Hands-on minimum” that has an AI chatbot generate a personalized
+checklist of 6–10 hands-on tasks mapped to this exam’s objectives, each small enough to
+complete in Databricks Free Edition.
+
+
+Databricks Documentation
+As you prepare, study the official Databricks documentation for the platform areas covered on this
+exam. It is the most current, authoritative source. Use it to judge how deeply to study each topic
+and to ensure you are learning up-to-date, non-deprecated features rather than out-of-date
+material. Official documentation: Databricks documentation
+
+
+
+
+Exam Outline
+Section 1: Design Applications (14%)
+   ●​ Design a prompt that elicits a specifically formatted response
+   ●​ Select model tasks to accomplish a given business requirement
+   ●​ Select chain components for a desired model input and output
+   ●​ Translate business use case goals into a description of the desired inputs and outputs for
+      the AI pipeline
+   ●​ Define and order tools that gather knowledge or take actions for multi-stage reasoning
+   ●​ Determine how and when to use Agent Bricks (Knowledge Assistant, Multiagent Supervisor,
+      Information Extraction) to solve problems
+
+Section 2: Data Preparation (14%)
+   ●​ Apply a chunking strategy for a given document structure and model constraints
+   ●​ Filter extraneous content in source documents that degrades quality of a RAG application
+   ●​ Choose the appropriate Python package to extract document content from provided
+      source data and format
+   ●​ Define operations and sequence to write given chunked text into Delta Lake tables in Unity
+      Catalog
+  ●​ Identify needed source documents that provide necessary knowledge and quality for a
+     given RAG application
+  ●​ Use tools and metrics to evaluate retrieval performance
+  ●​ Design retrieval systems using advanced chunking strategies
+  ●​ Explain the role of re-ranking in the information retrieval process
+
+Section 3: Application Development (30%)
+  ●​   Select Langchain/similar tools for use in a Generative AI application
+  ●​   Qualitatively assess responses to identify common issues such as quality and safety
+  ●​   Select chunking strategy based on model & retrieval evaluation
+  ●​   Augment a prompt with additional context from a user's input based on key fields, terms,
+       and intents
+  ●​   Create a prompt that adjusts an LLM's response from a baseline to a desired output
+  ●​   Implement LLM guardrails to prevent negative outcomes
+  ●​   Select the best LLM based on the attributes of the application to be developed
+  ●​   Select an embedding model context length based on source documents, expected queries,
+       and optimization strategy
+  ●​   Select a model from a model hub or marketplace for a task based on model
+       metadata/model cards
+  ●​   Select the best model for a given task based on common metrics generated in experiments
+  ●​   Utilize MLflow and Agent Framework for developing agentic systems
+  ●​   Compare the evaluation and monitoring phases of the Gen AI application life cycle
+  ●​   Enable multi-agent systems to leverage Genie Spaces or conversational API to retrieve data
+
+Section 4: Assembling and Deploying Applications (22%)
+  ●​   Code a chain using a pyfunc model with pre- and post-processing
+  ●​   Control access to resources from model serving endpoints
+  ●​   Code a simple chain according to requirements
+  ●​   Choose the basic elements needed to create a RAG application: model flavor, embedding
+       model, retriever, dependencies, input examples, model signature
+  ●​   Register the model to Unity Catalog using MLflow
+  ●​   Create and query a Vector Search index
+  ●​   Identify how to serve an LLM application that leverages Foundation Model APIs
+  ●​   Explain the key concepts and components of Mosaic AI Vector Search
+  ●​   Identify batch inference workloads and apply ai_query() appropriately
+  ●​   Configure vector search for a particular solution based on number of embeddings, update
+       frequency, latency, and cost requirements
+  ●​   Configure a persistent datastore to store and retrieve intermediate memory or structured
+       information
+  ●​   Apply CI/CD best practices such as updating a Vector Search index, promoting prompts
+       across environments, and testing individual components of an agent
+   ●​ Integrate managed, external, and custom MCP servers based on a given application
+      requirements
+   ●​ Apply prompt version control and manage prompt lifecycle
+   ●​ Develop an appropriate interactive user facing interface for an agent usage scenario (Apps,
+      Slack, Teams, etc.)
+
+Section 5: Governance (8%)
+   ●​   Use masking techniques as guard rails to meet a performance objective
+   ●​   Select guardrail techniques to protect against malicious user inputs to a Gen AI application
+   ●​   Use legal/licensing requirements for data sources to avoid legal risk
+   ●​   Recommend an alternative for problematic text mitigation in a data source feeding a GenAI
+        application
+
+Section 6: Evaluation and Monitoring (12%)
+   ●​ Select an LLM choice (size and architecture) based on a set of quantitative evaluation
+      metrics
+   ●​ Select key metrics to monitor for a specific LLM deployment scenario
+   ●​ Evaluate agent performance using MLflow scoring and tracing
+   ●​ Use inference logging to assess deployed RAG application performance
+   ●​ Use Databricks features to control LLM costs
+   ●​ Use inference tables and Agent Monitoring to track a live LLM endpoint
+   ●​ Identify evaluation judges that require ground truth
+   ●​ Use AI Gateway (Inference Tables, Usage Tables, and rate limiting) to track an LLM or agent
+      deployed via Agent Framework
+   ●​ Use Databricks custom Scorers for evaluating agents and LLMs
+   ●​ Incorporate SME feedback to improve agent performance
+
+
+
+Sample Questions
+The purpose of sample questions is to show you the objectives as they are stated in the exam
+guide and to give you a sample question that aligns with each objective. The exam guide lists the
+objectives that could be covered on an exam; the best way to prepare is to review the full exam
+outline for your exam date above.
+
+
+Question 1
+Objective: Apply a chunking strategy for a given document structure and model constraints
+
+A Generative AI Engineer is loading 150 million embeddings into a vector database that takes a
+maximum of 100 million. Which TWO actions can they take to reduce the record count?
+
+   A.​ Increase the document chunk size
+   B.​ Decrease the overlap between chunks
+   C.​ Decrease the document chunk size
+   D.​ Increase the overlap between chunks
+   E.​ Use a smaller embedding model
+
+
+Question 2
+Objective: Identify needed source documents that provide necessary knowledge and quality
+for a given RAG application
+
+A Generative AI Engineer is assessing the responses from a customer-facing GenAI application
+they are developing to assist in selling automotive parts. The application requires the customer to
+explicitly input account_id and transaction_id to answer questions. After launch, feedback
+was that it did well on order and billing details but failed to accurately answer shipping and
+expected arrival date questions. Which approach would improve the application's ability to answer
+these questions?
+
+   A.​ Create a vector store that includes the company shipping policies and payment terms for
+       all automotive parts
+   B.​ Create a feature store table with transaction_id as primary key that is populated with
+       invoice data and expected delivery date
+   C.​ Provide example data for expected arrival dates as a tuning dataset, then periodically
+       fine-tune the model so it has updated shipping information
+   D.​ Amend the chat prompt to input when the order was placed and instruct the model to add
+       14 days to that, as no shipping method is expected to exceed 14 days
+
+
+Question 3
+Objective: Choose the appropriate Python package to extract document content from
+provided source data and format
+
+A Generative AI Engineer is building a RAG application that relies on context retrieved from source
+documents that have been scanned and saved as image files in formats like .jpeg or .png. They
+want to develop a solution using the least amount of code. Which Python package should be used
+to extract the text from the source documents?
+
+   A.​ beautifulsoup
+   B.​ scrapy
+   C.​ pytesseract
+   D.​ pyquery
+
+
+Question 4
+Objective: Select an embedding model context length based on source documents,
+expected queries, and optimization strategy
+A Generative AI Engineer is creating an LLM-based application. The documents for its retriever
+have been chunked to a maximum of 512 tokens each. The engineer knows that cost and latency
+are more important than quality for this application. They have several context length levels to
+choose from. Which will fulfill their need?
+
+   A.​ context length 512: smallest model is 0.13GB and embedding dimension 384
+   B.​ context length 514: smallest model is 0.44GB and embedding dimension 768
+   C.​ context length 2048: smallest model is 11GB and embedding dimension 2560
+   D.​ context length 32768: smallest model is 14GB and embedding dimension 4096
+
+
+Question 5
+Objective: Select the best LLM based on the attributes of the application to be developed
+
+A Generative AI Engineer would like to build an application that can update a memo field about a
+paragraph long to just a single-sentence gist that shows the intent of the memo field but fits into
+their application front end. With which Natural Language Processing task category should they
+evaluate potential LLMs for this application?
+
+   A.​ text2text Generation
+   B.​ Sentencizer
+   C.​ Text Classification
+   D.​ Summarization
+
+
+Question 6
+Objective: Configure vector search for a particular solution based on number of embeddings,
+update frequency, latency, and cost requirements
+
+A Generative AI Engineer working for an online retailer is attempting to improve search
+functionality with vector search plus metadata filtering. Searches can total as many as 80 per
+second and latency is their most critical metric. They don't mind up-front development costs if it
+improves accuracy without harming latency. The inventory consists of 100 million items
+nationwide. How should the engineer set this up?
+
+   A.​ Leverage GTE Large embedding model, use standard vector search with hybrid search and
+       reranking turned on.
+   B.​ Leverage GTE Large embedding model, use storage optimized vector search with hybrid
+       search and reranking turned on.
+   C.​ Fine tune a custom embedding model, use standard vector search, keep hybrid search and
+       reranking off.
+   D.​ Fine tune a custom embedding model, use storage optimized vector search, keep hybrid
+       search and reranking off.
+Question 7
+Objective: Apply CI/CD best practices such as updating a Vector Search index, promoting
+prompts across environments, and testing individual components of an agent
+
+A Generative AI Engineer needs to manage prompt templates for an agent across development,
+staging, and production. The team requires a gated release process: prompts are updated in
+development, validated in staging with automated tests, and promoted to production only after
+approval. The solution must preserve version history and allow rollback to a previous prompt
+version if needed. Which approach supports this promotion workflow?
+
+   A.​ Store prompt templates in the application repository and promote them by merging the
+       staging branch into the production branch after tests pass.
+   B.​ Track prompts as MLflow versions and promote the prompts using aliases after they pass.
+   C.​ Save prompts in a JSON file on the CI runner and overwrite the prod prompt on each run.
+   D.​ Put prompts in Delta tables and overwrite the table in prod on every deployment to ensure
+       consistency.
+
+
+Question 8
+Objective: Develop an appropriate interactive user facing interface for an agent usage
+scenario (Apps, Slack, Teams, etc.)
+
+A Generative AI Engineer is building a Databricks App that lets customer support agents ask
+questions and receive answers grounded in internal PDFs. Requirements: users must authenticate
+with their corporate identity, the app must call a Mosaic AI Agent endpoint without exposing
+long-lived tokens in the browser, and access to answers must respect each user's permissions.
+Which approach meets these requirements?
+
+   A.​ Use a Databricks App backend to call the Agent endpoint with the app's credentials and
+       enforce user identity/permissions via the app's authenticated context.
+   B.​ Store a Databricks personal access token (PAT) in the app's JavaScript and call the Agent
+       endpoint directly from the browser.
+   C.​ Publish the Agent endpoint publicly and protect it with an API key embedded in the app
+       frontend.
+   D.​ Export the PDFs to a public bucket so the Agent can read them without identity checks.
+
+
+Question 9
+Objective: Integrate managed, external, and custom MCP servers based on a given
+application requirements
+
+A Generative AI Engineer is building a research assistant agent that needs to access factual
+information from an internet data source and perform web searches using an external API.
+Databricks provides a managed MCP server for this internet data source, and an external MCP
+server is available for the external API that requires a key. The application must minimize
+maintenance overhead while ensuring reliable access to both data sources in production. Which
+two actions should the engineer take to integrate these data sources into the agent?
+
+     A.​ Build a custom MCP server that wraps both the internet resource and the external API into a
+         single unified interface for the agent to call.
+     B.​ Use the managed web browser MCP server to programmatically navigate to the internet
+         resources for retrieving information.
+     C.​ Configure Unity Catalog external tables to cache the internet resource's content and the
+         search results for offline access by the agent.
+     D.​ Configure the managed MCP server through the agent's MCP server configuration by
+         specifying the server type as "managed" and providing the internet resource's server
+         identifier.
+     E.​ Deploy the external MCP server by providing its connection details, storing the API key in
+         Databricks Secrets, and referencing it in the MCP server configuration.
+
+
+Question 10
+Objective: Incorporate SME feedback to improve agent performance
+
+A Generative AI Engineer is responsible for evaluating a customer-support RAG assistant used
+internally by operations teams. Four domain experts review sampled answers each week in MLflow
+using dimensions such as factual accuracy, completeness, and usefulness. After several rounds,
+the engineer notices that expert ratings vary widely for the same responses, making the evaluation
+data unreliable for tracking model improvements over time. The engineer needs a dependable
+evaluation process that reduces rater inconsistency while supporting iterative quality
+improvements. What should the engineer do?
+
+     A.​ Use an LLM-as-a-judge to rescore past and future responses, and treat the
+         model-generated ratings as the primary source of truth instead of reconciling expert
+         disagreement.
+     B.​ Define clear rubrics, calibrate SMEs on the criteria, and use the aligned judgments in
+         mlflow.genai.evaluate() for consistent agent evaluation.
+     C.​ Average the scores from all domain experts for each response and use the blended score
+         directly as the definitive benchmark for model tuning.
+     D.​ Build the benchmark only from responses where all experts already agree, and exclude
+         disputed cases from the evaluation set to improve consistency.
+
+
+
+Answer Key & Explanations
+
+ #      Ans    Explanation
+     wer
+
+1    A, B   Larger chunks and less overlap both produce fewer total chunks,
+            lowering the embedding count below the 100M limit. Smaller
+            chunks or more overlap would increase the count.
+
+2    B      Expected delivery dates are structured, per-transaction facts,
+            best served from a feature store table keyed on transaction_id,
+            not a vector store of policies or fine-tuning. Adding a fixed 14
+            days is inaccurate.
+
+3    C      The sources are scanned images (.jpeg/.png), so OCR is required;
+            pytesseract extracts image text in minimal code. beautifulsoup,
+            scrapy, and pyquery are HTML/web-scraping tools, not OCR.
+
+4    A      Chunks are capped at 512 tokens and cost/latency outweigh
+            quality, so the 512-context, 0.13GB, 384-dim model is the most
+            efficient fit. Larger context/dimension models add cost and
+            latency with no benefit here.
+
+5    D      Condensing a paragraph into a single-sentence gist is a
+            summarization task, so candidate LLMs should be evaluated
+            under the Summarization NLP task category.
+
+6    C      Latency is the critical metric, so hybrid search and reranking
+            (which add latency) stay off; the team accepts up-front cost, so
+            a fine-tuned custom embedding model boosts accuracy, and
+            standard vector search meets the throughput need.
+
+7    B      Tracking prompts as MLflow versions and promoting with aliases
+            gives a gated workflow with full version history and rollback.
+            Branch merges, JSON overwrites, or Delta overwrites lose proper
+            version control.
+
+8    A      A Databricks App backend keeps tokens server-side,
+            authenticates users with corporate identity, and enforces
+            per-user permissions, meeting all requirements. Embedding
+            PATs/API keys in the browser or exposing data publicly violates
+            the constraints.
+
+9    D, E   Configure the managed MCP server via the agent's MCP
+            configuration for the internet source (D), and deploy the external
+            MCP server with its API key in Databricks Secrets (E). These
+            minimize maintenance while ensuring reliable production access;
+            a custom wrapper or external-table caching adds overhead.
+
+10   B      Rater inconsistency is fixed by defining clear rubrics and
+            calibrating SMEs, then using the aligned judgments in
+            mlflow.genai.evaluate(). Averaging noisy scores, dropping
+            disputed cases, or blindly trusting an LLM judge don't address
+            the root cause.
+

@@ -1,0 +1,1110 @@
+{
+ "id": "1.2",
+ "domain": "D1",
+ "title": {
+  "en": "From business goals to pipeline inputs, outputs and chains",
+  "zh": "从业务目标到管道输入、输出与链"
+ },
+ "summary": {
+  "en": "Before choosing tools, a GenAI engineer writes down what goes into the pipeline and what must come out, and then picks the chain components that connect them. This lesson covers turning a business use case into an input/output specification, and selecting chain components (prompt templates, retrievers, LLMs, output parsers, tools, memory, guardrails) for a given input and output.",
+  "zh": "在选择工具之前，GenAI 工程师要先写清楚什么进入管道、必须产出什么，然后再选择连接两端的链组件。本课讲解如何把业务用例转化为输入/输出规范，以及如何为给定的输入和输出选择链组件（提示词模板、检索器、LLM、输出解析器、工具、记忆、护栏）。"
+ },
+ "objectives": [
+  {
+   "en": "Write an input/output specification from a business use case.",
+   "zh": "根据业务用例编写输入/输出规范。"
+  },
+  {
+   "en": "Select the chain components that transform a given input into the required output.",
+   "zh": "选择能把给定输入转换为所需输出的链组件。"
+  },
+  {
+   "en": "Spot missing components (retriever, parser, memory, guardrail) in a proposed design.",
+   "zh": "发现拟议设计中缺失的组件（检索器、解析器、记忆、护栏）。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "1.2.2"
+   ],
+   "heading": {
+    "en": "Translating a use case into inputs and outputs",
+    "zh": "把用例转化为输入与输出"
+   },
+   "body": {
+    "en": "Business stakeholders describe outcomes (\"reduce time agents spend searching manuals\"), not pipelines. The engineer's job is to turn that into a concrete contract. A useful template answers six questions.\n\n- **Who is the user and where do they ask?** Support agents in a web app, customers in chat, an analyst in a notebook, or a nightly job with no user at all.\n- **What is the input?** Its type (free-text question, document, email, table row, image), language, typical length, volume (requests per minute or rows per night) and whether it contains sensitive data.\n- **What knowledge is needed that the model does not have?** Private documents, tables, live systems. This decides retrieval, Genie or tools.\n- **What is the output?** Its form (answer with citations, JSON record, label, summary, SQL, action taken), the consumer (a person reading it, a system parsing it), length, language, tone and the fields required.\n- **What are the constraints?** Latency (interactive under a few seconds, or batch), cost per request, accuracy bar, safety and compliance rules, explainability and audit.\n- **How will success be measured?** Metrics such as answer correctness, groundedness, deflection rate, extraction F1, or time saved, which become the evaluation set later.\n\nFor example, \"help claims adjusters process claims faster\" becomes: input = a PDF claim form plus the adjuster's question; knowledge = the policy wording and the claimant's history table; output = a JSON record of 12 fields plus a cited answer to the question; constraint = under 5 seconds per question, PII masked, every answer cites a policy clause; success = field-level F1 above 0.95 and adjuster acceptance rate.\n\nWriting this down exposes the right architecture. A batch input with structured output and no user suggests `ai_query` or `ai_extract` in a job; an interactive question over documents suggests a RAG agent on a serving endpoint; a need to change records suggests tools with confirmation.",
+    "zh": "业务相关方描述的是结果（“减少客服查找手册的时间”），而不是管道。工程师的工作是把它变成具体的契约。一个有用的模板要回答六个问题。\n\n- **用户是谁，在哪里提问？** 是 Web 应用中的客服、聊天中的客户、笔记本中的分析师，还是完全没有用户的夜间作业。\n- **输入是什么？** 它的类型（自由文本问题、文档、邮件、表行、图片）、语言、典型长度、量级（每分钟请求数或每晚行数），以及是否包含敏感数据。\n- **需要哪些模型不具备的知识？** 私有文档、表、在线系统。这决定了用检索、Genie 还是工具。\n- **输出是什么？** 它的形式（带引用的回答、JSON 记录、标签、摘要、SQL、已执行的操作）、使用方（阅读的人、解析的系统）、长度、语言、语气以及必需字段。\n- **约束条件有哪些？** 延迟（交互式需几秒内，或批处理）、每次请求成本、准确率要求、安全与合规规则、可解释性和审计。\n- **如何衡量成功？** 回答正确性、有据性、自助解决率、抽取 F1 或节省时间等指标，它们之后会成为评估集。\n\n例如，“帮助理赔员更快处理理赔”可以变为：输入 = PDF 理赔表单加理赔员的问题；知识 = 保单条款和索赔人历史表；输出 = 含 12 个字段的 JSON 记录，加上对问题的带引用回答；约束 = 每个问题 5 秒以内、PII 已脱敏、每个回答都引用保单条款；成功 = 字段级 F1 高于 0.95 以及理赔员采纳率。\n\n把这些写下来就能显现正确的架构。没有用户、结构化输出的批量输入意味着在作业中使用 `ai_query` 或 `ai_extract`；针对文档的交互式问题意味着在服务端点上部署 RAG 智能体；需要修改记录则意味着使用带确认的工具。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "1.2.1"
+   ],
+   "heading": {
+    "en": "Chain components and how to select them",
+    "zh": "链组件及其选择方法"
+   },
+   "body": {
+    "en": "A **chain** is a sequence of components where each one's output feeds the next. LangChain, LangGraph, LlamaIndex, DSPy and plain Python all express the same building blocks, and the exam asks which component is needed for a given input and output.\n\n- **Input preprocessing**: clean, truncate, detect language, mask PII, or rewrite the user's question into a better search query (query rewriting, multi-query, HyDE).\n- **Prompt template**: a parameterised prompt with variables (`{context}`, `{question}`) filled at runtime. Needed in every LLM chain; version it in the Prompt Registry.\n- **Retriever**: fetches relevant chunks from a vector index (AI Search) given the query, optionally with metadata filters and a re-ranker. Needed whenever the output depends on private or recent knowledge.\n- **LLM / chat model**: generates the response; chosen by quality, context length, latency and cost (lesson 3.3). Served from Model Serving.\n- **Output parser**: turns raw model text into the required structure (JSON parser, Pydantic model, list parser) and validates it. Needed whenever a system, not a person, consumes the output.\n- **Tools**: functions the model can call for live data or actions (UC functions, Genie, APIs). Needed when the answer requires current data or the output is an action.\n- **Memory**: conversation history or stored facts, needed for multi-turn chat where follow-up questions refer to earlier turns (\"what about the second one?\").\n- **Guardrails**: input and output safety checks (PII, toxicity, jailbreak, off-topic), via Unity Gateway or custom checks.\n- **Router / conditional branch**: sends different kinds of input down different paths (for example, policy questions to RAG and data questions to Genie).\n\nSelection logic follows the I/O spec: if the input is a follow-up question, add memory and query rewriting; if the output must be JSON, add a parser (and structured output); if knowledge is private, add a retriever; if the output is an action, add tools with confirmation; if inputs are untrusted or outputs public, add guardrails. In LangChain Expression Language this looks like `{\"context\": retriever | format_docs, \"question\": RunnablePassthrough()} | prompt | llm | StrOutputParser()`.",
+    "zh": "**链** 是一系列组件，每个组件的输出作为下一个组件的输入。LangChain、LangGraph、LlamaIndex、DSPy 和纯 Python 表达的都是相同的构件，考试会问对给定的输入和输出需要哪个组件。\n\n- **输入预处理**：清洗、截断、检测语言、掩码 PII，或把用户问题改写成更好的检索查询（查询改写、多查询、HyDE）。\n- **提示词模板**：带变量（`{context}`、`{question}`）、在运行时填充的参数化提示词。每个 LLM 链都需要；在 Prompt Registry 中进行版本管理。\n- **检索器**：根据查询从向量索引（AI Search）获取相关分块，可选元数据过滤和重排序器。只要输出依赖私有或最新知识就需要它。\n- **LLM / 聊天模型**：生成回复；按质量、上下文长度、延迟和成本选择（见第 3.3 课）。由 Model Serving 提供服务。\n- **输出解析器**：把模型的原始文本转换为所需结构（JSON 解析器、Pydantic 模型、列表解析器）并校验。只要输出由系统而不是人使用就需要它。\n- **工具**：模型可调用以获取实时数据或执行操作的函数（UC 函数、Genie、API）。当回答需要当前数据或输出是一个操作时需要。\n- **记忆**：对话历史或存储的事实；在后续问题会引用之前轮次（“那第二个呢？”）的多轮聊天中需要。\n- **护栏**：输入与输出的安全检查（PII、有害内容、越狱、离题），通过 Unity Gateway 或自定义检查实现。\n- **路由器 / 条件分支**：把不同类型的输入送往不同路径（例如政策问题走 RAG，数据问题走 Genie）。\n\n选择逻辑遵循 I/O 规范：如果输入是后续追问，就加入记忆和查询改写；如果输出必须是 JSON，就加入解析器（以及结构化输出）；如果知识是私有的，就加入检索器；如果输出是一个操作，就加入带确认的工具；如果输入不可信或输出公开，就加入护栏。用 LangChain 表达式语言写出来就是 `{\"context\": retriever | format_docs, \"question\": RunnablePassthrough()} | prompt | llm | StrOutputParser()`。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "1.2.2",
+    "1.2.1"
+   ],
+   "heading": {
+    "en": "The four-stage retrieval pipeline and context engineering (Academy)",
+    "zh": "四阶段检索管道与上下文工程（Academy 课程）"
+   },
+   "body": {
+    "en": "The RAG course gives three reasons a prompt alone fails: **knowledge cutoffs**, **hallucination** and **missing private context**. RAG fixes them with **retrieve → augment → generate**. A *retrieval agent* is the concrete system that handles query routing, retrieval orchestration and context assembly.\n\nEvery RAG system, managed or custom, has four stages:\n1. **Indexing** (offline): ingest and parse documents into chunks plus metadata, then embed and index them.\n2. **Retrieval** (online): receive the query, **plan and route** (pick sources, write sub-queries), then **search and rank** (vector search → rerank → evidence set).\n3. **Generation** (online): the LLM writes a grounded answer **with source citations**.\n4. **Feedback loop** (continuous): traces, LLM judges and human feedback refine retrieval and generation.\n\nUse these stages to translate a business goal into inputs, outputs and chain components.\n\nThe course also frames three layers of engineering:\n- **Prompt engineering** is the instruction text.\n- **Context engineering** is *everything the model sees*: the prompt, retrieval, memory across sessions and tools.\n- **Harness engineering** is *how the system runs*: the runtime loop, sandboxes, deterministic guardrails and workflow automation.\n\nThe course analogy: write a good exam question, then design the exam room, then run the whole institution.",
+    "zh": "RAG 课程指出仅靠提示词会失败的三个原因：**知识截止**、**幻觉** 和 **缺少私有上下文**。RAG 用 **检索 → 增强 → 生成** 来解决。*检索智能体* 是具体的系统，负责查询路由、检索编排和上下文组装。\n\n无论托管还是自定义，每个 RAG 系统都有四个阶段：\n1. **索引**（离线）：摄取并解析文档，切成带元数据的块，然后嵌入并建立索引。\n2. **检索**（在线）：接收查询，**规划与路由**（选择数据源、编写子查询），然后 **搜索与排序**（向量搜索 → 重排 → 证据集）。\n3. **生成**（在线）：LLM 写出 **带来源引用** 的有依据答案。\n4. **反馈循环**（持续）：用追踪、LLM 评审器和人工反馈改进检索与生成。\n\n用这四个阶段把业务目标转化为输入、输出和链组件。\n\n课程还提出了三个工程层次：\n- **提示词工程** 是指令文本。\n- **上下文工程** 是 *模型看到的全部内容*：提示词、检索、跨会话记忆和工具。\n- **驾驭工程（harness engineering）** 是 *系统如何运行*：运行时循环、沙箱、确定性护栏和工作流自动化。\n\n课程的类比：先出一道好考题，再布置考场，最后运营整个学校。"
+   },
+   "course": "5857"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Start with an I/O contract: user and channel, input, needed knowledge, output, constraints, success metric.",
+   "zh": "从 I/O 契约开始：用户与渠道、输入、所需知识、输出、约束、成功指标。"
+  },
+  {
+   "en": "The output's consumer matters: a system needs structured, validated output; a person needs readable, cited text.",
+   "zh": "输出的使用方很重要：系统需要结构化、经校验的输出；人需要可读、带引用的文本。"
+  },
+  {
+   "en": "Batch input with no user suggests ai_query or ai_extract in a job, not a chat endpoint.",
+   "zh": "没有用户的批量输入意味着在作业中使用 ai_query 或 ai_extract，而不是聊天端点。"
+  },
+  {
+   "en": "Success metrics written up front become the evaluation dataset and judges later.",
+   "zh": "事先写下的成功指标之后会成为评估数据集和评审器。"
+  },
+  {
+   "en": "Prompt template: always present; version it in the Prompt Registry.",
+   "zh": "提示词模板：始终存在；在 Prompt Registry 中进行版本管理。"
+  },
+  {
+   "en": "Retriever: needed whenever output depends on private or recent knowledge.",
+   "zh": "检索器：只要输出依赖私有或最新知识就需要。"
+  },
+  {
+   "en": "Output parser: needed whenever a system consumes the output.",
+   "zh": "输出解析器：只要输出由系统使用就需要。"
+  },
+  {
+   "en": "Memory plus query rewriting: needed for multi-turn follow-up questions.",
+   "zh": "记忆加查询改写：多轮后续追问时需要。"
+  },
+  {
+   "en": "Tools: needed for live data or when the output is an action.",
+   "zh": "工具：需要实时数据或输出是一个操作时需要。"
+  },
+  {
+   "en": "Guardrails: needed for untrusted input or public-facing output.",
+   "zh": "护栏：输入不可信或输出面向公众时需要。"
+  },
+  {
+   "en": "LCEL pipes components: retriever | prompt | llm | parser.",
+   "zh": "LCEL 用管道连接组件：retriever | prompt | llm | parser。"
+  },
+  {
+   "en": "RAG stages: indexing → retrieval (plan/route, search/rank) → generation with citations → feedback loop.",
+   "zh": "RAG 阶段：索引 → 检索（规划/路由、搜索/排序）→ 带引用的生成 → 反馈循环。"
+  },
+  {
+   "en": "Prompt engineering ⊂ context engineering ⊂ harness engineering.",
+   "zh": "提示词工程 ⊂ 上下文工程 ⊂ 驾驭工程。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Requirement to chain component",
+    "zh": "需求到链组件"
+   },
+   "columns": [
+    {
+     "en": "If the spec says",
+     "zh": "如果规范要求"
+    },
+    {
+     "en": "Add",
+     "zh": "加入"
+    },
+    {
+     "en": "Example on Databricks",
+     "zh": "Databricks 上的示例"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Answer from private manuals",
+       "zh": "根据私有手册回答"
+      },
+      {
+       "en": "Retriever",
+       "zh": "检索器"
+      },
+      {
+       "en": "AI Search index retriever",
+       "zh": "AI Search 索引检索器"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Output goes into an API",
+       "zh": "输出进入某个 API"
+      },
+      {
+       "en": "Output parser + structured output",
+       "zh": "输出解析器 + 结构化输出"
+      },
+      {
+       "en": "Pydantic / JSON parser, response_format",
+       "zh": "Pydantic / JSON 解析器，response_format"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Users ask follow-up questions",
+       "zh": "用户会追问"
+      },
+      {
+       "en": "Memory + query rewriting",
+       "zh": "记忆 + 查询改写"
+      },
+      {
+       "en": "Lakebase session store",
+       "zh": "Lakebase 会话存储"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Must check live stock or create orders",
+       "zh": "需要查实时库存或创建订单"
+      },
+      {
+       "en": "Tools",
+       "zh": "工具"
+      },
+      {
+       "en": "UC functions, managed MCP",
+       "zh": "UC 函数、托管 MCP"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Public chatbot, PII risk",
+       "zh": "公开聊天机器人，存在 PII 风险"
+      },
+      {
+       "en": "Guardrails",
+       "zh": "护栏"
+      },
+      {
+       "en": "Unity Gateway guardrails",
+       "zh": "Unity Gateway 护栏"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Interactive vs batch pipeline",
+    "zh": "交互式管道与批处理管道"
+   },
+   "columns": [
+    {
+     "en": "Aspect",
+     "zh": "方面"
+    },
+    {
+     "en": "Interactive",
+     "zh": "交互式"
+    },
+    {
+     "en": "Batch",
+     "zh": "批处理"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Input",
+       "zh": "输入"
+      },
+      {
+       "en": "One question at a time",
+       "zh": "一次一个问题"
+      },
+      {
+       "en": "Millions of rows in a Delta table",
+       "zh": "Delta 表中数百万行"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Latency goal",
+       "zh": "延迟目标"
+      },
+      {
+       "en": "Seconds",
+       "zh": "秒级"
+      },
+      {
+       "en": "Throughput per hour",
+       "zh": "每小时吞吐量"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Runtime",
+       "zh": "运行方式"
+      },
+      {
+       "en": "Agent on a serving endpoint",
+       "zh": "服务端点上的智能体"
+      },
+      {
+       "en": "ai_query / ai_extract in a Lakeflow job",
+       "zh": "Lakeflow 作业中的 ai_query / ai_extract"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Output",
+       "zh": "输出"
+      },
+      {
+       "en": "Chat answer, citations",
+       "zh": "聊天回答、引用"
+      },
+      {
+       "en": "New columns or table",
+       "zh": "新列或新表"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Picking a model or framework before defining input, output and success criteria.",
+   "zh": "在定义输入、输出和成功标准之前就选模型或框架。"
+  },
+  {
+   "en": "Omitting the output parser when a downstream system consumes the result.",
+   "zh": "下游系统使用结果时却省略输出解析器。"
+  },
+  {
+   "en": "Omitting memory in a multi-turn assistant, so follow-ups like 'what about the second one?' fail.",
+   "zh": "在多轮助手中省略记忆，导致“那第二个呢？”这类追问失败。"
+  },
+  {
+   "en": "Adding a retriever when the answer needs live transactional data; that needs a tool or Genie.",
+   "zh": "当回答需要实时交易数据时却加入检索器；这需要工具或 Genie。"
+  },
+  {
+   "en": "Building a chat endpoint for a nightly batch with no user.",
+   "zh": "为没有用户的夜间批处理构建聊天端点。"
+  },
+  {
+   "en": "Ignoring constraints such as latency, cost and PII when choosing components.",
+   "zh": "选择组件时忽略延迟、成本和 PII 等约束。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "A RAG chain mapped to its I/O contract",
+   "zh": "映射到 I/O 契约的 RAG 链"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Input: follow-up question + chat history",
+     "zh": "输入：追问 + 聊天历史"
+    },
+    "x": 60,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Guardrail: input check (PII, jailbreak)",
+     "zh": "护栏：输入检查（PII、越狱）"
+    },
+    "service": "guardrails",
+    "x": 210,
+    "y": 150,
+    "kind": "decision"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Memory + query rewrite",
+     "zh": "记忆 + 查询改写"
+    },
+    "service": "lakebase",
+    "x": 230,
+    "y": 420,
+    "kind": "data"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "Retriever: AI Search + filter + rerank",
+     "zh": "检索器：AI Search + 过滤 + 重排序"
+    },
+    "service": "ai-search",
+    "x": 430,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Prompt template (Prompt Registry)",
+     "zh": "提示词模板（Prompt Registry）"
+    },
+    "service": "prompt-registry",
+    "x": 610,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "LLM on Model Serving",
+     "zh": "Model Serving 上的 LLM"
+    },
+    "service": "model-serving",
+    "x": 640,
+    "y": 420,
+    "kind": "service"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "Output parser: JSON {answer, citations}",
+     "zh": "输出解析器：JSON {answer, citations}"
+    },
+    "service": "langchain",
+    "x": 830,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Output: cited answer to the app",
+     "zh": "输出：带引用的回答送达应用"
+    },
+    "x": 940,
+    "y": 500,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n1",
+    "to": "n3"
+   },
+   {
+    "from": "n3",
+    "to": "n4",
+    "label": {
+     "en": "standalone query",
+     "zh": "独立查询"
+    }
+   },
+   {
+    "from": "n2",
+    "to": "n4"
+   },
+   {
+    "from": "n4",
+    "to": "n5",
+    "label": {
+     "en": "chunks",
+     "zh": "分块"
+    }
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n8"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Turning 'help adjusters' into a pipeline",
+   "zh": "把“帮助理赔员”变成管道"
+  },
+  "context": {
+   "en": "A regional insurer's COO asks for 'AI that helps claims adjusters work faster'. Adjusters open a claim, read a 20-page PDF, check the policy wording, and fill 12 fields in the claims system. They also ask ad-hoc questions such as 'is water damage from a burst pipe covered under this policy?'.",
+   "zh": "一家区域保险公司的首席运营官提出要“帮理赔员更快工作的 AI”。理赔员打开理赔案件，阅读 20 页的 PDF，核对保单条款，并在理赔系统中填写 12 个字段。他们还会临时提问，比如“这份保单是否承保爆管造成的水损？”。"
+  },
+  "walkthrough": [
+   {
+    "en": "Split into two pipelines: batch field extraction on arrival, and an interactive Q&A assistant.",
+    "zh": "拆成两条管道：到件即进行批量字段抽取，以及交互式问答助手。"
+   },
+   {
+    "en": "Extraction: input = PDF in a UC volume; output = 12-field JSON validated by a parser; run ai_extract in a job; success = field F1.",
+    "zh": "抽取：输入 = UC 卷中的 PDF；输出 = 由解析器校验的 12 字段 JSON；在作业中运行 ai_extract；成功 = 字段 F1。"
+   },
+   {
+    "en": "Q&A: input = question plus claim id and history; knowledge = policy wording; add memory and a retriever filtered by policy id.",
+    "zh": "问答：输入 = 问题加理赔 id 和历史；知识 = 保单条款；加入记忆和按保单 id 过滤的检索器。"
+   },
+   {
+    "en": "Output = answer with clause citations; add guardrails to mask PII; latency under 5 seconds.",
+    "zh": "输出 = 带条款引用的回答；加入护栏掩码 PII；延迟 5 秒以内。"
+   },
+   {
+    "en": "Write the success metrics now so they become the evaluation set before build starts.",
+    "zh": "现在就写下成功指标，使其在开发开始前成为评估集。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "1.2-c1",
+   "skill": "1.2.2",
+   "front": {
+    "en": "Six questions of an I/O contract",
+    "zh": "I/O 契约的六个问题"
+   },
+   "back": {
+    "en": "User/channel, input, needed knowledge, output, constraints, success metric.",
+    "zh": "用户/渠道、输入、所需知识、输出、约束、成功指标。"
+   }
+  },
+  {
+   "id": "1.2-c2",
+   "skill": "1.2.2",
+   "front": {
+    "en": "Batch input, structured output, no user: runtime?",
+    "zh": "批量输入、结构化输出、无用户：用什么运行？"
+   },
+   "back": {
+    "en": "ai_query / ai_extract in a Lakeflow job.",
+    "zh": "在 Lakeflow 作业中运行 ai_query / ai_extract。"
+   }
+  },
+  {
+   "id": "1.2-c3",
+   "skill": "1.2.2",
+   "front": {
+    "en": "Why define success metrics up front?",
+    "zh": "为什么要事先定义成功指标？"
+   },
+   "back": {
+    "en": "They become the evaluation dataset and judges.",
+    "zh": "它们会成为评估数据集和评审器。"
+   }
+  },
+  {
+   "id": "1.2-c4",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Component when a system consumes the output",
+    "zh": "输出由系统使用时需要的组件"
+   },
+   "back": {
+    "en": "Output parser (with structured output).",
+    "zh": "输出解析器（配合结构化输出）。"
+   }
+  },
+  {
+   "id": "1.2-c5",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Component for private knowledge",
+    "zh": "用于私有知识的组件"
+   },
+   "back": {
+    "en": "Retriever over a vector index.",
+    "zh": "基于向量索引的检索器。"
+   }
+  },
+  {
+   "id": "1.2-c6",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Components for follow-up questions",
+    "zh": "用于追问的组件"
+   },
+   "back": {
+    "en": "Memory plus query rewriting.",
+    "zh": "记忆加查询改写。"
+   }
+  },
+  {
+   "id": "1.2-c7",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Component for live data or actions",
+    "zh": "用于实时数据或操作的组件"
+   },
+   "back": {
+    "en": "Tools (UC functions, Genie, APIs).",
+    "zh": "工具（UC 函数、Genie、API）。"
+   }
+  },
+  {
+   "id": "1.2-c8",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Component for untrusted input or public output",
+    "zh": "用于不可信输入或公开输出的组件"
+   },
+   "back": {
+    "en": "Guardrails.",
+    "zh": "护栏。"
+   }
+  },
+  {
+   "id": "1.2-c9",
+   "skill": "1.2.1",
+   "front": {
+    "en": "LCEL RAG chain shape",
+    "zh": "LCEL RAG 链的形态"
+   },
+   "back": {
+    "en": "{context: retriever, question} | prompt | llm | parser",
+    "zh": "{context: retriever, question} | prompt | llm | parser（管道形式）"
+   }
+  },
+  {
+   "id": "1.2-c10",
+   "skill": "1.2.1",
+   "front": {
+    "en": "What is a router in a chain?",
+    "zh": "链中的路由器是什么？"
+   },
+   "back": {
+    "en": "A branch that sends different inputs down different paths.",
+    "zh": "把不同输入送往不同路径的分支。"
+   }
+  },
+  {
+   "id": "1.2-c11",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Query rewriting techniques",
+    "zh": "查询改写技巧"
+   },
+   "back": {
+    "en": "Standalone rewrite, multi-query, HyDE.",
+    "zh": "独立改写、多查询、HyDE。"
+   }
+  },
+  {
+   "id": "1.2-ac1",
+   "skill": "1.2.2",
+   "front": {
+    "en": "Three LLM limits that RAG addresses",
+    "zh": "RAG 解决的三个 LLM 局限"
+   },
+   "back": {
+    "en": "Knowledge cutoffs, hallucination, missing private context.",
+    "zh": "知识截止、幻觉、缺少私有上下文。"
+   }
+  },
+  {
+   "id": "1.2-ac2",
+   "skill": "1.2.1",
+   "front": {
+    "en": "Context engineering vs harness engineering",
+    "zh": "上下文工程与驾驭工程"
+   },
+   "back": {
+    "en": "Context: what the model sees. Harness: the runtime loop, sandboxes, guardrails around it.",
+    "zh": "上下文：模型看到什么。驾驭：围绕模型的运行时循环、沙箱和护栏。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A chatbot answers the first question well but fails on 'and what about the deductible for that?'. Which component is missing?",
+    "zh": "聊天机器人第一个问题回答得很好，但在“那它的免赔额呢？”上失败。缺了哪个组件？"
+   },
+   "options": [
+    {
+     "en": "Output parser",
+     "zh": "输出解析器"
+    },
+    {
+     "en": "Memory with query rewriting",
+     "zh": "带查询改写的记忆"
+    },
+    {
+     "en": "Re-ranker",
+     "zh": "重排序器"
+    },
+    {
+     "en": "Guardrail",
+     "zh": "护栏"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Follow-ups need history to resolve 'that' into a standalone query.",
+    "zh": "追问需要历史记录来把“那”解析成独立查询。"
+   }
+  },
+  {
+   "q": {
+    "en": "A pipeline's output is posted to an ERP API that rejects malformed records. Which component must be included?",
+    "zh": "某管道的输出会提交到一个拒收格式错误记录的 ERP API。必须包含哪个组件？"
+   },
+   "options": [
+    {
+     "en": "Output parser with schema validation",
+     "zh": "带 schema 校验的输出解析器"
+    },
+    {
+     "en": "A larger LLM",
+     "zh": "更大的 LLM"
+    },
+    {
+     "en": "Memory",
+     "zh": "记忆"
+    },
+    {
+     "en": "A Genie space",
+     "zh": "Genie 空间"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "A system consumer needs structured, validated output.",
+    "zh": "系统类使用方需要结构化、经校验的输出。"
+   }
+  },
+  {
+   "q": {
+    "en": "Leadership asks for 'AI to speed up procurement'. What should the engineer do first?",
+    "zh": "管理层要求“用 AI 加快采购”。工程师首先应该做什么？"
+   },
+   "options": [
+    {
+     "en": "Choose the largest available model",
+     "zh": "选择可用的最大模型"
+    },
+    {
+     "en": "Fine-tune on past purchase orders",
+     "zh": "在历史采购订单上微调"
+    },
+    {
+     "en": "Define users, inputs, outputs, constraints and success metrics",
+     "zh": "定义用户、输入、输出、约束和成功指标"
+    },
+    {
+     "en": "Deploy a Knowledge Assistant",
+     "zh": "部署一个 Knowledge Assistant"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "The I/O contract determines which tasks and components are needed.",
+    "zh": "I/O 契约决定需要哪些任务和组件。"
+   }
+  },
+  {
+   "q": {
+    "en": "An assistant must report today's inventory level for a SKU. Which component provides it?",
+    "zh": "某助手必须报告某 SKU 今天的库存水平。哪个组件提供这一信息？"
+   },
+   "options": [
+    {
+     "en": "Retriever over product manuals",
+     "zh": "基于产品手册的检索器"
+    },
+    {
+     "en": "Tool or Genie query against the live inventory table",
+     "zh": "对实时库存表的工具或 Genie 查询"
+    },
+    {
+     "en": "Prompt template",
+     "zh": "提示词模板"
+    },
+    {
+     "en": "Memory",
+     "zh": "记忆"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Live transactional data comes from a tool or text-to-SQL, not document retrieval.",
+    "zh": "实时交易数据来自工具或文本转 SQL，而不是文档检索。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Prompt template",
+    "zh": "提示词模板"
+   },
+   "def": {
+    "en": "Parameterised prompt filled at runtime",
+    "zh": "在运行时填充的参数化提示词"
+   }
+  },
+  {
+   "term": {
+    "en": "Retriever",
+    "zh": "检索器"
+   },
+   "def": {
+    "en": "Fetches relevant chunks from an index",
+    "zh": "从索引中获取相关分块"
+   }
+  },
+  {
+   "term": {
+    "en": "Output parser",
+    "zh": "输出解析器"
+   },
+   "def": {
+    "en": "Turns model text into validated structure",
+    "zh": "把模型文本转为经校验的结构"
+   }
+  },
+  {
+   "term": {
+    "en": "Memory",
+    "zh": "记忆"
+   },
+   "def": {
+    "en": "History that lets follow-ups make sense",
+    "zh": "让追问有意义的历史记录"
+   }
+  },
+  {
+   "term": {
+    "en": "Router",
+    "zh": "路由器"
+   },
+   "def": {
+    "en": "Sends inputs to different branches",
+    "zh": "把输入送往不同分支"
+   }
+  },
+  {
+   "term": {
+    "en": "I/O contract",
+    "zh": "I/O 契约"
+   },
+   "def": {
+    "en": "Spec of input, output, constraints and success",
+    "zh": "关于输入、输出、约束和成功的规范"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "A manager says 'we want AI for claims'. Where do I start?",
+   "zh": "经理说“我们要给理赔用 AI”。我从哪里开始？"
+  },
+  {
+   "speaker": "B",
+   "en": "Not with a model. Start with an input-output contract: who's the user, what's the input, what knowledge is missing, what must come out, what are the constraints, and how you'll measure success.",
+   "zh": "不是从模型开始。先从输入输出契约开始：用户是谁、输入是什么、缺什么知识、必须产出什么、有哪些约束，以及如何衡量成功。"
+  },
+  {
+   "speaker": "A",
+   "en": "Why does the output matter so much?",
+   "zh": "为什么输出这么重要？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because the consumer decides the shape. A person reads a cited answer. A system needs validated JSON. That one fact adds or removes an output parser.",
+   "zh": "因为使用方决定了形态。人会阅读带引用的回答，系统需要经过校验的 JSON。这一点就决定是否要加输出解析器。"
+  },
+  {
+   "speaker": "A",
+   "en": "And constraints?",
+   "zh": "约束呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Latency, cost, accuracy, safety. If there's no user and millions of rows overnight, you don't need a chat endpoint at all. ai_query in a job will do.",
+   "zh": "延迟、成本、准确率、安全。如果没有用户、一夜要处理数百万行，你根本不需要聊天端点。作业中的 ai_query 就够了。"
+  },
+  {
+   "speaker": "A",
+   "en": "Then chain components. Walk me through them.",
+   "zh": "然后是链组件。带我过一遍。"
+  },
+  {
+   "speaker": "B",
+   "en": "Prompt template always. A retriever if knowledge is private. The LLM. A parser if a system reads the output. Tools for live data or actions. Memory for follow-ups. Guardrails for untrusted input or public output. And a router if inputs need different paths.",
+   "zh": "提示词模板始终需要。知识是私有的就加检索器。然后是 LLM。系统读取输出就加解析器。实时数据或操作用工具。追问用记忆。输入不可信或输出公开就加护栏。输入需要不同路径时再加路由器。"
+  },
+  {
+   "speaker": "A",
+   "en": "How does the exam test this?",
+   "zh": "考试怎么考这部分？"
+  },
+  {
+   "speaker": "B",
+   "en": "Usually a symptom. The bot fails on 'what about the second one?', so memory and query rewriting are missing. The API rejects records, so the parser is missing.",
+   "zh": "通常给出一个症状。机器人在“那第二个呢？”上失败，说明缺少记忆和查询改写。API 拒收记录，说明缺少解析器。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about live numbers like inventory?",
+   "zh": "库存这类实时数字呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "That's not a retriever over documents. It's a tool or a Genie query against the live table.",
+   "zh": "那不是基于文档的检索器，而是针对实时表的工具或 Genie 查询。"
+  },
+  {
+   "speaker": "A",
+   "en": "What does it look like in LangChain?",
+   "zh": "在 LangChain 中是什么样子？"
+  },
+  {
+   "speaker": "B",
+   "en": "In LCEL, a dictionary with context from the retriever and the question passed through, piped into the prompt, the LLM, and an output parser.",
+   "zh": "在 LCEL 中，一个字典里放着来自检索器的 context 和直接传入的 question，再依次管道连接到提示词、LLM 和输出解析器。"
+  },
+  {
+   "speaker": "A",
+   "en": "And why write success metrics so early?",
+   "zh": "为什么要这么早写成功指标？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because they become your evaluation dataset. If you can't say what good looks like, you can't evaluate or monitor it later.",
+   "zh": "因为它们会成为你的评估数据集。如果你说不出好的标准是什么，之后就无法评估或监控。"
+  },
+  {
+   "speaker": "A",
+   "en": "Summary?",
+   "zh": "总结？"
+  },
+  {
+   "speaker": "B",
+   "en": "Contract first, then components. Each requirement in the contract maps to a component, and a missing component shows up as a specific symptom.",
+   "zh": "先契约，后组件。契约中的每条需求都对应一个组件，缺失的组件会表现为特定的症状。"
+  }
+ ],
+ "services": [
+  "langchain",
+  "ai-search",
+  "prompt-registry",
+  "model-serving",
+  "lakebase",
+  "guardrails",
+  "uc-functions",
+  "genie",
+  "ai-query",
+  "ai-functions"
+ ],
+ "sources": [
+  {
+   "title": "Agent system design patterns",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns"
+  },
+  {
+   "title": "RAG on Databricks",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+  },
+  {
+   "title": "LangChain Expression Language",
+   "url": "https://python.langchain.com/docs/concepts/lcel/"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  },
+  {
+   "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Common retrieval pipeline (course 5857)",
+    "zh": "通用检索管道（5857 课程）"
+   },
+   "nodes": [
+    {
+     "id": "i",
+     "label": {
+      "en": "1. Indexing: parse, chunk, embed, index",
+      "zh": "1. 索引：解析、切块、嵌入、建索引"
+     },
+     "x": 100,
+     "y": 250,
+     "kind": "data",
+     "service": "ai-search"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "2. Retrieval: plan & route → search & rank",
+      "zh": "2. 检索：规划与路由 → 搜索与排序"
+     },
+     "x": 400,
+     "y": 250,
+     "kind": "service",
+     "service": "reranker"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "3. Generation: grounded answer + citations",
+      "zh": "3. 生成：有依据的答案 + 引用"
+     },
+     "x": 700,
+     "y": 250,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "f",
+     "label": {
+      "en": "4. Feedback loop: traces, judges, human feedback",
+      "zh": "4. 反馈循环：追踪、评审器、人工反馈"
+     },
+     "x": 400,
+     "y": 460,
+     "kind": "decision",
+     "service": "mlflow-evaluate"
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "r"
+    },
+    {
+     "from": "r",
+     "to": "g"
+    },
+    {
+     "from": "g",
+     "to": "f"
+    },
+    {
+     "from": "f",
+     "to": "r",
+     "label": {
+      "en": "refine",
+      "zh": "改进"
+     }
+    },
+    {
+     "from": "f",
+     "to": "i"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Prompt → context → harness engineering (course 5857)",
+    "zh": "提示词 → 上下文 → 驾驭工程（5857 课程）"
+   },
+   "nodes": [
+    {
+     "id": "p",
+     "label": {
+      "en": "Prompt engineering: instructions, few-shot, user prompt",
+      "zh": "提示词工程：指令、少样本、用户提示"
+     },
+     "x": 120,
+     "y": 250,
+     "kind": "user"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "Context engineering: + retrieval, memory, tools",
+      "zh": "上下文工程：+ 检索、记忆、工具"
+     },
+     "x": 460,
+     "y": 250,
+     "kind": "service"
+    },
+    {
+     "id": "h",
+     "label": {
+      "en": "Harness engineering: + runtime loop, sandboxes, guardrails, automation",
+      "zh": "驾驭工程：+ 运行时循环、沙箱、护栏、自动化"
+     },
+     "x": 820,
+     "y": 250,
+     "kind": "decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "p",
+     "to": "c",
+     "label": {
+      "en": "manage the whole context",
+      "zh": "管理整个上下文"
+     }
+    },
+    {
+     "from": "c",
+     "to": "h",
+     "label": {
+      "en": "scaffold the runtime",
+      "zh": "搭建运行时"
+     }
+    }
+   ]
+  }
+ ]
+}

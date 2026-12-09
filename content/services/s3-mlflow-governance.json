@@ -1,0 +1,1043 @@
+[
+ {
+  "id": "mlflow",
+  "name": "MLflow 3 for GenAI",
+  "zh": "MLflow 3 生成式 AI",
+  "category": "mlflow",
+  "summary": {
+   "en": "MLflow 3's GenAI toolkit on Databricks: tracing, evaluation with judges and scorers, prompt registry, evaluation datasets, labeling and production monitoring around one experiment.",
+   "zh": "Databricks 上 MLflow 3 的生成式 AI 工具集：围绕同一个实验提供追踪、基于评审器和评分器的评估、提示词注册表、评估数据集、标注以及生产监控。"
+  },
+  "capabilities": [
+   {
+    "en": "One experiment links traces, evaluations and feedback.",
+    "zh": "一个实验把追踪、评估和反馈关联起来。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Production monitoring features were in Beta in course 5855.",
+    "zh": "课程 5855 中生产监控功能处于 Beta。"
+   }
+  ],
+  "useWhen": {
+   "en": "Any agent quality loop from dev to production.",
+   "zh": "从开发到生产的任何智能体质量闭环。"
+  },
+  "notWhen": {
+   "en": "Classic tabular model training only.",
+   "zh": "仅用于传统表格模型训练。"
+  },
+  "examAngles": [
+   {
+    "en": "Same scorers for offline eval and production monitoring.",
+    "zh": "离线评估和生产监控使用相同的评分器。"
+   }
+  ],
+  "related": [
+   "mlflow-tracing",
+   "mlflow-evaluate",
+   "mlflow-judges",
+   "prompt-registry",
+   "production-monitoring"
+  ],
+  "tasks": [
+   "6.1",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+ },
+ {
+  "id": "mlflow-tracing",
+  "name": "MLflow Tracing",
+  "zh": "MLflow 追踪",
+  "category": "mlflow",
+  "summary": {
+   "en": "Captures each request as a trace of spans (LLM calls, retrievals, tools) with inputs, outputs, latency and tokens, via autolog or @mlflow.trace; traces can be stored in Unity Catalog as otel tables.",
+   "zh": "以由多个 span（LLM 调用、检索、工具）组成的追踪记录每个请求，包含输入、输出、延迟和 token，可通过 autolog 或 @mlflow.trace 实现；追踪可作为 otel 表存储到 Unity Catalog。"
+  },
+  "capabilities": [
+   {
+    "en": "Debug retrieval vs generation errors.",
+    "zh": "调试检索错误与生成错误。"
+   },
+   {
+    "en": "Feeds judges that read the trace.",
+    "zh": "为读取追踪的评审器提供数据。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "UC trace tables need MODIFY + SELECT grants explicitly.",
+    "zh": "UC 追踪表需要显式授予 MODIFY + SELECT。"
+   }
+  ],
+  "useWhen": {
+   "en": "Understanding what an agent did step by step.",
+   "zh": "逐步了解智能体做了什么。"
+  },
+  "notWhen": {
+   "en": "Aggregated token billing (use usage tables).",
+   "zh": "汇总的 token 计费（用使用情况表）。"
+  },
+  "examAngles": [
+   {
+    "en": "Four UC tables: otel_spans, otel_logs, otel_annotations, otel_metrics.",
+    "zh": "四张 UC 表：otel_spans、otel_logs、otel_annotations、otel_metrics。"
+   }
+  ],
+  "related": [
+   "mlflow",
+   "production-monitoring",
+   "inference-tables"
+  ],
+  "tasks": [
+   "3.4",
+   "6.1",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+ },
+ {
+  "id": "mlflow-evaluate",
+  "name": "mlflow.genai.evaluate()",
+  "zh": "mlflow.genai.evaluate()",
+  "category": "mlflow",
+  "summary": {
+   "en": "Runs an agent (predict_fn) or existing outputs over an evaluation dataset and applies scorers, logging results and traces to an MLflow run for comparison.",
+   "zh": "在评估数据集上运行智能体（predict_fn）或使用已有输出，并应用评分器，把结果和追踪记录到 MLflow 运行中以便比较。"
+  },
+  "capabilities": [
+   {
+    "en": "Compare versions on the same dataset.",
+    "zh": "在同一数据集上比较版本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "predict_fn: kwargs from inputs, JSON-serializable output, exactly one trace per call.",
+    "zh": "predict_fn：从 inputs 取关键字参数、输出可 JSON 序列化、每次调用恰好一条追踪。"
+   }
+  ],
+  "useWhen": {
+   "en": "Pre-deployment quality gates and regression tests.",
+   "zh": "部署前的质量门禁和回归测试。"
+  },
+  "notWhen": {
+   "en": "Continuous scoring of live traffic (production monitoring).",
+   "zh": "对实时流量持续打分（生产监控）。"
+  },
+  "examAngles": [
+   {
+    "en": "Know the predict_fn contract.",
+    "zh": "掌握 predict_fn 契约。"
+   }
+  ],
+  "related": [
+   "eval-datasets",
+   "mlflow-judges",
+   "mlflow-scorers"
+  ],
+  "tasks": [
+   "6.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+ },
+ {
+  "id": "mlflow-judges",
+  "name": "MLflow built-in LLM judges",
+  "zh": "MLflow 内置 LLM 评审器",
+  "category": "mlflow",
+  "summary": {
+   "en": "Research-backed LLM judges: RelevanceToQuery, Safety, RetrievalGroundedness, RetrievalRelevance, RetrievalSufficiency, Correctness, Guidelines and ExpectationsGuidelines, plus custom judges via make_judge.",
+   "zh": "基于研究的 LLM 评审器：RelevanceToQuery、Safety、RetrievalGroundedness、RetrievalRelevance、RetrievalSufficiency、Correctness、Guidelines 和 ExpectationsGuidelines，另可通过 make_judge 自定义。"
+  },
+  "capabilities": [
+   {
+    "en": "No-code quality checks for RAG and agents.",
+    "zh": "为 RAG 和智能体提供无代码质量检查。"
+   },
+   {
+    "en": "make_judge uses {{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}.",
+    "zh": "make_judge 使用 {{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }}。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Correctness and RetrievalSufficiency need ground truth.",
+    "zh": "Correctness 和 RetrievalSufficiency 需要标准答案。"
+   },
+   {
+    "en": "Trace-based make_judge requires model explicitly.",
+    "zh": "基于追踪的 make_judge 需要显式指定 model。"
+   }
+  ],
+  "useWhen": {
+   "en": "Scoring quality aspects that need judgement.",
+   "zh": "对需要判断力的质量维度打分。"
+  },
+  "notWhen": {
+   "en": "Deterministic checks like JSON validity (use @scorer).",
+   "zh": "JSON 有效性等确定性检查（用 @scorer）。"
+  },
+  "examAngles": [
+   {
+    "en": "Which judges need expectations?",
+    "zh": "哪些评审器需要 expectations？"
+   }
+  ],
+  "related": [
+   "guidelines-judge",
+   "mlflow-scorers",
+   "mlflow-evaluate"
+  ],
+  "tasks": [
+   "6.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+ },
+ {
+  "id": "mlflow-scorers",
+  "name": "MLflow custom scorers",
+  "zh": "MLflow 自定义评分器",
+  "category": "mlflow",
+  "summary": {
+   "en": "Python @scorer functions returning bool, number, string or Feedback, used in evaluation and production monitoring. Lifecycle: register → start(sampling) → update → stop → delete; at most 20 per experiment.",
+   "zh": "Python @scorer 函数，返回布尔、数值、字符串或 Feedback，可用于评估和生产监控。生命周期：register → start(采样) → update → stop → delete；每个实验最多 20 个。"
+  },
+  "capabilities": [
+   {
+    "en": "Deterministic and heuristic checks.",
+    "zh": "确定性和启发式检查。"
+   },
+   {
+    "en": "Can read the full trace.",
+    "zh": "可读取完整追踪。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Remote scorers must be self-contained: imports inside, no Scorer subclasses, no outside references.",
+    "zh": "远程评分器必须自包含：导入写在内部、不用 Scorer 子类、不引用外部对象。"
+   }
+  ],
+  "useWhen": {
+   "en": "Checks expressible in code (format, length, keyword, latency).",
+   "zh": "可用代码表达的检查（格式、长度、关键词、延迟）。"
+  },
+  "notWhen": {
+   "en": "Nuanced judgement better done by an LLM judge.",
+   "zh": "更适合由 LLM 评审器完成的细腻判断。"
+  },
+  "examAngles": [
+   {
+    "en": "Serialization rules and sampling rates.",
+    "zh": "序列化规则和采样率。"
+   }
+  ],
+  "related": [
+   "mlflow-judges",
+   "production-monitoring",
+   "mlflow-evaluate"
+  ],
+  "tasks": [
+   "6.1",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/mlflow3/genai/eval-monitor/custom-scorers"
+ },
+ {
+  "id": "guidelines-judge",
+  "name": "Guidelines judges",
+  "zh": "准则评审器",
+  "category": "mlflow",
+  "summary": {
+   "en": "Guidelines judges check outputs against natural-language rules (global or per-row via ExpectationsGuidelines) and return pass/fail with rationale, without needing ground-truth answers.",
+   "zh": "准则评审器根据自然语言规则（全局，或通过 ExpectationsGuidelines 按行）检查输出，返回通过/失败及理由，无需标准答案。"
+  },
+  "capabilities": [
+   {
+    "en": "Encode policy, tone and format rules quickly.",
+    "zh": "快速编码政策、语气和格式规则。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Rules must be clear and testable.",
+    "zh": "规则必须清晰且可检验。"
+   }
+  ],
+  "useWhen": {
+   "en": "Business rules like 'must cite a policy id'.",
+   "zh": "诸如“必须引用政策编号”之类的业务规则。"
+  },
+  "notWhen": {
+   "en": "Fact accuracy against known answers (Correctness).",
+   "zh": "对照已知答案的事实准确性（Correctness）。"
+  },
+  "examAngles": [
+   {
+    "en": "Plain-language policy check → Guidelines.",
+    "zh": "自然语言政策检查 → Guidelines。"
+   }
+  ],
+  "related": [
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+ },
+ {
+  "id": "eval-datasets",
+  "name": "MLflow evaluation datasets",
+  "zh": "MLflow 评估数据集",
+  "category": "mlflow",
+  "summary": {
+   "en": "Versioned UC-backed datasets of inputs and optional expectations (expected_facts, expected_response, guidelines), built from curated examples, production traces and SME labels.",
+   "zh": "由 UC 支持的版本化数据集，包含输入和可选的 expectations（expected_facts、expected_response、guidelines），来源于精选示例、生产追踪和专家标注。"
+  },
+  "capabilities": [
+   {
+    "en": "Merge records from traces.",
+    "zh": "可从追踪合并记录。"
+   },
+   {
+    "en": "Shared across evaluations for fair comparison.",
+    "zh": "在多次评估间共享以便公平比较。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Ground-truth judges need expectations filled.",
+    "zh": "需要标准答案的评审器要求填写 expectations。"
+   }
+  ],
+  "useWhen": {
+   "en": "Regression testing agent versions.",
+   "zh": "对智能体版本做回归测试。"
+  },
+  "notWhen": {
+   "en": "Ad hoc single-question checks.",
+   "zh": "临时的单个问题检查。"
+  },
+  "examAngles": [
+   {
+    "en": "Grow the dataset from real failing traces.",
+    "zh": "用真实失败追踪扩充数据集。"
+   }
+  ],
+  "related": [
+   "mlflow-evaluate",
+   "review-app"
+  ],
+  "tasks": [
+   "6.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+ },
+ {
+  "id": "review-app",
+  "name": "Review App and labeling sessions",
+  "zh": "审阅应用与标注会话",
+  "category": "mlflow",
+  "summary": {
+   "en": "UI for domain experts to chat with an agent and label traces in labeling sessions with custom label schemas; labels flow into evaluation datasets and judge alignment.",
+   "zh": "供领域专家与智能体对话、并在标注会话中用自定义标签 schema 标注追踪的界面；标签会流入评估数据集并用于评审器校准。"
+  },
+  "capabilities": [
+   {
+    "en": "No-code SME feedback.",
+    "zh": "无代码的专家反馈。"
+   },
+   {
+    "en": "Align judges with expert labels.",
+    "zh": "用专家标签校准评审器。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Requires curating which traces to label.",
+    "zh": "需要挑选要标注的追踪。"
+   }
+  ],
+  "useWhen": {
+   "en": "Getting expert judgement on agent answers.",
+   "zh": "获取专家对智能体回答的判断。"
+  },
+  "notWhen": {
+   "en": "Automated scoring at scale.",
+   "zh": "大规模自动打分。"
+  },
+  "examAngles": [
+   {
+    "en": "SME feedback → labeling session → eval dataset.",
+    "zh": "专家反馈 → 标注会话 → 评估数据集。"
+   }
+  ],
+  "related": [
+   "eval-datasets",
+   "mlflow-judges"
+  ],
+  "tasks": [
+   "6.1"
+  ],
+  "docs": "https://docs.databricks.com/gcp/en/mlflow3/genai/eval-monitor/align-judges"
+ },
+ {
+  "id": "prompt-registry",
+  "name": "MLflow Prompt Registry",
+  "zh": "MLflow 提示词注册表",
+  "category": "mlflow",
+  "summary": {
+   "en": "Versioned, immutable prompt templates stored in Unity Catalog with aliases (e.g. @production) so prompts are promoted by moving aliases, and linked to evaluation runs.",
+   "zh": "存储在 Unity Catalog 中、不可变且带版本的提示词模板，支持别名（如 @production），通过移动别名来推广提示词，并与评估运行关联。"
+  },
+  "capabilities": [
+   {
+    "en": "load_prompt('prompts:/name@alias').",
+    "zh": "load_prompt('prompts:/name@alias')（按别名加载）。"
+   },
+   {
+    "en": "Lineage to evaluations.",
+    "zh": "与评估的血缘关联。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Versions are immutable; register a new version to change text.",
+    "zh": "版本不可变；改文本需注册新版本。"
+   }
+  ],
+  "useWhen": {
+   "en": "Managing prompt changes across dev, staging and prod.",
+   "zh": "在开发、预发和生产之间管理提示词变更。"
+  },
+  "notWhen": {
+   "en": "Hard-coding prompts in agent code.",
+   "zh": "在智能体代码中硬编码提示词。"
+  },
+  "examAngles": [
+   {
+    "en": "Promote = move alias, no redeploy.",
+    "zh": "推广 = 移动别名，无需重新部署。"
+   }
+  ],
+  "related": [
+   "mlflow",
+   "ci-cd",
+   "model-registry-uc"
+  ],
+  "tasks": [
+   "3.3",
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+ },
+ {
+  "id": "model-registry-uc",
+  "name": "Models in Unity Catalog",
+  "zh": "Unity Catalog 中的模型",
+  "category": "mlflow",
+  "summary": {
+   "en": "MLflow model registry in Unity Catalog: three-level names, versions, aliases such as @champion, lineage and UC permissions. Requires mlflow.set_registry_uri('databricks-uc').",
+   "zh": "Unity Catalog 中的 MLflow 模型注册表：三级名称、版本、@champion 等别名、血缘和 UC 权限。需要 mlflow.set_registry_uri('databricks-uc')。"
+  },
+  "capabilities": [
+   {
+    "en": "Governed promotion with aliases.",
+    "zh": "通过别名进行受治理的推广。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Workspace registry names are not UC-governed.",
+    "zh": "工作区注册表的名称不受 UC 治理。"
+   }
+  ],
+  "useWhen": {
+   "en": "Registering agents and models for deployment.",
+   "zh": "为部署注册智能体和模型。"
+  },
+  "notWhen": {
+   "en": "Storing prompts (use the prompt registry).",
+   "zh": "存储提示词（用提示词注册表）。"
+  },
+  "examAngles": [
+   {
+    "en": "set_registry_uri, not set_tracking_uri, selects UC.",
+    "zh": "决定使用 UC 的是 set_registry_uri，而不是 set_tracking_uri。"
+   }
+  ],
+  "related": [
+   "pyfunc",
+   "unity-catalog",
+   "agent-framework"
+  ],
+  "tasks": [
+   "4.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/machine-learning/manage-model-lifecycle/"
+ },
+ {
+  "id": "pyfunc",
+  "name": "MLflow pyfunc / models from code",
+  "zh": "MLflow pyfunc / 代码即模型",
+  "category": "mlflow",
+  "summary": {
+   "en": "Generic MLflow model flavor: a PythonModel with load_context (once) and predict (per request); models-from-code logs a Python file as the model definition, the recommended way for agents.",
+   "zh": "通用的 MLflow 模型类型：带有 load_context（一次）和 predict（每次请求）的 PythonModel；代码即模型把 Python 文件记录为模型定义，是智能体的推荐方式。"
+  },
+  "capabilities": [
+   {
+    "en": "Custom pre- and post-processing around any model.",
+    "zh": "在任意模型前后做自定义处理。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Dependencies must be declared for serving.",
+    "zh": "服务时必须声明依赖。"
+   }
+  ],
+  "useWhen": {
+   "en": "Wrapping custom chain logic for serving.",
+   "zh": "为服务封装自定义链逻辑。"
+  },
+  "notWhen": {
+   "en": "A built-in flavor already fits.",
+   "zh": "内置类型已满足需求。"
+  },
+  "examAngles": [
+   {
+    "en": "predict() = per request; load_context() = once.",
+    "zh": "predict() = 每次请求；load_context() = 一次。"
+   }
+  ],
+  "related": [
+   "responses-agent",
+   "model-registry-uc",
+   "model-serving"
+  ],
+  "tasks": [
+   "4.1"
+  ],
+  "docs": "https://mlflow.org/docs/latest/model/models-from-code/"
+ },
+ {
+  "id": "production-monitoring",
+  "name": "Production monitoring (formerly Lakehouse Monitoring for GenAI)",
+  "zh": "生产监控",
+  "category": "mlflow",
+  "summary": {
+   "en": "Runs registered scorers and judges on sampled production traces continuously, with backfill_scorers() (databricks.agents.scorers) for historical traces and dashboards in the experiment.",
+   "zh": "在抽样的生产追踪上持续运行已注册的评分器和评审器，可用 backfill_scorers()（databricks.agents.scorers）处理历史追踪，并在实验中提供看板。"
+  },
+  "capabilities": [
+   {
+    "en": "Sampling per scorer: safety 100%, expensive judges ~5–10%.",
+    "zh": "按评分器采样：安全 100%，昂贵评审器约 5–10%。"
+   },
+   {
+    "en": "Backfill new scorers over past traces.",
+    "zh": "对过去的追踪回填新评分器。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Max 20 scorers per experiment.",
+    "zh": "每个实验最多 20 个评分器。"
+   }
+  ],
+  "useWhen": {
+   "en": "Tracking quality drift on live traffic.",
+   "zh": "追踪实时流量的质量漂移。"
+  },
+  "notWhen": {
+   "en": "One-off offline comparisons (use evaluate).",
+   "zh": "一次性离线比较（用 evaluate）。"
+  },
+  "examAngles": [
+   {
+    "en": "update() to change rate; stop() sets 0; start() restarts.",
+    "zh": "update() 改采样率；stop() 设为 0；start() 重启。"
+   }
+  ],
+  "related": [
+   "mlflow-scorers",
+   "mlflow-tracing",
+   "inference-tables"
+  ],
+  "tasks": [
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+ },
+ {
+  "id": "inference-tables",
+  "name": "Inference tables",
+  "zh": "推理表",
+  "category": "mlflow",
+  "summary": {
+   "en": "Delta tables that automatically log request and response payloads of serving endpoints (enabled through the gateway), for debugging, auditing and building evaluation sets.",
+   "zh": "自动记录服务端点请求与响应负载的 Delta 表（通过网关启用），用于调试、审计和构建评估集。"
+  },
+  "capabilities": [
+   {
+    "en": "Payload logging in UC.",
+    "zh": "在 UC 中记录负载。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Logs only; no blocking or cost control.",
+    "zh": "只做记录；不拦截也不控制成本。"
+   }
+  ],
+  "useWhen": {
+   "en": "Investigating what users asked and what the endpoint returned.",
+   "zh": "调查用户问了什么、端点返回了什么。"
+  },
+  "notWhen": {
+   "en": "Per-user token billing (use usage tables).",
+   "zh": "按用户的 token 计费（用使用情况表）。"
+  },
+  "examAngles": [
+   {
+    "en": "Inference tables = payloads; usage tables = tokens.",
+    "zh": "推理表 = 负载；使用情况表 = token。"
+   }
+  ],
+  "related": [
+   "unity-gateway",
+   "usage-tables",
+   "production-monitoring"
+  ],
+  "tasks": [
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+ },
+ {
+  "id": "unity-catalog",
+  "name": "Unity Catalog",
+  "zh": "Unity Catalog",
+  "category": "governance",
+  "summary": {
+   "en": "Databricks' unified governance layer for tables, volumes, functions, models, indexes, connections and model/MCP services: privileges, lineage, audit, row filters and column masks.",
+   "zh": "Databricks 统一治理层，覆盖表、卷、函数、模型、索引、连接以及模型/MCP 服务：权限、血缘、审计、行过滤和列掩码。"
+  },
+  "capabilities": [
+   {
+    "en": "GRANT EXECUTE/SELECT/MODIFY/USE CONNECTION.",
+    "zh": "授予 EXECUTE/SELECT/MODIFY/USE CONNECTION。"
+   },
+   {
+    "en": "Lineage from source to index to model.",
+    "zh": "从来源到索引到模型的血缘。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "ALL_PRIVILEGES is not enough for trace tables; grant MODIFY + SELECT.",
+    "zh": "对追踪表 ALL_PRIVILEGES 不够；需授予 MODIFY + SELECT。"
+   }
+  ],
+  "useWhen": {
+   "en": "Any access control question for GenAI assets.",
+   "zh": "任何关于生成式 AI 资产访问控制的问题。"
+  },
+  "notWhen": {
+   "en": "Prompt-level 'please do not' instructions as security.",
+   "zh": "把提示词里的“请不要”当作安全措施。"
+  },
+  "examAngles": [
+   {
+    "en": "Model services and MCP services are UC securables.",
+    "zh": "模型服务和 MCP 服务是 UC 安全对象。"
+   }
+  ],
+  "related": [
+   "column-masks",
+   "unity-gateway",
+   "model-registry-uc",
+   "uc-functions"
+  ],
+  "tasks": [
+   "4.3",
+   "5.1",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/ai-governance"
+ },
+ {
+  "id": "unity-gateway",
+  "name": "Unity Gateway (formerly Mosaic AI Gateway)",
+  "zh": "Unity Gateway（原 AI Gateway）",
+  "category": "governance",
+  "summary": {
+   "en": "Governance layer for model and MCP services: permissions as UC securables, rate limits, guardrails (safety, PII), usage tracking, inference tables, and traffic routing with fallbacks on 429/5xx.",
+   "zh": "模型与 MCP 服务的治理层：作为 UC 安全对象的权限、速率限制、护栏（安全、个人信息）、使用跟踪、推理表，以及在 429/5xx 时回退的流量路由。"
+  },
+  "capabilities": [
+   {
+    "en": "Fallbacks between providers.",
+    "zh": "在提供商之间回退。"
+   },
+   {
+    "en": "Central rate limits and guardrails.",
+    "zh": "集中式速率限制和护栏。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Guardrails add latency and can false-positive.",
+    "zh": "护栏会增加延迟并可能误报。"
+   }
+  ],
+  "useWhen": {
+   "en": "Governing all LLM traffic centrally.",
+   "zh": "集中治理所有 LLM 流量。"
+  },
+  "notWhen": {
+   "en": "Application business logic.",
+   "zh": "应用业务逻辑。"
+  },
+  "examAngles": [
+   {
+    "en": "429/5xx fallback is gateway config, not agent code.",
+    "zh": "429/5xx 回退是网关配置，而不是智能体代码。"
+   }
+  ],
+  "related": [
+   "guardrails",
+   "rate-limits",
+   "usage-tables",
+   "inference-tables",
+   "external-models"
+  ],
+  "tasks": [
+   "4.3",
+   "5.1",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/"
+ },
+ {
+  "id": "guardrails",
+  "name": "Gateway guardrails (safety, PII)",
+  "zh": "网关护栏（安全、个人信息）",
+  "category": "governance",
+  "summary": {
+   "en": "Gateway filters on input and output: safety (Llama Guard-based), PII detection with BLOCK or MASK, and topic/keyword filters.",
+   "zh": "网关在输入和输出上的过滤：安全（基于 Llama Guard）、可设为 BLOCK 或 MASK 的个人信息检测，以及主题/关键词过滤。"
+  },
+  "capabilities": [
+   {
+    "en": "Block harmful prompts before the model.",
+    "zh": "在模型之前拦截有害提示。"
+   },
+   {
+    "en": "Mask PII in responses.",
+    "zh": "在响应中掩码个人信息。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not a replacement for least-privilege tools.",
+    "zh": "不能替代最小权限工具。"
+   }
+  ],
+  "useWhen": {
+   "en": "Public or high-risk endpoints.",
+   "zh": "公开或高风险端点。"
+  },
+  "notWhen": {
+   "en": "Relying on them as the only defence.",
+   "zh": "把它们当作唯一防线。"
+  },
+  "examAngles": [
+   {
+    "en": "BLOCK rejects; MASK redacts the span.",
+    "zh": "BLOCK 拒绝；MASK 遮盖片段。"
+   }
+  ],
+  "related": [
+   "unity-gateway",
+   "llama-guard",
+   "column-masks"
+  ],
+  "tasks": [
+   "5.1"
+  ],
+  "docs": "https://www.databricks.com/blog/how-safeguard-ai-workloads-unity-ai-gateway-guardrails"
+ },
+ {
+  "id": "rate-limits",
+  "name": "Rate limits",
+  "zh": "速率限制",
+  "category": "governance",
+  "summary": {
+   "en": "Gateway limits on queries or tokens per minute per endpoint, user, group or service principal, protecting capacity and cost.",
+   "zh": "网关按端点、用户、组或服务主体设置每分钟查询数或 token 数上限，保护容量和成本。"
+  },
+  "capabilities": [
+   {
+    "en": "Stops runaway scripts.",
+    "zh": "阻止失控脚本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Throttles legitimate bursts too.",
+    "zh": "也会限制正常的突发流量。"
+   }
+  ],
+  "useWhen": {
+   "en": "Cost or capacity protection.",
+   "zh": "成本或容量保护。"
+  },
+  "notWhen": {
+   "en": "Content safety (use guardrails).",
+   "zh": "内容安全（用护栏）。"
+  },
+  "examAngles": [
+   {
+    "en": "Volume problem → rate limit; content problem → guardrail.",
+    "zh": "数量问题 → 速率限制；内容问题 → 护栏。"
+   }
+  ],
+  "related": [
+   "unity-gateway",
+   "budget-policies"
+  ],
+  "tasks": [
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+ },
+ {
+  "id": "usage-tables",
+  "name": "System usage tables",
+  "zh": "系统使用情况表",
+  "category": "governance",
+  "summary": {
+   "en": "System tables (e.g. system.serving.endpoint_usage) recording token counts per request, requester and endpoint, joined with billing tables for cost reporting.",
+   "zh": "系统表（如 system.serving.endpoint_usage），按请求、请求者和端点记录 token 数，可与计费表关联用于成本报告。"
+  },
+  "capabilities": [
+   {
+    "en": "Chargeback per user or team.",
+    "zh": "按用户或团队分摊成本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "No payload content.",
+    "zh": "不含负载内容。"
+   }
+  ],
+  "useWhen": {
+   "en": "Cost and usage reports.",
+   "zh": "成本和使用报告。"
+  },
+  "notWhen": {
+   "en": "Debugging answers (use traces/inference tables).",
+   "zh": "调试回答（用追踪/推理表）。"
+  },
+  "examAngles": [
+   {
+    "en": "Tokens per user → usage tables.",
+    "zh": "按用户统计 token → 使用情况表。"
+   }
+  ],
+  "related": [
+   "unity-gateway",
+   "inference-tables",
+   "budget-policies"
+  ],
+  "tasks": [
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/overview-serving-endpoints"
+ },
+ {
+  "id": "column-masks",
+  "name": "Row filters and column masks",
+  "zh": "行过滤与列掩码",
+  "category": "governance",
+  "summary": {
+   "en": "Unity Catalog SQL functions attached to tables that filter rows or mask column values per caller (e.g. is_account_group_member), enforced for every consumer including agents.",
+   "zh": "挂载在表上的 Unity Catalog SQL 函数，按调用者过滤行或掩码列值（如 is_account_group_member），对包括智能体在内的所有使用者强制生效。"
+  },
+  "capabilities": [
+   {
+    "en": "Same table, different views per group.",
+    "zh": "同一张表，不同组看到不同视图。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Applies to queries, not to text already copied into indexes.",
+    "zh": "作用于查询，不作用于已复制进索引的文本。"
+   }
+  ],
+  "useWhen": {
+   "en": "Per-group masking of sensitive columns.",
+   "zh": "按组掩码敏感列。"
+  },
+  "notWhen": {
+   "en": "PII inside free text chunks (mask upstream).",
+   "zh": "自由文本块中的个人信息（在上游掩码）。"
+  },
+  "examAngles": [
+   {
+    "en": "Enforcement at the data layer beats prompt instructions.",
+    "zh": "数据层强制优于提示词指令。"
+   }
+  ],
+  "related": [
+   "unity-catalog",
+   "guardrails"
+  ],
+  "tasks": [
+   "5.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/ai-governance"
+ },
+ {
+  "id": "secrets",
+  "name": "Databricks secrets",
+  "zh": "Databricks 密钥",
+  "category": "governance",
+  "summary": {
+   "en": "Secret scopes that store API keys and credentials, referenced from endpoints, apps and jobs (e.g. {{secrets/scope/key}} or valueFrom in app.yaml) so keys never appear in code.",
+   "zh": "保存 API 密钥和凭证的密钥范围，可在端点、应用和作业中引用（如 {{secrets/scope/key}} 或 app.yaml 中的 valueFrom），使密钥不出现在代码中。"
+  },
+  "capabilities": [
+   {
+    "en": "Central rotation and ACLs.",
+    "zh": "集中轮换和访问控制。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Do not print or log secret values.",
+    "zh": "不要打印或记录密钥值。"
+   }
+  ],
+  "useWhen": {
+   "en": "External model keys and third-party credentials.",
+   "zh": "外部模型密钥和第三方凭证。"
+  },
+  "notWhen": {
+   "en": "Non-sensitive configuration.",
+   "zh": "非敏感配置。"
+  },
+  "examAngles": [
+   {
+    "en": "Hard-coded API key → move to secrets.",
+    "zh": "硬编码的 API 密钥 → 移到密钥中。"
+   }
+  ],
+  "related": [
+   "external-models",
+   "databricks-apps",
+   "mcp-external"
+  ],
+  "tasks": [
+   "4.3",
+   "5.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+ },
+ {
+  "id": "budget-policies",
+  "name": "Serverless budget policies",
+  "zh": "无服务器预算策略",
+  "category": "governance",
+  "summary": {
+   "en": "Tags serverless usage (including serving and AI Search) to a budget owner so spend can be tracked and alerted on per team or project.",
+   "zh": "把无服务器用量（包括服务和 AI Search）标记到预算负责人，以便按团队或项目跟踪支出并告警。"
+  },
+  "capabilities": [
+   {
+    "en": "Attribution and alerts.",
+    "zh": "成本归属与告警。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Alerts do not throttle traffic by themselves.",
+    "zh": "告警本身不会限流。"
+   }
+  ],
+  "useWhen": {
+   "en": "Tracking GenAI spend per team.",
+   "zh": "按团队跟踪生成式 AI 支出。"
+  },
+  "notWhen": {
+   "en": "Hard caps on request volume (use rate limits).",
+   "zh": "对请求量的硬性上限（用速率限制）。"
+  },
+  "examAngles": [
+   {
+    "en": "Budget policy = attribute and alert; rate limit = enforce.",
+    "zh": "预算策略 = 归属与告警；速率限制 = 强制执行。"
+   }
+  ],
+  "related": [
+   "rate-limits",
+   "usage-tables"
+  ],
+  "tasks": [
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-gateway/ai-governance"
+ },
+ {
+  "id": "llama-guard",
+  "name": "Llama Guard safety model",
+  "zh": "Llama Guard 安全模型",
+  "category": "governance",
+  "summary": {
+   "en": "Safety classifier model used behind the gateway safety guardrail to flag unsafe prompts and responses across hazard categories.",
+   "zh": "安全分类模型，用于网关安全护栏背后，按危害类别标记不安全的提示和响应。"
+  },
+  "capabilities": [
+   {
+    "en": "Category-based safety classification.",
+    "zh": "基于类别的安全分类。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Can miss novel attacks; combine with other controls.",
+    "zh": "可能漏掉新型攻击；需与其他控制结合。"
+   }
+  ],
+  "useWhen": {
+   "en": "Screening user inputs and outputs for harm.",
+   "zh": "筛查用户输入和输出中的有害内容。"
+  },
+  "notWhen": {
+   "en": "Checking factual accuracy.",
+   "zh": "检查事实准确性。"
+  },
+  "examAngles": [
+   {
+    "en": "Safety filter in the gateway ≈ Llama Guard.",
+    "zh": "网关中的安全过滤 ≈ Llama Guard。"
+   }
+  ],
+  "related": [
+   "guardrails",
+   "unity-gateway"
+  ],
+  "tasks": [
+   "5.1"
+  ],
+  "docs": "https://www.databricks.com/blog/how-safeguard-ai-workloads-unity-ai-gateway-guardrails"
+ }
+]

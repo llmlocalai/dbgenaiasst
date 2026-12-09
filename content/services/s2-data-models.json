@@ -1,0 +1,775 @@
+[
+ {
+  "id": "delta-lake",
+  "name": "Delta Lake tables",
+  "zh": "Delta Lake 表",
+  "category": "data",
+  "summary": {
+   "en": "The governed table format behind Databricks data: ACID, time travel and Change Data Feed. Chunk tables, evaluation data, trace tables and inference tables are Delta tables.",
+   "zh": "Databricks 数据背后的受治理表格式：ACID、时间旅行和变更数据馈送。块表、评估数据、追踪表和推理表都是 Delta 表。"
+  },
+  "capabilities": [
+   {
+    "en": "ACID writes and time travel.",
+    "zh": "ACID 写入和时间旅行。"
+   },
+   {
+    "en": "Source for Delta Sync indexes.",
+    "zh": "作为 Delta Sync 索引的来源。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not a low-latency OLTP store.",
+    "zh": "不是低延迟 OLTP 存储。"
+   }
+  ],
+  "useWhen": {
+   "en": "Storing parsed text, chunks and metadata for RAG.",
+   "zh": "为 RAG 存储解析文本、块和元数据。"
+  },
+  "notWhen": {
+   "en": "Per-request transactional memory (use Lakebase).",
+   "zh": "每请求的事务性记忆（用 Lakebase）。"
+  },
+  "examAngles": [
+   {
+    "en": "Enable CDF on chunk tables before creating a Delta Sync index.",
+    "zh": "在创建 Delta Sync 索引前对块表启用 CDF。"
+   }
+  ],
+  "related": [
+   "change-data-feed",
+   "delta-sync-index",
+   "unity-catalog"
+  ],
+  "tasks": [
+   "2.1",
+   "2.3"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/delta/delta-change-data-feed"
+ },
+ {
+  "id": "uc-volumes",
+  "name": "Unity Catalog volumes",
+  "zh": "Unity Catalog 卷",
+  "category": "data",
+  "summary": {
+   "en": "Governed storage for non-tabular files (PDFs, images, audio) addressed as /Volumes/catalog/schema/volume/..., the usual landing zone for RAG source documents.",
+   "zh": "用于非表格文件（PDF、图片、音频）的受治理存储，路径形如 /Volumes/catalog/schema/volume/...，通常是 RAG 源文档的落地区。"
+  },
+  "capabilities": [
+   {
+    "en": "UC permissions on files.",
+    "zh": "对文件应用 UC 权限。"
+   },
+   {
+    "en": "Read by ai_parse_document and Auto Loader.",
+    "zh": "可被 ai_parse_document 和 Auto Loader 读取。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Files are not queryable until parsed into tables.",
+    "zh": "文件在解析成表之前无法查询。"
+   }
+  ],
+  "useWhen": {
+   "en": "Landing raw documents for a RAG pipeline.",
+   "zh": "为 RAG 管道存放原始文档。"
+  },
+  "notWhen": {
+   "en": "Data already in tables.",
+   "zh": "数据已在表中。"
+  },
+  "examAngles": [
+   {
+    "en": "Raw PDFs → volume → ai_parse_document → Delta.",
+    "zh": "原始 PDF → 卷 → ai_parse_document → Delta。"
+   }
+  ],
+  "related": [
+   "ai-parse-document",
+   "delta-lake",
+   "unity-catalog"
+  ],
+  "tasks": [
+   "2.1",
+   "2.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+ },
+ {
+  "id": "ai-parse-document",
+  "name": "ai_parse_document()",
+  "zh": "ai_parse_document()",
+  "category": "data",
+  "summary": {
+   "en": "SQL AI Function that parses PDFs, images and Office files into structured VARIANT output (elements, text, tables, layout); version 2.0 output is exploded with variant_explode for chunking.",
+   "zh": "SQL AI 函数，把 PDF、图片和 Office 文件解析为结构化 VARIANT 输出（元素、文本、表格、版面）；2.0 版输出可用 variant_explode 展开以便切块。"
+  },
+  "capabilities": [
+   {
+    "en": "Layout-aware parsing including tables and OCR.",
+    "zh": "版面感知解析，包括表格和 OCR。"
+   },
+   {
+    "en": "Runs in SQL at scale.",
+    "zh": "在 SQL 中大规模运行。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Parsing cost scales with pages.",
+    "zh": "解析成本随页数增长。"
+   }
+  ],
+  "useWhen": {
+   "en": "Parsing complex PDFs in a governed SQL pipeline.",
+   "zh": "在受治理的 SQL 管道中解析复杂 PDF。"
+  },
+  "notWhen": {
+   "en": "Plain text files that need no parsing.",
+   "zh": "无需解析的纯文本文件。"
+  },
+  "examAngles": [
+   {
+    "en": "Pipeline: ai_parse_document → variant_explode → ai_prep_search → index.",
+    "zh": "管道：ai_parse_document → variant_explode → ai_prep_search → 索引。"
+   }
+  ],
+  "related": [
+   "ai-functions",
+   "uc-volumes",
+   "pymupdf"
+  ],
+  "tasks": [
+   "2.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+ },
+ {
+  "id": "ai-functions",
+  "name": "AI Functions",
+  "zh": "AI 函数",
+  "category": "data",
+  "summary": {
+   "en": "Built-in SQL functions that call LLMs: ai_classify, ai_extract, ai_summarize, ai_translate, ai_mask, ai_analyze_sentiment, ai_prep_search (chunk_to_embed vs chunk_to_retrieve) and the general ai_query.",
+   "zh": "调用 LLM 的内置 SQL 函数：ai_classify、ai_extract、ai_summarize、ai_translate、ai_mask、ai_analyze_sentiment、ai_prep_search（chunk_to_embed 与 chunk_to_retrieve）以及通用的 ai_query。"
+  },
+  "capabilities": [
+   {
+    "en": "Batch LLM tasks directly on tables.",
+    "zh": "直接在表上执行批量 LLM 任务。"
+   },
+   {
+    "en": "ai_mask redacts entities in text.",
+    "zh": "ai_mask 可遮盖文本中的实体。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Task functions are fixed-purpose; use ai_query for custom prompts.",
+    "zh": "任务函数用途固定；自定义提示用 ai_query。"
+   }
+  ],
+  "useWhen": {
+   "en": "Classifying, extracting or masking many rows.",
+   "zh": "对大量行进行分类、抽取或掩码。"
+  },
+  "notWhen": {
+   "en": "Interactive multi-turn chat.",
+   "zh": "交互式多轮对话。"
+  },
+  "examAngles": [
+   {
+    "en": "ai_prep_search: embed chunk_to_embed, return chunk_to_retrieve.",
+    "zh": "ai_prep_search：嵌入 chunk_to_embed，返回 chunk_to_retrieve。"
+   }
+  ],
+  "related": [
+   "ai-query",
+   "ai-parse-document",
+   "batch-inference"
+  ],
+  "tasks": [
+   "2.2",
+   "4.3",
+   "5.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/large-language-models/ai-functions"
+ },
+ {
+  "id": "ai-query",
+  "name": "ai_query()",
+  "zh": "ai_query()",
+  "category": "data",
+  "summary": {
+   "en": "General SQL function that sends each row to any serving endpoint (foundation, external or custom) with optional structured responseFormat, the main tool for batch LLM inference.",
+   "zh": "通用 SQL 函数，把每一行发送给任意服务端点（基础、外部或自定义），可选结构化 responseFormat，是批量 LLM 推理的主要工具。"
+  },
+  "capabilities": [
+   {
+    "en": "Batch inference without managing a job cluster for the model.",
+    "zh": "批量推理，无需为模型管理作业集群。"
+   },
+   {
+    "en": "Structured output via responseFormat.",
+    "zh": "通过 responseFormat 输出结构化结果。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not for low-latency per-user requests.",
+    "zh": "不适合低延迟的单用户请求。"
+   }
+  ],
+  "useWhen": {
+   "en": "Nightly or ad hoc LLM processing of whole tables.",
+   "zh": "对整张表做夜间或临时 LLM 处理。"
+  },
+  "notWhen": {
+   "en": "Real-time chat.",
+   "zh": "实时聊天。"
+  },
+  "examAngles": [
+   {
+    "en": "Batch over tables → ai_query.",
+    "zh": "对表批量处理 → ai_query。"
+   }
+  ],
+  "related": [
+   "ai-functions",
+   "batch-inference",
+   "model-serving"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/large-language-models/ai-query"
+ },
+ {
+  "id": "change-data-feed",
+  "name": "Delta Change Data Feed",
+  "zh": "Delta 变更数据馈送",
+  "category": "data",
+  "summary": {
+   "en": "Table property delta.enableChangeDataFeed = true that records row-level inserts, updates and deletes so downstream consumers such as Delta Sync indexes update incrementally.",
+   "zh": "表属性 delta.enableChangeDataFeed = true，记录行级插入、更新和删除，使 Delta Sync 索引等下游增量更新。"
+  },
+  "capabilities": [
+   {
+    "en": "Incremental index sync.",
+    "zh": "增量索引同步。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Must be enabled before sync; overwrites defeat incremental benefits.",
+    "zh": "必须在同步前启用；全量覆盖会失去增量优势。"
+   }
+  ],
+  "useWhen": {
+   "en": "Any table that feeds a Delta Sync index.",
+   "zh": "任何为 Delta Sync 索引供数的表。"
+  },
+  "notWhen": {
+   "en": "Direct Vector Access indexes.",
+   "zh": "直接向量访问索引。"
+  },
+  "examAngles": [
+   {
+    "en": "Index creation fails without CDF on the source.",
+    "zh": "源表未启用 CDF 时索引创建失败。"
+   }
+  ],
+  "related": [
+   "delta-sync-index",
+   "delta-lake"
+  ],
+  "tasks": [
+   "2.3",
+   "4.2",
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/delta/delta-change-data-feed"
+ },
+ {
+  "id": "feature-store",
+  "name": "Feature tables / online tables",
+  "zh": "特征表 / 在线表",
+  "category": "data",
+  "summary": {
+   "en": "UC feature tables and online serving that provide structured context (e.g. customer profile) to models and agents at low latency.",
+   "zh": "UC 特征表和在线服务，以低延迟向模型和智能体提供结构化上下文（例如客户画像）。"
+  },
+  "capabilities": [
+   {
+    "en": "Low-latency structured lookups.",
+    "zh": "低延迟结构化查询。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not for unstructured text retrieval.",
+    "zh": "不用于非结构化文本检索。"
+   }
+  ],
+  "useWhen": {
+   "en": "Agent needs fresh structured attributes for a key.",
+   "zh": "智能体需要按键获取最新结构化属性。"
+  },
+  "notWhen": {
+   "en": "Free-text document search.",
+   "zh": "自由文本文档搜索。"
+  },
+  "examAngles": [
+   {
+    "en": "Structured context by key → feature/online lookups, not vector search.",
+    "zh": "按键获取结构化上下文 → 特征/在线查询，而不是向量搜索。"
+   }
+  ],
+  "related": [
+   "lakebase",
+   "model-serving"
+  ],
+  "tasks": [
+   "2.3",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/machine-learning/manage-model-lifecycle/"
+ },
+ {
+  "id": "lakeflow-jobs",
+  "name": "Lakeflow Jobs",
+  "zh": "Lakeflow 作业",
+  "category": "data",
+  "summary": {
+   "en": "Databricks orchestration (formerly Workflows) for scheduled or triggered pipelines such as parsing, chunking, index sync and evaluation runs, defined in bundles for CI/CD.",
+   "zh": "Databricks 编排（原 Workflows），用于定时或触发式管道，例如解析、切块、索引同步和评估运行，可在包中定义以支持 CI/CD。"
+  },
+  "capabilities": [
+   {
+    "en": "Schedules, triggers and task dependencies.",
+    "zh": "调度、触发和任务依赖。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not a serving layer.",
+    "zh": "不是服务层。"
+   }
+  ],
+  "useWhen": {
+   "en": "Automating data prep and index refresh.",
+   "zh": "自动化数据准备和索引刷新。"
+  },
+  "notWhen": {
+   "en": "Answering user requests in real time.",
+   "zh": "实时响应用户请求。"
+  },
+  "examAngles": [
+   {
+    "en": "Daily doc refresh → job + TRIGGERED sync.",
+    "zh": "每日文档刷新 → 作业 + TRIGGERED 同步。"
+   }
+  ],
+  "related": [
+   "dabs",
+   "delta-sync-index",
+   "ci-cd"
+  ],
+  "tasks": [
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+ },
+ {
+  "id": "model-serving",
+  "name": "Model Serving (formerly Mosaic AI Model Serving)",
+  "zh": "模型服务",
+  "category": "models",
+  "summary": {
+   "en": "Serverless REST endpoints for custom models, agents, foundation models and external models, with autoscaling, scale-to-zero, inference tables and gateway features.",
+   "zh": "为自定义模型、智能体、基础模型和外部模型提供无服务器 REST 端点，支持自动扩缩、缩容至零、推理表和网关功能。"
+  },
+  "capabilities": [
+   {
+    "en": "Hosts agents logged with MLflow.",
+    "zh": "托管用 MLflow 记录的智能体。"
+   },
+   {
+    "en": "Auth passthrough to declared resources.",
+    "zh": "对已声明资源进行认证透传。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Scale-to-zero adds cold-start latency.",
+    "zh": "缩容至零会带来冷启动延迟。"
+   },
+   {
+    "en": "Course 5855 recommends Databricks Apps for new agents.",
+    "zh": "课程 5855 建议新智能体使用 Databricks Apps。"
+   }
+  ],
+  "useWhen": {
+   "en": "Serving a model or agent as an API.",
+   "zh": "把模型或智能体作为 API 提供。"
+  },
+  "notWhen": {
+   "en": "Building a full custom UI (use Apps).",
+   "zh": "构建完整的自定义界面（用 Apps）。"
+  },
+  "examAngles": [
+   {
+    "en": "Apps vs Model Serving for agents.",
+    "zh": "智能体部署：Apps 与模型服务的对比。"
+   }
+  ],
+  "related": [
+   "fm-api-ppt",
+   "fm-api-pt",
+   "external-models",
+   "inference-tables",
+   "unity-gateway"
+  ],
+  "tasks": [
+   "4.3"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+ },
+ {
+  "id": "fm-api-ppt",
+  "name": "Foundation Model APIs: pay-per-token",
+  "zh": "基础模型 API：按 token 计费",
+  "category": "models",
+  "summary": {
+   "en": "Shared, ready-to-use endpoints for popular foundation models billed per token; ideal for prototyping and moderate traffic.",
+   "zh": "面向热门基础模型的共享即用端点，按 token 计费；适合原型开发和中等流量。"
+  },
+  "capabilities": [
+   {
+    "en": "No setup; OpenAI-compatible APIs.",
+    "zh": "无需配置；兼容 OpenAI API。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "No guaranteed throughput.",
+    "zh": "不保证吞吐量。"
+   }
+  ],
+  "useWhen": {
+   "en": "Exploration and variable low traffic.",
+   "zh": "探索阶段和波动的低流量。"
+  },
+  "notWhen": {
+   "en": "Production SLAs needing reserved capacity.",
+   "zh": "需要预留容量的生产 SLA。"
+  },
+  "examAngles": [
+   {
+    "en": "PPT for prototype; PT for production guarantees.",
+    "zh": "PPT 用于原型；PT 用于生产保障。"
+   }
+  ],
+  "related": [
+   "fm-api-pt",
+   "model-serving",
+   "unity-gateway"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+ },
+ {
+  "id": "fm-api-pt",
+  "name": "Foundation Model APIs: provisioned throughput",
+  "zh": "基础模型 API：预置吞吐量",
+  "category": "models",
+  "summary": {
+   "en": "Dedicated endpoint capacity for a foundation or fine-tuned model, sized in throughput units, giving predictable performance for production.",
+   "zh": "为基础模型或微调模型提供专用端点容量，以吞吐单位计量，为生产提供可预期的性能。"
+  },
+  "capabilities": [
+   {
+    "en": "Guaranteed throughput and latency.",
+    "zh": "保障吞吐量和延迟。"
+   },
+   {
+    "en": "Serves fine-tuned variants.",
+    "zh": "可服务微调版本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Pay for capacity even when idle.",
+    "zh": "即使空闲也要为容量付费。"
+   }
+  ],
+  "useWhen": {
+   "en": "Steady production traffic with SLAs.",
+   "zh": "有 SLA 的稳定生产流量。"
+  },
+  "notWhen": {
+   "en": "Spiky prototype usage.",
+   "zh": "原型阶段的突发用量。"
+  },
+  "examAngles": [
+   {
+    "en": "Fine-tuned model serving → provisioned throughput.",
+    "zh": "微调模型服务 → 预置吞吐量。"
+   }
+  ],
+  "related": [
+   "fm-api-ppt",
+   "fine-tuning",
+   "model-serving"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/en/machine-learning/foundation-model-apis/"
+ },
+ {
+  "id": "external-models",
+  "name": "External models",
+  "zh": "外部模型",
+  "category": "models",
+  "summary": {
+   "en": "Serving endpoints that proxy third-party model providers (OpenAI, Anthropic, Google and others) with credentials stored as secrets and unified governance through the gateway.",
+   "zh": "代理第三方模型提供商（OpenAI、Anthropic、Google 等）的服务端点，凭证存为密钥，并通过网关统一治理。"
+  },
+  "capabilities": [
+   {
+    "en": "One governed interface to many providers.",
+    "zh": "以统一受治理接口访问多家提供商。"
+   },
+   {
+    "en": "Fallbacks and rate limits via gateway.",
+    "zh": "通过网关实现回退和速率限制。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Data leaves Databricks to the provider.",
+    "zh": "数据会离开 Databricks 发送到提供商。"
+   }
+  ],
+  "useWhen": {
+   "en": "You need a specific third-party model under central governance.",
+   "zh": "需要在集中治理下使用特定第三方模型。"
+  },
+  "notWhen": {
+   "en": "Data must not leave the platform.",
+   "zh": "数据不得离开平台。"
+  },
+  "examAngles": [
+   {
+    "en": "Store provider keys in secrets, not code.",
+    "zh": "把提供商密钥存放在密钥中，而不是代码中。"
+   }
+  ],
+  "related": [
+   "unity-gateway",
+   "secrets",
+   "model-serving"
+  ],
+  "tasks": [
+   "3.3",
+   "4.3"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+ },
+ {
+  "id": "batch-inference",
+  "name": "Batch inference",
+  "zh": "批量推理",
+  "category": "models",
+  "summary": {
+   "en": "Running a model over many records offline, typically with ai_query or AI Functions in SQL or a scheduled job, rather than per-request serving.",
+   "zh": "离线对大量记录运行模型，通常在 SQL 或定时作业中使用 ai_query 或 AI 函数，而非逐请求服务。"
+  },
+  "capabilities": [
+   {
+    "en": "High throughput at lower cost.",
+    "zh": "高吞吐、低成本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not interactive.",
+    "zh": "不具备交互性。"
+   }
+  ],
+  "useWhen": {
+   "en": "Classify, summarize or extract across tables.",
+   "zh": "对表进行分类、摘要或抽取。"
+  },
+  "notWhen": {
+   "en": "User-facing chat.",
+   "zh": "面向用户的聊天。"
+  },
+  "examAngles": [
+   {
+    "en": "Large offline volume → batch, not real-time endpoint loops.",
+    "zh": "大规模离线数据 → 批处理，而不是循环调用实时端点。"
+   }
+  ],
+  "related": [
+   "ai-query",
+   "ai-functions",
+   "lakeflow-jobs"
+  ],
+  "tasks": [
+   "4.3",
+   "6.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/large-language-models/ai-query"
+ },
+ {
+  "id": "marketplace",
+  "name": "Databricks Marketplace",
+  "zh": "Databricks Marketplace",
+  "category": "models",
+  "summary": {
+   "en": "Exchange for datasets, models and solutions shared via Delta Sharing; listings carry provider terms that govern use.",
+   "zh": "通过 Delta Sharing 共享数据集、模型和解决方案的交易平台；每个列表都带有约束使用的提供方条款。"
+  },
+  "capabilities": [
+   {
+    "en": "Install shared models and data into UC.",
+    "zh": "把共享的模型和数据安装到 UC。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Each listing's license terms apply.",
+    "zh": "每个列表的许可条款都适用。"
+   }
+  ],
+  "useWhen": {
+   "en": "Sourcing third-party data or models with clear terms.",
+   "zh": "获取条款清晰的第三方数据或模型。"
+  },
+  "notWhen": {
+   "en": "Assuming free use without reading terms.",
+   "zh": "未阅读条款就默认可以免费使用。"
+  },
+  "examAngles": [
+   {
+    "en": "Check license before commercial use.",
+    "zh": "商用前先检查许可。"
+   }
+  ],
+  "related": [
+   "hf-hub",
+   "unity-catalog"
+  ],
+  "tasks": [
+   "5.1",
+   "1.2"
+  ],
+  "docs": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+ },
+ {
+  "id": "embedding-models",
+  "name": "Embedding models (GTE, BGE)",
+  "zh": "嵌入模型（GTE、BGE）",
+  "category": "models",
+  "summary": {
+   "en": "Models such as databricks-gte-large-en and databricks-bge-large-en that turn text into vectors; choose by language, max context length, dimension and benchmark quality (MTEB).",
+   "zh": "databricks-gte-large-en 和 databricks-bge-large-en 等把文本转换为向量的模型；根据语言、最大上下文长度、维度和基准质量（MTEB）选择。"
+  },
+  "capabilities": [
+   {
+    "en": "Managed embedding endpoints for Delta Sync.",
+    "zh": "为 Delta Sync 提供托管嵌入端点。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Chunks longer than the model's context are truncated.",
+    "zh": "超过模型上下文长度的块会被截断。"
+   },
+   {
+    "en": "Query and documents must use the same model.",
+    "zh": "查询和文档必须使用同一模型。"
+   }
+  ],
+  "useWhen": {
+   "en": "Selecting an embedder for the language and chunk size.",
+   "zh": "根据语言和块大小选择嵌入模型。"
+  },
+  "notWhen": {
+   "en": "Mixing embedders between indexing and querying.",
+   "zh": "在建索引和查询时混用不同嵌入模型。"
+  },
+  "examAngles": [
+   {
+    "en": "Chunk size must fit the embedding model's context window.",
+    "zh": "块大小必须适配嵌入模型的上下文窗口。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "delta-sync-index",
+   "text-splitters"
+  ],
+  "tasks": [
+   "2.1",
+   "4.2"
+  ],
+  "docs": "https://huggingface.co/spaces/mteb/leaderboard"
+ },
+ {
+  "id": "fine-tuning",
+  "name": "Foundation Model Fine-tuning",
+  "zh": "基础模型微调",
+  "category": "models",
+  "summary": {
+   "en": "Managed fine-tuning of open models on your data (instruction or continued pre-training), registered to UC and served with provisioned throughput.",
+   "zh": "在你的数据上对开放模型进行托管微调（指令微调或继续预训练），注册到 UC 并通过预置吞吐量服务。"
+  },
+  "capabilities": [
+   {
+    "en": "Adapts style, format or domain language.",
+    "zh": "适配风格、格式或领域语言。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Does not add fresh, citable facts; costly to iterate.",
+    "zh": "无法加入新鲜、可引用的事实；迭代成本高。"
+   }
+  ],
+  "useWhen": {
+   "en": "Prompting and RAG cannot reach required format or tone.",
+   "zh": "提示工程和 RAG 无法达到所需格式或语气。"
+  },
+  "notWhen": {
+   "en": "Knowledge changes often (use RAG).",
+   "zh": "知识经常变化（用 RAG）。"
+  },
+  "examAngles": [
+   {
+    "en": "Try prompt → RAG → fine-tune, in that order.",
+    "zh": "按提示工程 → RAG → 微调的顺序尝试。"
+   }
+  ],
+  "related": [
+   "fm-api-pt",
+   "model-registry-uc"
+  ],
+  "tasks": [
+   "1.2",
+   "3.3"
+  ],
+  "docs": "https://docs.databricks.com/en/machine-learning/foundation-model-apis/"
+ }
+]

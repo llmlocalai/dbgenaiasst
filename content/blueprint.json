@@ -1,0 +1,647 @@
+{
+ "source": {
+  "en": "https://www.databricks.com/learn/certification/genai-engineer-associate",
+  "zh": "https://www.databricks.com/learn/certification/genai-engineer-associate",
+  "retrieved": "2026-12-09",
+  "guideDate": "2026-03-18"
+ },
+ "exam": {
+  "code": "DB-GAIE-A",
+  "name": {
+   "en": "Databricks Certified Generative AI Engineer Associate",
+   "zh": "Databricks 认证生成式 AI 工程师（助理级）"
+  },
+  "questions": 55,
+  "scored": 45,
+  "unscored": 10,
+  "minutes": 90,
+  "passScaled": 0,
+  "scaleMin": 0,
+  "scaleMax": 100,
+  "formats": [
+   "single",
+   "multiple"
+  ],
+  "costUsd": 200,
+  "notes": {
+   "en": "45 scored multiple-choice and multiple-selection items plus up to 10 unscored items, 90 minutes, online proctored, no test aids, valid 2 years. Databricks does not publish a passing score in the guide.",
+   "zh": "45 道计分的单选和多选题，外加最多 10 道不计分题目，限时 90 分钟，在线监考，不允许任何辅助材料，证书有效期 2 年。考试指南未公布及格分数。"
+  }
+ },
+ "domains": [
+  {
+   "id": "D1",
+   "weight": 14,
+   "title": {
+    "en": "Design Applications",
+    "zh": "应用设计"
+   },
+   "tasks": [
+    {
+     "id": "1.1",
+     "title": {
+      "en": "Prompts that shape output and choosing model tasks",
+      "zh": "塑造输出的提示词与模型任务选择"
+     },
+     "skills": [
+      {
+       "id": "1.1.1",
+       "text": {
+        "en": "Design a prompt that elicits a specifically formatted response",
+        "zh": "设计能引出特定格式响应的提示词"
+       }
+      },
+      {
+       "id": "1.1.2",
+       "text": {
+        "en": "Select model tasks to accomplish a given business requirement",
+        "zh": "选择模型任务以满足给定的业务需求"
+       }
+      }
+     ]
+    },
+    {
+     "id": "1.2",
+     "title": {
+      "en": "From business goals to pipeline inputs, outputs and chains",
+      "zh": "从业务目标到管道输入、输出与链"
+     },
+     "skills": [
+      {
+       "id": "1.2.1",
+       "text": {
+        "en": "Select chain components for a desired model input and output",
+        "zh": "为期望的模型输入和输出选择链组件"
+       }
+      },
+      {
+       "id": "1.2.2",
+       "text": {
+        "en": "Translate business use case goals into a description of the desired inputs and outputs for the AI pipeline",
+        "zh": "将业务用例目标转化为 AI 管道所需输入和输出的描述"
+       }
+      }
+     ]
+    },
+    {
+     "id": "1.3",
+     "title": {
+      "en": "Agent tools and Agent Bricks",
+      "zh": "智能体工具与 Agent Bricks"
+     },
+     "skills": [
+      {
+       "id": "1.3.1",
+       "text": {
+        "en": "Define and order tools that gather knowledge or take actions for multi-stage reasoning",
+        "zh": "为多阶段推理定义并排序用于获取知识或执行操作的工具"
+       }
+      },
+      {
+       "id": "1.3.2",
+       "text": {
+        "en": "Determine how and when to use Agent Bricks (Knowledge Assistant, Multiagent Supervisor, Information Extraction) to solve problems",
+        "zh": "确定何时以及如何使用 Agent Bricks（Knowledge Assistant、Multiagent Supervisor、Information Extraction）解决问题"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "weight": 14,
+   "title": {
+    "en": "Data Preparation",
+    "zh": "数据准备"
+   },
+   "tasks": [
+    {
+     "id": "2.1",
+     "title": {
+      "en": "Source documents: selection, extraction and cleanup",
+      "zh": "源文档：选择、提取与清洗"
+     },
+     "skills": [
+      {
+       "id": "2.1.1",
+       "text": {
+        "en": "Filter extraneous content in source documents that degrades quality of a RAG application",
+        "zh": "过滤源文档中会降低 RAG 应用质量的无关内容"
+       }
+      },
+      {
+       "id": "2.1.2",
+       "text": {
+        "en": "Choose the appropriate Python package to extract document content from provided source data and format",
+        "zh": "根据给定的源数据和格式选择合适的 Python 包来提取文档内容"
+       }
+      },
+      {
+       "id": "2.1.3",
+       "text": {
+        "en": "Identify needed source documents that provide necessary knowledge and quality for a given RAG application",
+        "zh": "识别能为给定 RAG 应用提供必要知识和质量的源文档"
+       }
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": {
+      "en": "Chunking strategies and writing chunks to Delta in Unity Catalog",
+      "zh": "分块策略与将分块写入 Unity Catalog 的 Delta 表"
+     },
+     "skills": [
+      {
+       "id": "2.2.1",
+       "text": {
+        "en": "Apply a chunking strategy for a given document structure and model constraints",
+        "zh": "针对给定的文档结构和模型约束应用分块策略"
+       }
+      },
+      {
+       "id": "2.2.2",
+       "text": {
+        "en": "Define operations and sequence to write given chunked text into Delta Lake tables in Unity Catalog",
+        "zh": "定义将分块文本写入 Unity Catalog 中 Delta Lake 表的操作和顺序"
+       }
+      },
+      {
+       "id": "2.2.3",
+       "text": {
+        "en": "Design retrieval systems using advanced chunking strategies",
+        "zh": "使用高级分块策略设计检索系统"
+       }
+      }
+     ]
+    },
+    {
+     "id": "2.3",
+     "title": {
+      "en": "Retrieval evaluation and re-ranking",
+      "zh": "检索评估与重排序"
+     },
+     "skills": [
+      {
+       "id": "2.3.1",
+       "text": {
+        "en": "Use tools and metrics to evaluate retrieval performance",
+        "zh": "使用工具和指标评估检索性能"
+       }
+      },
+      {
+       "id": "2.3.2",
+       "text": {
+        "en": "Explain the role of re-ranking in the information retrieval process",
+        "zh": "解释重排序在信息检索过程中的作用"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D3",
+   "weight": 30,
+   "title": {
+    "en": "Application Development",
+    "zh": "应用开发"
+   },
+   "tasks": [
+    {
+     "id": "3.1",
+     "title": {
+      "en": "Agent frameworks, MLflow and Genie",
+      "zh": "智能体框架、MLflow 与 Genie"
+     },
+     "skills": [
+      {
+       "id": "3.1.1",
+       "text": {
+        "en": "Select Langchain/similar tools for use in a Generative AI application",
+        "zh": "为生成式 AI 应用选择 LangChain 或类似工具"
+       }
+      },
+      {
+       "id": "3.1.2",
+       "text": {
+        "en": "Utilize MLflow and Agent Framework for developing agentic systems",
+        "zh": "使用 MLflow 和 Agent Framework 开发智能体系统"
+       }
+      },
+      {
+       "id": "3.1.3",
+       "text": {
+        "en": "Enable multi-agent systems to leverage Genie Spaces or conversational API to retrieve data",
+        "zh": "使多智能体系统能够利用 Genie Spaces 或对话式 API 检索数据"
+       }
+      }
+     ]
+    },
+    {
+     "id": "3.2",
+     "title": {
+      "en": "Prompt augmentation and response shaping",
+      "zh": "提示词增强与响应调整"
+     },
+     "skills": [
+      {
+       "id": "3.2.1",
+       "text": {
+        "en": "Augment a prompt with additional context from a user's input based on key fields, terms, and intents",
+        "zh": "基于关键字段、术语和意图，用用户输入中的附加上下文增强提示词"
+       }
+      },
+      {
+       "id": "3.2.2",
+       "text": {
+        "en": "Create a prompt that adjusts an LLM's response from a baseline to a desired output",
+        "zh": "创建提示词，将 LLM 的响应从基线调整为期望输出"
+       }
+      },
+      {
+       "id": "3.2.3",
+       "text": {
+        "en": "Select chunking strategy based on model & retrieval evaluation",
+        "zh": "根据模型和检索评估结果选择分块策略"
+       }
+      }
+     ]
+    },
+    {
+     "id": "3.3",
+     "title": {
+      "en": "Selecting LLMs and embedding models",
+      "zh": "选择 LLM 与嵌入模型"
+     },
+     "skills": [
+      {
+       "id": "3.3.1",
+       "text": {
+        "en": "Select the best LLM based on the attributes of the application to be developed",
+        "zh": "根据待开发应用的属性选择最合适的 LLM"
+       }
+      },
+      {
+       "id": "3.3.2",
+       "text": {
+        "en": "Select an embedding model context length based on source documents, expected queries, and optimization strategy",
+        "zh": "根据源文档、预期查询和优化策略选择嵌入模型的上下文长度"
+       }
+      },
+      {
+       "id": "3.3.3",
+       "text": {
+        "en": "Select a model from a model hub or marketplace for a task based on model metadata/model cards",
+        "zh": "根据模型元数据/模型卡，从模型中心或市场中为任务选择模型"
+       }
+      },
+      {
+       "id": "3.3.4",
+       "text": {
+        "en": "Select the best model for a given task based on common metrics generated in experiments",
+        "zh": "根据实验产生的常用指标为给定任务选择最佳模型"
+       }
+      }
+     ]
+    },
+    {
+     "id": "3.4",
+     "title": {
+      "en": "Response quality, safety and guardrails",
+      "zh": "响应质量、安全与防护机制"
+     },
+     "skills": [
+      {
+       "id": "3.4.1",
+       "text": {
+        "en": "Qualitatively assess responses to identify common issues such as quality and safety",
+        "zh": "定性评估响应，识别质量和安全等常见问题"
+       }
+      },
+      {
+       "id": "3.4.2",
+       "text": {
+        "en": "Implement LLM guardrails to prevent negative outcomes",
+        "zh": "实施 LLM 防护机制以防止负面结果"
+       }
+      },
+      {
+       "id": "3.4.3",
+       "text": {
+        "en": "Compare the evaluation and monitoring phases of the Gen AI application life cycle",
+        "zh": "比较生成式 AI 应用生命周期中的评估阶段与监控阶段"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D4",
+   "weight": 22,
+   "title": {
+    "en": "Assembling and Deploying Applications",
+    "zh": "应用组装与部署"
+   },
+   "tasks": [
+    {
+     "id": "4.1",
+     "title": {
+      "en": "Chains, pyfunc models and Unity Catalog registration",
+      "zh": "链、pyfunc 模型与 Unity Catalog 注册"
+     },
+     "skills": [
+      {
+       "id": "4.1.1",
+       "text": {
+        "en": "Code a chain using a pyfunc model with pre- and post-processing",
+        "zh": "使用带有前处理和后处理的 pyfunc 模型编写链"
+       }
+      },
+      {
+       "id": "4.1.2",
+       "text": {
+        "en": "Code a simple chain according to requirements",
+        "zh": "根据需求编写简单的链"
+       }
+      },
+      {
+       "id": "4.1.3",
+       "text": {
+        "en": "Choose the basic elements needed to create a RAG application: model flavor, embedding model, retriever, dependencies, input examples, model signature",
+        "zh": "选择构建 RAG 应用所需的基本要素：模型风格（flavor）、嵌入模型、检索器、依赖项、输入示例、模型签名"
+       }
+      },
+      {
+       "id": "4.1.4",
+       "text": {
+        "en": "Register the model to Unity Catalog using MLflow",
+        "zh": "使用 MLflow 将模型注册到 Unity Catalog"
+       }
+      }
+     ]
+    },
+    {
+     "id": "4.2",
+     "title": {
+      "en": "Vector Search (AI Search): concepts, indexes and sizing",
+      "zh": "Vector Search（AI Search）：概念、索引与规格选择"
+     },
+     "skills": [
+      {
+       "id": "4.2.1",
+       "text": {
+        "en": "Create and query a Vector Search index",
+        "zh": "创建并查询 Vector Search 索引"
+       }
+      },
+      {
+       "id": "4.2.2",
+       "text": {
+        "en": "Explain the key concepts and components of Mosaic AI Vector Search",
+        "zh": "解释 Mosaic AI Vector Search 的关键概念和组件"
+       }
+      },
+      {
+       "id": "4.2.3",
+       "text": {
+        "en": "Configure vector search for a particular solution based on number of embeddings, update frequency, latency, and cost requirements",
+        "zh": "根据嵌入数量、更新频率、延迟和成本要求为特定方案配置向量搜索"
+       }
+      }
+     ]
+    },
+    {
+     "id": "4.3",
+     "title": {
+      "en": "Model Serving, Foundation Model APIs and batch ai_query()",
+      "zh": "Model Serving、Foundation Model API 与批量 ai_query()"
+     },
+     "skills": [
+      {
+       "id": "4.3.1",
+       "text": {
+        "en": "Control access to resources from model serving endpoints",
+        "zh": "控制模型服务端点对资源的访问"
+       }
+      },
+      {
+       "id": "4.3.2",
+       "text": {
+        "en": "Identify how to serve an LLM application that leverages Foundation Model APIs",
+        "zh": "确定如何部署利用 Foundation Model API 的 LLM 应用"
+       }
+      },
+      {
+       "id": "4.3.3",
+       "text": {
+        "en": "Identify batch inference workloads and apply ai_query() appropriately",
+        "zh": "识别批量推理工作负载并恰当使用 ai_query()"
+       }
+      }
+     ]
+    },
+    {
+     "id": "4.4",
+     "title": {
+      "en": "Memory, MCP servers and user interfaces",
+      "zh": "记忆、MCP 服务器与用户界面"
+     },
+     "skills": [
+      {
+       "id": "4.4.1",
+       "text": {
+        "en": "Configure a persistent datastore to store and retrieve intermediate memory or structured information",
+        "zh": "配置持久化数据存储，用于存取中间记忆或结构化信息"
+       }
+      },
+      {
+       "id": "4.4.2",
+       "text": {
+        "en": "Integrate managed, external, and custom MCP servers based on a given application requirements",
+        "zh": "根据应用需求集成托管、外部和自定义 MCP 服务器"
+       }
+      },
+      {
+       "id": "4.4.3",
+       "text": {
+        "en": "Develop an appropriate interactive user facing interface for an agent usage scenario (Apps, Slack, Teams, etc.)",
+        "zh": "为智能体使用场景开发合适的交互式用户界面（Apps、Slack、Teams 等）"
+       }
+      }
+     ]
+    },
+    {
+     "id": "4.5",
+     "title": {
+      "en": "CI/CD and prompt lifecycle",
+      "zh": "CI/CD 与提示词生命周期"
+     },
+     "skills": [
+      {
+       "id": "4.5.1",
+       "text": {
+        "en": "Apply CI/CD best practices such as updating a Vector Search index, promoting prompts across environments, and testing individual components of an agent",
+        "zh": "应用 CI/CD 最佳实践，例如更新 Vector Search 索引、跨环境推广提示词、测试智能体的各个组件"
+       }
+      },
+      {
+       "id": "4.5.2",
+       "text": {
+        "en": "Apply prompt version control and manage prompt lifecycle",
+        "zh": "实施提示词版本控制并管理提示词生命周期"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D5",
+   "weight": 8,
+   "title": {
+    "en": "Governance",
+    "zh": "治理"
+   },
+   "tasks": [
+    {
+     "id": "5.1",
+     "title": {
+      "en": "Masking, input guardrails, licensing and problematic text",
+      "zh": "掩码、输入防护、许可与问题文本"
+     },
+     "skills": [
+      {
+       "id": "5.1.1",
+       "text": {
+        "en": "Use masking techniques as guard rails to meet a performance objective",
+        "zh": "使用掩码技术作为防护机制以达成性能目标"
+       }
+      },
+      {
+       "id": "5.1.2",
+       "text": {
+        "en": "Select guardrail techniques to protect against malicious user inputs to a Gen AI application",
+        "zh": "选择防护技术，防范针对生成式 AI 应用的恶意用户输入"
+       }
+      },
+      {
+       "id": "5.1.3",
+       "text": {
+        "en": "Use legal/licensing requirements for data sources to avoid legal risk",
+        "zh": "依据数据源的法律/许可要求规避法律风险"
+       }
+      },
+      {
+       "id": "5.1.4",
+       "text": {
+        "en": "Recommend an alternative for problematic text mitigation in a data source feeding a GenAI application",
+        "zh": "针对为生成式 AI 应用提供数据的数据源中的问题文本，推荐替代的缓解方案"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D6",
+   "weight": 12,
+   "title": {
+    "en": "Evaluation and Monitoring",
+    "zh": "评估与监控"
+   },
+   "tasks": [
+    {
+     "id": "6.1",
+     "title": {
+      "en": "Evaluating agents: judges, scorers and SME feedback",
+      "zh": "评估智能体：评审器、Scorer 与专家反馈"
+     },
+     "skills": [
+      {
+       "id": "6.1.1",
+       "text": {
+        "en": "Select an LLM choice (size and architecture) based on a set of quantitative evaluation metrics",
+        "zh": "根据一组定量评估指标选择 LLM（规模和架构）"
+       }
+      },
+      {
+       "id": "6.1.2",
+       "text": {
+        "en": "Evaluate agent performance using MLflow scoring and tracing",
+        "zh": "使用 MLflow 评分和追踪评估智能体性能"
+       }
+      },
+      {
+       "id": "6.1.3",
+       "text": {
+        "en": "Identify evaluation judges that require ground truth",
+        "zh": "识别需要真实标签（ground truth）的评估评审器"
+       }
+      },
+      {
+       "id": "6.1.4",
+       "text": {
+        "en": "Use Databricks custom Scorers for evaluating agents and LLMs",
+        "zh": "使用 Databricks 自定义 Scorer 评估智能体和 LLM"
+       }
+      },
+      {
+       "id": "6.1.5",
+       "text": {
+        "en": "Incorporate SME feedback to improve agent performance",
+        "zh": "纳入领域专家（SME）反馈以提升智能体性能"
+       }
+      }
+     ]
+    },
+    {
+     "id": "6.2",
+     "title": {
+      "en": "Production monitoring, inference tables, gateway and cost",
+      "zh": "生产监控、推理表、网关与成本"
+     },
+     "skills": [
+      {
+       "id": "6.2.1",
+       "text": {
+        "en": "Select key metrics to monitor for a specific LLM deployment scenario",
+        "zh": "为特定 LLM 部署场景选择需监控的关键指标"
+       }
+      },
+      {
+       "id": "6.2.2",
+       "text": {
+        "en": "Use inference logging to assess deployed RAG application performance",
+        "zh": "使用推理日志评估已部署 RAG 应用的性能"
+       }
+      },
+      {
+       "id": "6.2.3",
+       "text": {
+        "en": "Use Databricks features to control LLM costs",
+        "zh": "使用 Databricks 功能控制 LLM 成本"
+       }
+      },
+      {
+       "id": "6.2.4",
+       "text": {
+        "en": "Use inference tables and Agent Monitoring to track a live LLM endpoint",
+        "zh": "使用推理表和 Agent Monitoring 跟踪线上 LLM 端点"
+       }
+      },
+      {
+       "id": "6.2.5",
+       "text": {
+        "en": "Use AI Gateway (Inference Tables, Usage Tables, and rate limiting) to track an LLM or agent deployed via Agent Framework",
+        "zh": "使用 AI Gateway（推理表、使用量表和速率限制）跟踪通过 Agent Framework 部署的 LLM 或智能体"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

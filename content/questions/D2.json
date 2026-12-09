@@ -1,0 +1,1791 @@
+[
+ {
+  "id": "D2-T21-001",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.2"
+  ],
+  "difficulty": 1,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Orchard Mutual is building a RAG assistant over 9,000 policy endorsements stored as PDFs in a Unity Catalog volume. An engineer extracts text with pypdf; for about 40% of files the output is an empty string, although the PDFs open normally and show printed text when viewed. Other files extract well. What is the MOST likely explanation?",
+   "zh": "Orchard Mutual 正在为存放在 Unity Catalog 卷中的 9,000 份保单批单 PDF 构建 RAG 助手。工程师用 pypdf 提取文本；约 40% 的文件输出为空字符串，尽管这些 PDF 能正常打开并显示印刷文字。其他文件提取效果良好。最可能的解释是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Those PDFs are scanned images without a text layer, so they need OCR (pytesseract) or ai_parse_document.",
+     "zh": "这些 PDF 是没有文本层的扫描图片，因此需要 OCR（pytesseract）或 ai_parse_document。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Text extractors read the text layer; scans have none, so OCR-capable parsing is required.",
+     "zh": "文本提取器读取的是文本层；扫描件没有文本层，因此需要支持 OCR 的解析。"
+    }
+   },
+   {
+    "text": {
+     "en": "The files exceed the embedding model's 512-token limit.",
+     "zh": "这些文件超过了嵌入模型的 512 token 上限。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Embedding happens after extraction; it cannot cause empty extraction.",
+     "zh": "嵌入发生在提取之后，不会导致提取结果为空。"
+    }
+   },
+   {
+    "text": {
+     "en": "The volume lacks Change Data Feed.",
+     "zh": "该卷没有启用变更数据馈送。"
+    },
+    "correct": false,
+    "why": {
+     "en": "CDF is a Delta table property and has nothing to do with reading PDFs.",
+     "zh": "CDF 是 Delta 表的属性，与读取 PDF 无关。"
+    }
+   },
+   {
+    "text": {
+     "en": "pypdf only supports PDFs smaller than 1 MB.",
+     "zh": "pypdf 只支持小于 1 MB 的 PDF。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Not a pypdf limitation; size does not explain empty text on normal-looking files.",
+     "zh": "这不是 pypdf 的限制；文件大小无法解释正常外观文件提取为空的问题。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "When a PDF displays text but a text extractor returns nothing, the page is an image (a scan). pypdf, PyMuPDF and similar libraries read the embedded text layer only. OCR with pytesseract, or ai_parse_document, which handles images, is required. Embedding limits and CDF act later in the pipeline, and pypdf has no 1 MB limit.",
+   "zh": "当 PDF 能显示文字而文本提取器却什么都返回不了时，说明页面是图片（扫描件）。pypdf、PyMuPDF 等库只读取内嵌的文本层。需要使用 pytesseract 做 OCR，或使用能处理图片的 ai_parse_document。嵌入上限和 CDF 作用于管道的后续环节，而 pypdf 也没有 1 MB 的限制。"
+  },
+  "knowledge": [
+   {
+    "en": "Scanned PDFs need OCR; text-layer extractors return nothing on them.",
+    "zh": "扫描 PDF 需要 OCR；文本层提取器在其上提取不到任何内容。"
+   }
+  ],
+  "services": [
+   "pytesseract",
+   "ai-parse-document",
+   "uc-volumes"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-002",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A RAG assistant at Corran Engineering retrieves chunks from 2,000 internal design standards. Evaluation shows that for most questions at least three of the top five chunks contain mainly 'CORRAN ENGINEERING - CONTROLLED DOCUMENT - Rev C - Page 14 of 212' plus a short fragment of text. Recall@5 for the expected section is 0.41. Which change will MOST improve retrieval?",
+   "zh": "Corran Engineering 的 RAG 助手从 2,000 份内部设计标准中检索分块。评估显示，对大多数问题，前五个分块中至少有三个主要内容是“CORRAN ENGINEERING - CONTROLLED DOCUMENT - Rev C - Page 14 of 212”加上一小段文本。预期章节的 recall@5 为 0.41。哪种修改最能改善检索？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase k from 5 to 20.",
+     "zh": "把 k 从 5 增加到 20。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Brings more noisy chunks into the prompt without fixing their content.",
+     "zh": "只会把更多嘈杂分块带进提示词，并未修复其内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "Remove repeated page headers, footers and page numbers during extraction before chunking, then re-index.",
+     "zh": "在分块前的提取阶段删除重复的页眉、页脚和页码，然后重建索引。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Repeated boilerplate makes chunks look alike and crowds out content; removing it restores meaningful matches.",
+     "zh": "重复的样板文字让分块彼此相似，并挤占了正文；去除后才能恢复有意义的匹配。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to a larger LLM.",
+     "zh": "换用更大的 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Generation quality cannot fix what retrieval returns.",
+     "zh": "生成质量无法修复检索返回的内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a re-ranker over the top 5.",
+     "zh": "对前 5 个结果加入重排序器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-ranking five noisy chunks still yields noisy chunks.",
+     "zh": "对五个嘈杂分块重排序，得到的仍是嘈杂分块。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The top chunks are dominated by the same header text, so they match each other and the query for the wrong reason, and they contain little substance. The fix is at extraction: drop page headers, footers and page numbers (for example by element type from ai_parse_document) and re-index. Larger k, a bigger LLM or re-ranking a polluted top five do not remove the noise.",
+   "zh": "排名靠前的分块被相同的页眉文字占据，因此它们因错误原因彼此相似、与查询匹配，而且几乎没有实质内容。修复应在提取阶段进行：删除页眉、页脚和页码（例如按 ai_parse_document 的元素类型删除），然后重建索引。增大 k、换更大的 LLM 或对被污染的前五个结果重排序，都无法去除噪声。"
+  },
+  "knowledge": [
+   {
+    "en": "Filter repeated headers, footers and boilerplate before chunking.",
+    "zh": "在分块前过滤重复的页眉、页脚和样板文字。"
+   }
+  ],
+  "services": [
+   "ai-parse-document",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-003",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Selby Health wants to index 15,000 internal documents: digital PDFs with multi-column layouts and many tables, plus PowerPoint decks with diagrams. It wants tables kept intact, figures described in text, page headers identified so they can be dropped, and the parsing to run at scale in a scheduled job with the LEAST library management. Which extraction approach fits BEST?",
+   "zh": "Selby Health 希望为 15,000 份内部文档建立索引：多栏版式、含大量表格的数字 PDF，以及带图表的 PowerPoint 演示文稿。它希望表格保持完整、图片能以文字描述、页眉能被识别以便删除，并且解析要在定时作业中大规模运行，同时库管理工作最少。哪种提取方法最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "BeautifulSoup on each file.",
+     "zh": "对每个文件使用 BeautifulSoup。"
+    },
+    "correct": false,
+    "why": {
+     "en": "BeautifulSoup parses HTML, not PDF or PowerPoint.",
+     "zh": "BeautifulSoup 解析的是 HTML，而不是 PDF 或 PowerPoint。"
+    }
+   },
+   {
+    "text": {
+     "en": "pypdf for all files.",
+     "zh": "对所有文件使用 pypdf。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Flattens tables and layout, ignores PowerPoint and gives no element types.",
+     "zh": "会打平表格和版式，不支持 PowerPoint，也不提供元素类型。"
+    }
+   },
+   {
+    "text": {
+     "en": "ai_parse_document on binary files read from the volume, filtering elements by type.",
+     "zh": "对从卷中读取的二进制文件使用 ai_parse_document，并按类型过滤元素。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Handles PDF and PPTX, returns tables as HTML, figure descriptions and header/footer element types, with no OCR library to manage.",
+     "zh": "可处理 PDF 和 PPTX，以 HTML 返回表格，提供图片描述以及页眉/页脚元素类型，无需管理 OCR 库。"
+    }
+   },
+   {
+    "text": {
+     "en": "python-docx for all files.",
+     "zh": "对所有文件使用 python-docx。"
+    },
+    "correct": false,
+    "why": {
+     "en": "python-docx reads Word documents only.",
+     "zh": "python-docx 只能读取 Word 文档。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The requirements are mixed formats, intact tables, figure descriptions, typed elements to drop headers, scale and minimal library management. ai_parse_document reads PDF and PowerPoint from a volume and returns typed elements (table as HTML, figure with description, page_header) in a serverless job. The other libraries target one format each and lose structure.",
+   "zh": "需求包括混合格式、完整的表格、图片描述、可删除页眉的带类型元素、规模化以及最少的库管理。ai_parse_document 能在无服务器作业中从卷读取 PDF 和 PowerPoint，并返回带类型的元素（HTML 表格、带描述的图片、page_header）。其他库各自只针对一种格式，而且会丢失结构。"
+  },
+  "knowledge": [
+   {
+    "en": "ai_parse_document returns typed layout elements for PDF, images, Word and PowerPoint.",
+    "zh": "ai_parse_document 为 PDF、图片、Word 和 PowerPoint 返回带类型的版式元素。"
+   }
+  ],
+  "services": [
+   "ai-parse-document",
+   "uc-volumes",
+   "lakeflow-jobs"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-004",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An HR assistant at Bexley Group answers leave questions from a Knowledge base that includes the 2026 policy handbook, the 2023 handbook it replaced, and 400 forwarded emails discussing policy changes. Employees report contradictory answers about carry-over days, sometimes quoting rules that no longer apply. Retrieval relevance scores are high. What is the MOST likely root cause?",
+   "zh": "Bexley Group 的人事助手根据一个知识库回答休假问题，该知识库包含 2026 年政策手册、被它取代的 2023 年手册，以及 400 封讨论政策变更的转发邮件。员工反映关于结转天数的回答相互矛盾，有时还会引用已失效的规则。检索相关性分数很高。最可能的根本原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The chunk overlap is too small.",
+     "zh": "分块重叠太小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Overlap affects boundary sentences, not whether old rules are indexed.",
+     "zh": "重叠影响的是边界句子，而不是旧规则是否被索引。"
+    }
+   },
+   {
+    "text": {
+     "en": "The LLM's context window is too short.",
+     "zh": "LLM 的上下文窗口太短。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A longer window would include even more conflicting text.",
+     "zh": "更长的窗口只会纳入更多相互矛盾的文本。"
+    }
+   },
+   {
+    "text": {
+     "en": "The embedding model is not multilingual.",
+     "zh": "嵌入模型不支持多语言。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The content is English and retrieval relevance is already high.",
+     "zh": "内容是英文，检索相关性已经很高。"
+    }
+   },
+   {
+    "text": {
+     "en": "The index includes superseded and non-authoritative sources, so relevant but outdated text is retrieved.",
+     "zh": "索引包含已被取代和非权威的来源，因此会检索到相关但过时的文本。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Source selection should keep the current, authoritative handbook or tag versions for filtering.",
+     "zh": "来源选择应只保留当前的权威手册，或给版本打标签以便过滤。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Relevance is high, so retrieval finds text about carry-over days, but some of that text is from a replaced handbook or informal emails. The problem is source selection: index authoritative, current documents, or add version and effective-date metadata and filter. Overlap, context length and multilingual embeddings do not resolve conflicting sources.",
+   "zh": "相关性很高，说明检索能找到关于结转天数的文本，但其中一部分来自已被替换的手册或非正式邮件。问题在于来源选择：只索引权威、最新的文档，或者添加版本和生效日期元数据并进行过滤。重叠、上下文长度和多语言嵌入都无法解决来源冲突。"
+  },
+  "knowledge": [
+   {
+    "en": "Index authoritative, current sources; exclude or tag superseded versions.",
+    "zh": "索引权威、最新的来源；排除或标注已被取代的版本。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "uc-volumes"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-005",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Kittering Software crawls its public help-centre website to build a support RAG index. Retrieved chunks often contain cookie-banner text, top navigation menus, 'Related articles' lists and footer links, and the actual article answer is sometimes cut off. The crawler stores raw HTML in a Unity Catalog volume. What should the engineer do to clean the content?",
+   "zh": "Kittering Software 抓取其公开的帮助中心网站来构建支持类 RAG 索引。检索到的分块经常包含 Cookie 横幅文字、顶部导航菜单、“相关文章”列表和页脚链接，而真正的文章答案有时被截断。爬虫把原始 HTML 存放在 Unity Catalog 卷中。工程师应如何清理内容？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Parse the HTML with BeautifulSoup, keep only the main article element, and drop nav, footer, script and related-links blocks before chunking.",
+     "zh": "用 BeautifulSoup 解析 HTML，只保留文章主体元素，并在分块前删除导航、页脚、脚本和相关链接块。"
+    },
+    "correct": true,
+    "why": {
+     "en": "DOM-aware cleaning removes page chrome so chunks contain the article text.",
+     "zh": "基于 DOM 的清理能去掉页面外框，使分块只包含文章正文。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run pytesseract OCR on screenshots of each page.",
+     "zh": "对每个页面的截图运行 pytesseract OCR。"
+    },
+    "correct": false,
+    "why": {
+     "en": "OCR captures the same menus and banners and loses structure.",
+     "zh": "OCR 会捕获同样的菜单和横幅，还会丢失结构。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase chunk size so the full article fits.",
+     "zh": "增大分块大小，让完整文章能放进去。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Bigger chunks still contain the navigation noise.",
+     "zh": "更大的分块仍然包含导航噪声。"
+    }
+   },
+   {
+    "text": {
+     "en": "Lower the retriever's similarity threshold.",
+     "zh": "降低检索器的相似度阈值。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Returns more chunks, including more noise.",
+     "zh": "会返回更多分块，也包括更多噪声。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The noise comes from page chrome in the HTML. BeautifulSoup lets you select the main content node and discard navigation, footers, scripts and related-link lists before chunking. OCR reintroduces the same noise, bigger chunks keep it, and a lower threshold retrieves more of it.",
+   "zh": "噪声来自 HTML 中的页面外框。BeautifulSoup 可以在分块前选取主体内容节点，丢弃导航、页脚、脚本和相关链接列表。OCR 会重新引入同样的噪声，更大的分块会保留噪声，降低阈值则会检索到更多噪声。"
+  },
+  "knowledge": [
+   {
+    "en": "Use BeautifulSoup to keep main HTML content and drop navigation and boilerplate.",
+    "zh": "用 BeautifulSoup 保留 HTML 主体内容并删除导航和样板文字。"
+   }
+  ],
+  "services": [
+   "beautifulsoup",
+   "uc-volumes"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-006",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 2,
+  "stem": {
+   "en": "Dunmore Airlines is scoping a RAG assistant for cabin crew. Sample questions include 'What is the procedure for a passenger with a nut allergy?', 'Which door is the primary exit on the A321neo?' and 'What is my roster for next Tuesday?'. Available sources: the current cabin crew manual, aircraft-type safety cards, a Delta table of rosters, and archived manuals from 2019. Which sources should be indexed in the document retriever? (Select TWO.)",
+   "zh": "Dunmore Airlines 正在为乘务员规划一个 RAG 助手。示例问题包括“遇到坚果过敏乘客的处理流程是什么？”“A321neo 的主出口是哪扇门？”以及“我下周二的排班是什么？”。可用来源：当前的乘务员手册、各机型安全卡、一张排班 Delta 表，以及 2019 年的归档手册。哪些来源应纳入文档检索器的索引？（选择两项。）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The roster Delta table, exported to text.",
+     "zh": "导出为文本的排班 Delta 表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Personal, changing roster data should be queried live with a tool or Genie, not indexed.",
+     "zh": "个人的、不断变化的排班数据应通过工具或 Genie 实时查询，而不是建立索引。"
+    }
+   },
+   {
+    "text": {
+     "en": "The current cabin crew manual.",
+     "zh": "当前的乘务员手册。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Authoritative, current source for procedures.",
+     "zh": "关于流程的权威、最新来源。"
+    }
+   },
+   {
+    "text": {
+     "en": "The 2019 archived manuals.",
+     "zh": "2019 年的归档手册。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Superseded procedures would produce outdated answers.",
+     "zh": "被取代的流程会导致过时的回答。"
+    }
+   },
+   {
+    "text": {
+     "en": "The aircraft-type safety cards.",
+     "zh": "各机型的安全卡。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Authoritative source for aircraft-specific exits.",
+     "zh": "关于各机型出口的权威来源。"
+    }
+   },
+   {
+    "text": {
+     "en": "All crew chat messages from the last year.",
+     "zh": "过去一年所有乘务员的聊天消息。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Non-authoritative and likely to contain wrong or personal information.",
+     "zh": "非权威，且可能包含错误或个人信息。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Start from the questions. Procedures come from the current manual and door locations from the safety cards, so both belong in the document index. Rosters are structured and personal and should be fetched live with a tool or Genie. Archived manuals and chat messages are outdated or unauthoritative.",
+   "zh": "从问题出发。流程来自当前手册，舱门位置来自安全卡，因此两者都应纳入文档索引。排班是结构化的个人数据，应通过工具或 Genie 实时获取。归档手册和聊天消息要么过时，要么不权威。"
+  },
+  "knowledge": [
+   {
+    "en": "Choose authoritative, current documents that answer the expected questions; query structured data live.",
+    "zh": "选择能回答预期问题的权威、最新文档；结构化数据实时查询。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "genie",
+   "uc-functions"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T21-007",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.1",
+   "2.1.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 3,
+  "stem": {
+   "en": "Harlow Bank ingests 30,000 customer complaint letters (scanned) and wants a RAG index for its complaints team. Letters contain account numbers and personal addresses that must not appear in retrieved text, bank letterhead on every page, and occasional handwritten notes. The bank wants searchable complaint content with PII removed before indexing, using managed Databricks capabilities where possible. Which pipeline steps should be included? (Select THREE.)",
+   "zh": "Harlow Bank 要导入 30,000 封（扫描的）客户投诉信，并为投诉团队构建 RAG 索引。信件包含不得出现在检索文本中的账号和个人地址，每页都有银行信头，偶尔还有手写备注。银行希望在建立索引前去除 PII，得到可搜索的投诉内容，并尽量使用 Databricks 托管能力。应包含哪些管道步骤？（选择三项。）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Parse the scans with ai_parse_document (OCR-capable) from a Unity Catalog volume.",
+     "zh": "用 ai_parse_document（支持 OCR）解析 Unity Catalog 卷中的扫描件。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Extracts text from images with managed parsing.",
+     "zh": "用托管解析从图片中提取文本。"
+    }
+   },
+   {
+    "text": {
+     "en": "Index raw text and rely on an output guardrail to hide PII.",
+     "zh": "索引原始文本，依靠输出护栏隐藏 PII。"
+    },
+    "correct": false,
+    "why": {
+     "en": "PII would still be stored and retrievable in the index.",
+     "zh": "PII 仍会被存储在索引中并可被检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "Extract with pypdf because it is fastest.",
+     "zh": "用 pypdf 提取，因为它最快。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Scans have no text layer.",
+     "zh": "扫描件没有文本层。"
+    }
+   },
+   {
+    "text": {
+     "en": "Drop page_header elements such as the letterhead.",
+     "zh": "删除信头之类的 page_header 元素。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Removes repeated boilerplate before chunking.",
+     "zh": "在分块前去除重复的样板文字。"
+    }
+   },
+   {
+    "text": {
+     "en": "Skip extraction and embed the PDF bytes directly.",
+     "zh": "跳过提取，直接对 PDF 字节做嵌入。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Embedding models need text, not binary files.",
+     "zh": "嵌入模型需要的是文本，而不是二进制文件。"
+    }
+   },
+   {
+    "text": {
+     "en": "Mask PII with ai_mask on the extracted text before chunking and indexing.",
+     "zh": "在分块和建立索引前，用 ai_mask 对提取的文本进行 PII 掩码。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Keeps account numbers and addresses out of the index.",
+     "zh": "使账号和地址不进入索引。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Scans need OCR-capable parsing, repeated letterhead must be filtered, and PII must be removed before anything is stored in the index. ai_parse_document, element filtering and ai_mask achieve this with managed functions. Relying only on output guardrails leaves PII in the index, pypdf fails on scans, and embedding raw bytes is not possible.",
+   "zh": "扫描件需要支持 OCR 的解析，重复的信头必须过滤，PII 必须在任何内容存入索引之前去除。ai_parse_document、元素过滤和 ai_mask 用托管函数实现了这些。只依靠输出护栏会让 PII 留在索引中，pypdf 在扫描件上无效，而对原始字节做嵌入是不可能的。"
+  },
+  "knowledge": [
+   {
+    "en": "Clean and mask PII before indexing, not only at output time.",
+    "zh": "在建立索引前清理并掩码 PII，而不仅仅在输出时处理。"
+   }
+  ],
+  "services": [
+   "ai-parse-document",
+   "ai-functions",
+   "uc-volumes"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-001",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An engineer at Calder Analytics writes chunked documents to main.kb.doc_chunks, a managed Delta table in Unity Catalog with columns chunk_id, doc_id, text and source_url. Creating a Delta Sync index on the table with a Databricks embedding endpoint fails with an error about the source table. chunk_id is unique. What should the engineer do?",
+   "zh": "Calder Analytics 的一名工程师把分块后的文档写入 main.kb.doc_chunks，这是 Unity Catalog 中的托管 Delta 表，包含 chunk_id、doc_id、text 和 source_url 列。在该表上使用 Databricks 嵌入端点创建 Delta Sync 索引时失败，报出与源表相关的错误。chunk_id 是唯一的。工程师应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Convert the table to Parquet.",
+     "zh": "把表转换为 Parquet。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The source must be a Delta table.",
+     "zh": "源表必须是 Delta 表。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable Change Data Feed: ALTER TABLE main.kb.doc_chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true), then create the index.",
+     "zh": "启用变更数据馈送：ALTER TABLE main.kb.doc_chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true)，然后创建索引。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Delta Sync indexes read changes through CDF, which must be enabled on the source table.",
+     "zh": "Delta Sync 索引通过 CDF 读取变更，因此源表必须启用 CDF。"
+    }
+   },
+   {
+    "text": {
+     "en": "Move the table to the Hive metastore.",
+     "zh": "把表迁移到 Hive metastore。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Indexes require Unity Catalog tables.",
+     "zh": "索引需要 Unity Catalog 表。"
+    }
+   },
+   {
+    "text": {
+     "en": "Precompute embeddings and switch to a Direct Access index.",
+     "zh": "预先计算嵌入并改用 Direct Access 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unnecessary: the table only lacks CDF, and Direct Access loses automatic sync.",
+     "zh": "没必要：表只是缺少 CDF，而且 Direct Access 会失去自动同步。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The table meets the other requirements (Unity Catalog, Delta, unique primary key), so the missing piece is Change Data Feed, which Delta Sync uses to pick up inserts, updates and deletes. Parquet and Hive metastore tables are not supported sources, and switching to Direct Access avoids the issue at the cost of building your own sync.",
+   "zh": "该表已满足其他要求（Unity Catalog、Delta、唯一主键），缺的是变更数据馈送，Delta Sync 依靠它获取插入、更新和删除。Parquet 和 Hive metastore 表都不是受支持的来源，而改用 Direct Access 虽能绕开问题，代价却是要自己实现同步。"
+  },
+  "knowledge": [
+   {
+    "en": "Delta Sync indexes require Change Data Feed on a Unity Catalog Delta source table.",
+    "zh": "Delta Sync 索引要求 Unity Catalog 中的 Delta 源表启用变更数据馈送。"
+   }
+  ],
+  "services": [
+   "delta-sync-index",
+   "change-data-feed",
+   "delta-lake"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-002",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Ashby Manufacturing indexes maintenance manuals into chunks of about 2,000 tokens and embeds them with databricks-bge-large-en. Technicians report that troubleshooting steps near the end of long sections are never found, while text at the start of sections is retrieved well. Recall is fine for short sections. What is the MOST likely cause?",
+   "zh": "Ashby Manufacturing 把维修手册切成约 2,000 token 的分块，并用 databricks-bge-large-en 进行嵌入。技术人员反映，长章节末尾附近的故障排查步骤从来找不到，而章节开头的文本能被很好地检索到。短章节的召回率没有问题。最可能的原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The LLM's context window is too small.",
+     "zh": "LLM 的上下文窗口太小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The problem is retrieval, which happens before the LLM.",
+     "zh": "问题出在检索，而检索发生在 LLM 之前。"
+    }
+   },
+   {
+    "text": {
+     "en": "Change Data Feed is disabled.",
+     "zh": "变更数据馈送被禁用了。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Without CDF the index would not sync at all, not just miss section endings.",
+     "zh": "没有 CDF 的话索引根本无法同步，而不只是漏掉章节结尾。"
+    }
+   },
+   {
+    "text": {
+     "en": "Chunks exceed the embedding model's 512-token input, so text after the limit is truncated before embedding.",
+     "zh": "分块超过了嵌入模型 512 token 的输入上限，超出部分在嵌入前被截断。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Only the first 512 tokens of each chunk are represented in its vector.",
+     "zh": "每个分块的向量只代表了其前 512 个 token。"
+    }
+   },
+   {
+    "text": {
+     "en": "The re-ranker removes long chunks.",
+     "zh": "重排序器删除了长分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-rankers reorder candidates; they do not drop text inside chunks.",
+     "zh": "重排序器只对候选结果重新排序，不会删除分块内部的文本。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The pattern (start of section found, end never found, short sections fine) is the signature of truncation. bge-large-en accepts 512 tokens, so most of each 2,000-token chunk is never embedded. Chunk to fit the model or use a longer-context embedder such as gte-large-en, then re-embed.",
+   "zh": "这种模式（章节开头能找到，结尾永远找不到，短章节正常）正是截断的特征。bge-large-en 只接受 512 token，因此每个 2,000 token 分块的大部分内容从未被嵌入。要按模型上限切分，或改用 gte-large-en 等更长上下文的嵌入模型，然后重新嵌入。"
+  },
+  "knowledge": [
+   {
+    "en": "Chunks must fit the embedding model's maximum input or the excess is truncated.",
+    "zh": "分块必须在嵌入模型的最大输入范围内，否则多余部分会被截断。"
+   }
+  ],
+  "services": [
+   "embedding-models",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-003",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Pelham Bio re-parses its 4,000 SOP documents weekly; about 5% change and a few are withdrawn. Chunks live in main.sop.chunks (CDF enabled) feeding a triggered Delta Sync index. After a month, search results show several versions of the same SOP and some withdrawn SOPs. Which write strategy fixes this with the LEAST manual work?",
+   "zh": "Pelham Bio 每周重新解析其 4,000 份 SOP 文档；约 5% 会变化，少数会被撤回。分块存放在 main.sop.chunks（已启用 CDF）中，供一个触发式 Delta Sync 索引使用。一个月后，搜索结果中出现了同一 SOP 的多个版本以及一些已撤回的 SOP。哪种写入策略能以最少的人工工作解决此问题？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Keep appending new chunks each week.",
+     "zh": "每周继续追加新分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Appending is what created the stale duplicates.",
+     "zh": "正是追加导致了过时的重复内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "Drop and recreate the index manually each week.",
+     "zh": "每周手动删除并重建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Rebuilding without fixing the table keeps duplicates and adds manual work.",
+     "zh": "不修复表就重建索引，仍会保留重复项，还增加人工工作。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch the index to continuous sync.",
+     "zh": "把索引改为连续同步。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Faster syncing of a table that still contains duplicates does not remove them.",
+     "zh": "更快地同步一张仍含重复项的表，并不能去除重复。"
+    }
+   },
+   {
+    "text": {
+     "en": "MERGE chunks keyed on doc_id and chunk_id, deleting rows for changed or withdrawn documents, then call index.sync().",
+     "zh": "以 doc_id 和 chunk_id 为键 MERGE 分块，删除已变更或已撤回文档的旧行，然后调用 index.sync()。"
+    },
+    "correct": true,
+    "why": {
+     "en": "MERGE keeps the table consistent and CDF propagates updates and deletes to the index.",
+     "zh": "MERGE 保持表的一致性，CDF 会把更新和删除传播到索引。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The index mirrors the table, so the table must stop accumulating stale rows. A MERGE that upserts changed chunks and deletes chunks of changed or withdrawn documents keeps the table correct, and CDF carries those changes to the index on sync. Appending caused the issue, manual rebuilds are toil, and continuous sync replicates whatever is in the table.",
+   "zh": "索引是表的镜像，因此必须让表不再累积过时行。使用 MERGE 更新插入已变更的分块，并删除已变更或已撤回文档的分块，就能保持表的正确性，CDF 会在同步时把这些变化带到索引中。追加导致了问题，手动重建是重复劳动，连续同步只会复制表中已有的内容。"
+  },
+  "knowledge": [
+   {
+    "en": "Use MERGE with stable keys so CDF propagates updates and deletes to the index.",
+    "zh": "使用带稳定键的 MERGE，使 CDF 把更新和删除传播到索引。"
+   }
+  ],
+  "services": [
+   "delta-lake",
+   "change-data-feed",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-004",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Quayside Legal indexes contracts in 250-token chunks. Retrieval finds the right clause (recall@5 = 0.9), but answers often miss conditions stated in the clause's sub-paragraphs, which sit in neighbouring chunks. Larger chunks lowered precision in testing. The team wants to keep precise matching. Which approach should it use?",
+   "zh": "Quayside Legal 以 250 token 的分块为合同建立索引。检索能找到正确的条款（recall@5 = 0.9），但回答经常遗漏该条款子段中的条件，这些子段位于相邻分块中。测试中，更大的分块降低了精确率。团队希望保持精确匹配。应采用哪种方法？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Parent-document retrieval: keep 250-token child chunks for search and return the full clause section stored as the parent.",
+     "zh": "父文档检索：保留 250 token 的子分块用于搜索，返回作为父分块存储的完整条款章节。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Decouples precise matching from the context returned to the LLM.",
+     "zh": "把精确匹配与返回给 LLM 的上下文解耦。"
+    }
+   },
+   {
+    "text": {
+     "en": "Reduce chunks to 100 tokens.",
+     "zh": "把分块缩小到 100 token。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Even less context per chunk worsens the problem.",
+     "zh": "每个分块的上下文更少，问题会更严重。"
+    }
+   },
+   {
+    "text": {
+     "en": "Disable chunk overlap.",
+     "zh": "关闭分块重叠。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Removes context at boundaries rather than adding it.",
+     "zh": "会去掉边界处的上下文，而不是增加。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use a multilingual embedding model.",
+     "zh": "使用多语言嵌入模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Language is not the issue.",
+     "zh": "问题不在语言。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Matching works; context is missing. Parent-document (small-to-big) retrieval searches small child chunks for precision and returns the parent clause so all conditions reach the LLM. Smaller chunks and no overlap reduce context further, and a multilingual embedder addresses a different problem.",
+   "zh": "匹配没有问题，缺的是上下文。父文档（由小到大）检索通过搜索小的子分块保证精确，再返回父条款，使所有条件都能到达 LLM。更小的分块和取消重叠会进一步减少上下文，多语言嵌入模型解决的是另一个问题。"
+  },
+  "knowledge": [
+   {
+    "en": "Parent-document retrieval: search small chunks, return the larger parent.",
+    "zh": "父文档检索：搜索小分块，返回更大的父分块。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-005",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.1"
+  ],
+  "difficulty": 1,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Rowan College has a 500-page student handbook in Markdown with clear H1-H3 headings. Each subsection (for example 'Appeals > Academic appeals > Deadlines') answers one kind of question and is usually 150-600 tokens. Several subsections contain tables of fees. Which chunking strategy is MOST appropriate?",
+   "zh": "Rowan College 有一本 500 页、Markdown 格式的学生手册，H1-H3 标题清晰。每个小节（例如“申诉 > 学术申诉 > 截止日期”）回答一类问题，通常为 150-600 token。有几个小节包含收费表格。哪种分块策略最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Fixed 100-character chunks with no overlap.",
+     "zh": "无重叠的 100 字符固定分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Cuts sentences and tables apart and loses headings.",
+     "zh": "会把句子和表格切开，并丢失标题。"
+    }
+   },
+   {
+    "text": {
+     "en": "Split on Markdown headings, keep each subsection with its heading path, and never split tables.",
+     "zh": "按 Markdown 标题切分，每个小节保留其标题路径，绝不切开表格。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Structure-aware chunking matches the document's natural units and keeps tables intact.",
+     "zh": "感知结构的分块与文档的自然单元相匹配，并保持表格完整。"
+    }
+   },
+   {
+    "text": {
+     "en": "One chunk per 500-page file.",
+     "zh": "每个 500 页文件作为一个分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Far exceeds embedding limits and blurs every topic into one vector.",
+     "zh": "远超嵌入上限，并把所有主题混成一个向量。"
+    }
+   },
+   {
+    "text": {
+     "en": "Random sampling of sentences.",
+     "zh": "随机抽样句子。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Destroys coherence and structure.",
+     "zh": "会破坏连贯性和结构。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The handbook has reliable headings and subsections that each answer one question type, so splitting on headings yields coherent chunks of a good size, and keeping the heading path adds context. Tables must stay whole. Tiny fixed chunks, whole-file chunks and random sentences all ignore the structure.",
+   "zh": "手册标题可靠，每个小节回答一类问题，因此按标题切分能得到连贯且大小合适的分块，保留标题路径还能增加上下文。表格必须保持完整。极小的固定分块、整文件分块和随机句子都忽视了结构。"
+  },
+  "knowledge": [
+   {
+    "en": "Use structure-aware chunking when documents have clear headings.",
+    "zh": "当文档有清晰的标题时，使用感知结构的分块。"
+   }
+  ],
+  "services": [
+   "text-splitters",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-006",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A data engineer at Fenwick Retail must build the pipeline that turns 12,000 product-guide PDFs in /Volumes/main/kb/raw into a table that a Delta Sync index with managed embeddings can use. The pipeline will run nightly as a Lakeflow job, documents change weekly, and the support agent must cite the source file for every answer. Which sequence of operations is correct?",
+   "zh": "Fenwick Retail 的一名数据工程师需要构建一条管道，把 /Volumes/main/kb/raw 中的 12,000 份产品指南 PDF 转换为可供使用托管嵌入的 Delta Sync 索引使用的表。该管道将作为 Lakeflow 作业每晚运行，文档每周变化，客服智能体的每个回答都必须引用来源文件。哪个操作顺序是正确的？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Create the index on the volume, then parse and chunk inside the index.",
+     "zh": "在卷上创建索引，然后在索引内部解析和分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Indexes are built on Delta tables, not on volumes of raw files.",
+     "zh": "索引建立在 Delta 表上，而不是原始文件卷上。"
+    }
+   },
+   {
+    "text": {
+     "en": "Chunk the binary PDFs, then parse each chunk to text.",
+     "zh": "先对二进制 PDF 分块，再把每个分块解析为文本。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Binary must be parsed to text before it can be chunked meaningfully.",
+     "zh": "必须先把二进制解析为文本，才能进行有意义的分块。"
+    }
+   },
+   {
+    "text": {
+     "en": "Read files as binaryFile, parse to text, chunk and explode, add a unique chunk_id and metadata, write a Delta table in Unity Catalog with CDF enabled, create the index, sync.",
+     "zh": "以 binaryFile 读取文件、解析为文本、分块并 explode、添加唯一 chunk_id 和元数据、写入已启用 CDF 的 Unity Catalog Delta 表、创建索引、同步。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Matches the canonical order: parse before chunk, key and metadata before write, CDF before the index.",
+     "zh": "符合标准顺序：先解析后分块，写入前加主键和元数据，建索引前启用 CDF。"
+    }
+   },
+   {
+    "text": {
+     "en": "Write chunks to a Delta table, create the index, then add chunk_id later.",
+     "zh": "把分块写入 Delta 表、创建索引，之后再添加 chunk_id。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The index needs a primary key when it is created.",
+     "zh": "索引在创建时就需要主键。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Raw bytes must become text before chunking; every chunk needs a stable unique key and metadata before it is written; the Unity Catalog Delta table needs Change Data Feed before a Delta Sync index can be created and synced. Each distractor breaks one of these dependencies.",
+   "zh": "原始字节必须先变成文本才能分块；每个分块在写入前都需要稳定的唯一键和元数据；Unity Catalog 中的 Delta 表在创建并同步 Delta Sync 索引前必须启用变更数据馈送。每个干扰项都破坏了其中一个依赖关系。"
+  },
+  "knowledge": [
+   {
+    "en": "Read binary, parse, chunk, key, write Delta in UC, enable CDF, create index, sync.",
+    "zh": "读取二进制、解析、分块、加键、写入 UC 中的 Delta、启用 CDF、创建索引、同步。"
+   }
+  ],
+  "services": [
+   "uc-volumes",
+   "ai-parse-document",
+   "delta-lake",
+   "change-data-feed",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T22-007",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.3"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A benefits assistant at Marston Group retrieves the chunk 'Eligible employees may take up to 16 weeks, paid at 100% for the first 8.' for many unrelated questions, and fails to retrieve it for 'How long is parental leave?'. The chunk comes from the section 'Benefits > Leave > Parental leave'. Embeddings use gte-large-en and chunks are about 200 tokens. Which change will MOST likely fix this?",
+   "zh": "Marston Group 的福利助手在许多无关问题上都会检索到分块“符合条件的员工最多可休 16 周，前 8 周全薪。”，却在“育儿假有多长？”这个问题上检索不到它。该分块来自章节“福利 > 休假 > 育儿假”。嵌入使用 gte-large-en，分块约 200 token。哪种修改最可能解决此问题？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Switch to bge-large-en.",
+     "zh": "改用 bge-large-en。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A shorter-context model does not add the missing subject.",
+     "zh": "更短上下文的模型并不能补上缺失的主题。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase k to 50.",
+     "zh": "把 k 增大到 50。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More results do not make this chunk score higher for the right query.",
+     "zh": "更多结果并不能让该分块在正确查询下得分更高。"
+    }
+   },
+   {
+    "text": {
+     "en": "Lower temperature.",
+     "zh": "降低 temperature。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Temperature affects generation, not retrieval.",
+     "zh": "temperature 影响的是生成，而不是检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "Prepend contextual headers (document title and section path) to each chunk before embedding.",
+     "zh": "在嵌入前，为每个分块加上上下文标题（文档标题和章节路径）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "The chunk never mentions 'parental leave'; adding the section path gives the vector the missing subject.",
+     "zh": "该分块从未提到“育儿假”；加上章节路径能为向量补上缺失的主题。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The chunk's text says 'eligible employees' and '16 weeks' but never names the topic, so its vector matches generic leave questions and misses 'parental leave'. Contextual chunk headers restore the subject from the section path. Switching embedders, raising k or lowering temperature do not change what the chunk is about.",
+   "zh": "该分块的文字提到“符合条件的员工”和“16 周”，却从未点明主题，因此它的向量会匹配泛泛的休假问题，却匹配不上“育儿假”。上下文分块标题能从章节路径中恢复主题。更换嵌入模型、增大 k 或降低 temperature 都不会改变分块的主题。"
+  },
+  "knowledge": [
+   {
+    "en": "Contextual chunk headers keep chunks meaningful when their text lacks the subject.",
+    "zh": "当分块文本缺少主题时，上下文分块标题能保持其含义。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "text-splitters",
+   "embedding-models"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-001",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Bramwell Insurance evaluates its claims assistant on 400 questions with expected document ids. Results: recall@50 = 0.42, recall@5 = 0.31, MRR = 0.27. Answers that do have the right document in context are usually correct and grounded, according to the Correctness and RetrievalGroundedness judges. Which area should the team investigate FIRST?",
+   "zh": "Bramwell Insurance 用 400 个带预期文档 id 的问题评估其理赔助手。结果：recall@50 = 0.42，recall@5 = 0.31，MRR = 0.27。根据 Correctness 和 RetrievalGroundedness 评审器，当上下文中确实包含正确文档时，回答通常正确且有据。团队首先应该调查哪个方面？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "First-stage retrieval: chunking, the embedding model, missing sources or over-restrictive filters.",
+     "zh": "第一阶段检索：分块、嵌入模型、来源缺失或过严的过滤。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Recall@50 of 0.42 means the evidence is usually not retrieved at all.",
+     "zh": "recall@50 只有 0.42，说明证据通常根本没被检索到。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a re-ranker over the top 50.",
+     "zh": "对前 50 个结果加入重排序器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A re-ranker cannot recover documents missing from the candidate set.",
+     "zh": "重排序器无法找回候选集中缺失的文档。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to a larger generation model.",
+     "zh": "换用更大的生成模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Generation is already good when evidence is present.",
+     "zh": "证据存在时，生成已经表现良好。"
+    }
+   },
+   {
+    "text": {
+     "en": "Tune the prompt for shorter answers.",
+     "zh": "调整提示词让回答更短。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Answer length is not the failure.",
+     "zh": "回答长度并不是故障所在。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "With recall@50 at 0.42, more than half the time the right document is not even in the candidate set, so ranking fixes cannot help. Generation performs well when it gets the evidence. The first-stage retrieval (chunking, embedder, sources, filters) is the bottleneck.",
+   "zh": "recall@50 为 0.42，意味着一半以上的情况下正确文档甚至不在候选集中，因此排序修复无济于事。拿到证据时生成表现良好。瓶颈在第一阶段检索（分块、嵌入模型、来源、过滤）。"
+  },
+  "knowledge": [
+   {
+    "en": "Low recall@large-k points to first-stage retrieval, not re-ranking or generation.",
+    "zh": "大 k 下的召回率低，指向第一阶段检索，而不是重排序或生成。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "mlflow-evaluate"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-002",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Thornbury Medical's guideline assistant shows recall@50 = 0.94 but recall@5 = 0.57 and MRR = 0.39 on its evaluation set. The prompt can hold only five chunks within the latency budget of 2 seconds; the current p95 latency is 1.1 seconds. What should the engineer do to improve answer quality?",
+   "zh": "Thornbury Medical 的指南助手在评估集上 recall@50 = 0.94，但 recall@5 = 0.57、MRR = 0.39。在 2 秒的延迟预算内，提示词只能容纳五个分块；当前 p95 延迟为 1.1 秒。工程师应如何提升回答质量？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase k to 50 in the prompt.",
+     "zh": "把提示词中的 k 增加到 50。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Exceeds the five-chunk prompt budget and latency.",
+     "zh": "超出提示词五个分块的预算和延迟限制。"
+    }
+   },
+   {
+    "text": {
+     "en": "Retrieve the top 50 candidates and apply the AI Search reranker, keeping the best 5 for the prompt.",
+     "zh": "检索前 50 个候选，并应用 AI Search 重排序器，为提示词保留最好的 5 个。"
+    },
+    "correct": true,
+    "why": {
+     "en": "The evidence is in the candidate set but ranked low; re-ranking fixes order within the latency budget.",
+     "zh": "证据在候选集中但排名靠后；重排序能在延迟预算内修复排序。"
+    }
+   },
+   {
+    "text": {
+     "en": "Rebuild the index with a different embedding model.",
+     "zh": "用另一个嵌入模型重建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Recall@50 is already high; the problem is ordering.",
+     "zh": "recall@50 已经很高；问题在于排序。"
+    }
+   },
+   {
+    "text": {
+     "en": "Lower the similarity threshold.",
+     "zh": "降低相似度阈值。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Returns more candidates but does not reorder the top 5.",
+     "zh": "会返回更多候选，但不会重新排序前 5 个。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "High recall@50 with low recall@5 and MRR means the right chunk is usually retrieved but not near the top. A re-ranker re-scores the 50 candidates with a cross-encoder and keeps the best five, which fits a 2-second budget at 1.1 seconds current latency. Larger k breaks the prompt limit, and re-embedding or lowering thresholds target recall, which is already fine.",
+   "zh": "recall@50 高而 recall@5 和 MRR 低，意味着正确分块通常被检索到了，只是没有排在前面。重排序器用交叉编码器对 50 个候选重新打分并保留最好的五个，在当前 1.1 秒的延迟下符合 2 秒预算。增大 k 会突破提示词限制，重新嵌入或降低阈值针对的是召回率，而召回率已经很好。"
+  },
+  "knowledge": [
+   {
+    "en": "A re-ranker fixes ordering when recall at a large k is good but top-k precision is poor.",
+    "zh": "当大 k 下的召回良好但前 k 精确率差时，重排序器可修复排序。"
+   }
+  ],
+  "services": [
+   "reranker",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-003",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Ellery Software has just launched a documentation assistant and has no labelled relevant document ids yet. The team wants a quick, repeatable signal of whether retrieved chunks relate to user questions, computed over 500 logged traces from the first week, before investing two weeks of expert time in labelling. MLflow tracing is enabled on the endpoint. What should it use?",
+   "zh": "Ellery Software 刚上线了一个文档助手，还没有标注好的相关文档 id。团队希望在投入标注之前，对第一周的 500 条已记录追踪快速、可重复地得出一个信号，判断检索到的分块是否与用户问题相关，然后再投入两周专家时间做标注。端点已启用 MLflow 追踪。应该使用什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Recall@k against expected document ids.",
+     "zh": "对照预期文档 id 计算 recall@k。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Requires the labelled ids the team does not have.",
+     "zh": "需要团队尚未具备的标注 id。"
+    }
+   },
+   {
+    "text": {
+     "en": "The RetrievalSufficiency judge.",
+     "zh": "RetrievalSufficiency 评审器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needs expected facts or responses as ground truth.",
+     "zh": "需要预期事实或回答作为真实值。"
+    }
+   },
+   {
+    "text": {
+     "en": "mlflow.genai.evaluate with the RetrievalRelevance judge on the traces.",
+     "zh": "在追踪上使用 RetrievalRelevance 评审器运行 mlflow.genai.evaluate。"
+    },
+    "correct": true,
+    "why": {
+     "en": "RetrievalRelevance judges each retrieved chunk against the question without ground truth.",
+     "zh": "RetrievalRelevance 无需真实值即可根据问题评判每个检索分块。"
+    }
+   },
+   {
+    "text": {
+     "en": "BLEU against reference answers.",
+     "zh": "对照参考答案计算 BLEU。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needs reference answers and measures text overlap, not retrieval.",
+     "zh": "需要参考答案，而且衡量的是文本重合度而不是检索。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Without labels, ranking metrics and ground-truth judges are not available. RetrievalRelevance uses an LLM judge on each trace's retriever spans to rate whether each chunk relates to the question, giving a repeatable signal immediately. Recall@k, RetrievalSufficiency and BLEU all need ground truth.",
+   "zh": "没有标注时，排序指标和依赖真实值的评审器都无法使用。RetrievalRelevance 用 LLM 评审器检查每条追踪的检索跨度，评判每个分块是否与问题相关，可立即给出可重复的信号。recall@k、RetrievalSufficiency 和 BLEU 都需要真实值。"
+  },
+  "knowledge": [
+   {
+    "en": "RetrievalRelevance needs no ground truth; RetrievalSufficiency and recall@k do.",
+    "zh": "RetrievalRelevance 不需要真实值；RetrievalSufficiency 和 recall@k 需要。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "mlflow-judges",
+   "mlflow-tracing"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-004",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "After enabling a re-ranker over the top 10 candidates, Garnet Utilities sees no improvement in answer correctness. Its evaluation shows recall@10 = 0.38 and recall@100 = 0.81. Latency increased by 120 ms, and the prompt still receives the top 5 chunks after re-ranking. What is the MOST likely reason the re-ranker did not help?",
+   "zh": "在对前 10 个候选启用重排序器后，Garnet Utilities 发现回答正确性没有任何提升。评估显示 recall@10 = 0.38，recall@100 = 0.81。延迟增加了 120 毫秒，重排序后提示词仍接收前 5 个分块。重排序器没有起作用的最可能原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Re-rankers only work with keyword search.",
+     "zh": "重排序器只能与关键词搜索配合使用。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-rankers work on any candidate list.",
+     "zh": "重排序器可作用于任何候选列表。"
+    }
+   },
+   {
+    "text": {
+     "en": "The re-ranker needs ground-truth labels at query time.",
+     "zh": "重排序器在查询时需要真实值标注。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-rankers score query-chunk pairs without labels.",
+     "zh": "重排序器无需标注即可为查询-分块对打分。"
+    }
+   },
+   {
+    "text": {
+     "en": "The LLM context window is too large.",
+     "zh": "LLM 的上下文窗口太大。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Context window size does not limit the re-ranker.",
+     "zh": "上下文窗口大小不会限制重排序器。"
+    }
+   },
+   {
+    "text": {
+     "en": "The relevant chunks are usually outside the top 10, so re-ranking only 10 candidates cannot surface them; re-rank a larger set such as 100.",
+     "zh": "相关分块通常在前 10 之外，因此只对 10 个候选重排序无法让它们浮现；应对更大的集合（如 100 个）重排序。"
+    },
+    "correct": true,
+    "why": {
+     "en": "A re-ranker only reorders what it is given.",
+     "zh": "重排序器只能对给它的结果重新排序。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Recall@10 is only 0.38 while recall@100 is 0.81, so most relevant chunks sit between ranks 11 and 100. A re-ranker applied to 10 candidates never sees them. Re-ranking a larger first-stage set (for example 50-100) lets it promote them. The other options misstate how re-rankers work.",
+   "zh": "recall@10 只有 0.38，而 recall@100 为 0.81，因此大多数相关分块位于第 11 到第 100 名之间。只对 10 个候选应用重排序器，永远看不到它们。对更大的第一阶段集合（例如 50-100 个）重排序，才能把它们提上来。其他选项误解了重排序器的工作方式。"
+  },
+  "knowledge": [
+   {
+    "en": "Re-rank a generous candidate set; the re-ranker cannot see what was not retrieved.",
+    "zh": "对较宽松的候选集重排序；重排序器看不到未被检索到的内容。"
+   }
+  ],
+  "services": [
+   "reranker",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-005",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.1"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 3,
+  "stem": {
+   "en": "Hollis Group is choosing between two chunking configurations for its policy assistant and wants evidence that isolates retrieval quality from generation quality. It has 250 questions with expected answers and expected source document ids, and MLflow tracing is enabled. Which evaluation steps should it run? (Select THREE.)",
+   "zh": "Hollis Group 正在为其政策助手在两种分块配置之间做选择，希望获得能把检索质量与生成质量区分开的证据。它有 250 个带预期答案和预期来源文档 id 的问题，并已启用 MLflow 追踪。应该运行哪些评估步骤？（选择三项。）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Compute recall@k and MRR against the expected document ids for each configuration.",
+     "zh": "针对每种配置，对照预期文档 id 计算 recall@k 和 MRR。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Measures retrieval directly with ground truth.",
+     "zh": "用真实值直接衡量检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use different question sets for each configuration to avoid overfitting.",
+     "zh": "为每种配置使用不同的问题集以避免过拟合。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Different sets make results incomparable.",
+     "zh": "不同的问题集会让结果无法比较。"
+    }
+   },
+   {
+    "text": {
+     "en": "Judge only the final answers by reading a few examples.",
+     "zh": "只通过阅读少量示例来评判最终回答。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Anecdotal and does not isolate retrieval.",
+     "zh": "这只是个案观察，无法区分检索的影响。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run the RetrievalSufficiency judge using the expected answers.",
+     "zh": "使用预期答案运行 RetrievalSufficiency 评审器。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Checks whether retrieved context contains what the answer needs.",
+     "zh": "检查检索到的上下文是否包含回答所需的内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "Compare perplexity of the two indexes.",
+     "zh": "比较两个索引的困惑度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Perplexity is a language-model metric, not a retrieval metric.",
+     "zh": "困惑度是语言模型指标，而不是检索指标。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run Correctness and RetrievalGroundedness judges on the final answers, logging each configuration as an MLflow run on the same dataset.",
+     "zh": "对最终回答运行 Correctness 和 RetrievalGroundedness 评审器，并在同一数据集上把每种配置记录为一次 MLflow 运行。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Measures end-to-end quality comparably across configurations.",
+     "zh": "以可比的方式衡量各配置的端到端质量。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "To separate the stages, measure retrieval directly (recall@k, MRR with expected ids, and RetrievalSufficiency with expected answers) and end-to-end quality (Correctness, RetrievalGroundedness), with both configurations evaluated on the same dataset as MLflow runs. Different question sets, a handful of examples or perplexity do not give a fair, stage-level comparison.",
+   "zh": "要区分各阶段，就要直接衡量检索（用预期 id 计算 recall@k、MRR，用预期答案运行 RetrievalSufficiency），同时衡量端到端质量（Correctness、RetrievalGroundedness），并让两种配置在同一数据集上作为 MLflow 运行进行评估。不同的问题集、少量示例或困惑度都无法给出公平的分阶段比较。"
+  },
+  "knowledge": [
+   {
+    "en": "Evaluate retrieval and generation separately on the same dataset, tracked as MLflow runs.",
+    "zh": "在同一数据集上分别评估检索和生成，并作为 MLflow 运行进行跟踪。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "mlflow-judges",
+   "eval-datasets"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ },
+ {
+  "id": "D2-T23-006",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Wexford Parts' catalogue assistant must find products when technicians type exact part numbers such as 'HX-4471-C' as well as descriptive queries such as 'bracket for the rear axle sensor'. Pure vector search ranks exact part-number matches poorly. The team wants better top-5 results with sub-second latency. Which combination is MOST appropriate?",
+   "zh": "Wexford Parts 的目录助手必须在技术人员输入“HX-4471-C”之类的精确零件号，以及“后轴传感器支架”之类的描述性查询时都能找到产品。纯向量搜索对精确零件号匹配排名很差。团队希望在亚秒级延迟下获得更好的前 5 结果。哪种组合最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Hybrid search (keyword + vector) to bring exact matches into the candidates, then the reranker to order the top results.",
+     "zh": "混合搜索（关键词 + 向量）把精确匹配带入候选结果，再用重排序器对靠前结果排序。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Keyword scoring catches identifiers; re-ranking sharpens the final order.",
+     "zh": "关键词评分能捕获标识符；重排序让最终排序更精准。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase embedding dimensions.",
+     "zh": "增加嵌入维度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More dimensions do not make exact codes match lexically.",
+     "zh": "更多维度并不能让精确代码按字面匹配。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use only keyword search.",
+     "zh": "只使用关键词搜索。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Loses semantic matching for descriptive queries.",
+     "zh": "会失去描述性查询的语义匹配。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune the LLM on part numbers.",
+     "zh": "用零件号微调 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Generation does not affect retrieval ranking.",
+     "zh": "生成不影响检索排序。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Exact identifiers need lexical matching and descriptive queries need semantic matching, so hybrid search covers both in the candidate set, and a re-ranker improves the final order within a sub-second budget. More dimensions do not help exact strings, keyword-only loses semantics, and fine-tuning the LLM does not affect retrieval.",
+   "zh": "精确标识符需要字面匹配，描述性查询需要语义匹配，因此混合搜索能在候选集中兼顾两者，重排序器则在亚秒级预算内改进最终排序。更多维度对精确字符串没有帮助，只用关键词会失去语义，微调 LLM 也不影响检索。"
+  },
+  "knowledge": [
+   {
+    "en": "Hybrid search catches exact identifiers; a re-ranker refines the order.",
+    "zh": "混合搜索能捕获精确标识符；重排序器能优化排序。"
+   }
+  ],
+  "services": [
+   "hybrid-search",
+   "reranker",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ]
+ }
+]

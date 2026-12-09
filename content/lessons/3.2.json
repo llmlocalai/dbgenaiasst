@@ -1,0 +1,905 @@
+{
+ "id": "3.2",
+ "domain": "D3",
+ "title": {
+  "en": "Prompt augmentation and response shaping",
+  "zh": "提示词增强与回复塑造"
+ },
+ "summary": {
+  "en": "Once retrieval works, the remaining quality comes from what you put in the prompt and how you steer the answer. This lesson covers augmenting a prompt with context derived from the user's input (key fields, terms and intent), iterating a prompt to move a baseline response to a desired one, and choosing a chunking strategy using model and retrieval evaluation results rather than intuition.",
+  "zh": "检索可用之后，剩下的质量取决于你放进提示词的内容以及如何引导回答。本课讲解如何用从用户输入中提取的上下文（关键字段、术语和意图）增强提示词、如何迭代提示词把基线回复调整为期望回复，以及如何依据模型和检索评估结果（而不是直觉）选择分块策略。"
+ },
+ "objectives": [
+  {
+   "en": "Extract key fields, terms and intent from user input and use them to augment the prompt and retrieval.",
+   "zh": "从用户输入中提取关键字段、术语和意图，并用它们增强提示词和检索。"
+  },
+  {
+   "en": "Change a prompt systematically to move a baseline response to a desired output.",
+   "zh": "系统地修改提示词，把基线回复调整为期望输出。"
+  },
+  {
+   "en": "Use evaluation results to pick a chunking strategy.",
+   "zh": "用评估结果选择分块策略。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "3.2.1"
+   ],
+   "heading": {
+    "en": "Augmenting a prompt from the user's input",
+    "zh": "根据用户输入增强提示词"
+   },
+   "body": {
+    "en": "A raw user message is often a poor search query and a poor prompt. Before retrieval and generation, a well-built application analyses the input and adds context.\n\n- **Key fields (entities)**: extract identifiers and attributes such as product, model number, policy id, region, date range or customer tier, using an LLM with structured output, `ai_extract`, or rules. Use them as **metadata filters** on the AI Search query (for example `{\"product\": \"X200\", \"region\": \"EU\"}`), and to look up related records with tools (the customer's plan, the order's status) that are added to the prompt.\n- **Terms**: expand abbreviations, synonyms and internal jargon (\"PTO\" to \"paid time off\", a product's old and new names) through a glossary, so the query matches the document vocabulary. Exact codes and part numbers favour **hybrid search** so keywords count.\n- **Intent**: classify what the user wants (troubleshoot, compare, policy lookup, account action, small talk, out of scope). Intent can route to a different index, a Genie space, a tool, or a different prompt template, and can trigger a refusal for out-of-scope requests.\n- **Conversation context**: rewrite follow-up questions into standalone queries using chat history (\"does it come in black?\" becomes \"does the X200 headset come in black?\").\n- **User context**: language, role and permissions (a technician versus a customer) shape both retrieval filters and tone.\n\nThe augmented prompt then includes: the instructions, the extracted fields stated explicitly (\"Customer tier: Gold; Product: X200\"), the retrieved chunks with their sources, any tool results, and the question. Keep each block delimited and labelled so the LLM knows what is evidence and what is instruction.\n\nThe benefit is twofold: better retrieval (filters and expanded terms find the right chunks) and better generation (the model does not have to guess the product or the tier). Log the extracted fields in the trace so you can evaluate the extraction step on its own.",
+    "zh": "原始的用户消息往往既不是好的检索查询，也不是好的提示词。在检索和生成之前，构建良好的应用会分析输入并补充上下文。\n\n- **关键字段（实体）**：用带结构化输出的 LLM、`ai_extract` 或规则提取产品、型号、保单 id、地区、日期范围或客户等级等标识符和属性。把它们作为 AI Search 查询的 **元数据过滤条件**（例如 `{\"product\": \"X200\", \"region\": \"EU\"}`），并通过工具查询相关记录（客户的套餐、订单的状态），加入提示词。\n- **术语**：通过术语表扩展缩写、同义词和内部行话（“PTO”扩展为“带薪休假”，产品的旧名与新名），使查询与文档用词相匹配。精确代码和零件号更适合 **混合搜索**，让关键词发挥作用。\n- **意图**：识别用户想做什么（排障、比较、查政策、账户操作、闲聊、超出范围）。意图可以路由到不同的索引、Genie 空间、工具或不同的提示词模板，也可以对超出范围的请求触发拒答。\n- **对话上下文**：用聊天历史把后续问题改写成独立查询（“有黑色的吗？”变成“X200 耳机有黑色款吗？”）。\n- **用户上下文**：语言、角色和权限（技术人员与客户不同）会同时影响检索过滤条件和语气。\n\n于是增强后的提示词包含：指令、明确列出的提取字段（“客户等级：Gold；产品：X200”）、带来源的检索分块、所有工具结果，以及问题。每个块都要分隔并加标签，让 LLM 知道哪些是证据、哪些是指令。\n\n好处有两方面：更好的检索（过滤条件和扩展术语能找到正确的分块）和更好的生成（模型不必猜测产品或等级）。在追踪中记录提取出的字段，以便单独评估提取这一步。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "3.2.2"
+   ],
+   "heading": {
+    "en": "Moving a response from baseline to desired output",
+    "zh": "把回复从基线调整为期望输出"
+   },
+   "body": {
+    "en": "Exam questions often show a **baseline response** and a **desired response** and ask which prompt change produces the difference. Diagnose the gap first, then change one thing at a time.\n\n- **Too long or rambling** → state length and structure: \"Answer in at most three bullet points.\" Set `max_tokens` as a hard ceiling.\n- **Wrong format** (prose instead of a table or JSON) → specify the format, show an example, use structured output.\n- **Wrong tone or audience** (technical jargon for customers) → set the role and audience: \"Explain for a non-technical customer at a 7th-grade reading level.\"\n- **Hallucinated details** → instruct to answer only from the provided context, to cite the source for each claim, and to say \"I don't know\" when the context is insufficient; lower temperature.\n- **Missing a required element** (no policy number, no disclaimer, no next step) → add it explicitly to the output specification, ideally as a named field or section.\n- **Inconsistent results** across runs → lower temperature, add few-shot examples, fix the output schema.\n- **Weak reasoning** on multi-step questions → ask the model to reason step by step before answering (keeping the reasoning out of the parsed output), or decompose the task into a chain.\n- **Answers in the wrong language** → \"Reply in the user's language\" or set it from detected input language.\n- **Off-topic or unsafe compliance** → add scope rules and refusals, plus guardrails outside the prompt.\n\nWork like an experiment: keep an evaluation set with the desired behaviour (expected responses or guidelines), change the prompt, run `mlflow.genai.evaluate` with judges such as Guidelines (\"must include policy number\", \"no more than 3 bullets\") and Correctness, and keep the change only if scores improve without regressions elsewhere. Register each candidate as a new Prompt Registry version (lesson 4.5) so the comparison and rollback are traceable. Fixes in the prompt are cheaper and faster than switching models or fine-tuning, so they come first.",
+    "zh": "考试题目经常给出一个 **基线回复** 和一个 **期望回复**，问哪种提示词修改能产生这种差异。先诊断差距，再一次只改一处。\n\n- **太长或啰嗦** → 规定长度和结构：“最多用三个要点回答。”设置 `max_tokens` 作为硬上限。\n- **格式错误**（应为表格或 JSON 却是段落）→ 明确格式、给出示例、使用结构化输出。\n- **语气或受众不对**（对客户使用技术行话）→ 设定角色和受众：“用七年级阅读水平向非技术客户解释。”\n- **编造细节** → 指示只根据提供的上下文回答、为每个论断引用来源、上下文不足时说“我不知道”；降低 temperature。\n- **缺少必需元素**（没有保单号、没有免责声明、没有下一步）→ 在输出规范中明确加入，最好作为具名字段或段落。\n- **多次运行结果不一致** → 降低 temperature、加入少样本示例、固定输出 schema。\n- **多步骤问题推理薄弱** → 要求模型先一步一步推理再回答（推理内容不放入被解析的输出），或把任务分解成链。\n- **回答语言不对** → “用用户的语言回复”，或根据检测到的输入语言设定。\n- **离题或不安全地顺从** → 添加范围规则和拒答，并在提示词之外加护栏。\n\n像做实验一样工作：保留一个体现期望行为的评估集（预期回复或准则），修改提示词，使用 Guidelines（“必须包含保单号”“不超过 3 个要点”）和 Correctness 等评审器运行 `mlflow.genai.evaluate`，只有分数提高且其他方面没有退化时才保留修改。把每个候选注册为 Prompt Registry 的新版本（见第 4.5 课），使比较和回滚可追溯。在提示词中修复比换模型或微调更便宜、更快，因此应优先考虑。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "3.2.3"
+   ],
+   "heading": {
+    "en": "Choosing chunking from evaluation results",
+    "zh": "根据评估结果选择分块方式"
+   },
+   "body": {
+    "en": "Lesson 2.2 described the strategies; this objective is about **deciding between them with data**. The method:\n\n1. Fix an evaluation set of realistic questions with expected answers and, ideally, expected source documents.\n2. Build two to four candidate indexes that differ in **one variable**: chunk size (for example 256, 512, 1,024 tokens), overlap, strategy (fixed vs structure-aware vs parent-document), or embedding model. Keep the LLM, prompt and k constant.\n3. Measure **retrieval metrics** (recall@k, precision@k, MRR, RetrievalRelevance / RetrievalSufficiency) and **end-to-end metrics** (Correctness, RetrievalGroundedness, answer length, latency, tokens per request and cost) with `mlflow.genai.evaluate`, each candidate as an MLflow run.\n4. Read the results together and pick the best trade-off.\n\nHow to read typical patterns:\n\n- Small chunks: high precision, but RetrievalSufficiency and correctness drop because the answer is split across chunks. Increase size or use parent-document retrieval.\n- Large chunks: high recall but low precision, lower groundedness (the model latches onto irrelevant text), and more tokens and cost per call. Reduce size or add a re-ranker.\n- Correctness falls only for table questions: tables are being split; use structure-aware chunking.\n- A longer-context embedding model helps only if chunks were being truncated by the shorter model's limit.\n- The model matters too: an LLM with a small context window forces smaller k x chunk size; a stronger LLM may tolerate noisier context.\n\nThe exam answer is almost always \"evaluate the variants on the same dataset and choose using retrieval and generation metrics\", not \"use the largest chunk the model accepts\" or \"use the default\". Also weigh operational cost: re-chunking means re-embedding and re-indexing, so build the new index alongside the old one and switch when the evaluation is better.",
+    "zh": "第 2.2 课介绍了各种策略；本目标关注的是 **用数据在它们之间做出决定**。方法如下：\n\n1. 固定一个包含真实问题、预期答案（最好还有预期来源文档）的评估集。\n2. 构建两到四个仅在 **一个变量** 上不同的候选索引：分块大小（例如 256、512、1,024 个 token）、重叠、策略（固定大小、感知结构、父文档）或嵌入模型。保持 LLM、提示词和 k 不变。\n3. 用 `mlflow.genai.evaluate` 衡量 **检索指标**（recall@k、precision@k、MRR、RetrievalRelevance / RetrievalSufficiency）和 **端到端指标**（Correctness、RetrievalGroundedness、回答长度、延迟、每次请求的 token 数和成本），每个候选作为一次 MLflow 运行。\n4. 综合解读结果，选择最佳权衡。\n\n如何解读典型模式：\n\n- 小分块：精确率高，但 RetrievalSufficiency 和正确性下降，因为答案被拆散在多个分块中。增大分块或使用父文档检索。\n- 大分块：召回率高但精确率低，有据性下降（模型抓住了无关文本），每次调用的 token 和成本更高。缩小分块或加入重排序器。\n- 只有表格类问题的正确性下降：表格被切开了；使用感知结构的分块。\n- 只有在分块被较短嵌入模型的上限截断时，换用更长上下文的嵌入模型才有帮助。\n- 模型同样重要：上下文窗口小的 LLM 要求更小的 k 乘分块大小；更强的 LLM 可能能容忍更嘈杂的上下文。\n\n考试的答案几乎总是“在同一数据集上评估各个变体，并用检索和生成指标进行选择”，而不是“用模型能接受的最大分块”或“用默认值”。还要权衡运维成本：重新分块意味着重新嵌入和重建索引，因此应在旧索引旁边构建新索引，在评估更好时再切换。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Extract key fields from the input and use them as AI Search metadata filters and tool lookups.",
+   "zh": "从输入中提取关键字段，用作 AI Search 元数据过滤条件和工具查询参数。"
+  },
+  {
+   "en": "Expand terms with a glossary (abbreviations, synonyms, old and new product names); use hybrid search for exact codes.",
+   "zh": "用术语表扩展术语（缩写、同义词、新旧产品名）；精确代码使用混合搜索。"
+  },
+  {
+   "en": "Classify intent to route to the right index, tool, Genie space or prompt, or to refuse out-of-scope requests.",
+   "zh": "识别意图，以路由到正确的索引、工具、Genie 空间或提示词，或拒绝超出范围的请求。"
+  },
+  {
+   "en": "Rewrite follow-ups into standalone queries using chat history.",
+   "zh": "用聊天历史把后续问题改写为独立查询。"
+  },
+  {
+   "en": "State extracted fields explicitly in the prompt, inside labelled, delimited blocks.",
+   "zh": "在提示词中用带标签、带分隔的块明确列出提取的字段。"
+  },
+  {
+   "en": "Diagnose the gap between baseline and desired output, then change one prompt element at a time.",
+   "zh": "先诊断基线与期望输出之间的差距，再一次只修改提示词的一个要素。"
+  },
+  {
+   "en": "Hallucinations: answer only from context, cite sources, allow 'I don't know', lower temperature.",
+   "zh": "幻觉：只根据上下文回答、引用来源、允许说“我不知道”、降低 temperature。"
+  },
+  {
+   "en": "Missing required elements: add them as named fields or sections in the output spec.",
+   "zh": "缺少必需元素：将其作为具名字段或段落加入输出规范。"
+  },
+  {
+   "en": "Verify prompt changes with mlflow.genai.evaluate (Guidelines, Correctness) and version them in the Prompt Registry.",
+   "zh": "用 mlflow.genai.evaluate（Guidelines、Correctness）验证提示词修改，并在 Prompt Registry 中进行版本管理。"
+  },
+  {
+   "en": "Choose chunking by comparing variants that differ in one variable on the same evaluation set.",
+   "zh": "在同一评估集上比较只有一个变量不同的变体来选择分块方式。"
+  },
+  {
+   "en": "Read retrieval and end-to-end metrics together, including tokens, cost and latency.",
+   "zh": "综合解读检索和端到端指标，包括 token、成本和延迟。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Baseline problem to prompt fix",
+    "zh": "基线问题与提示词修复"
+   },
+   "columns": [
+    {
+     "en": "Baseline response",
+     "zh": "基线回复"
+    },
+    {
+     "en": "Prompt change",
+     "zh": "提示词修改"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Long, rambling",
+       "zh": "冗长啰嗦"
+      },
+      {
+       "en": "Length and structure limit; max_tokens",
+       "zh": "限制长度和结构；max_tokens"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Invents facts",
+       "zh": "编造事实"
+      },
+      {
+       "en": "Context-only rule, citations, 'I don't know' fallback",
+       "zh": "只依据上下文、引用来源、“我不知道”兜底"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Jargon for customers",
+       "zh": "对客户使用行话"
+      },
+      {
+       "en": "Role and audience with reading level",
+       "zh": "设定角色、受众和阅读水平"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Omits policy number",
+       "zh": "遗漏保单号"
+      },
+      {
+       "en": "Required named field in output spec",
+       "zh": "在输出规范中设为必需的具名字段"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Varies run to run",
+       "zh": "每次运行都不同"
+      },
+      {
+       "en": "Lower temperature, few-shot examples, schema",
+       "zh": "降低 temperature、少样本示例、schema"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Reading chunking experiment results",
+    "zh": "解读分块实验结果"
+   },
+   "columns": [
+    {
+     "en": "Observation",
+     "zh": "观察结果"
+    },
+    {
+     "en": "Likely cause",
+     "zh": "可能原因"
+    },
+    {
+     "en": "Action",
+     "zh": "措施"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "High precision, low sufficiency",
+       "zh": "精确率高，充分性低"
+      },
+      {
+       "en": "Chunks too small",
+       "zh": "分块太小"
+      },
+      {
+       "en": "Larger chunks or parent-document",
+       "zh": "更大分块或父文档检索"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "High recall, low groundedness, high cost",
+       "zh": "召回率高，有据性低，成本高"
+      },
+      {
+       "en": "Chunks too large",
+       "zh": "分块太大"
+      },
+      {
+       "en": "Smaller chunks or re-ranker",
+       "zh": "更小分块或重排序器"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Only table questions fail",
+       "zh": "只有表格类问题失败"
+      },
+      {
+       "en": "Tables split",
+       "zh": "表格被切开"
+      },
+      {
+       "en": "Structure-aware chunking",
+       "zh": "感知结构的分块"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Late text never retrieved",
+       "zh": "靠后的文本从未被检索到"
+      },
+      {
+       "en": "Embedding truncation",
+       "zh": "嵌入截断"
+      },
+      {
+       "en": "Shorter chunks or longer-context embedder",
+       "zh": "更短分块或更长上下文的嵌入模型"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Sending the raw user message as the search query when it contains ids that should be filters.",
+   "zh": "在用户消息包含本应作为过滤条件的 id 时，仍把原始消息直接作为检索查询。"
+  },
+  {
+   "en": "Ignoring abbreviations and old product names, so queries miss document vocabulary.",
+   "zh": "忽略缩写和旧产品名，导致查询与文档用词不匹配。"
+  },
+  {
+   "en": "Changing the prompt, model and chunking at once, so you cannot tell what helped.",
+   "zh": "同时修改提示词、模型和分块，导致无法判断是什么起了作用。"
+  },
+  {
+   "en": "Switching to a bigger model or fine-tuning before trying a prompt fix for format or tone.",
+   "zh": "在尝试用提示词修复格式或语气之前，就换更大的模型或进行微调。"
+  },
+  {
+   "en": "Choosing chunk size by the largest size the model accepts rather than evaluation.",
+   "zh": "按模型能接受的最大大小而不是评估结果来选择分块大小。"
+  },
+  {
+   "en": "Comparing chunking variants with different LLMs or k values.",
+   "zh": "用不同的 LLM 或 k 值比较分块变体。"
+  },
+  {
+   "en": "Judging a chunking change by retrieval metrics alone while cost and groundedness worsen.",
+   "zh": "只用检索指标评判分块修改，而忽视成本和有据性在变差。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Augmenting the prompt from the user's input",
+   "zh": "根据用户输入增强提示词"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "User: 'does it work in EU sockets?'",
+     "zh": "用户：“它能用欧洲插座吗？”"
+    },
+    "x": 60,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Rewrite with history: 'X200 charger in EU?'",
+     "zh": "结合历史改写：“X200 充电器能在欧洲用吗？”"
+    },
+    "service": "lakebase",
+    "x": 240,
+    "y": 140,
+    "kind": "service"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Extract fields: product=X200, region=EU",
+     "zh": "提取字段：product=X200，region=EU"
+    },
+    "service": "ai-functions",
+    "x": 240,
+    "y": 460,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "Intent: product spec question",
+     "zh": "意图：产品规格问题"
+    },
+    "x": 430,
+    "y": 300,
+    "kind": "decision"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "AI Search hybrid + filters",
+     "zh": "AI Search 混合搜索 + 过滤"
+    },
+    "service": "hybrid-search",
+    "x": 620,
+    "y": 160,
+    "kind": "service"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "Augmented prompt: fields + chunks + sources",
+     "zh": "增强提示词：字段 + 分块 + 来源"
+    },
+    "service": "prompt-registry",
+    "x": 640,
+    "y": 440,
+    "kind": "data"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "LLM answer with citation",
+     "zh": "带引用的 LLM 回答"
+    },
+    "service": "model-serving",
+    "x": 880,
+    "y": 300,
+    "kind": "service"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n1",
+    "to": "n3"
+   },
+   {
+    "from": "n2",
+    "to": "n4"
+   },
+   {
+    "from": "n3",
+    "to": "n4"
+   },
+   {
+    "from": "n4",
+    "to": "n5",
+    "label": {
+     "en": "route",
+     "zh": "路由"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n5",
+    "label": {
+     "en": "filters",
+     "zh": "过滤条件"
+    }
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Shaping answers for a telecom help bot",
+   "zh": "为电信帮助机器人塑造回答"
+  },
+  "context": {
+   "en": "A telecom's help bot answers 'my bill went up' with five paragraphs of generic text about pricing. The desired answer names the customer's plan, the specific charge that changed, cites the tariff page, and ends with one next step, in under 80 words. Customers often write plan codes like 'UL5G'.",
+   "zh": "某电信公司的帮助机器人对“我的账单涨了”的回答是五段关于定价的通用文字。期望的回答应点出客户的套餐、发生变化的具体费用、引用资费页面，并以一个下一步建议结尾，且不超过 80 个词。客户经常写“UL5G”这样的套餐代码。"
+  },
+  "walkthrough": [
+   {
+    "en": "Extract account id and plan code from the session and message; look up the last two bills with a UC function tool.",
+    "zh": "从会话和消息中提取账号和套餐代码；用 UC 函数工具查询最近两期账单。"
+   },
+   {
+    "en": "Expand 'UL5G' to 'Unlimited 5G' via the glossary and filter AI Search to that plan's tariff pages.",
+    "zh": "通过术语表把“UL5G”扩展为“Unlimited 5G”，并让 AI Search 只检索该套餐的资费页面。"
+   },
+   {
+    "en": "Rewrite the prompt: role for customers, fields block, 'name the changed charge', citation rule, 'under 80 words, end with one next step'.",
+    "zh": "改写提示词：面向客户的角色、字段块、“指出变化的费用”、引用规则、“不超过 80 个词，以一个下一步建议结尾”。"
+   },
+   {
+    "en": "Add a Guidelines judge for each requirement and compare the new prompt version with the baseline.",
+    "zh": "为每项要求添加 Guidelines 评审器，并把新提示词版本与基线比较。"
+   },
+   {
+    "en": "Promote the new version through the Prompt Registry alias once scores improve without regressions.",
+    "zh": "分数提高且无退化后，通过 Prompt Registry 别名推广新版本。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "3.2-c1",
+   "skill": "3.2.1",
+   "front": {
+    "en": "Use of extracted key fields",
+    "zh": "提取的关键字段的用途"
+   },
+   "back": {
+    "en": "Metadata filters for retrieval and parameters for tool lookups.",
+    "zh": "作为检索的元数据过滤条件和工具查询的参数。"
+   }
+  },
+  {
+   "id": "3.2-c2",
+   "skill": "3.2.1",
+   "front": {
+    "en": "Why expand terms?",
+    "zh": "为什么要扩展术语？"
+   },
+   "back": {
+    "en": "So abbreviations and jargon match document vocabulary.",
+    "zh": "使缩写和行话与文档用词相匹配。"
+   }
+  },
+  {
+   "id": "3.2-c3",
+   "skill": "3.2.1",
+   "front": {
+    "en": "What can intent classification decide?",
+    "zh": "意图分类可以决定什么？"
+   },
+   "back": {
+    "en": "Which index, tool, Genie space or prompt to use, or to refuse.",
+    "zh": "使用哪个索引、工具、Genie 空间或提示词，或者拒答。"
+   }
+  },
+  {
+   "id": "3.2-c4",
+   "skill": "3.2.1",
+   "front": {
+    "en": "Follow-up 'does it come in black?'",
+    "zh": "后续问题“有黑色的吗？”"
+   },
+   "back": {
+    "en": "Rewrite into a standalone query using chat history.",
+    "zh": "用聊天历史改写为独立查询。"
+   }
+  },
+  {
+   "id": "3.2-c5",
+   "skill": "3.2.2",
+   "front": {
+    "en": "Baseline invents details. Prompt fix?",
+    "zh": "基线回复编造细节。提示词如何修复？"
+   },
+   "back": {
+    "en": "Context-only rule, citations, 'I don't know', lower temperature.",
+    "zh": "只依据上下文、引用来源、允许说“我不知道”、降低 temperature。"
+   }
+  },
+  {
+   "id": "3.2-c6",
+   "skill": "3.2.2",
+   "front": {
+    "en": "Baseline omits a required item",
+    "zh": "基线回复遗漏必需项"
+   },
+   "back": {
+    "en": "Add it as a named field or section in the output spec.",
+    "zh": "将其作为具名字段或段落加入输出规范。"
+   }
+  },
+  {
+   "id": "3.2-c7",
+   "skill": "3.2.2",
+   "front": {
+    "en": "Baseline too technical for customers",
+    "zh": "基线回复对客户来说太技术化"
+   },
+   "back": {
+    "en": "Set role, audience and reading level.",
+    "zh": "设定角色、受众和阅读水平。"
+   }
+  },
+  {
+   "id": "3.2-c8",
+   "skill": "3.2.2",
+   "front": {
+    "en": "How to verify a prompt change",
+    "zh": "如何验证提示词修改"
+   },
+   "back": {
+    "en": "mlflow.genai.evaluate with Guidelines/Correctness vs baseline.",
+    "zh": "用 Guidelines/Correctness 运行 mlflow.genai.evaluate 并与基线对比。"
+   }
+  },
+  {
+   "id": "3.2-c9",
+   "skill": "3.2.3",
+   "front": {
+    "en": "Rule for chunking experiments",
+    "zh": "分块实验的规则"
+   },
+   "back": {
+    "en": "Change one variable; same eval set, LLM, prompt and k.",
+    "zh": "只改一个变量；评估集、LLM、提示词和 k 保持相同。"
+   }
+  },
+  {
+   "id": "3.2-c10",
+   "skill": "3.2.3",
+   "front": {
+    "en": "High precision but low sufficiency",
+    "zh": "精确率高但充分性低"
+   },
+   "back": {
+    "en": "Chunks too small: enlarge or use parent-document.",
+    "zh": "分块太小：增大或使用父文档检索。"
+   }
+  },
+  {
+   "id": "3.2-c11",
+   "skill": "3.2.3",
+   "front": {
+    "en": "High recall, low groundedness, high cost",
+    "zh": "召回率高、有据性低、成本高"
+   },
+   "back": {
+    "en": "Chunks too large: shrink or re-rank.",
+    "zh": "分块太大：缩小或重排序。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A user asks 'what's the warranty on the X200 in Germany?' and retrieval returns US warranty pages. Best augmentation?",
+    "zh": "用户问“X200 在德国的保修是多少？”，检索返回的却是美国的保修页面。最佳增强方式是？"
+   },
+   "options": [
+    {
+     "en": "Raise temperature",
+     "zh": "调高 temperature"
+    },
+    {
+     "en": "Extract product and region and apply them as AI Search filters",
+     "zh": "提取产品和地区，并作为 AI Search 过滤条件"
+    },
+    {
+     "en": "Use a larger LLM",
+     "zh": "使用更大的 LLM"
+    },
+    {
+     "en": "Increase chunk size",
+     "zh": "增大分块大小"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Key fields from the input narrow retrieval to the right subset.",
+    "zh": "输入中的关键字段能把检索范围缩小到正确的子集。"
+   }
+  },
+  {
+   "q": {
+    "en": "Baseline: a correct but 400-word answer. Desired: the same facts in three bullets with a source link. What should change first?",
+    "zh": "基线：正确但长达 400 个词的回答。期望：用三个要点表达同样的事实并附来源链接。首先应修改什么？"
+   },
+   "options": [
+    {
+     "en": "The embedding model",
+     "zh": "嵌入模型"
+    },
+    {
+     "en": "The output specification in the prompt (three bullets, cite source)",
+     "zh": "提示词中的输出规范（三个要点、引用来源）"
+    },
+    {
+     "en": "The chunk size",
+     "zh": "分块大小"
+    },
+    {
+     "en": "The serving endpoint",
+     "zh": "服务端点"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Format and length gaps are fixed in the prompt's output spec.",
+    "zh": "格式和长度方面的差距应在提示词的输出规范中修复。"
+   }
+  },
+  {
+   "q": {
+    "en": "Three chunk sizes were tested. 256 tokens: recall@5 0.71, correctness 0.62. 512: 0.83, 0.79. 1,024: 0.88, 0.74 with 2x tokens per request. Which choice is best supported?",
+    "zh": "测试了三种分块大小。256 token：recall@5 为 0.71，正确性 0.62。512：0.83、0.79。1,024：0.88、0.74，且每次请求 token 数翻倍。哪个选择最有依据？"
+   },
+   "options": [
+    {
+     "en": "256, for precision",
+     "zh": "256，为了精确率"
+    },
+    {
+     "en": "512, best correctness at moderate cost",
+     "zh": "512，正确性最好且成本适中"
+    },
+    {
+     "en": "1,024, highest recall",
+     "zh": "1,024，召回率最高"
+    },
+    {
+     "en": "None; switch LLM",
+     "zh": "都不选；换 LLM"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Pick the best end-to-end quality and cost trade-off, not a single retrieval metric.",
+    "zh": "选择端到端质量与成本的最佳权衡，而不是单一的检索指标。"
+   }
+  },
+  {
+   "q": {
+    "en": "A team changes the prompt, the chunk size and the LLM in one release and correctness drops. What went wrong in the process?",
+    "zh": "团队在一次发布中同时修改了提示词、分块大小和 LLM，正确性下降。流程中哪里出了问题？"
+   },
+   "options": [
+    {
+     "en": "They did not fine-tune",
+     "zh": "没有进行微调"
+    },
+    {
+     "en": "They changed several variables at once, so the cause cannot be isolated",
+     "zh": "同时修改了多个变量，无法定位原因"
+    },
+    {
+     "en": "They used Unity Catalog",
+     "zh": "使用了 Unity Catalog"
+    },
+    {
+     "en": "They used an evaluation set",
+     "zh": "使用了评估集"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Change one variable at a time and evaluate each against the same set.",
+    "zh": "一次只改一个变量，并在同一评估集上分别评估。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Key field extraction",
+    "zh": "关键字段提取"
+   },
+   "def": {
+    "en": "Pulling ids and attributes from the user's message",
+    "zh": "从用户消息中提取 id 和属性"
+   }
+  },
+  {
+   "term": {
+    "en": "Term expansion",
+    "zh": "术语扩展"
+   },
+   "def": {
+    "en": "Mapping jargon and abbreviations to document words",
+    "zh": "把行话和缩写映射为文档用词"
+   }
+  },
+  {
+   "term": {
+    "en": "Intent classification",
+    "zh": "意图分类"
+   },
+   "def": {
+    "en": "Deciding what the user wants to route the request",
+    "zh": "判断用户想要什么以路由请求"
+   }
+  },
+  {
+   "term": {
+    "en": "Query rewriting",
+    "zh": "查询改写"
+   },
+   "def": {
+    "en": "Turning a follow-up into a standalone question",
+    "zh": "把后续问题变成独立问题"
+   }
+  },
+  {
+   "term": {
+    "en": "Baseline response",
+    "zh": "基线回复"
+   },
+   "def": {
+    "en": "Current output before a prompt change",
+    "zh": "修改提示词前的当前输出"
+   }
+  },
+  {
+   "term": {
+    "en": "Guidelines judge",
+    "zh": "Guidelines 评审器"
+   },
+   "def": {
+    "en": "Checks a response against plain-language rules",
+    "zh": "根据自然语言规则检查回复"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Retrieval works. Why are answers still mediocre?",
+   "zh": "检索已经能用了。为什么回答还是很一般？"
+  },
+  {
+   "speaker": "B",
+   "en": "Often because we use the raw user message as-is. Augment it first: pull out key fields, expand terms, classify intent and rewrite follow-ups.",
+   "zh": "往往是因为我们原样使用用户的原始消息。先对它进行增强：提取关键字段、扩展术语、识别意图并改写后续问题。"
+  },
+  {
+   "speaker": "A",
+   "en": "What do key fields buy me?",
+   "zh": "关键字段能带来什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Filters. If the user says X200 in Germany, filter the index to product X200 and region EU. And you can look up their plan or order with a tool and put it in the prompt.",
+   "zh": "过滤条件。如果用户说的是德国的 X200，就把索引过滤为产品 X200、地区 EU。还可以用工具查出他们的套餐或订单，放进提示词。"
+  },
+  {
+   "speaker": "A",
+   "en": "And terms?",
+   "zh": "术语呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Expand abbreviations and old product names so the query speaks the documents' language. Exact codes are where hybrid search helps.",
+   "zh": "扩展缩写和旧产品名，让查询使用文档的语言。精确代码正是混合搜索发挥作用的地方。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about intent?",
+   "zh": "意图呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "It routes. Policy question to the document index, account question to a tool or Genie, out-of-scope to a polite refusal.",
+   "zh": "它负责路由。政策问题交给文档索引，账户问题交给工具或 Genie，超出范围的就礼貌拒答。"
+  },
+  {
+   "speaker": "A",
+   "en": "Second objective: baseline versus desired response.",
+   "zh": "第二个目标：基线回复与期望回复。"
+  },
+  {
+   "speaker": "B",
+   "en": "Diagnose the gap, then change one thing. Too long: set length and structure. Made-up facts: answer only from context, cite, and allow I don't know. Missing a required item: make it a named field.",
+   "zh": "先诊断差距，再只改一处。太长：设定长度和结构。编造事实：只根据上下文回答、引用来源、允许说不知道。缺少必需项：把它设为具名字段。"
+  },
+  {
+   "speaker": "A",
+   "en": "And tone?",
+   "zh": "语气呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Role and audience. 'Explain for a non-technical customer' fixes jargon faster than any model change.",
+   "zh": "角色和受众。“向非技术客户解释”比任何换模型的做法都能更快解决行话问题。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I prove the new prompt is better?",
+   "zh": "我如何证明新提示词更好？"
+  },
+  {
+   "speaker": "B",
+   "en": "Evaluate it. Guidelines judges for each requirement, Correctness against expected answers, compared with the baseline. Register it as a new prompt version.",
+   "zh": "进行评估。为每项要求设 Guidelines 评审器，用 Correctness 对照预期答案，并与基线比较。再把它注册为新的提示词版本。"
+  },
+  {
+   "speaker": "A",
+   "en": "Last: choosing chunking from evaluation.",
+   "zh": "最后：根据评估选择分块方式。"
+  },
+  {
+   "speaker": "B",
+   "en": "Build variants that differ in one variable, run them on the same set with the same LLM and k, and read retrieval and end-to-end metrics together, including cost.",
+   "zh": "构建只有一个变量不同的变体，在同一个集合上用相同的 LLM 和 k 运行，并综合解读检索指标和端到端指标，包括成本。"
+  },
+  {
+   "speaker": "A",
+   "en": "So not just the highest recall?",
+   "zh": "所以不只是看最高召回率？"
+  },
+  {
+   "speaker": "B",
+   "en": "Right. Big chunks may win recall but lose correctness and double the tokens. Pick the best overall trade-off.",
+   "zh": "对。大分块可能赢了召回率，却输了正确性，还让 token 翻倍。要选择整体最佳的权衡。"
+  }
+ ],
+ "services": [
+  "ai-search",
+  "hybrid-search",
+  "ai-functions",
+  "uc-functions",
+  "genie",
+  "prompt-registry",
+  "mlflow-evaluate",
+  "mlflow-judges",
+  "guidelines-judge",
+  "lakebase"
+ ],
+ "sources": [
+  {
+   "title": "Prompt engineering for RAG (AI cookbook)",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+  },
+  {
+   "title": "Vector Search filters",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+  },
+  {
+   "title": "Guidelines and built-in judges",
+   "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  }
+ ]
+}

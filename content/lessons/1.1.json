@@ -1,0 +1,964 @@
+{
+ "id": "1.1",
+ "domain": "D1",
+ "title": {
+  "en": "Prompts that shape output and choosing model tasks",
+  "zh": "塑造输出的提示词与模型任务选择"
+ },
+ "summary": {
+  "en": "Every GenAI design starts with two decisions: what task the model is performing (classification, extraction, summarisation, generation, retrieval, translation, embedding) and how the prompt makes the output usable by the next system. This lesson covers prompt anatomy, techniques that force a specific format (instructions, delimiters, few-shot examples, JSON schemas and structured output), and how to map a business requirement onto one or more model tasks.",
+  "zh": "每个 GenAI 设计都从两个决定开始：模型执行的是什么任务（分类、抽取、摘要、生成、检索、翻译、嵌入），以及提示词如何让输出能被下一个系统使用。本课讲解提示词的结构、强制特定格式的技巧（指令、分隔符、少样本示例、JSON schema 和结构化输出），以及如何把业务需求映射为一个或多个模型任务。"
+ },
+ "objectives": [
+  {
+   "en": "Write a prompt that returns a predictable, machine-readable format.",
+   "zh": "编写能返回可预测、机器可读格式的提示词。"
+  },
+  {
+   "en": "Decompose a business requirement into the right model tasks.",
+   "zh": "把业务需求分解为合适的模型任务。"
+  },
+  {
+   "en": "Recognise when a prompt change, not a bigger model, fixes a format problem.",
+   "zh": "识别何时修改提示词（而不是换更大的模型）就能解决格式问题。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "1.1.1"
+   ],
+   "heading": {
+    "en": "Prompt anatomy and format control",
+    "zh": "提示词结构与格式控制"
+   },
+   "body": {
+    "en": "A production prompt has recognisable parts, and exam options often differ by which part is missing.\n\n- **Role / system instruction**: who the model is and the rules it must follow (\"You are a claims assistant. Answer only from the provided context.\").\n- **Task instruction**: the specific job, stated as a positive, concrete action (\"Classify the email into exactly one of: billing, technical, cancellation.\").\n- **Context**: retrieved chunks, user profile, tool results, clearly separated with **delimiters** such as triple backticks, XML-style tags or headed sections so the model does not confuse data with instructions.\n- **Output specification**: the exact format, fields, types, allowed values, length and language. \"Return only JSON with keys `category` (string) and `confidence` (0-1). No prose.\"\n- **Examples (few-shot)**: one to five input/output pairs that demonstrate the format and edge cases. Few-shot examples are the strongest lever for format and style when instructions alone drift.\n- **Fallback behaviour**: what to do when the answer is unknown or the input is out of scope (\"If the context does not contain the answer, return `{\\\"answer\\\": null}`\").\n\nTechniques to elicit a **specifically formatted response**:\n\n- State the format explicitly and show an example of it; ask for nothing else (\"no explanation\").\n- Use **structured output / JSON mode** where the serving endpoint supports it (`response_format` with a JSON schema on Databricks Foundation Model APIs), which constrains decoding to valid JSON matching the schema. This is more reliable than asking nicely.\n- Constrain labels to a closed list and ask for exactly one.\n- Lower the **temperature** (0 to 0.2) for extraction and classification so output is deterministic; higher values are for creative generation.\n- Use **chain-of-thought** (\"think step by step\") only when reasoning helps, and if a parser consumes the result, ask for reasoning in a separate field or omit it.\n- Validate the output in code (parse the JSON, check the schema) and retry or repair on failure.\n\nPrompt injection matters here too: keep user text inside delimiters and tell the model to treat it as data.",
+    "zh": "生产级提示词有清晰可辨的组成部分，考试选项往往就在于缺了哪一部分。\n\n- **角色 / 系统指令**：模型是谁以及它必须遵守的规则（“你是理赔助手。只根据提供的上下文回答。”）。\n- **任务指令**：具体工作，以积极、具体的动作表述（“把邮件归入以下类别之一且只能选一个：billing、technical、cancellation。”）。\n- **上下文**：检索到的分块、用户资料、工具结果，用三重反引号、XML 风格标签或带标题的分节等 **分隔符** 明确隔开，避免模型把数据与指令混淆。\n- **输出规范**：精确的格式、字段、类型、允许取值、长度和语言。“只返回 JSON，包含键 `category`（字符串）和 `confidence`（0-1）。不要附加文字。”\n- **示例（少样本）**：一到五个输入/输出对，展示格式和边界情况。当仅靠指令仍会跑偏时，少样本示例是控制格式和风格最有力的手段。\n- **兜底行为**：答案未知或输入超出范围时如何处理（“如果上下文中没有答案，返回 `{\\\"answer\\\": null}`”）。\n\n引出 **特定格式响应** 的技巧：\n\n- 明确说明格式并给出示例；除此之外什么都不要（“不要解释”）。\n- 在服务端点支持时使用 **结构化输出 / JSON 模式**（在 Databricks Foundation Model APIs 上使用带 JSON schema 的 `response_format`），它会约束解码过程，输出符合 schema 的合法 JSON。这比礼貌地请求更可靠。\n- 把标签限定在封闭列表中，并要求只选一个。\n- 对抽取和分类降低 **temperature**（0 到 0.2），使输出确定；较高的值用于创意生成。\n- 只在推理有帮助时使用 **思维链**（“一步一步思考”）；如果结果由解析器使用，应把推理放在单独字段中或省略。\n- 在代码中校验输出（解析 JSON、检查 schema），失败时重试或修复。\n\n这里也要注意提示词注入：把用户文本放在分隔符内，并告诉模型将其视为数据。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "1.1.2"
+   ],
+   "heading": {
+    "en": "Choosing model tasks for a business requirement",
+    "zh": "为业务需求选择模型任务"
+   },
+   "body": {
+    "en": "The exam describes a business need and asks which model task, or sequence of tasks, delivers it. Learn to translate verbs in the requirement into tasks.\n\n- **Classification** (\"route\", \"tag\", \"triage\", \"detect sentiment\", \"flag\"): assign one of a fixed set of labels. An LLM with a constrained prompt, or a small fine-tuned classifier for high volume.\n- **Extraction / named-entity recognition** (\"pull out\", \"capture fields\", \"populate a table\"): return specific fields from text as structured output. On Databricks, `ai_extract` or Information Extraction.\n- **Summarisation** (\"condense\", \"brief\", \"digest\"): shorten while keeping key facts; specify length and audience. `ai_summarize` exists as a SQL AI function.\n- **Question answering over private data** (\"answer from our manuals\"): retrieval plus generation (RAG), not fine-tuning, when the knowledge changes or must be cited.\n- **Generation / rewriting** (\"draft\", \"compose\", \"rephrase\", \"translate\"): open-ended text with tone and style controls. `ai_translate` for translation in SQL.\n- **Embedding / semantic similarity** (\"find similar\", \"deduplicate\", \"recommend related\"): an embedding model plus vector search; no generative model needed.\n- **Text-to-SQL / data Q&A** (\"ask questions of our sales tables\"): a Genie space rather than RAG over table dumps.\n- **Tool use / agents** (\"look up and then act\", \"book\", \"update the record\"): an LLM that calls tools.\n\nMany requirements combine tasks: \"Read incoming support emails, route them to the right team, and draft a reply that cites the knowledge base\" is classification, then retrieval, then generation. The exam rewards the **simplest task that meets the requirement**: a classification label does not need a 70B chat model writing paragraphs, and finding similar products does not need generation at all. Also check the constraints: batch versus real time (`ai_query` in a job versus a serving endpoint), latency, cost per call, explainability and whether output must be grounded with citations.",
+    "zh": "考试会描述一个业务需求，问哪种模型任务或任务序列能实现它。要学会把需求中的动词翻译成任务。\n\n- **分类**（“路由”“打标签”“分诊”“识别情感”“标记”）：从固定标签集合中分配一个。可以用带约束提示词的 LLM，高流量时可用经过微调的小型分类器。\n- **抽取 / 命名实体识别**（“提取出”“采集字段”“填充表”）：以结构化输出返回文本中的特定字段。在 Databricks 上用 `ai_extract` 或 Information Extraction。\n- **摘要**（“压缩”“简报”“摘要汇总”）：缩短内容同时保留关键事实；指定长度和受众。SQL AI 函数中有 `ai_summarize`。\n- **基于私有数据的问答**（“根据我们的手册回答”）：当知识会变化或必须引用来源时，用检索加生成（RAG），而不是微调。\n- **生成 / 改写**（“起草”“撰写”“改述”“翻译”）：带语气和风格控制的开放式文本。SQL 中翻译可用 `ai_translate`。\n- **嵌入 / 语义相似度**（“查找相似”“去重”“推荐相关”）：嵌入模型加向量搜索；不需要生成模型。\n- **文本转 SQL / 数据问答**（“对我们的销售表提问”）：用 Genie 空间，而不是对导出的表数据做 RAG。\n- **工具调用 / 智能体**（“先查询再执行”“预订”“更新记录”）：调用工具的 LLM。\n\n很多需求是多个任务的组合：“读取收到的支持邮件，路由给正确的团队，并起草一封引用知识库的回复”就是先分类，再检索，再生成。考试青睐 **满足需求的最简单任务**：一个分类标签不需要 70B 的聊天模型写长段文字，查找相似商品也根本不需要生成。还要检查约束条件：批处理还是实时（作业中的 `ai_query` 还是服务端点）、延迟、每次调用成本、可解释性，以及输出是否必须带引用来保证有据可依。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "A prompt has role, task instruction, delimited context, output specification, examples and fallback behaviour.",
+   "zh": "提示词包括角色、任务指令、带分隔符的上下文、输出规范、示例和兜底行为。"
+  },
+  {
+   "en": "Delimiters separate data from instructions and reduce prompt injection.",
+   "zh": "分隔符把数据与指令分开，并降低提示词注入风险。"
+  },
+  {
+   "en": "Few-shot examples are the strongest lever when instructions alone do not hold the format.",
+   "zh": "当仅靠指令无法保持格式时，少样本示例是最有力的手段。"
+  },
+  {
+   "en": "Structured output (response_format with a JSON schema) constrains decoding to valid JSON.",
+   "zh": "结构化输出（带 JSON schema 的 response_format）把解码约束为合法 JSON。"
+  },
+  {
+   "en": "Use temperature 0 to 0.2 for extraction and classification; higher for creative generation.",
+   "zh": "抽取和分类用 0 到 0.2 的 temperature；创意生成用更高的值。"
+  },
+  {
+   "en": "Always define what to return when the answer is unknown.",
+   "zh": "始终定义答案未知时应返回什么。"
+  },
+  {
+   "en": "Map requirement verbs to tasks: route = classify, capture fields = extract, find similar = embed.",
+   "zh": "把需求动词映射为任务：路由 = 分类，采集字段 = 抽取，查找相似 = 嵌入。"
+  },
+  {
+   "en": "Questions over changing private documents point to RAG, not fine-tuning.",
+   "zh": "针对不断变化的私有文档的问答指向 RAG，而不是微调。"
+  },
+  {
+   "en": "Questions over tables point to Genie (text-to-SQL), not RAG over table dumps.",
+   "zh": "针对表的问题指向 Genie（文本转 SQL），而不是对表数据导出做 RAG。"
+  },
+  {
+   "en": "Pick the simplest task that meets the requirement; many needs chain several tasks.",
+   "zh": "选择满足需求的最简单任务；很多需求需要串联多个任务。"
+  },
+  {
+   "en": "SQL AI functions (ai_classify, ai_extract, ai_summarize, ai_translate, ai_query) cover batch tasks.",
+   "zh": "SQL AI 函数（ai_classify、ai_extract、ai_summarize、ai_translate、ai_query）覆盖批处理任务。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Requirement verb to model task",
+    "zh": "需求动词到模型任务"
+   },
+   "columns": [
+    {
+     "en": "Requirement says",
+     "zh": "需求表述"
+    },
+    {
+     "en": "Model task",
+     "zh": "模型任务"
+    },
+    {
+     "en": "Databricks option",
+     "zh": "Databricks 选项"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Route / triage / tag",
+       "zh": "路由 / 分诊 / 打标签"
+      },
+      {
+       "en": "Classification",
+       "zh": "分类"
+      },
+      {
+       "en": "ai_classify or constrained LLM prompt",
+       "zh": "ai_classify 或带约束的 LLM 提示词"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Capture fields into a table",
+       "zh": "把字段采集到表中"
+      },
+      {
+       "en": "Extraction",
+       "zh": "抽取"
+      },
+      {
+       "en": "ai_extract / Information Extraction",
+       "zh": "ai_extract / Information Extraction"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Answer from our documents with citations",
+       "zh": "根据我们的文档回答并引用"
+      },
+      {
+       "en": "Retrieval + generation (RAG)",
+       "zh": "检索 + 生成（RAG）"
+      },
+      {
+       "en": "AI Search + agent or Knowledge Assistant",
+       "zh": "AI Search + 智能体或 Knowledge Assistant"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Find similar items",
+       "zh": "查找相似条目"
+      },
+      {
+       "en": "Embedding + similarity search",
+       "zh": "嵌入 + 相似度搜索"
+      },
+      {
+       "en": "Embedding endpoint + AI Search",
+       "zh": "嵌入端点 + AI Search"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Ask questions of sales tables",
+       "zh": "对销售表提问"
+      },
+      {
+       "en": "Text-to-SQL",
+       "zh": "文本转 SQL"
+      },
+      {
+       "en": "Genie space",
+       "zh": "Genie 空间"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Ways to control output format",
+    "zh": "控制输出格式的方式"
+   },
+   "columns": [
+    {
+     "en": "Technique",
+     "zh": "技巧"
+    },
+    {
+     "en": "Reliability",
+     "zh": "可靠性"
+    },
+    {
+     "en": "Note",
+     "zh": "说明"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Instruction only",
+       "zh": "仅靠指令"
+      },
+      {
+       "en": "Low to medium",
+       "zh": "低到中"
+      },
+      {
+       "en": "Drifts on long or unusual inputs",
+       "zh": "输入较长或不寻常时会跑偏"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Instruction + few-shot examples",
+       "zh": "指令 + 少样本示例"
+      },
+      {
+       "en": "Medium to high",
+       "zh": "中到高"
+      },
+      {
+       "en": "Shows format and edge cases",
+       "zh": "展示格式和边界情况"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Structured output with JSON schema",
+       "zh": "带 JSON schema 的结构化输出"
+      },
+      {
+       "en": "High",
+       "zh": "高"
+      },
+      {
+       "en": "Constrains decoding; needs endpoint support",
+       "zh": "约束解码；需要端点支持"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Validate and retry in code",
+       "zh": "在代码中校验并重试"
+      },
+      {
+       "en": "Safety net",
+       "zh": "安全网"
+      },
+      {
+       "en": "Use with any of the above",
+       "zh": "可与上述任一方式结合"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Switching to a bigger model to fix a format problem that a clearer prompt, examples or JSON schema would fix.",
+   "zh": "为解决格式问题而换更大的模型，而更清晰的提示词、示例或 JSON schema 就能解决。"
+  },
+  {
+   "en": "Asking for reasoning and JSON in the same free-text answer when a parser reads the output.",
+   "zh": "在解析器读取输出时，却要求在同一段自由文本中同时给出推理和 JSON。"
+  },
+  {
+   "en": "Using high temperature for extraction or classification.",
+   "zh": "在抽取或分类任务中使用较高的 temperature。"
+  },
+  {
+   "en": "Choosing fine-tuning to answer questions about documents that change weekly.",
+   "zh": "选择微调来回答每周都在变化的文档相关问题。"
+  },
+  {
+   "en": "Using a generative model where only embeddings and similarity search are needed.",
+   "zh": "在只需要嵌入和相似度搜索的场景中使用生成模型。"
+  },
+  {
+   "en": "Doing RAG over CSV exports of tables instead of text-to-SQL with Genie.",
+   "zh": "对表的 CSV 导出做 RAG，而不是用 Genie 进行文本转 SQL。"
+  },
+  {
+   "en": "Placing user input directly next to instructions with no delimiters.",
+   "zh": "把用户输入直接放在指令旁边而不使用分隔符。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "From business requirement to tasks and a formatted prompt",
+   "zh": "从业务需求到任务与格式化提示词"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Business requirement",
+     "zh": "业务需求"
+    },
+    "x": 60,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "Verbs to tasks: classify, extract, retrieve, generate",
+     "zh": "动词到任务：分类、抽取、检索、生成"
+    },
+    "x": 260,
+    "y": 300,
+    "kind": "decision"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Classify: ai_classify / constrained labels",
+     "zh": "分类：ai_classify / 受限标签"
+    },
+    "service": "ai-functions",
+    "x": 500,
+    "y": 100,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "Extract: ai_extract to Delta",
+     "zh": "抽取：ai_extract 写入 Delta"
+    },
+    "service": "ai-functions",
+    "x": 500,
+    "y": 250,
+    "kind": "service"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Retrieve: AI Search",
+     "zh": "检索：AI Search"
+    },
+    "service": "ai-search",
+    "x": 500,
+    "y": 400,
+    "kind": "service"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "Generate: LLM on Model Serving",
+     "zh": "生成：Model Serving 上的 LLM"
+    },
+    "service": "fm-api-ppt",
+    "x": 500,
+    "y": 540,
+    "kind": "service"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "Prompt: role, task, delimited context, schema, examples, fallback",
+     "zh": "提示词：角色、任务、带分隔的上下文、schema、示例、兜底"
+    },
+    "service": "prompt-registry",
+    "x": 780,
+    "y": 400,
+    "kind": "data"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Validated JSON output",
+     "zh": "经校验的 JSON 输出"
+    },
+    "x": 930,
+    "y": 200,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n2",
+    "to": "n3"
+   },
+   {
+    "from": "n2",
+    "to": "n4"
+   },
+   {
+    "from": "n2",
+    "to": "n5"
+   },
+   {
+    "from": "n2",
+    "to": "n6"
+   },
+   {
+    "from": "n5",
+    "to": "n7",
+    "label": {
+     "en": "context",
+     "zh": "上下文"
+    }
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n8",
+    "label": {
+     "en": "response_format",
+     "zh": "response_format"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n8"
+   },
+   {
+    "from": "n4",
+    "to": "n8"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Triage and reply for a utility's customer inbox",
+   "zh": "某公用事业公司客户邮箱的分诊与回复"
+  },
+  "context": {
+   "en": "Riverbend Water receives 8,000 customer emails a day. It wants each email tagged as billing, outage, leak, or other; the account number captured into a table; and a draft reply for agents that cites the published service policy. Output feeds an existing ticketing system that only accepts JSON.",
+   "zh": "Riverbend Water 每天收到 8,000 封客户邮件。它希望每封邮件被标记为 billing、outage、leak 或 other；账号被采集到表中；并为客服起草一份引用已公布服务政策的回复草稿。输出要进入一个只接受 JSON 的现有工单系统。"
+  },
+  "walkthrough": [
+   {
+    "en": "Classification with a closed label list at temperature 0, returned as a JSON field.",
+    "zh": "在 temperature 为 0 时用封闭标签列表进行分类，并作为 JSON 字段返回。"
+   },
+   {
+    "en": "Extraction of the account number with a schema, run in batch with ai_extract and written to Delta.",
+    "zh": "用 schema 抽取账号，通过 ai_extract 批量运行并写入 Delta。"
+   },
+   {
+    "en": "Retrieval over the service policy in AI Search, then generation of the draft with the chunks inside delimiters.",
+    "zh": "在 AI Search 中检索服务政策，再把分块放在分隔符内生成回复草稿。"
+   },
+   {
+    "en": "A prompt with role, task, output schema, two few-shot examples and a fallback when no policy applies.",
+    "zh": "提示词包含角色、任务、输出 schema、两个少样本示例，以及没有适用政策时的兜底。"
+   },
+   {
+    "en": "response_format with a JSON schema plus a validation step before writing to the ticketing system.",
+    "zh": "使用带 JSON schema 的 response_format，并在写入工单系统前增加校验步骤。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "1.1-c1",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Six parts of a production prompt",
+    "zh": "生产级提示词的六个部分"
+   },
+   "back": {
+    "en": "Role, task, delimited context, output spec, examples, fallback.",
+    "zh": "角色、任务、带分隔的上下文、输出规范、示例、兜底。"
+   }
+  },
+  {
+   "id": "1.1-c2",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Most reliable way to get valid JSON",
+    "zh": "获得合法 JSON 最可靠的方式"
+   },
+   "back": {
+    "en": "Structured output: response_format with a JSON schema.",
+    "zh": "结构化输出：带 JSON schema 的 response_format。"
+   }
+  },
+  {
+   "id": "1.1-c3",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Why use delimiters?",
+    "zh": "为什么使用分隔符？"
+   },
+   "back": {
+    "en": "To separate data from instructions and resist injection.",
+    "zh": "把数据与指令分开并抵御注入。"
+   }
+  },
+  {
+   "id": "1.1-c4",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Temperature for classification",
+    "zh": "分类任务的 temperature"
+   },
+   "back": {
+    "en": "Low, about 0 to 0.2, for deterministic output.",
+    "zh": "较低，约 0 到 0.2，以获得确定性输出。"
+   }
+  },
+  {
+   "id": "1.1-c5",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Instructions alone drift on format. Next step?",
+    "zh": "仅靠指令时格式会跑偏，下一步怎么做？"
+   },
+   "back": {
+    "en": "Add few-shot examples (or a JSON schema).",
+    "zh": "加入少样本示例（或 JSON schema）。"
+   }
+  },
+  {
+   "id": "1.1-c6",
+   "skill": "1.1.1",
+   "front": {
+    "en": "Fallback instruction example",
+    "zh": "兜底指令示例"
+   },
+   "back": {
+    "en": "If the context lacks the answer, return null / say you don't know.",
+    "zh": "如果上下文中没有答案，返回 null / 说明不知道。"
+   }
+  },
+  {
+   "id": "1.1-c7",
+   "skill": "1.1.2",
+   "front": {
+    "en": "'Route tickets to teams' is which task?",
+    "zh": "“把工单路由给各团队”是什么任务？"
+   },
+   "back": {
+    "en": "Classification.",
+    "zh": "分类。"
+   }
+  },
+  {
+   "id": "1.1-c8",
+   "skill": "1.1.2",
+   "front": {
+    "en": "'Find similar products' is which task?",
+    "zh": "“查找相似商品”是什么任务？"
+   },
+   "back": {
+    "en": "Embedding plus similarity search; no generation.",
+    "zh": "嵌入加相似度搜索；无需生成。"
+   }
+  },
+  {
+   "id": "1.1-c9",
+   "skill": "1.1.2",
+   "front": {
+    "en": "Answer from changing internal docs with citations",
+    "zh": "基于不断变化的内部文档回答并引用"
+   },
+   "back": {
+    "en": "RAG, not fine-tuning.",
+    "zh": "用 RAG，而不是微调。"
+   }
+  },
+  {
+   "id": "1.1-c10",
+   "skill": "1.1.2",
+   "front": {
+    "en": "Questions over structured sales tables",
+    "zh": "针对结构化销售表的问题"
+   },
+   "back": {
+    "en": "Text-to-SQL with a Genie space.",
+    "zh": "用 Genie 空间进行文本转 SQL。"
+   }
+  },
+  {
+   "id": "1.1-c11",
+   "skill": "1.1.2",
+   "front": {
+    "en": "SQL AI functions for batch tasks",
+    "zh": "用于批处理任务的 SQL AI 函数"
+   },
+   "back": {
+    "en": "ai_classify, ai_extract, ai_summarize, ai_translate, ai_query.",
+    "zh": "ai_classify、ai_extract、ai_summarize、ai_translate、ai_query 等函数。"
+   }
+  },
+  {
+   "id": "1.1-c12",
+   "skill": "1.1.2",
+   "front": {
+    "en": "Exam rule for choosing tasks",
+    "zh": "选择任务的考试规则"
+   },
+   "back": {
+    "en": "Choose the simplest task that meets the requirement.",
+    "zh": "选择满足需求的最简单任务。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "An LLM sometimes wraps its JSON in prose, breaking a downstream parser. Best first fix?",
+    "zh": "LLM 有时会在 JSON 外包上文字说明，导致下游解析器出错。最好的第一步修复是？"
+   },
+   "options": [
+    {
+     "en": "Use a larger model",
+     "zh": "使用更大的模型"
+    },
+    {
+     "en": "Raise temperature",
+     "zh": "调高 temperature"
+    },
+    {
+     "en": "Use structured output with a JSON schema and validate in code",
+     "zh": "使用带 JSON schema 的结构化输出并在代码中校验"
+    },
+    {
+     "en": "Fine-tune on JSON",
+     "zh": "在 JSON 数据上微调"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Constrained decoding plus validation fixes format without changing the model.",
+    "zh": "约束解码加校验无需换模型即可修复格式。"
+   }
+  },
+  {
+   "q": {
+    "en": "Marketing wants to show 'customers also viewed' items based on product descriptions. Which task?",
+    "zh": "市场部希望根据商品描述展示“看过此商品的顾客也看过”。属于哪种任务？"
+   },
+   "options": [
+    {
+     "en": "Summarisation",
+     "zh": "摘要"
+    },
+    {
+     "en": "Embedding and similarity search",
+     "zh": "嵌入与相似度搜索"
+    },
+    {
+     "en": "Text generation",
+     "zh": "文本生成"
+    },
+    {
+     "en": "Named-entity recognition",
+     "zh": "命名实体识别"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Similarity over descriptions needs vectors, not generated text.",
+    "zh": "基于描述的相似度需要向量，而不是生成文本。"
+   }
+  },
+  {
+   "q": {
+    "en": "Support needs emails routed to one of five queues, 200,000 per day, cheaply. Which approach?",
+    "zh": "支持部门需要把邮件路由到五个队列之一，每天 200,000 封，且成本要低。哪种方法？"
+   },
+   "options": [
+    {
+     "en": "Classification with a closed label list (ai_classify or small model) in batch",
+     "zh": "用封闭标签列表批量分类（ai_classify 或小模型）"
+    },
+    {
+     "en": "RAG over past emails",
+     "zh": "对历史邮件做 RAG"
+    },
+    {
+     "en": "A 400B chat model writing explanations",
+     "zh": "由 400B 聊天模型写说明"
+    },
+    {
+     "en": "Summarise then route by hand",
+     "zh": "先摘要再人工路由"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Routing is classification; a constrained, cheap batch classifier meets volume and cost.",
+    "zh": "路由就是分类；受约束、低成本的批量分类器能满足量和成本要求。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which prompt element most reduces the chance that instructions hidden in a user's document are followed?",
+    "zh": "哪种提示词元素最能降低模型执行用户文档中隐藏指令的可能？"
+   },
+   "options": [
+    {
+     "en": "Few-shot examples",
+     "zh": "少样本示例"
+    },
+    {
+     "en": "Delimiters around the document plus an instruction to treat it as data",
+     "zh": "用分隔符包裹文档，并指示将其视为数据"
+    },
+    {
+     "en": "Higher max tokens",
+     "zh": "更大的最大 token 数"
+    },
+    {
+     "en": "A longer role description",
+     "zh": "更长的角色描述"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Delimiting untrusted text and labeling it as data is the core prompt-level defence.",
+    "zh": "用分隔符隔离不可信文本并标注为数据，是提示词层面的核心防御。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Few-shot prompting",
+    "zh": "少样本提示"
+   },
+   "def": {
+    "en": "Including example input/output pairs in the prompt",
+    "zh": "在提示词中加入输入/输出示例对"
+   }
+  },
+  {
+   "term": {
+    "en": "Delimiter",
+    "zh": "分隔符"
+   },
+   "def": {
+    "en": "Marker separating context data from instructions",
+    "zh": "把上下文数据与指令分隔开的标记"
+   }
+  },
+  {
+   "term": {
+    "en": "Structured output",
+    "zh": "结构化输出"
+   },
+   "def": {
+    "en": "Decoding constrained to a JSON schema",
+    "zh": "约束为 JSON schema 的解码"
+   }
+  },
+  {
+   "term": {
+    "en": "Classification",
+    "zh": "分类"
+   },
+   "def": {
+    "en": "Assigning one label from a fixed set",
+    "zh": "从固定集合中分配一个标签"
+   }
+  },
+  {
+   "term": {
+    "en": "Extraction",
+    "zh": "抽取"
+   },
+   "def": {
+    "en": "Returning specific fields from text",
+    "zh": "从文本中返回特定字段"
+   }
+  },
+  {
+   "term": {
+    "en": "Embedding",
+    "zh": "嵌入"
+   },
+   "def": {
+    "en": "Vector representation for similarity search",
+    "zh": "用于相似度搜索的向量表示"
+   }
+  },
+  {
+   "term": {
+    "en": "Temperature",
+    "zh": "温度参数"
+   },
+   "def": {
+    "en": "Sampling randomness; low for deterministic tasks",
+    "zh": "采样随机性；确定性任务用低值"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "We're starting at the very beginning: designing the prompt. Why does the exam care so much?",
+   "zh": "我们从最开始讲起：设计提示词。考试为什么这么看重它？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because most output problems are prompt problems. Questions often show a broken output and ask for the fix, and the fix is usually in the prompt, not a bigger model.",
+   "zh": "因为大多数输出问题都是提示词问题。题目常给出一个有问题的输出并问如何修复，而修复通常在提示词里，而不是换更大的模型。"
+  },
+  {
+   "speaker": "A",
+   "en": "What goes into a good prompt?",
+   "zh": "好的提示词包含什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "A role, a specific task, context wrapped in delimiters, an exact output specification, a few examples, and a fallback for when the answer isn't there.",
+   "zh": "角色、具体任务、用分隔符包裹的上下文、精确的输出规范、几个示例，以及找不到答案时的兜底。"
+  },
+  {
+   "speaker": "A",
+   "en": "Say I need JSON every time. What's most reliable?",
+   "zh": "假如我每次都需要 JSON，什么方法最可靠？"
+  },
+  {
+   "speaker": "B",
+   "en": "Structured output: pass a JSON schema in response_format so decoding is constrained. Add a validation step in code. Instructions plus few-shot examples help, but constrained decoding is stronger.",
+   "zh": "结构化输出：在 response_format 中传入 JSON schema，约束解码过程。再在代码中加一个校验步骤。指令加少样本示例有帮助，但约束解码更强。"
+  },
+  {
+   "speaker": "A",
+   "en": "And temperature?",
+   "zh": "temperature 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Low for classification and extraction, zero to point two. Higher only for creative writing.",
+   "zh": "分类和抽取用低值，零到零点二。只有创意写作才用更高的值。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about chain of thought?",
+   "zh": "思维链呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Useful for reasoning, but if a parser reads the output, keep the reasoning in a separate field or leave it out. Mixing prose and JSON breaks parsers.",
+   "zh": "对推理有用，但如果输出由解析器读取，就把推理放在单独字段里或干脆不要。文字和 JSON 混在一起会让解析器出错。"
+  },
+  {
+   "speaker": "A",
+   "en": "Second objective: picking model tasks. How do I approach it?",
+   "zh": "第二个目标：选择模型任务。该怎么入手？"
+  },
+  {
+   "speaker": "B",
+   "en": "Translate the verbs. Route or tag means classification. Capture fields means extraction. Find similar means embeddings. Answer from our docs means RAG. Ask questions of tables means Genie.",
+   "zh": "翻译动词。路由或打标签就是分类。采集字段就是抽取。查找相似就是嵌入。根据我们的文档回答就是 RAG。对表提问就是 Genie。"
+  },
+  {
+   "speaker": "A",
+   "en": "And when a requirement has several verbs?",
+   "zh": "如果一个需求里有好几个动词呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Chain the tasks. Read emails, route them, and draft a cited reply is classification, then retrieval, then generation.",
+   "zh": "把任务串起来。读邮件、路由、起草带引用的回复，就是先分类，再检索，再生成。"
+  },
+  {
+   "speaker": "A",
+   "en": "Any shortcut for the exam?",
+   "zh": "考试有什么捷径吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "Pick the simplest task that meets the need. Don't use a giant chat model for a label, and don't use generation when similarity search is enough.",
+   "zh": "选择满足需求的最简单任务。不要用巨大的聊天模型去打标签，相似度搜索够用时也不要用生成。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about batch jobs?",
+   "zh": "批处理作业呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "SQL AI functions: ai_classify, ai_extract, ai_summarize, ai_translate, or ai_query for any endpoint, running inside a job over a Delta table.",
+   "zh": "SQL AI 函数：ai_classify、ai_extract、ai_summarize、ai_translate，或可调用任意端点的 ai_query，在作业中针对 Delta 表运行。"
+  },
+  {
+   "speaker": "A",
+   "en": "Last tip?",
+   "zh": "最后一个建议？"
+  },
+  {
+   "speaker": "B",
+   "en": "Keep user text in delimiters and tell the model it's data. That one line answers a surprising number of safety questions.",
+   "zh": "把用户文本放进分隔符，并告诉模型这是数据。这一条就能回答相当多的安全类问题。"
+  }
+ ],
+ "services": [
+  "fm-api-ppt",
+  "ai-functions",
+  "ai-query",
+  "ai-search",
+  "genie",
+  "info-extraction",
+  "embedding-models",
+  "prompt-registry",
+  "model-serving"
+ ],
+ "sources": [
+  {
+   "title": "Prompt engineering guidance (Databricks)",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/prompt-engineering"
+  },
+  {
+   "title": "Structured outputs on Databricks",
+   "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/structured-outputs"
+  },
+  {
+   "title": "AI Functions on Databricks",
+   "url": "https://docs.databricks.com/aws/en/large-language-models/ai-functions"
+  },
+  {
+   "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
+   "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  }
+ ]
+}

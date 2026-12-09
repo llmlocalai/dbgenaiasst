@@ -1,0 +1,603 @@
+[
+ {
+  "id": "databricks-apps",
+  "name": "Databricks Apps",
+  "zh": "Databricks Apps",
+  "category": "apps",
+  "summary": {
+   "en": "Serverless hosting for web apps and agents (Streamlit, Dash, Gradio, React/Node, FastAPI) with built-in OAuth, a service principal identity, resources declared in app.yaml (valueFrom), and user-authorization passthrough. Recommended by course 5855 for new agents.",
+   "zh": "用于 Web 应用和智能体的无服务器托管（Streamlit、Dash、Gradio、React/Node、FastAPI），内置 OAuth、服务主体身份、在 app.yaml 中声明资源（valueFrom），并支持用户授权透传。课程 5855 推荐新智能体使用。"
+  },
+  "capabilities": [
+   {
+    "en": "Full control of UI and server code.",
+    "zh": "完全掌控界面和服务端代码。"
+   },
+   {
+    "en": "Hosts custom MCP servers.",
+    "zh": "可托管自定义 MCP 服务器。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Service principal needs grants on every resource and the data tools read.",
+    "zh": "服务主体需要所有资源以及工具所读数据的权限。"
+   }
+  ],
+  "useWhen": {
+   "en": "Custom chat UI or agent with its own backend.",
+   "zh": "带自有后端的自定义聊天界面或智能体。"
+  },
+  "notWhen": {
+   "en": "Users live in Slack/Teams and need no web page.",
+   "zh": "用户常驻 Slack/Teams，不需要网页。"
+  },
+  "examAngles": [
+   {
+    "en": "Apps vs Model Serving for new agents: Apps.",
+    "zh": "新智能体选 Apps 还是模型服务：Apps。"
+   }
+  ],
+  "related": [
+   "dabs",
+   "mcp-custom",
+   "model-serving",
+   "secrets"
+  ],
+  "tasks": [
+   "4.3",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+ },
+ {
+  "id": "dabs",
+  "name": "Declarative Automation Bundles (formerly Databricks Asset Bundles)",
+  "zh": "声明式自动化包（原 Databricks Asset Bundles）",
+  "category": "apps",
+  "summary": {
+   "en": "Infrastructure-as-code for Databricks: databricks.yml defines apps, jobs, endpoints and permissions per target; `bundle deploy` creates resources and uploads code, `bundle run` starts the app.",
+   "zh": "Databricks 的基础设施即代码：databricks.yml 按目标环境定义应用、作业、端点和权限；`bundle deploy` 创建资源并上传代码，`bundle run` 启动应用。"
+  },
+  "capabilities": [
+   {
+    "en": "Same definitions across dev, staging, prod targets.",
+    "zh": "在开发、预发、生产目标间使用相同定义。"
+   },
+   {
+    "en": "Works from CI pipelines.",
+    "zh": "可在 CI 管道中运行。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Apps need both deploy and run.",
+    "zh": "应用需要 deploy 和 run 两步。"
+   }
+  ],
+  "useWhen": {
+   "en": "Repeatable multi-environment deployment.",
+   "zh": "可重复的多环境部署。"
+  },
+  "notWhen": {
+   "en": "One-off manual experiments.",
+   "zh": "一次性手工实验。"
+  },
+  "examAngles": [
+   {
+    "en": "Deploy then run.",
+    "zh": "先 deploy，再 run。"
+   }
+  ],
+  "related": [
+   "databricks-apps",
+   "ci-cd",
+   "lakeflow-jobs"
+  ],
+  "tasks": [
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+ },
+ {
+  "id": "slack-teams",
+  "name": "Slack and Microsoft Teams integration",
+  "zh": "Slack 与 Microsoft Teams 集成",
+  "category": "apps",
+  "summary": {
+   "en": "Delivering agents inside chat tools via bots that call the agent endpoint or Genie API, meeting users where they already work.",
+   "zh": "通过调用智能体端点或 Genie API 的机器人，把智能体带进聊天工具，在用户已有的工作场所提供服务。"
+  },
+  "capabilities": [
+   {
+    "en": "No new UI to adopt.",
+    "zh": "无需适应新界面。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Limited rich UI; identity mapping needed.",
+    "zh": "富界面能力有限；需要身份映射。"
+   }
+  ],
+  "useWhen": {
+   "en": "Employees spend the day in Slack or Teams.",
+   "zh": "员工整天都在 Slack 或 Teams 中。"
+  },
+  "notWhen": {
+   "en": "Complex visual workflows (use Apps).",
+   "zh": "复杂的可视化流程（用 Apps）。"
+  },
+  "examAngles": [
+   {
+    "en": "Pick UI by where users already are.",
+    "zh": "按用户已在的位置选择界面。"
+   }
+  ],
+  "related": [
+   "databricks-apps",
+   "genie-api"
+  ],
+  "tasks": [
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/genie/conversation-api"
+ },
+ {
+  "id": "ci-cd",
+  "name": "CI/CD with Git folders",
+  "zh": "基于 Git 文件夹的 CI/CD",
+  "category": "apps",
+  "summary": {
+   "en": "Git folders plus CI pipelines that test, evaluate and deploy agents through bundles, promote prompts with aliases and refresh indexes, across dev → staging → prod.",
+   "zh": "Git 文件夹加上 CI 管道，通过包来测试、评估和部署智能体，用别名推广提示词并刷新索引，覆盖开发 → 预发 → 生产。"
+  },
+  "capabilities": [
+   {
+    "en": "Evaluation as a quality gate before promotion.",
+    "zh": "以评估作为推广前的质量门禁。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Needs separate workspaces or catalogs per environment.",
+    "zh": "每个环境需要独立的工作区或目录。"
+   }
+  ],
+  "useWhen": {
+   "en": "Teams shipping agents repeatedly.",
+   "zh": "需要反复发布智能体的团队。"
+  },
+  "notWhen": {
+   "en": "Throwaway prototypes.",
+   "zh": "一次性原型。"
+  },
+  "examAngles": [
+   {
+    "en": "Promote code, prompts and indexes through environments.",
+    "zh": "在环境间推广代码、提示词和索引。"
+   }
+  ],
+  "related": [
+   "dabs",
+   "prompt-registry",
+   "lakeflow-jobs"
+  ],
+  "tasks": [
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/machine-learning/mlops/mlops-workflow"
+ },
+ {
+  "id": "langchain",
+  "name": "LangChain / LangGraph",
+  "zh": "LangChain / LangGraph",
+  "category": "libs",
+  "summary": {
+   "en": "Open-source frameworks for chains and graph-based agents; databricks-langchain provides ChatDatabricks, retrievers and toolkits. LangChain 1.x replaces AgentExecutor with create_agent.",
+   "zh": "用于链和基于图的智能体的开源框架；databricks-langchain 提供 ChatDatabricks、检索器和工具包。LangChain 1.x 用 create_agent 取代 AgentExecutor。"
+  },
+  "capabilities": [
+   {
+    "en": "LCEL composition with the | operator.",
+    "zh": "使用 | 运算符的 LCEL 组合。"
+   },
+   {
+    "en": "LangGraph state and checkpoints.",
+    "zh": "LangGraph 状态与检查点。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Fast-moving APIs; old tutorials break.",
+    "zh": "API 变化快；旧教程会失效。"
+   }
+  ],
+  "useWhen": {
+   "en": "Building custom chains and stateful agents.",
+   "zh": "构建自定义链和有状态智能体。"
+  },
+  "notWhen": {
+   "en": "A no-code Agent Bricks agent suffices.",
+   "zh": "无代码 Agent Bricks 智能体已足够。"
+  },
+  "examAngles": [
+   {
+    "en": "create_agent replaces AgentExecutor in 1.x.",
+    "zh": "在 1.x 中 create_agent 取代 AgentExecutor。"
+   }
+  ],
+  "related": [
+   "responses-agent",
+   "dspy",
+   "llamaindex"
+  ],
+  "tasks": [
+   "3.1",
+   "4.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/large-language-models/langchain"
+ },
+ {
+  "id": "dspy",
+  "name": "DSPy",
+  "zh": "DSPy",
+  "category": "libs",
+  "summary": {
+   "en": "Framework that defines LLM programs as signatures and modules and optimizes prompts automatically against a metric.",
+   "zh": "把 LLM 程序定义为签名和模块，并针对指标自动优化提示词的框架。"
+  },
+  "capabilities": [
+   {
+    "en": "Metric-driven prompt optimization.",
+    "zh": "以指标驱动的提示词优化。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Needs a good metric and examples.",
+    "zh": "需要良好的指标和示例。"
+   }
+  ],
+  "useWhen": {
+   "en": "Systematically improving prompts with data.",
+   "zh": "用数据系统性地改进提示词。"
+  },
+  "notWhen": {
+   "en": "Quick one-off prompts.",
+   "zh": "快速的一次性提示词。"
+  },
+  "examAngles": [
+   {
+    "en": "Optimizers tune prompts against a metric.",
+    "zh": "优化器针对指标调整提示词。"
+   }
+  ],
+  "related": [
+   "langchain",
+   "mlflow-evaluate"
+  ],
+  "tasks": [
+   "3.3"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/prompt-engineering"
+ },
+ {
+  "id": "llamaindex",
+  "name": "LlamaIndex",
+  "zh": "LlamaIndex",
+  "category": "libs",
+  "summary": {
+   "en": "Framework focused on data ingestion, indexing and retrieval for RAG, with many loaders and query engines.",
+   "zh": "专注于 RAG 数据摄取、索引和检索的框架，提供大量加载器和查询引擎。"
+  },
+  "capabilities": [
+   {
+    "en": "Rich document loaders and node parsers.",
+    "zh": "丰富的文档加载器和节点解析器。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Overlaps with Databricks-native pipelines.",
+    "zh": "与 Databricks 原生管道有重叠。"
+   }
+  ],
+  "useWhen": {
+   "en": "Prototyping retrieval over varied sources.",
+   "zh": "对多样来源做检索原型。"
+  },
+  "notWhen": {
+   "en": "Governed production indexes (use AI Search).",
+   "zh": "受治理的生产索引（用 AI Search）。"
+  },
+  "examAngles": [
+   {
+    "en": "Framework choice rarely changes the exam answer; governance does.",
+    "zh": "框架选择很少影响考试答案；治理才会。"
+   }
+  ],
+  "related": [
+   "langchain",
+   "text-splitters"
+  ],
+  "tasks": [
+   "2.1",
+   "3.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+ },
+ {
+  "id": "pytesseract",
+  "name": "pytesseract (OCR)",
+  "zh": "pytesseract（OCR）",
+  "category": "libs",
+  "summary": {
+   "en": "Python wrapper for the Tesseract OCR engine that extracts text from scanned images and image-only PDFs.",
+   "zh": "Tesseract OCR 引擎的 Python 封装，从扫描图像和纯图片 PDF 中提取文本。"
+  },
+  "capabilities": [
+   {
+    "en": "Text from scans.",
+    "zh": "从扫描件中提取文本。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Loses layout and tables; needs Tesseract installed.",
+    "zh": "丢失版面和表格；需要安装 Tesseract。"
+   }
+  ],
+  "useWhen": {
+   "en": "Scanned documents with no text layer.",
+   "zh": "没有文本层的扫描文档。"
+  },
+  "notWhen": {
+   "en": "Digital PDFs with a text layer (use PyMuPDF/pypdf).",
+   "zh": "带文本层的数字 PDF（用 PyMuPDF/pypdf）。"
+  },
+  "examAngles": [
+   {
+    "en": "Scanned → OCR; digital → text extraction.",
+    "zh": "扫描件 → OCR；数字件 → 文本提取。"
+   }
+  ],
+  "related": [
+   "pymupdf",
+   "ai-parse-document",
+   "unstructured"
+  ],
+  "tasks": [
+   "2.2"
+  ],
+  "docs": "https://pymupdf.readthedocs.io/"
+ },
+ {
+  "id": "pymupdf",
+  "name": "PyMuPDF / pypdf",
+  "zh": "PyMuPDF / pypdf",
+  "category": "libs",
+  "summary": {
+   "en": "Python libraries that read text, metadata and layout blocks from digital PDFs quickly.",
+   "zh": "快速读取数字 PDF 中文本、元数据和版面块的 Python 库。"
+  },
+  "capabilities": [
+   {
+    "en": "Fast text and block extraction.",
+    "zh": "快速提取文本和块。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "No OCR for scanned pages.",
+    "zh": "无法对扫描页做 OCR。"
+   }
+  ],
+  "useWhen": {
+   "en": "Digital PDFs in a Python pipeline.",
+   "zh": "Python 管道中的数字 PDF。"
+  },
+  "notWhen": {
+   "en": "Image-only scans.",
+   "zh": "纯图片扫描件。"
+  },
+  "examAngles": [
+   {
+    "en": "Digital PDF text → PyMuPDF; scans → OCR.",
+    "zh": "数字 PDF 文本 → PyMuPDF；扫描件 → OCR。"
+   }
+  ],
+  "related": [
+   "pytesseract",
+   "unstructured",
+   "ai-parse-document"
+  ],
+  "tasks": [
+   "2.2"
+  ],
+  "docs": "https://pymupdf.readthedocs.io/"
+ },
+ {
+  "id": "unstructured",
+  "name": "unstructured",
+  "zh": "unstructured",
+  "category": "libs",
+  "summary": {
+   "en": "Open-source library that partitions many file types (PDF, HTML, DOCX, email) into typed elements (Title, NarrativeText, Table) useful for structure-aware chunking.",
+   "zh": "开源库，可把多种文件类型（PDF、HTML、DOCX、邮件）切分为带类型的元素（Title、NarrativeText、Table），便于结构感知切块。"
+  },
+  "capabilities": [
+   {
+    "en": "Element types enable header-aware chunks.",
+    "zh": "元素类型支持按标题切块。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Heavier dependencies; slower than simple readers.",
+    "zh": "依赖较重；比简单读取器慢。"
+   }
+  ],
+  "useWhen": {
+   "en": "Mixed formats needing structure.",
+   "zh": "需要保留结构的混合格式。"
+  },
+  "notWhen": {
+   "en": "Plain text only.",
+   "zh": "只有纯文本。"
+  },
+  "examAngles": [
+   {
+    "en": "Structure-aware parsing improves chunk quality.",
+    "zh": "结构感知解析可提升块质量。"
+   }
+  ],
+  "related": [
+   "pymupdf",
+   "text-splitters",
+   "ai-parse-document"
+  ],
+  "tasks": [
+   "2.2"
+  ],
+  "docs": "https://docs.unstructured.io/open-source/introduction/overview"
+ },
+ {
+  "id": "beautifulsoup",
+  "name": "Beautiful Soup",
+  "zh": "Beautiful Soup",
+  "category": "libs",
+  "summary": {
+   "en": "Python HTML/XML parser used to strip navigation and boilerplate from web pages before chunking.",
+   "zh": "Python HTML/XML 解析器，用于在切块前去除网页中的导航和样板内容。"
+  },
+  "capabilities": [
+   {
+    "en": "Select main content by tags.",
+    "zh": "按标签选取正文内容。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Site-specific selectors break when layouts change.",
+    "zh": "站点专用选择器会随版面变化失效。"
+   }
+  ],
+  "useWhen": {
+   "en": "Cleaning scraped HTML.",
+   "zh": "清洗抓取的 HTML。"
+  },
+  "notWhen": {
+   "en": "PDFs or images.",
+   "zh": "PDF 或图片。"
+  },
+  "examAngles": [
+   {
+    "en": "Remove boilerplate before embedding.",
+    "zh": "嵌入前去除样板内容。"
+   }
+  ],
+  "related": [
+   "unstructured",
+   "text-splitters"
+  ],
+  "tasks": [
+   "2.2"
+  ],
+  "docs": "https://docs.unstructured.io/open-source/introduction/overview"
+ },
+ {
+  "id": "hf-hub",
+  "name": "Hugging Face Hub and model cards",
+  "zh": "Hugging Face Hub 与模型卡",
+  "category": "libs",
+  "summary": {
+   "en": "Repository of open models and datasets whose cards list license, intended use, limitations and benchmarks (e.g. MTEB for embedders).",
+   "zh": "开放模型和数据集仓库，其卡片列出许可、预期用途、局限和基准（如嵌入模型的 MTEB）。"
+  },
+  "capabilities": [
+   {
+    "en": "Compare models by benchmark and license.",
+    "zh": "按基准和许可比较模型。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Licenses vary (e.g. CC BY-NC forbids commercial use).",
+    "zh": "许可各不相同（如 CC BY-NC 禁止商用）。"
+   }
+  ],
+  "useWhen": {
+   "en": "Choosing an open model or dataset.",
+   "zh": "选择开放模型或数据集。"
+  },
+  "notWhen": {
+   "en": "Assuming public means commercially usable.",
+   "zh": "认为公开就意味着可商用。"
+  },
+  "examAngles": [
+   {
+    "en": "Read the card's license before use.",
+    "zh": "使用前阅读卡片上的许可。"
+   }
+  ],
+  "related": [
+   "marketplace",
+   "embedding-models"
+  ],
+  "tasks": [
+   "1.2",
+   "5.1"
+  ],
+  "docs": "https://huggingface.co/spaces/mteb/leaderboard"
+ },
+ {
+  "id": "text-splitters",
+  "name": "Text splitters",
+  "zh": "文本切分器",
+  "category": "libs",
+  "summary": {
+   "en": "Chunking utilities (fixed-size, recursive character, token, Markdown/header-aware, semantic) that control chunk size and overlap.",
+   "zh": "切块工具（固定长度、递归字符、token、Markdown/标题感知、语义），用于控制块大小和重叠。"
+  },
+  "capabilities": [
+   {
+    "en": "Overlap preserves context across boundaries.",
+    "zh": "重叠可跨边界保留上下文。"
+   },
+   {
+    "en": "Header-aware keeps sections intact.",
+    "zh": "标题感知可保持章节完整。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Chunks too large dilute relevance; too small lose context.",
+    "zh": "块太大会稀释相关性；太小会丢失上下文。"
+   }
+  ],
+  "useWhen": {
+   "en": "Tuning retrieval quality via chunking.",
+   "zh": "通过切块调整检索质量。"
+  },
+  "notWhen": {
+   "en": "Exceeding the embedding model's context.",
+   "zh": "超出嵌入模型的上下文。"
+  },
+  "examAngles": [
+   {
+    "en": "Chunk size vs embedding context and question type.",
+    "zh": "块大小与嵌入上下文和问题类型的关系。"
+   }
+  ],
+  "related": [
+   "embedding-models",
+   "unstructured",
+   "ai-functions"
+  ],
+  "tasks": [
+   "2.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+ }
+]

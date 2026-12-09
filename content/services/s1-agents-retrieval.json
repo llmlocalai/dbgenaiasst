@@ -1,0 +1,1107 @@
+[
+ {
+  "id": "agent-bricks",
+  "name": "Agent Bricks",
+  "zh": "Agent Bricks 智能体构建",
+  "category": "agents",
+  "summary": {
+   "en": "Databricks' no-code/low-code way to build task-specific agents (Knowledge Assistant, Information Extraction, Supervisor Agent) that are auto-optimized and evaluated on your data. The Agent Bricks CLI (init, dev, deploy with agent.toml) is the current code-first path.",
+   "zh": "Databricks 以无代码/低代码方式构建特定任务智能体（知识助手、信息抽取、监督智能体），会基于你的数据自动优化和评估。Agent Bricks CLI（init、dev、deploy 及 agent.toml）是当前的代码优先路径。"
+  },
+  "capabilities": [
+   {
+    "en": "Builds an agent from a task description and data sources.",
+    "zh": "根据任务描述和数据源构建智能体。"
+   },
+   {
+    "en": "Generates evaluation data and tunes quality automatically.",
+    "zh": "自动生成评估数据并调优质量。"
+   },
+   {
+    "en": "Deploys as a governed endpoint with tracing.",
+    "zh": "以带追踪、受治理的端点形式部署。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Opinionated templates: less control than a custom agent.",
+    "zh": "模板化程度高：控制力不如自定义智能体。"
+   },
+   {
+    "en": "Knowledge Assistant and Supervisor Agent are now marked legacy in the docs.",
+    "zh": "知识助手和监督智能体在文档中已标为旧版。"
+   }
+  ],
+  "useWhen": {
+   "en": "You need a working agent for a standard pattern quickly, with built-in evaluation.",
+   "zh": "需要快速为标准模式搭建可用的智能体，并自带评估。"
+  },
+  "notWhen": {
+   "en": "You need custom control flow, custom tools or a non-standard framework.",
+   "zh": "需要自定义控制流、自定义工具或非标准框架。"
+  },
+  "examAngles": [
+   {
+    "en": "Fastest path to a doc Q&A agent = Agent Bricks, not a hand-built RAG chain.",
+    "zh": "最快搭建文档问答智能体 = Agent Bricks，而不是手写 RAG 链。"
+   },
+   {
+    "en": "Know both the exam names and the current status (legacy KA/Supervisor; Genie Agents recommended).",
+    "zh": "同时掌握考试名称和当前状态（KA/监督智能体为旧版；推荐 Genie Agents）。"
+   }
+  ],
+  "related": [
+   "knowledge-assistant",
+   "supervisor-agent",
+   "info-extraction",
+   "genie"
+  ],
+  "tasks": [
+   "1.2",
+   "1.3",
+   "3.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/agent-bricks/"
+ },
+ {
+  "id": "knowledge-assistant",
+  "name": "Agent Bricks: Knowledge Assistant",
+  "zh": "知识助手",
+  "category": "agents",
+  "summary": {
+   "en": "An Agent Bricks template that answers questions over documents with citations. It accepts up to 10 knowledge sources (volumes or AI Search indexes) and can be improved with expert feedback. Now marked legacy in favour of Genie Agents.",
+   "zh": "Agent Bricks 模板，可基于文档回答问题并给出引用。最多接受 10 个知识源（卷或 AI Search 索引），可通过专家反馈改进。现已标为旧版，推荐 Genie Agents。"
+  },
+  "capabilities": [
+   {
+    "en": "Document Q&A with citations out of the box.",
+    "zh": "开箱即用的带引用文档问答。"
+   },
+   {
+    "en": "Up to 10 knowledge sources.",
+    "zh": "最多 10 个知识源。"
+   },
+   {
+    "en": "Improves from SME labeled feedback.",
+    "zh": "可依据专家标注反馈改进。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Legacy status: new builds should consider Genie Agents.",
+    "zh": "旧版状态：新项目应考虑 Genie Agents。"
+   },
+   {
+    "en": "Limited control over the retrieval pipeline.",
+    "zh": "对检索管道的控制有限。"
+   }
+  ],
+  "useWhen": {
+   "en": "A team needs a cited document Q&A bot with minimal code.",
+   "zh": "团队需要以最少代码构建带引用的文档问答机器人。"
+  },
+  "notWhen": {
+   "en": "You need SQL over tables (Genie) or custom multi-step tools.",
+   "zh": "需要对表做 SQL（Genie）或自定义多步工具。"
+  },
+  "examAngles": [
+   {
+    "en": "Source limit: 10.",
+    "zh": "知识源上限：10。"
+   },
+   {
+    "en": "Exam may still call it Knowledge Assistant.",
+    "zh": "考试中可能仍称为知识助手。"
+   }
+  ],
+  "related": [
+   "agent-bricks",
+   "ai-search",
+   "uc-volumes",
+   "review-app"
+  ],
+  "tasks": [
+   "1.2",
+   "3.1"
+  ],
+  "docs": "https://learn.microsoft.com/azure/databricks/generative-ai/agent-bricks/knowledge-assistant"
+ },
+ {
+  "id": "supervisor-agent",
+  "name": "Supervisor Agent (formerly Multi-Agent Supervisor)",
+  "zh": "监督智能体",
+  "category": "agents",
+  "summary": {
+   "en": "Agent Bricks multi-agent system (formerly Multi-Agent Supervisor) that routes a request across sub-agents such as Genie spaces, Knowledge Assistants, UC functions and MCP servers. Docs now mark it legacy.",
+   "zh": "Agent Bricks 多智能体系统（原 Multi-Agent Supervisor），把请求路由到 Genie 空间、知识助手、UC 函数和 MCP 服务器等子智能体。文档现已标为旧版。"
+  },
+  "capabilities": [
+   {
+    "en": "Coordinates multiple specialised agents.",
+    "zh": "协调多个专用智能体。"
+   },
+   {
+    "en": "Mixes structured (Genie) and unstructured (KA) sources.",
+    "zh": "混合结构化（Genie）和非结构化（KA）来源。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Less control over routing logic than code-based orchestration.",
+    "zh": "路由逻辑控制不如基于代码的编排。"
+   },
+   {
+    "en": "Legacy status.",
+    "zh": "旧版状态。"
+   }
+  ],
+  "useWhen": {
+   "en": "A question may need both table data and documents, with routing done for you.",
+   "zh": "问题可能同时需要表数据和文档，并希望自动路由。"
+  },
+  "notWhen": {
+   "en": "A single tool or single source answers everything.",
+   "zh": "一个工具或一个来源即可回答所有问题。"
+  },
+  "examAngles": [
+   {
+    "en": "Supervisor = route across agents; handoffs/agents-as-tools are the code equivalents.",
+    "zh": "监督智能体 = 在智能体间路由；交接/智能体即工具是代码中的对应方式。"
+   }
+  ],
+  "related": [
+   "agent-bricks",
+   "genie",
+   "knowledge-assistant",
+   "openai-agents-sdk"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/agents/agent-bricks/multi-agent-supervisor"
+ },
+ {
+  "id": "info-extraction",
+  "name": "Agent Bricks: Information Extraction",
+  "zh": "信息抽取",
+  "category": "agents",
+  "summary": {
+   "en": "Agent Bricks template that turns unstructured documents into structured fields using a JSON schema you define, with evaluation and batch execution.",
+   "zh": "Agent Bricks 模板，根据你定义的 JSON schema 把非结构化文档转换为结构化字段，并支持评估和批量执行。"
+  },
+  "capabilities": [
+   {
+    "en": "Schema-driven extraction from documents.",
+    "zh": "基于 schema 从文档抽取信息。"
+   },
+   {
+    "en": "Batch over a volume or table.",
+    "zh": "对卷或表批量运行。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not for conversational Q&A.",
+    "zh": "不用于对话式问答。"
+   }
+  ],
+  "useWhen": {
+   "en": "Pull fields (dates, parties, amounts) from thousands of documents into a table.",
+   "zh": "从数千份文档中抽取字段（日期、当事方、金额）写入表。"
+  },
+  "notWhen": {
+   "en": "Users need to chat with documents.",
+   "zh": "用户需要与文档对话。"
+  },
+  "examAngles": [
+   {
+    "en": "Structured output from documents → Information Extraction or ai_extract.",
+    "zh": "从文档得到结构化输出 → 信息抽取或 ai_extract。"
+   }
+  ],
+  "related": [
+   "agent-bricks",
+   "ai-functions",
+   "ai-parse-document"
+  ],
+  "tasks": [
+   "1.2",
+   "2.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/agents/agent-bricks/info-extraction"
+ },
+ {
+  "id": "genie",
+  "name": "Genie Agents (formerly Genie Spaces)",
+  "zh": "Genie 智能体（原 Genie 空间）",
+  "category": "agents",
+  "summary": {
+   "en": "Natural-language to SQL over governed tables. Genie Agents (formerly Genie spaces) are the recommended agent building block for structured data, curated with instructions, example SQL and trusted assets.",
+   "zh": "对受治理表进行自然语言转 SQL。Genie Agents（原 Genie 空间）是针对结构化数据推荐的智能体构件，可通过指令、示例 SQL 和可信资产进行调教。"
+  },
+  "capabilities": [
+   {
+    "en": "Answers analytic questions by generating SQL.",
+    "zh": "通过生成 SQL 回答分析类问题。"
+   },
+   {
+    "en": "Exposed to agents as a managed MCP server or via the Conversation API.",
+    "zh": "可作为托管 MCP 服务器或通过 Conversation API 提供给智能体。"
+   },
+   {
+    "en": "Respects Unity Catalog permissions of the caller.",
+    "zh": "遵循调用者的 Unity Catalog 权限。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not a document retriever.",
+    "zh": "不是文档检索器。"
+   },
+   {
+    "en": "Quality depends on table metadata and curated examples.",
+    "zh": "质量取决于表元数据和精选示例。"
+   }
+  ],
+  "useWhen": {
+   "en": "Users ask questions whose answers live in tables.",
+   "zh": "用户问题的答案存在于表中。"
+  },
+  "notWhen": {
+   "en": "Answers live in PDFs or free text.",
+   "zh": "答案存在于 PDF 或自由文本中。"
+  },
+  "examAngles": [
+   {
+    "en": "Table questions → Genie; document questions → retrieval.",
+    "zh": "表问题 → Genie；文档问题 → 检索。"
+   },
+   {
+    "en": "Managed MCP path /api/2.0/mcp/genie/{space_id}.",
+    "zh": "托管 MCP 路径 /api/2.0/mcp/genie/{space_id}。"
+   }
+  ],
+  "related": [
+   "genie-api",
+   "mcp-managed",
+   "supervisor-agent",
+   "unity-catalog"
+  ],
+  "tasks": [
+   "1.3",
+   "3.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/genie/"
+ },
+ {
+  "id": "genie-api",
+  "name": "Genie Conversation API",
+  "zh": "Genie 对话 API",
+  "category": "agents",
+  "summary": {
+   "en": "REST API to start and continue Genie conversations programmatically (start conversation, post message, poll for the SQL result), used to embed Genie in apps or agents.",
+   "zh": "以编程方式开始和继续 Genie 对话的 REST API（开始对话、发送消息、轮询 SQL 结果），用于把 Genie 嵌入应用或智能体。"
+  },
+  "capabilities": [
+   {
+    "en": "Embeds Genie in custom apps and bots.",
+    "zh": "把 Genie 嵌入自定义应用和机器人。"
+   },
+   {
+    "en": "Returns generated SQL and results.",
+    "zh": "返回生成的 SQL 和结果。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Asynchronous: clients must poll message status.",
+    "zh": "异步：客户端需要轮询消息状态。"
+   }
+  ],
+  "useWhen": {
+   "en": "A Slack bot or app needs Genie answers.",
+   "zh": "Slack 机器人或应用需要 Genie 的回答。"
+  },
+  "notWhen": {
+   "en": "An agent can use the managed Genie MCP server instead.",
+   "zh": "智能体可以改用托管 Genie MCP 服务器。"
+  },
+  "examAngles": [
+   {
+    "en": "API flow: start conversation → message → poll → fetch query result.",
+    "zh": "API 流程：开始对话 → 消息 → 轮询 → 获取查询结果。"
+   }
+  ],
+  "related": [
+   "genie",
+   "slack-teams",
+   "databricks-apps"
+  ],
+  "tasks": [
+   "3.1",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/genie/conversation-api"
+ },
+ {
+  "id": "agent-framework",
+  "name": "Mosaic AI Agent Framework",
+  "zh": "Mosaic AI 智能体框架",
+  "category": "agents",
+  "summary": {
+   "en": "Databricks tooling to author, log, evaluate and deploy code-based agents in any framework, using MLflow models-from-code and the ResponsesAgent interface, with agents.deploy() or Databricks Apps.",
+   "zh": "Databricks 用于编写、记录、评估和部署代码型智能体的工具集，支持任意框架，基于 MLflow 代码即模型和 ResponsesAgent 接口，通过 agents.deploy() 或 Databricks Apps 部署。"
+  },
+  "capabilities": [
+   {
+    "en": "Framework-agnostic authoring (LangGraph, OpenAI Agents SDK, plain Python).",
+    "zh": "与框架无关的编写方式（LangGraph、OpenAI Agents SDK、纯 Python）。"
+   },
+   {
+    "en": "Automatic tracing, review app and monitoring on deploy.",
+    "zh": "部署时自动提供追踪、审阅应用和监控。"
+   },
+   {
+    "en": "Declares resources for automatic auth passthrough.",
+    "zh": "声明资源以实现自动认证透传。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Requires code and MLflow familiarity.",
+    "zh": "需要代码和 MLflow 基础。"
+   }
+  ],
+  "useWhen": {
+   "en": "You need custom logic, tools or orchestration.",
+   "zh": "需要自定义逻辑、工具或编排。"
+  },
+  "notWhen": {
+   "en": "A standard Agent Bricks template already fits.",
+   "zh": "标准 Agent Bricks 模板已满足需求。"
+  },
+  "examAngles": [
+   {
+    "en": "Log with resources=[...] so the endpoint gets credentials.",
+    "zh": "使用 resources=[...] 记录，使端点获得凭证。"
+   }
+  ],
+  "related": [
+   "responses-agent",
+   "pyfunc",
+   "model-serving",
+   "databricks-apps"
+  ],
+  "tasks": [
+   "3.1",
+   "4.1",
+   "4.3"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+ },
+ {
+  "id": "responses-agent",
+  "name": "MLflow ResponsesAgent interface",
+  "zh": "ResponsesAgent 接口",
+  "category": "agents",
+  "summary": {
+   "en": "MLflow's recommended agent interface (OpenAI Responses-compatible). Implement predict/predict_stream so any framework's agent works with Databricks serving, review app, evaluation and tracing.",
+   "zh": "MLflow 推荐的智能体接口（兼容 OpenAI Responses）。实现 predict/predict_stream 后，任何框架的智能体都能使用 Databricks 服务、审阅应用、评估和追踪。"
+  },
+  "capabilities": [
+   {
+    "en": "Streaming and tool-call message types.",
+    "zh": "支持流式和工具调用消息类型。"
+   },
+   {
+    "en": "Multi-agent and custom outputs.",
+    "zh": "支持多智能体和自定义输出。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "You must map your framework's output to Responses items.",
+    "zh": "需要把框架输出映射为 Responses 条目。"
+   }
+  ],
+  "useWhen": {
+   "en": "Packaging any custom agent for Databricks deployment.",
+   "zh": "为 Databricks 部署打包任意自定义智能体。"
+  },
+  "notWhen": {
+   "en": "Simple non-agent pyfunc models.",
+   "zh": "简单的非智能体 pyfunc 模型。"
+  },
+  "examAngles": [
+   {
+    "en": "Recommended over ChatAgent/ChatModel for new agents.",
+    "zh": "新智能体推荐使用，优于 ChatAgent/ChatModel。"
+   }
+  ],
+  "related": [
+   "agent-framework",
+   "pyfunc",
+   "langchain"
+  ],
+  "tasks": [
+   "3.1",
+   "4.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+ },
+ {
+  "id": "openai-agents-sdk",
+  "name": "OpenAI Agents SDK",
+  "zh": "OpenAI Agents SDK",
+  "category": "agents",
+  "summary": {
+   "en": "Agent framework used in course 5856: Agent, Runner, tools, handoffs and agents-as-tools, pointed at Databricks models via AsyncDatabricksOpenAI, with set_trace_processors([]) so MLflow handles tracing.",
+   "zh": "课程 5856 使用的智能体框架：Agent、Runner、工具、交接与智能体即工具，通过 AsyncDatabricksOpenAI 指向 Databricks 模型，并用 set_trace_processors([]) 让 MLflow 负责追踪。"
+  },
+  "capabilities": [
+   {
+    "en": "Handoffs transfer control (tool named transfer_to_{agent.name}).",
+    "zh": "交接转移控制权（工具名为 transfer_to_{agent.name}）。"
+   },
+   {
+    "en": "Agents-as-tools keep the orchestrator in control.",
+    "zh": "智能体即工具让编排者保持控制。"
+   },
+   {
+    "en": "result.to_input_list() carries history to the next turn.",
+    "zh": "result.to_input_list() 把历史带入下一轮。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Async-first: use McpServer per request in apps.",
+    "zh": "以异步为主：在应用中每请求使用 McpServer。"
+   }
+  ],
+  "useWhen": {
+   "en": "Building multi-agent apps deployed on Databricks Apps.",
+   "zh": "构建部署在 Databricks Apps 上的多智能体应用。"
+  },
+  "notWhen": {
+   "en": "A no-code Agent Bricks template suffices.",
+   "zh": "无代码 Agent Bricks 模板即可满足。"
+  },
+  "examAngles": [
+   {
+    "en": "Handoff vs agent-as-tool: who owns the final answer.",
+    "zh": "交接与智能体即工具：谁负责最终回答。"
+   }
+  ],
+  "related": [
+   "mcp-managed",
+   "databricks-apps",
+   "responses-agent"
+  ],
+  "tasks": [
+   "3.1",
+   "3.3",
+   "4.4"
+  ],
+  "docs": "https://customer-academy.databricks.com/learn/courses/5856"
+ },
+ {
+  "id": "mcp-managed",
+  "name": "Databricks managed MCP servers",
+  "zh": "托管 MCP 服务器",
+  "category": "agents",
+  "summary": {
+   "en": "Databricks-hosted Model Context Protocol servers that expose Genie, UC functions, AI Search indexes and Databricks SQL as tools, respecting the caller's UC permissions.",
+   "zh": "由 Databricks 托管的模型上下文协议服务器，把 Genie、UC 函数、AI Search 索引和 Databricks SQL 作为工具暴露，并遵循调用者的 UC 权限。"
+  },
+  "capabilities": [
+   {
+    "en": "Paths: /api/2.0/mcp/genie/{space_id}, /functions/{catalog}/{schema}, /vector-search/{catalog}/{schema}, /sql.",
+    "zh": "路径：/api/2.0/mcp/genie/{space_id}、/functions/{catalog}/{schema}、/vector-search/{catalog}/{schema}、/sql。"
+   },
+   {
+    "en": "Clients: DatabricksMCPClient (sync) and McpServer (async).",
+    "zh": "客户端：DatabricksMCPClient（同步）和 McpServer（异步）。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Only covers Databricks resources.",
+    "zh": "只覆盖 Databricks 资源。"
+   }
+  ],
+  "useWhen": {
+   "en": "An agent needs Genie, UC function, index or SQL tools without hosting anything.",
+   "zh": "智能体需要 Genie、UC 函数、索引或 SQL 工具，且不想托管任何东西。"
+  },
+  "notWhen": {
+   "en": "The tool is a third-party SaaS (external) or your own code (custom).",
+   "zh": "工具是第三方 SaaS（外部）或你自己的代码（自定义）。"
+  },
+  "examAngles": [
+   {
+    "en": "Service principals need EXECUTE plus access to the data tools touch.",
+    "zh": "服务主体需要 EXECUTE 以及工具所触及数据的访问权限。"
+   }
+  ],
+  "related": [
+   "mcp-external",
+   "mcp-custom",
+   "genie",
+   "uc-functions",
+   "ai-search"
+  ],
+  "tasks": [
+   "3.1",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+ },
+ {
+  "id": "mcp-external",
+  "name": "External MCP servers (via UC connections)",
+  "zh": "外部 MCP 服务器",
+  "category": "agents",
+  "summary": {
+   "en": "Third-party MCP servers (e.g. GitHub, Atlassian) reached through a Unity Catalog connection that stores credentials and proxies calls, so access is governed in UC. MCP services can be UC objects at /ai-gateway/mcp-services/<catalog.schema.name>.",
+   "zh": "第三方 MCP 服务器（如 GitHub、Atlassian），通过保存凭证并代理调用的 Unity Catalog 连接访问，因此访问在 UC 中受治理。MCP 服务可作为 UC 对象，路径为 /ai-gateway/mcp-services/<catalog.schema.name>。"
+  },
+  "capabilities": [
+   {
+    "en": "Credentials stay in the UC connection, not agent code.",
+    "zh": "凭证保存在 UC 连接中，而不是智能体代码中。"
+   },
+   {
+    "en": "Grant USE CONNECTION / EXECUTE to control who can call.",
+    "zh": "授予 USE CONNECTION / EXECUTE 来控制谁能调用。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Depends on the vendor server's availability and scope.",
+    "zh": "依赖供应商服务器的可用性和范围。"
+   }
+  ],
+  "useWhen": {
+   "en": "You need a vendor's hosted MCP tools with governed credentials.",
+   "zh": "需要供应商托管的 MCP 工具并统一治理凭证。"
+  },
+  "notWhen": {
+   "en": "The tool is your own code (custom MCP on Apps).",
+   "zh": "工具是你自己的代码（Apps 上的自定义 MCP）。"
+  },
+  "examAngles": [
+   {
+    "en": "External = third-party via UC connection proxy.",
+    "zh": "外部 = 经 UC 连接代理的第三方。"
+   }
+  ],
+  "related": [
+   "mcp-managed",
+   "mcp-custom",
+   "unity-catalog",
+   "secrets"
+  ],
+  "tasks": [
+   "4.4",
+   "5.1"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+ },
+ {
+  "id": "mcp-custom",
+  "name": "Custom MCP servers (on Databricks Apps)",
+  "zh": "自定义 MCP 服务器",
+  "category": "agents",
+  "summary": {
+   "en": "Your own MCP server (for example built with FastMCP) hosted as a Databricks App, so custom tools get OAuth, scaling and UC-governed access. Tool failures should return results with isError=true.",
+   "zh": "你自己的 MCP 服务器（例如用 FastMCP 构建），托管为 Databricks App，使自定义工具获得 OAuth、扩缩容和 UC 治理的访问。工具失败应返回 isError=true 的结果。"
+  },
+  "capabilities": [
+   {
+    "en": "Any Python logic as MCP tools.",
+    "zh": "任何 Python 逻辑都可作为 MCP 工具。"
+   },
+   {
+    "en": "Reusable across agents and clients.",
+    "zh": "可跨智能体和客户端复用。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "You own the code, scaling and security review.",
+    "zh": "代码、扩缩容和安全审查由你负责。"
+   }
+  ],
+  "useWhen": {
+   "en": "Tools need custom logic not available as managed or vendor servers.",
+   "zh": "工具需要托管或供应商服务器不提供的自定义逻辑。"
+  },
+  "notWhen": {
+   "en": "A managed server or UC function already provides the tool.",
+   "zh": "托管服务器或 UC 函数已提供该工具。"
+  },
+  "examAngles": [
+   {
+    "en": "Custom = your code on Databricks Apps.",
+    "zh": "自定义 = 你的代码运行在 Databricks Apps 上。"
+   }
+  ],
+  "related": [
+   "databricks-apps",
+   "mcp-managed",
+   "mcp-external"
+  ],
+  "tasks": [
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+ },
+ {
+  "id": "uc-functions",
+  "name": "Unity Catalog functions as tools",
+  "zh": "Unity Catalog 函数（工具）",
+  "category": "agents",
+  "summary": {
+   "en": "SQL or Python functions registered in Unity Catalog and used as governed agent tools, via the managed functions MCP server or UCFunctionToolkit; EXECUTE privilege controls use.",
+   "zh": "注册在 Unity Catalog 中的 SQL 或 Python 函数，可作为受治理的智能体工具，通过托管函数 MCP 服务器或 UCFunctionToolkit 使用；EXECUTE 权限控制使用。"
+  },
+  "capabilities": [
+   {
+    "en": "Governed, discoverable, reusable tools.",
+    "zh": "受治理、可发现、可复用的工具。"
+   },
+   {
+    "en": "Parameter COMMENTs become tool descriptions.",
+    "zh": "参数的 COMMENT 会成为工具描述。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Course 5855 calls the UC functions MCP server legacy in favour of UCFunctionToolkit.",
+    "zh": "课程 5855 称 UC 函数 MCP 服务器为旧版，推荐 UCFunctionToolkit。"
+   }
+  ],
+  "useWhen": {
+   "en": "Deterministic lookups or calculations an agent should call.",
+   "zh": "智能体应调用的确定性查询或计算。"
+  },
+  "notWhen": {
+   "en": "Long-running or external-API-heavy tools better hosted as custom MCP.",
+   "zh": "长时间运行或大量调用外部 API 的工具更适合托管为自定义 MCP。"
+  },
+  "examAngles": [
+   {
+    "en": "Good descriptions/comments drive correct tool selection.",
+    "zh": "良好的描述/注释决定工具选择是否正确。"
+   }
+  ],
+  "related": [
+   "mcp-managed",
+   "unity-catalog",
+   "agent-framework"
+  ],
+  "tasks": [
+   "3.1",
+   "3.4",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/create-custom-tool"
+ },
+ {
+  "id": "ai-search",
+  "name": "Databricks AI Search (formerly Mosaic AI Vector Search)",
+  "zh": "Databricks AI Search（原向量搜索）",
+  "category": "retrieval",
+  "summary": {
+   "en": "Managed vector database (formerly Mosaic AI Vector Search) using HNSW approximate nearest neighbour search, with Delta Sync and Direct Vector Access indexes, hybrid search, filters and reranking, governed by Unity Catalog.",
+   "zh": "托管向量数据库（原 Mosaic AI Vector Search），使用 HNSW 近似最近邻搜索，支持 Delta Sync 与直接向量访问索引、混合搜索、过滤和重排，受 Unity Catalog 治理。"
+  },
+  "capabilities": [
+   {
+    "en": "Three index types: Delta Sync with managed embeddings, Delta Sync with self-managed embeddings, Direct Vector Access.",
+    "zh": "三种索引类型：托管嵌入的 Delta Sync、自管嵌入的 Delta Sync、直接向量访问。"
+   },
+   {
+    "en": "Metadata filters, hybrid keyword+vector, reranker.",
+    "zh": "元数据过滤、关键词+向量混合、重排。"
+   },
+   {
+    "en": "Exposed as a managed MCP server and retriever tool.",
+    "zh": "可作为托管 MCP 服务器和检索工具使用。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Changing embedding management type requires a new index.",
+    "zh": "更改嵌入管理方式需要新建索引。"
+   },
+   {
+    "en": "Source table needs Change Data Feed for Delta Sync.",
+    "zh": "Delta Sync 需要源表启用变更数据馈送。"
+   }
+  ],
+  "useWhen": {
+   "en": "Semantic retrieval for RAG over chunked documents.",
+   "zh": "对切块文档进行 RAG 语义检索。"
+  },
+  "notWhen": {
+   "en": "Exact SQL answers over tables (use Genie) or vectors already in Postgres (Lakebase Search).",
+   "zh": "对表求精确 SQL 答案（用 Genie）或向量已在 Postgres 中（Lakebase Search）。"
+  },
+  "examAngles": [
+   {
+    "en": "Know the three index types and when each fits.",
+    "zh": "掌握三种索引类型及各自适用场景。"
+   },
+   {
+    "en": "TRIGGERED vs CONTINUOUS sync trade-off.",
+    "zh": "TRIGGERED 与 CONTINUOUS 同步的取舍。"
+   }
+  ],
+  "related": [
+   "delta-sync-index",
+   "direct-access-index",
+   "hybrid-search",
+   "reranker",
+   "ai-search-endpoint",
+   "embedding-models"
+  ],
+  "tasks": [
+   "2.3",
+   "4.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+ },
+ {
+  "id": "ai-search-endpoint",
+  "name": "AI Search endpoints (standard / storage-optimized)",
+  "zh": "AI Search 端点",
+  "category": "retrieval",
+  "summary": {
+   "en": "Compute that hosts AI Search indexes. Standard endpoints favour low latency; storage-optimized endpoints hold far more vectors at lower cost with somewhat higher latency.",
+   "zh": "托管 AI Search 索引的计算资源。标准端点侧重低延迟；存储优化端点能以更低成本容纳多得多的向量，但延迟略高。"
+  },
+  "capabilities": [
+   {
+    "en": "Several indexes can share one endpoint.",
+    "zh": "多个索引可共享一个端点。"
+   },
+   {
+    "en": "Storage-optimized for very large corpora.",
+    "zh": "存储优化型适合超大语料。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Endpoints bill while running; size for the workload.",
+    "zh": "端点运行即计费；应按负载选型。"
+   }
+  ],
+  "useWhen": {
+   "en": "Choosing capacity for vector count, latency and cost targets.",
+   "zh": "根据向量数量、延迟和成本目标选择容量。"
+  },
+  "notWhen": {
+   "en": "Small prototypes that could use one shared standard endpoint.",
+   "zh": "可用一个共享标准端点的小型原型。"
+  },
+  "examAngles": [
+   {
+    "en": "Billions of vectors + cost focus → storage-optimized; strict latency → standard.",
+    "zh": "数十亿向量 + 关注成本 → 存储优化；严格延迟 → 标准。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "budget-policies"
+  ],
+  "tasks": [
+   "4.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+ },
+ {
+  "id": "delta-sync-index",
+  "name": "Delta Sync index",
+  "zh": "Delta Sync 索引",
+  "category": "retrieval",
+  "summary": {
+   "en": "AI Search index that syncs automatically from a source Delta table with Change Data Feed. Embeddings can be computed by Databricks (managed) or supplied in a column (self-managed). Sync mode is TRIGGERED or CONTINUOUS.",
+   "zh": "从启用变更数据馈送的源 Delta 表自动同步的 AI Search 索引。嵌入可由 Databricks 计算（托管）或在列中提供（自管）。同步模式为 TRIGGERED 或 CONTINUOUS。"
+  },
+  "capabilities": [
+   {
+    "en": "Incremental sync from CDF.",
+    "zh": "基于 CDF 的增量同步。"
+   },
+   {
+    "en": "Managed embeddings via an embedding endpoint.",
+    "zh": "通过嵌入端点生成托管嵌入。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "CONTINUOUS costs more; TRIGGERED needs a sync call.",
+    "zh": "CONTINUOUS 成本更高；TRIGGERED 需要调用同步。"
+   }
+  ],
+  "useWhen": {
+   "en": "The source of truth is a Delta chunk table.",
+   "zh": "事实来源是一张 Delta 块表。"
+  },
+  "notWhen": {
+   "en": "Vectors come from an external system writing directly (Direct Vector Access).",
+   "zh": "向量来自外部系统直接写入（直接向量访问）。"
+  },
+  "examAngles": [
+   {
+    "en": "Daily batches → TRIGGERED; seconds-fresh → CONTINUOUS.",
+    "zh": "每日批量 → TRIGGERED；秒级新鲜度 → CONTINUOUS。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "change-data-feed",
+   "delta-lake"
+  ],
+  "tasks": [
+   "2.3",
+   "4.2",
+   "4.5"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+ },
+ {
+  "id": "direct-access-index",
+  "name": "Direct Vector Access index",
+  "zh": "直接向量访问索引",
+  "category": "retrieval",
+  "summary": {
+   "en": "AI Search index you write to and delete from directly through the API/SDK, with no source Delta table; you supply the vectors and manage updates.",
+   "zh": "通过 API/SDK 直接写入和删除的 AI Search 索引，没有源 Delta 表；由你提供向量并管理更新。"
+  },
+  "capabilities": [
+   {
+    "en": "Real-time upserts from applications.",
+    "zh": "应用可实时 upsert。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "No automatic sync or lineage from a table.",
+    "zh": "没有来自表的自动同步或血缘。"
+   }
+  ],
+  "useWhen": {
+   "en": "An application produces vectors and must write them immediately.",
+   "zh": "应用生成向量并需立即写入。"
+  },
+  "notWhen": {
+   "en": "Data already lives in Delta (use Delta Sync).",
+   "zh": "数据已在 Delta 中（用 Delta Sync）。"
+  },
+  "examAngles": [
+   {
+    "en": "No source table + app-managed vectors → Direct Vector Access.",
+    "zh": "无源表 + 应用管理向量 → 直接向量访问。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "delta-sync-index"
+  ],
+  "tasks": [
+   "4.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+ },
+ {
+  "id": "hybrid-search",
+  "name": "Hybrid and full-text search",
+  "zh": "混合与全文搜索",
+  "category": "retrieval",
+  "summary": {
+   "en": "query_type='HYBRID' combines vector similarity with keyword (BM25-style) matching, helping exact terms such as product codes; full-text search is keyword only.",
+   "zh": "query_type='HYBRID' 把向量相似度与关键词（类 BM25）匹配结合，有助于产品编号等精确词；全文搜索只做关键词匹配。"
+  },
+  "capabilities": [
+   {
+    "en": "Better recall on IDs, codes and rare terms.",
+    "zh": "对 ID、编码和罕见词召回更好。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Slightly more latency than pure ANN.",
+    "zh": "延迟略高于纯 ANN。"
+   }
+  ],
+  "useWhen": {
+   "en": "Queries mix natural language with exact identifiers.",
+   "zh": "查询混合了自然语言和精确标识符。"
+  },
+  "notWhen": {
+   "en": "Purely semantic paraphrase queries.",
+   "zh": "纯语义改写类查询。"
+  },
+  "examAngles": [
+   {
+    "en": "Missing SKU matches → hybrid search.",
+    "zh": "SKU 匹配缺失 → 混合搜索。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "reranker"
+  ],
+  "tasks": [
+   "4.2",
+   "3.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/query-ai-search"
+ },
+ {
+  "id": "reranker",
+  "name": "Reranking",
+  "zh": "重排",
+  "category": "retrieval",
+  "summary": {
+   "en": "A second-stage model that re-scores retrieved candidates for relevance to the query, improving the order of the top results passed to the LLM.",
+   "zh": "第二阶段模型，按与查询的相关性对检索候选重新打分，改善传给 LLM 的靠前结果的顺序。"
+  },
+  "capabilities": [
+   {
+    "en": "Improves precision of the top-k.",
+    "zh": "提升前 k 个结果的精度。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Adds latency; cannot find documents retrieval missed.",
+    "zh": "增加延迟；无法找回检索遗漏的文档。"
+   }
+  ],
+  "useWhen": {
+   "en": "Right documents are retrieved but ranked too low.",
+   "zh": "正确文档被检索到，但排名太低。"
+  },
+  "notWhen": {
+   "en": "The right document is never retrieved at all.",
+   "zh": "正确文档根本没被检索到。"
+  },
+  "examAngles": [
+   {
+    "en": "Reranking fixes order, not recall.",
+    "zh": "重排解决顺序，不解决召回。"
+   }
+  ],
+  "related": [
+   "ai-search",
+   "hybrid-search"
+  ],
+  "tasks": [
+   "3.2",
+   "4.2"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/ai-search/query-ai-search"
+ },
+ {
+  "id": "lakebase-search",
+  "name": "Lakebase Search",
+  "zh": "Lakebase 搜索",
+  "category": "retrieval",
+  "summary": {
+   "en": "Vector search inside Lakebase Postgres (pgvector-style) using IVF with RaBitQ quantization, with distance operators <-> (L2), <=> (cosine) and <#> (negative inner product), so vectors can be JOINed with operational rows.",
+   "zh": "在 Lakebase Postgres 内进行的向量搜索（类似 pgvector），使用带 RaBitQ 量化的 IVF，距离运算符包括 <->（L2）、<=>（余弦）和 <#>（负内积），使向量可与业务行做 JOIN。"
+  },
+  "capabilities": [
+   {
+    "en": "SQL JOINs between vectors and transactional data.",
+    "zh": "向量与事务数据之间的 SQL JOIN。"
+   },
+   {
+    "en": "Low-latency OLTP access.",
+    "zh": "低延迟 OLTP 访问。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "Not the managed AI Search service; you manage indexes in Postgres.",
+    "zh": "不是托管的 AI Search 服务；索引需在 Postgres 中自行管理。"
+   }
+  ],
+  "useWhen": {
+   "en": "Vectors must be filtered or joined with live operational records.",
+   "zh": "向量需要与实时业务记录过滤或关联。"
+  },
+  "notWhen": {
+   "en": "Large document RAG with managed sync from Delta (AI Search).",
+   "zh": "需要从 Delta 托管同步的大规模文档 RAG（AI Search）。"
+  },
+  "examAngles": [
+   {
+    "en": "<=> cosine, <-> L2, <#> inner product.",
+    "zh": "<=> 余弦，<-> L2，<#> 内积。"
+   }
+  ],
+  "related": [
+   "lakebase",
+   "ai-search"
+  ],
+  "tasks": [
+   "4.2",
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/oltp/"
+ },
+ {
+  "id": "lakebase",
+  "name": "Lakebase (managed Postgres)",
+  "zh": "Lakebase（托管 Postgres）",
+  "category": "retrieval",
+  "summary": {
+   "en": "Databricks' serverless managed Postgres for operational data, used for agent memory (checkpoints, long-term user memory) and app state, governed with Unity Catalog.",
+   "zh": "Databricks 的无服务器托管 Postgres，用于业务数据，可作为智能体记忆（检查点、长期用户记忆）和应用状态，受 Unity Catalog 治理。"
+  },
+  "capabilities": [
+   {
+    "en": "Low-latency reads/writes for agents and apps.",
+    "zh": "为智能体和应用提供低延迟读写。"
+   },
+   {
+    "en": "Stores conversation checkpoints and user memory.",
+    "zh": "存储对话检查点和用户记忆。"
+   }
+  ],
+  "limits": [
+   {
+    "en": "OLTP store, not an analytics warehouse.",
+    "zh": "是 OLTP 存储，不是分析型仓库。"
+   }
+  ],
+  "useWhen": {
+   "en": "Agents need persistent memory across sessions.",
+   "zh": "智能体需要跨会话的持久记忆。"
+  },
+  "notWhen": {
+   "en": "Large analytic scans (use Delta + SQL warehouse).",
+   "zh": "大规模分析扫描（用 Delta + SQL 仓库）。"
+  },
+  "examAngles": [
+   {
+    "en": "Long-term memory keyed by user/thread → Lakebase.",
+    "zh": "以用户/线程为键的长期记忆 → Lakebase。"
+   }
+  ],
+  "related": [
+   "lakebase-search",
+   "databricks-apps",
+   "agent-framework"
+  ],
+  "tasks": [
+   "4.4"
+  ],
+  "docs": "https://docs.databricks.com/aws/en/oltp/"
+ }
+]

@@ -1,0 +1,1297 @@
+{
+ "id": "4.4",
+ "domain": "D4",
+ "title": {
+  "en": "Memory, MCP servers and user interfaces",
+  "zh": "记忆、MCP 服务器与用户界面"
+ },
+ "summary": {
+  "en": "A useful agent remembers context, reaches tools through a standard protocol, and meets users where they work. This lesson covers persistent memory (short-term sessions and long-term memory on Lakebase or Delta), the three ways to connect MCP servers on Databricks (managed, external, custom), and how to choose a user interface: Databricks Apps, Slack, Teams or an embedded chat.",
+  "zh": "一个有用的智能体需要记住上下文、通过标准协议调用工具，并出现在用户工作的地方。本课讲解持久化记忆（基于 Lakebase 或 Delta 的短期会话与长期记忆）、在 Databricks 上接入 MCP 服务器的三种方式（托管、外部、自定义），以及如何选择用户界面：Databricks Apps、Slack、Teams 或嵌入式聊天。"
+ },
+ "objectives": [
+  {
+   "en": "Choose where to persist conversation state and long-term facts for an agent.",
+   "zh": "为智能体选择持久化对话状态和长期事实的位置。"
+  },
+  {
+   "en": "Integrate managed, external and custom MCP servers and secure each one.",
+   "zh": "接入托管、外部和自定义 MCP 服务器，并为每种方式做好安全控制。"
+  },
+  {
+   "en": "Pick a user-facing interface that meets identity, permission and token-handling requirements.",
+   "zh": "选择满足身份、权限和令牌处理要求的用户界面。"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "skills": [
+    "4.4.1"
+   ],
+   "heading": {
+    "en": "Persistent memory and structured state",
+    "zh": "持久化记忆与结构化状态"
+   },
+   "body": {
+    "en": "Model Serving and Apps containers are stateless: each request may hit a different replica, and replicas restart. Anything the agent must remember has to live in a **persistent datastore**. The exam distinguishes three kinds of state.\n\n- **Short-term memory (sessions / threads)**: the conversation so far, or framework state such as a LangGraph graph checkpoint, keyed by a conversation or thread id. The agent loads it at the start of a turn and appends during the turn. It needs low-latency reads and writes on every request, which is an OLTP pattern.\n- **Long-term memory**: durable facts, preferences and decisions that should survive across conversations (\"the user prefers metric units\", \"customer 4411 is on the enterprise plan\"), scoped to a user or subject and usually retrieved by semantic search.\n- **Structured intermediate information**: results a multi-step agent produces and reuses, such as an extracted order record, a plan, or a tool result that later steps or other agents need.\n\nWhere to store it on Databricks:\n\n- **Lakebase** (managed Postgres) is the natural home for sessions and memory: millisecond row reads and writes, transactions, and pgvector-style search for memories. Databricks' agent memory features (session store, memory store) are backed by Lakebase, and LangGraph checkpointers can write to it. Declare it as a `DatabricksLakebase` resource so the agent can authenticate.\n- **Delta tables** are right for analytical, append-heavy or batch state: logging every conversation for later analysis, storing extracted entities for reporting, or feature data. They are not a good per-request key-value store.\n- **Feature tables with online serving** suit precomputed per-entity facts (such as an expected delivery date per transaction id) that the agent looks up at request time.\n\nThe classic mistake is keeping memory in a Python dictionary inside the model object: it disappears on restart and is not shared across replicas. The other is stuffing an ever-growing history into the prompt; summarise older turns or move durable facts into long-term memory instead.",
+    "zh": "Model Serving 和 Apps 容器是无状态的：每个请求可能落到不同的副本上，副本也会重启。智能体必须记住的内容都要存放在**持久化数据存储**中。考试区分三类状态。\n\n- **短期记忆（会话 / 线程）**：到目前为止的对话，或 LangGraph 图检查点等框架状态，以会话或线程 id 为键。智能体在每轮开始时加载它，并在本轮中追加。它需要每个请求都低延迟读写，属于 OLTP 模式。\n- **长期记忆**：应跨对话保留的持久事实、偏好和决定（“用户偏好公制单位”“客户 4411 是企业版套餐”），按用户或主题划分范围，通常通过语义搜索检索。\n- **结构化的中间信息**：多步骤智能体产生并复用的结果，例如抽取出的订单记录、计划，或后续步骤或其他智能体需要的工具结果。\n\n在 Databricks 上存放的位置：\n\n- **Lakebase**（托管 Postgres）是会话和记忆的自然归宿：毫秒级行读写、事务，以及类似 pgvector 的记忆检索。Databricks 的智能体记忆功能（会话存储、记忆存储）以 Lakebase 为后端，LangGraph 检查点也可以写入其中。将其声明为 `DatabricksLakebase` 资源，以便智能体进行认证。\n- **Delta 表** 适合分析型、以追加为主或批处理的状态：记录每次对话供后续分析、存储抽取出的实体用于报表，或特征数据。它不适合作为逐请求的键值存储。\n- **带在线服务的特征表** 适合预先计算好的按实体事实（例如按交易 id 的预计送达日期），供智能体在请求时查询。\n\n经典错误是把记忆保存在模型对象内的 Python 字典里：重启后就会消失，且不会在副本间共享。另一个错误是把不断增长的历史全部塞进提示词；应对较早的轮次做摘要，或把持久事实移入长期记忆。"
+   }
+  },
+  {
+   "id": "s2",
+   "skills": [
+    "4.4.2"
+   ],
+   "heading": {
+    "en": "Managed, external and custom MCP servers",
+    "zh": "托管、外部与自定义 MCP 服务器"
+   },
+   "body": {
+    "en": "The **Model Context Protocol (MCP)** is an open standard for exposing tools, resources and prompts to agents. An agent built with any framework can discover an MCP server's tools and call them, so tools are written once and reused. Databricks supports three kinds of MCP server, and the exam asks which one fits a requirement.\n\n- **Managed MCP servers** are hosted by Databricks; there is nothing to deploy. They expose governed Databricks capabilities: Vector Search indexes, Unity Catalog functions, Genie spaces and Databricks SQL (and, in newer releases, Genie One and partner servers). They are addressed by workspace URLs such as `/api/2.0/mcp/vector-search/{catalog}/{schema}`, `/api/2.0/mcp/functions/{catalog}/{schema}` or `/api/2.0/mcp/genie/{space_id}`, and every call is checked against the caller's Unity Catalog permissions. Choose them first when Databricks already offers the capability: lowest maintenance.\n- **External MCP servers** are third-party or self-hosted servers outside Databricks (for example a SaaS vendor's server or a web-search API). You register them so Databricks proxies the calls, and you store their API key or OAuth credentials in a Unity Catalog connection or **Databricks secrets**, never in agent code. Choose them when a provider already publishes an MCP server.\n- **Custom MCP servers** are servers you write (for example with FastMCP or the Databricks Apps MCP template) and host on **Databricks Apps**, which gives them workspace authentication and a stable URL. Choose them when you need custom logic that neither managed nor external servers provide, or to wrap an internal REST API as MCP tools.\n\nIn an agent you list the server URLs, the client discovers tools with `list_tools`, and the LLM chooses among them. Declare the underlying resources (index, functions, Genie space, connection, app) when logging the agent so authentication works, and use Unity Catalog permissions and Unity Gateway to govern who can use which server. Exam pattern from the sample question: \"minimise maintenance\" means use the managed server where one exists, and use an external server with its key in secrets for the other source; building a single custom wrapper adds work.",
+    "zh": "**模型上下文协议（MCP）** 是一项向智能体公开工具、资源和提示词的开放标准。用任何框架构建的智能体都可以发现 MCP 服务器的工具并调用它们，因此工具只需编写一次即可复用。Databricks 支持三种 MCP 服务器，考试会问哪一种符合需求。\n\n- **托管 MCP 服务器** 由 Databricks 托管，无需部署任何东西。它们公开受治理的 Databricks 能力：Vector Search 索引、Unity Catalog 函数、Genie 空间和 Databricks SQL（较新版本中还有 Genie One 及合作伙伴服务器）。它们通过工作区 URL 访问，例如 `/api/2.0/mcp/vector-search/{catalog}/{schema}`、`/api/2.0/mcp/functions/{catalog}/{schema}` 或 `/api/2.0/mcp/genie/{space_id}`，每次调用都会按调用者的 Unity Catalog 权限进行检查。当 Databricks 已提供该能力时首先选择它：维护成本最低。\n- **外部 MCP 服务器** 是位于 Databricks 之外的第三方或自托管服务器（例如某 SaaS 厂商的服务器或网页搜索 API）。你注册它们，由 Databricks 代理调用，并把它们的 API 密钥或 OAuth 凭据存放在 Unity Catalog 连接或 **Databricks secrets** 中，绝不写在智能体代码里。当提供方已经发布了 MCP 服务器时选择它。\n- **自定义 MCP 服务器** 是你自己编写的服务器（例如使用 FastMCP 或 Databricks Apps 的 MCP 模板），托管在 **Databricks Apps** 上，从而获得工作区认证和稳定的 URL。当你需要托管和外部服务器都无法提供的自定义逻辑，或要把内部 REST API 封装成 MCP 工具时选择它。\n\n在智能体中列出服务器 URL，客户端通过 `list_tools` 发现工具，由 LLM 在其中选择。记录智能体时声明底层资源（索引、函数、Genie 空间、连接、应用），使认证生效，并用 Unity Catalog 权限和 Unity Gateway 管理谁能使用哪个服务器。样题中的考法：“最小化维护”意味着在有托管服务器时使用托管服务器，另一个来源则使用把密钥存放在 secrets 中的外部服务器；自己构建一个统一的自定义封装只会增加工作量。"
+   }
+  },
+  {
+   "id": "s3",
+   "skills": [
+    "4.4.3"
+   ],
+   "heading": {
+    "en": "Choosing a user-facing interface",
+    "zh": "选择面向用户的界面"
+   },
+   "body": {
+    "en": "The interface is chosen by where users already work and by the identity requirements.\n\n- **Databricks Apps** host a web front end (Streamlit, Dash, Gradio, React, Flask) and its backend inside the workspace. Users sign in with their corporate identity through the workspace's single sign-on. The backend calls the agent endpoint with the app's service principal (**app authorization**) or, when answers must respect each user's permissions, with the user's own downscoped token (**user authorization**, delivered in a forwarded access-token header). Tokens stay on the server, never in the browser. This is the standard answer for an internal chat UI over governed data.\n- **Slack or Microsoft Teams** fit teams that live in chat. A bot receives messages, calls the agent endpoint from a backend (often a Databricks App or other service) using a service principal, and posts the answer back. Map the chat user to a Databricks identity if answers must respect per-user permissions.\n- **AI Playground and the Review App** are for testing and SME feedback, not for end users.\n- **Embedding in an existing web product** means your own backend calls the serving endpoint with a service principal OAuth token; the browser never holds a Databricks credential.\n\nRequirements to read carefully in a scenario: corporate sign-in, per-user permissions, no long-lived tokens in the browser, streaming responses, feedback buttons, and where the users already are. Answers that put a personal access token in JavaScript, publish the endpoint publicly with an API key in the front end, or copy documents to a public bucket break the security requirements even if they would work.",
+    "zh": "界面的选择取决于用户已经在哪里工作以及身份要求。\n\n- **Databricks Apps** 在工作区内托管 Web 前端（Streamlit、Dash、Gradio、React、Flask）及其后端。用户通过工作区单点登录以公司身份登录。后端以应用的服务主体（**应用授权**）调用智能体端点；当回答必须遵从每个用户的权限时，则使用用户自己的降权令牌（**用户授权**，通过转发的访问令牌请求头传递）。令牌始终留在服务器端，绝不进入浏览器。这是基于受治理数据的内部聊天界面的标准答案。\n- **Slack 或 Microsoft Teams** 适合常驻聊天工具的团队。机器人接收消息，从后端（通常是 Databricks App 或其他服务）以服务主体调用智能体端点，再把回答发回。如果回答必须遵从按用户的权限，需要把聊天用户映射到 Databricks 身份。\n- **AI Playground 和 Review App** 用于测试和收集专家反馈，不面向最终用户。\n- **嵌入现有 Web 产品** 时，由你自己的后端用服务主体 OAuth 令牌调用服务端点；浏览器从不持有 Databricks 凭据。\n\n场景中要仔细阅读的需求：公司身份登录、按用户权限、浏览器中不得有长期令牌、流式响应、反馈按钮，以及用户当前所在的平台。把个人访问令牌放进 JavaScript、把端点公开发布并在前端嵌入 API 密钥，或把文档复制到公共存储桶，这些答案即便能用也违反了安全要求。"
+   }
+  },
+  {
+   "id": "ac1",
+   "skills": [
+    "4.4.2"
+   ],
+   "heading": {
+    "en": "MCPs as Unity Catalog objects behind Unity Gateway (Academy)",
+    "zh": "作为 Unity Catalog 对象、位于 Unity Gateway 之后的 MCP（Academy 课程）"
+   },
+   "body": {
+    "en": "MCP is the \"USB-C port for AI\". It has three participants:\n- the **host** (the AI app, for example a Databricks App);\n- **clients** (one dedicated connection per server);\n- **servers**, which expose **Tools** (functions), **Resources** (read-only data) and **Prompts** (templates).\n\nOn Databricks, the 2026 deployment course treats an MCP as a **Unity Catalog object with a three-level name**. Agents call it through **Unity Gateway**, which checks **`EXECUTE` on the MCP plus `USE CATALOG` and `USE SCHEMA`**. The URL pattern is `<host>/ai-gateway/mcp-services/<catalog.schema.name>`. Use one MCP client per MCP. The three kinds:\n- **Databricks-provided** MCPs live in `system.ai` and Databricks hosts them, for example `system.ai.dbsql` (`execute_sql`, `poll_sql_result`), `system.ai.genie_one_mcp` and `system.ai.github`.\n- **External** MCPs are third-party or self-hosted servers you register, for example `catalog.schema.partner_mcp`.\n- **Custom** MCPs are your own server built on **Databricks Apps** and registered, for example `catalog.schema.my_mcp`.\n\nThe workspace-level managed endpoints (`/api/2.0/mcp/functions|vector-search|genie/...`) from the other course still work. The **UC functions MCP server is now labeled legacy**, and new Python agents can call UC functions directly with **`UCFunctionToolkit`**. Know both for the exam.\n\n**Protocol details**:\n- `tools/list` is paginated and returns name, description and input schema.\n- `tools/call` returns a `content` array, often with `structuredContent`.\n- **The host chooses when to call a tool**; the protocol does not.\n- A tool failure comes back as a normal result with **`isError: true`** so the model can self-correct. An unknown tool or a malformed request comes back as a **JSON-RPC error**.\n- Protocol version **2026-07-28 is stateless**, with no handshake. Databricks MCPs still use the older `initialize` handshake, which the client performs for you.\n- Tools are discovered at runtime, so a new server tool appears **without redeploying** the agent.\n\n**In a deployed app**, open `async with McpServer(...)` **inside each request**, so concurrent requests never share a connection. The service principal needs `EXECUTE` on every MCP plus access to the data its tools touch, such as `SELECT` on the tables a SQL tool reads.",
+    "zh": "MCP 是“AI 的 USB-C 接口”，有三类参与者：\n- **宿主**（AI 应用，例如 Databricks App）；\n- **客户端**（每个服务器一条专用连接）；\n- **服务器**，提供 **工具**（函数）、**资源**（只读数据）和 **提示**（模板）。\n\n在 Databricks 上，2026 年的部署课程把 MCP 视为 **具有三级名称的 Unity Catalog 对象**。智能体通过 **Unity Gateway** 调用它，Gateway 会检查 **MCP 上的 `EXECUTE` 以及 `USE CATALOG`、`USE SCHEMA`**。URL 格式为 `<host>/ai-gateway/mcp-services/<catalog.schema.name>`，每个 MCP 使用一个客户端。三种类型：\n- **Databricks 提供的** MCP 位于 `system.ai`，由 Databricks 托管，例如 `system.ai.dbsql`（`execute_sql`、`poll_sql_result`）、`system.ai.genie_one_mcp` 和 `system.ai.github`。\n- **外部** MCP 是你注册的第三方或自托管服务器，例如 `catalog.schema.partner_mcp`。\n- **自定义** MCP 是你在 **Databricks Apps** 上构建并注册的服务器，例如 `catalog.schema.my_mcp`。\n\n另一门课程介绍的工作区级托管端点（`/api/2.0/mcp/functions|vector-search|genie/...`）仍然可用。不过 **UC 函数 MCP 服务器现已标为旧版**，新的 Python 智能体可以直接用 **`UCFunctionToolkit`** 调用 UC 函数。考试时两种都要了解。\n\n**协议细节**：\n- `tools/list` 分页返回名称、描述和输入 schema。\n- `tools/call` 返回 `content` 数组，通常还带 `structuredContent`。\n- **何时调用工具由宿主决定**，协议并不决定。\n- 工具执行失败会以带 **`isError: true`** 的普通结果返回，便于模型自我纠正；未知工具或格式错误的请求则返回 **JSON-RPC 错误**。\n- 协议版本 **2026-07-28 是无状态的**，没有握手。Databricks 的 MCP 仍使用旧版 `initialize` 握手，由客户端自动完成。\n- 工具在运行时发现，服务器新增工具后 **无需重新部署** 智能体即可使用。\n\n**在已部署的应用中**，要在 **每个请求内部** 打开 `async with McpServer(...)`，确保并发请求不共享连接。服务主体需要对每个 MCP 拥有 `EXECUTE`，并能访问工具所触及的数据，例如 SQL 工具读取的表的 `SELECT`。"
+   },
+   "course": "5855"
+  },
+  {
+   "id": "ac2",
+   "skills": [
+    "4.4.1"
+   ],
+   "heading": {
+    "en": "Memory and state: Lakebase and managed memory (Academy)",
+    "zh": "记忆与状态：Lakebase 与托管记忆（Academy 课程）"
+   },
+   "body": {
+    "en": "The courses place agent state in **Lakebase**, Databricks' serverless Postgres. It offers low-latency OLTP, scale-to-zero, instant branching and native UC integration. Lakebase works as the **state and memory store for agents** and as an online feature store. Because Lakebase Search adds vector and BM25 search inside Postgres, an agent can store memories and search them semantically in the same database.\n\nThe Agent Bricks CLI now provides this as managed services, declared in `agent.toml` and bound with `agentbricks memory bind` and `agentbricks sessions bind`:\n- **Managed memory**: long-term facts and preferences the agent can write and search, **partitioned by actor**, persisting **across sessions**.\n- **Managed sessions**: conversation transcripts per actor. Sessions can be **forked** into independent copies.\n\nThe agent framework's context-engineering view: **context engineering** decides *what the model sees* (prompt, retrieval, memory across sessions, tools). **Harness engineering** decides *how the system runs*: the runtime loop, sandboxes, guardrails and automation. In multi-turn evaluation, MLflow groups the traces of one conversation into a **session** using the trace metadata key `mlflow.trace.session`.",
+    "zh": "课程把智能体状态放在 **Lakebase**（Databricks 的无服务器 Postgres）中。它提供低延迟 OLTP、缩容到零、即时分支和原生 UC 集成，可作为 **智能体的状态与记忆存储**，也可作为在线特征存储。由于 Lakebase Search 在 Postgres 内部提供向量和 BM25 搜索，智能体可以在同一个数据库里存储记忆并做语义检索。\n\nAgent Bricks CLI 现在把这些作为托管服务提供，在 `agent.toml` 中声明，并通过 `agentbricks memory bind` 和 `agentbricks sessions bind` 绑定：\n- **托管记忆**：智能体可写入和检索的长期事实与偏好，**按参与者（actor）分区**，**跨会话** 保留。\n- **托管会话**：按参与者保存的对话记录，会话可以 **分叉** 成相互独立的副本。\n\n课程从上下文工程的角度看：**上下文工程** 决定 *模型看到什么*（提示词、检索、跨会话记忆、工具）；**驾驭工程（harness engineering）** 决定 *系统如何运行*（运行时循环、沙箱、护栏和自动化）。在多轮评估中，MLflow 通过追踪元数据键 `mlflow.trace.session` 把同一对话的追踪归为一个 **会话**。"
+   },
+   "course": "5857"
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Serving and Apps containers are stateless; memory must live in a persistent store, not in a Python object.",
+   "zh": "服务和 Apps 容器是无状态的；记忆必须存放在持久化存储中，而不是 Python 对象里。"
+  },
+  {
+   "en": "Short-term memory = session/thread state; long-term memory = durable facts across conversations.",
+   "zh": "短期记忆 = 会话/线程状态；长期记忆 = 跨对话的持久事实。"
+  },
+  {
+   "en": "Lakebase (managed Postgres) backs low-latency session and memory stores; declare it as a DatabricksLakebase resource.",
+   "zh": "Lakebase（托管 Postgres）支撑低延迟的会话和记忆存储；将其声明为 DatabricksLakebase 资源。"
+  },
+  {
+   "en": "Delta tables suit analytical or batch state; online feature tables suit per-entity lookups at request time.",
+   "zh": "Delta 表适合分析型或批处理状态；在线特征表适合请求时按实体查询。"
+  },
+  {
+   "en": "MCP is an open standard for exposing tools to any agent framework.",
+   "zh": "MCP 是向任何智能体框架公开工具的开放标准。"
+  },
+  {
+   "en": "Managed MCP: Databricks-hosted servers for Vector Search, UC functions, Genie, DBSQL; nothing to deploy; UC permissions apply.",
+   "zh": "托管 MCP：由 Databricks 托管，提供 Vector Search、UC 函数、Genie、DBSQL；无需部署；适用 UC 权限。"
+  },
+  {
+   "en": "External MCP: third-party servers proxied by Databricks; keep keys in UC connections or secrets.",
+   "zh": "外部 MCP：由 Databricks 代理的第三方服务器；密钥存放在 UC 连接或 secrets 中。"
+  },
+  {
+   "en": "Custom MCP: your own server hosted on Databricks Apps.",
+   "zh": "自定义 MCP：托管在 Databricks Apps 上的你自己的服务器。"
+  },
+  {
+   "en": "Minimise maintenance: prefer managed, then external, and build custom only for unmet needs.",
+   "zh": "最小化维护：优先托管，其次外部，只有需求无法满足时才自建。"
+  },
+  {
+   "en": "Databricks Apps: corporate SSO, backend calls the endpoint with app or user authorization; tokens never reach the browser.",
+   "zh": "Databricks Apps：公司单点登录，后端以应用或用户授权调用端点；令牌绝不进入浏览器。"
+  },
+  {
+   "en": "Slack/Teams bots call the agent from a backend with a service principal; map users if per-user permissions matter.",
+   "zh": "Slack/Teams 机器人从后端以服务主体调用智能体；若需按用户权限，则需映射用户。"
+  },
+  {
+   "en": "A Databricks MCP is a UC object (catalog.schema.name) called through Unity Gateway; caller needs EXECUTE + USE CATALOG + USE SCHEMA.",
+   "zh": "Databricks 上的 MCP 是 UC 对象（catalog.schema.name），经 Unity Gateway 调用；调用者需要 EXECUTE + USE CATALOG + USE SCHEMA。"
+  },
+  {
+   "en": "MCP kinds: Databricks-provided (system.ai.*), external (registered third-party), custom (your Databricks App, registered).",
+   "zh": "MCP 类型：Databricks 提供（system.ai.*）、外部（注册的第三方）、自定义（你注册的 Databricks App）。"
+  },
+  {
+   "en": "Tool errors return isError: true (model can retry); protocol errors return JSON-RPC errors.",
+   "zh": "工具错误返回 isError: true（模型可重试）；协议错误返回 JSON-RPC 错误。"
+  },
+  {
+   "en": "Open McpServer per request in an app; managed memory and sessions are partitioned by actor.",
+   "zh": "在应用中按请求打开 McpServer；托管记忆和会话按参与者分区。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "MCP server types",
+    "zh": "MCP 服务器类型"
+   },
+   "columns": [
+    {
+     "en": "Type",
+     "zh": "类型"
+    },
+    {
+     "en": "Hosted by",
+     "zh": "托管方"
+    },
+    {
+     "en": "Use when",
+     "zh": "适用场景"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Managed",
+       "zh": "托管"
+      },
+      {
+       "en": "Databricks",
+       "zh": "Databricks"
+      },
+      {
+       "en": "Capability already exists: Vector Search, UC functions, Genie, DBSQL",
+       "zh": "能力已存在：Vector Search、UC 函数、Genie、DBSQL"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "External",
+       "zh": "外部"
+      },
+      {
+       "en": "Third party or you, outside Databricks",
+       "zh": "第三方或你自己，位于 Databricks 之外"
+      },
+      {
+       "en": "A provider already publishes an MCP server",
+       "zh": "提供方已发布 MCP 服务器"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Custom",
+       "zh": "自定义"
+      },
+      {
+       "en": "You, on Databricks Apps",
+       "zh": "你自己，部署在 Databricks Apps 上"
+      },
+      {
+       "en": "Custom logic or wrapping an internal API",
+       "zh": "自定义逻辑或封装内部 API"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Where to keep agent state",
+    "zh": "智能体状态存放位置"
+   },
+   "columns": [
+    {
+     "en": "State",
+     "zh": "状态"
+    },
+    {
+     "en": "Store",
+     "zh": "存储"
+    },
+    {
+     "en": "Why",
+     "zh": "原因"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Conversation / thread",
+       "zh": "对话 / 线程"
+      },
+      {
+       "en": "Lakebase session store",
+       "zh": "Lakebase 会话存储"
+      },
+      {
+       "en": "Millisecond reads and writes per turn",
+       "zh": "每轮毫秒级读写"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "User preferences, past decisions",
+       "zh": "用户偏好、历史决定"
+      },
+      {
+       "en": "Lakebase memory store",
+       "zh": "Lakebase 记忆存储"
+      },
+      {
+       "en": "Durable, semantic recall across conversations",
+       "zh": "持久、可跨对话语义召回"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Per-transaction facts",
+       "zh": "按交易的事实"
+      },
+      {
+       "en": "Online feature table",
+       "zh": "在线特征表"
+      },
+      {
+       "en": "Keyed lookup at request time",
+       "zh": "请求时按键查询"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Conversation log for analytics",
+       "zh": "用于分析的对话日志"
+      },
+      {
+       "en": "Delta table",
+       "zh": "Delta 表"
+      },
+      {
+       "en": "Append-heavy, queried in batch",
+       "zh": "以追加为主，批量查询"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "MCP kinds on Databricks (Academy 5855)",
+    "zh": "Databricks 上的 MCP 类型（Academy 5855）"
+   },
+   "columns": [
+    {
+     "en": "Type",
+     "zh": "类型"
+    },
+    {
+     "en": "Who runs the server",
+     "zh": "谁运行服务器"
+    },
+    {
+     "en": "Example",
+     "zh": "示例"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Databricks-provided",
+       "zh": "Databricks 提供"
+      },
+      {
+       "en": "Databricks (system.ai)",
+       "zh": "由 Databricks 托管（system.ai）"
+      },
+      {
+       "en": "system.ai.dbsql, system.ai.genie_one_mcp",
+       "zh": "例如 system.ai.dbsql、system.ai.genie_one_mcp"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "External",
+       "zh": "外部"
+      },
+      {
+       "en": "Third party / self-hosted, registered in UC",
+       "zh": "第三方/自托管，在 UC 注册"
+      },
+      {
+       "en": "catalog.schema.partner_mcp",
+       "zh": "catalog.schema.partner_mcp"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Custom",
+       "zh": "自定义"
+      },
+      {
+       "en": "You, on Databricks Apps, registered",
+       "zh": "你，在 Databricks Apps 上构建并注册"
+      },
+      {
+       "en": "catalog.schema.my_mcp",
+       "zh": "catalog.schema.my_mcp"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "Storing memory in a dictionary on the model object; it is lost on restart and not shared across replicas.",
+   "zh": "把记忆存放在模型对象的字典中；重启后丢失，且不会在副本间共享。"
+  },
+  {
+   "en": "Using a Delta table as a per-request key-value store for chat history when low latency is required.",
+   "zh": "在要求低延迟时，把 Delta 表当作聊天历史的逐请求键值存储。"
+  },
+  {
+   "en": "Building a custom MCP server that wraps capabilities Databricks already offers as managed MCP.",
+   "zh": "构建自定义 MCP 服务器去封装 Databricks 已作为托管 MCP 提供的能力。"
+  },
+  {
+   "en": "Putting an external MCP server's API key in agent code or the prompt instead of secrets or a UC connection.",
+   "zh": "把外部 MCP 服务器的 API 密钥写在智能体代码或提示词里，而不是放在 secrets 或 UC 连接中。"
+  },
+  {
+   "en": "Calling the agent endpoint from browser JavaScript with a PAT.",
+   "zh": "在浏览器 JavaScript 中用 PAT 调用智能体端点。"
+  },
+  {
+   "en": "Offering AI Playground or the Review App as the end-user interface.",
+   "zh": "把 AI Playground 或 Review App 当作最终用户界面。"
+  },
+  {
+   "en": "Using app authorization when each user must only see data they are permitted to see.",
+   "zh": "在每个用户只能看到其有权查看的数据时却使用应用授权。"
+  },
+  {
+   "en": "Sharing one long-lived MCP connection across concurrent app requests; open it inside each request.",
+   "zh": "在并发的应用请求之间共享一个长连接 MCP；应在每个请求内打开。"
+  },
+  {
+   "en": "Granting only EXECUTE on the MCP and forgetting SELECT on the tables its SQL tool reads.",
+   "zh": "只授予 MCP 的 EXECUTE，却忘了授予其 SQL 工具所读表的 SELECT。"
+  },
+  {
+   "en": "Believing a new MCP tool requires redeploying the agent; tools are listed at runtime.",
+   "zh": "以为 MCP 新增工具需要重新部署智能体；工具是在运行时列出的。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "An agent with memory, MCP tools and a governed UI",
+   "zh": "具备记忆、MCP 工具和受治理界面的智能体"
+  },
+  "nodes": [
+   {
+    "id": "n1",
+    "label": {
+     "en": "Users: Databricks App / Slack / Teams",
+     "zh": "用户：Databricks App / Slack / Teams"
+    },
+    "service": "databricks-apps",
+    "x": 60,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "n2",
+    "label": {
+     "en": "App backend (app or user authorization)",
+     "zh": "应用后端（应用或用户授权）"
+    },
+    "service": "databricks-apps",
+    "x": 230,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n3",
+    "label": {
+     "en": "Agent endpoint",
+     "zh": "智能体端点"
+    },
+    "service": "model-serving",
+    "x": 420,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "n4",
+    "label": {
+     "en": "Lakebase: sessions + memory",
+     "zh": "Lakebase：会话 + 记忆"
+    },
+    "service": "lakebase",
+    "x": 420,
+    "y": 500,
+    "kind": "data"
+   },
+   {
+    "id": "n5",
+    "label": {
+     "en": "Managed MCP: Vector Search, UC functions, Genie",
+     "zh": "托管 MCP：Vector Search、UC 函数、Genie"
+    },
+    "service": "mcp-managed",
+    "x": 680,
+    "y": 120,
+    "kind": "service"
+   },
+   {
+    "id": "n6",
+    "label": {
+     "en": "External MCP (key in secrets)",
+     "zh": "外部 MCP（密钥在 secrets 中）"
+    },
+    "service": "mcp-external",
+    "x": 700,
+    "y": 300,
+    "kind": "external"
+   },
+   {
+    "id": "n7",
+    "label": {
+     "en": "Custom MCP on Databricks Apps",
+     "zh": "Databricks Apps 上的自定义 MCP"
+    },
+    "service": "mcp-custom",
+    "x": 680,
+    "y": 480,
+    "kind": "service"
+   },
+   {
+    "id": "n8",
+    "label": {
+     "en": "Unity Catalog permissions",
+     "zh": "Unity Catalog 权限"
+    },
+    "service": "unity-catalog",
+    "x": 920,
+    "y": 300,
+    "kind": "decision"
+   }
+  ],
+  "edges": [
+   {
+    "from": "n1",
+    "to": "n2",
+    "label": {
+     "en": "SSO",
+     "zh": "单点登录"
+    }
+   },
+   {
+    "from": "n2",
+    "to": "n3",
+    "label": {
+     "en": "server-side token",
+     "zh": "服务端令牌"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n4",
+    "label": {
+     "en": "load / save",
+     "zh": "加载 / 保存"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n5",
+    "label": {
+     "en": "list_tools / call",
+     "zh": "list_tools / 调用"
+    }
+   },
+   {
+    "from": "n3",
+    "to": "n6"
+   },
+   {
+    "from": "n3",
+    "to": "n7"
+   },
+   {
+    "from": "n5",
+    "to": "n8"
+   },
+   {
+    "from": "n7",
+    "to": "n8"
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "A field-service assistant for technicians",
+   "zh": "面向技术人员的现场服务助手"
+  },
+  "context": {
+   "en": "Vantage Elevators wants an assistant for technicians: answer from repair manuals, look up a unit's service history, search a vendor's parts catalogue that publishes an MCP server with an API key, and remember each technician's preferred language and open jobs across days. Technicians use Microsoft Teams; managers want a web dashboard.",
+   "zh": "Vantage Elevators 希望为技术人员提供一个助手：根据维修手册回答问题、查询设备的维修历史、搜索某供应商发布了 MCP 服务器（需 API 密钥）的零件目录，并跨天记住每位技术人员的首选语言和未完成工单。技术人员使用 Microsoft Teams；经理希望有一个网页仪表板。"
+  },
+  "walkthrough": [
+   {
+    "en": "Use the managed Vector Search MCP server for the manuals and the managed UC functions server for a service-history lookup function.",
+    "zh": "对说明书使用托管 Vector Search MCP 服务器，对维修历史查询函数使用托管 UC 函数服务器。"
+   },
+   {
+    "en": "Register the vendor's external MCP server and keep its API key in Databricks secrets.",
+    "zh": "注册供应商的外部 MCP 服务器，并把其 API 密钥保存在 Databricks secrets 中。"
+   },
+   {
+    "en": "Store conversation threads and long-term preferences (language, open jobs) in Lakebase, keyed by technician id.",
+    "zh": "将对话线程和长期偏好（语言、未完成工单）存放在 Lakebase 中，以技术人员 id 为键。"
+   },
+   {
+    "en": "Build a Teams bot whose backend calls the agent endpoint with a service principal and maps the Teams user to a workspace identity.",
+    "zh": "构建一个 Teams 机器人，其后端以服务主体调用智能体端点，并把 Teams 用户映射到工作区身份。"
+   },
+   {
+    "en": "Build the managers' dashboard as a Databricks App with user authorization so each manager sees only their region.",
+    "zh": "把经理仪表板做成使用用户授权的 Databricks App，使每位经理只能看到自己的区域。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "4.4-c1",
+   "skill": "4.4.1",
+   "front": {
+    "en": "Why can't memory live in the model object?",
+    "zh": "为什么记忆不能存放在模型对象中？"
+   },
+   "back": {
+    "en": "Containers are stateless: replicas restart and do not share memory.",
+    "zh": "容器是无状态的：副本会重启且不共享内存。"
+   }
+  },
+  {
+   "id": "4.4-c2",
+   "skill": "4.4.1",
+   "front": {
+    "en": "Store for low-latency session and memory data",
+    "zh": "低延迟会话和记忆数据的存储"
+   },
+   "back": {
+    "en": "Lakebase (managed Postgres).",
+    "zh": "Lakebase（托管 Postgres）。"
+   }
+  },
+  {
+   "id": "4.4-c3",
+   "skill": "4.4.1",
+   "front": {
+    "en": "Short-term vs long-term memory",
+    "zh": "短期记忆与长期记忆"
+   },
+   "back": {
+    "en": "Short: this conversation's state. Long: durable facts across conversations.",
+    "zh": "短期：本次对话的状态。长期：跨对话的持久事实。"
+   }
+  },
+  {
+   "id": "4.4-c4",
+   "skill": "4.4.1",
+   "front": {
+    "en": "Resource class to declare Lakebase for an agent",
+    "zh": "为智能体声明 Lakebase 的资源类"
+   },
+   "back": {
+    "en": "DatabricksLakebase.",
+    "zh": "DatabricksLakebase 资源类。"
+   }
+  },
+  {
+   "id": "4.4-c5",
+   "skill": "4.4.2",
+   "front": {
+    "en": "What is MCP?",
+    "zh": "什么是 MCP？"
+   },
+   "back": {
+    "en": "Model Context Protocol: an open standard for exposing tools, resources and prompts to agents.",
+    "zh": "模型上下文协议：向智能体公开工具、资源和提示词的开放标准。"
+   }
+  },
+  {
+   "id": "4.4-c6",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Capabilities offered as managed MCP servers",
+    "zh": "以托管 MCP 服务器形式提供的能力"
+   },
+   "back": {
+    "en": "Vector Search, Unity Catalog functions, Genie spaces, Databricks SQL.",
+    "zh": "Vector Search、Unity Catalog 函数、Genie 空间、Databricks SQL。"
+   }
+  },
+  {
+   "id": "4.4-c7",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Where do external MCP credentials go?",
+    "zh": "外部 MCP 的凭据放在哪里？"
+   },
+   "back": {
+    "en": "Databricks secrets or a Unity Catalog connection, never code.",
+    "zh": "Databricks secrets 或 Unity Catalog 连接，绝不放在代码里。"
+   }
+  },
+  {
+   "id": "4.4-c8",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Where are custom MCP servers hosted?",
+    "zh": "自定义 MCP 服务器托管在哪里？"
+   },
+   "back": {
+    "en": "Databricks Apps.",
+    "zh": "Databricks Apps（应用平台）。"
+   }
+  },
+  {
+   "id": "4.4-c9",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Lowest-maintenance MCP choice",
+    "zh": "维护成本最低的 MCP 选择"
+   },
+   "back": {
+    "en": "Managed MCP, when the capability exists.",
+    "zh": "在能力已存在时选择托管 MCP。"
+   }
+  },
+  {
+   "id": "4.4-c10",
+   "skill": "4.4.3",
+   "front": {
+    "en": "Two authorization modes for Databricks Apps",
+    "zh": "Databricks Apps 的两种授权模式"
+   },
+   "back": {
+    "en": "App authorization (service principal) and user authorization (user's token).",
+    "zh": "应用授权（服务主体）和用户授权（用户令牌）。"
+   }
+  },
+  {
+   "id": "4.4-c11",
+   "skill": "4.4.3",
+   "front": {
+    "en": "Where must endpoint tokens live in a web UI?",
+    "zh": "在 Web 界面中，端点令牌必须放在哪里？"
+   },
+   "back": {
+    "en": "On the server-side backend, never in the browser.",
+    "zh": "放在服务端后端，绝不放在浏览器中。"
+   }
+  },
+  {
+   "id": "4.4-c12",
+   "skill": "4.4.3",
+   "front": {
+    "en": "Interfaces meant for testing, not end users",
+    "zh": "用于测试而非最终用户的界面"
+   },
+   "back": {
+    "en": "AI Playground and the Review App.",
+    "zh": "AI Playground 和 Review App。"
+   }
+  },
+  {
+   "id": "4.4-ac1",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Privileges to call an MCP through Unity Gateway",
+    "zh": "通过 Unity Gateway 调用 MCP 所需的权限"
+   },
+   "back": {
+    "en": "EXECUTE on the MCP + USE CATALOG + USE SCHEMA.",
+    "zh": "MCP 的 EXECUTE + USE CATALOG + USE SCHEMA。"
+   }
+  },
+  {
+   "id": "4.4-ac2",
+   "skill": "4.4.2",
+   "front": {
+    "en": "How an MCP tool failure is reported",
+    "zh": "MCP 工具失败如何报告"
+   },
+   "back": {
+    "en": "A normal result with isError: true (JSON-RPC error only for protocol problems).",
+    "zh": "带 isError: true 的普通结果（只有协议问题才返回 JSON-RPC 错误）。"
+   }
+  },
+  {
+   "id": "4.4-ac3",
+   "skill": "4.4.2",
+   "front": {
+    "en": "Gateway URL pattern for an MCP service",
+    "zh": "MCP 服务的 Gateway URL 格式"
+   },
+   "back": {
+    "en": "<host>/ai-gateway/mcp-services/<catalog.schema.name>",
+    "zh": "格式为 <host>/ai-gateway/mcp-services/<catalog.schema.name>"
+   }
+  },
+  {
+   "id": "4.4-ac4",
+   "skill": "4.4.1",
+   "front": {
+    "en": "Managed memory vs managed sessions (Agent Bricks CLI)",
+    "zh": "托管记忆与托管会话（Agent Bricks CLI）"
+   },
+   "back": {
+    "en": "Memory: long-term facts across sessions. Sessions: transcripts, forkable. Both partitioned by actor.",
+    "zh": "记忆：跨会话的长期事实。会话：对话记录，可分叉。两者都按参与者分区。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "An agent must remember each user's preferred units across conversations, with millisecond lookups. Where should it store them?",
+    "zh": "智能体需要跨对话记住每个用户偏好的单位，并实现毫秒级查询。应存放在哪里？"
+   },
+   "options": [
+    {
+     "en": "A Python dict in the model",
+     "zh": "模型中的 Python 字典"
+    },
+    {
+     "en": "Lakebase long-term memory keyed by user",
+     "zh": "以用户为键的 Lakebase 长期记忆"
+    },
+    {
+     "en": "The system prompt",
+     "zh": "系统提示词"
+    },
+    {
+     "en": "An inference table",
+     "zh": "推理表"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Lakebase provides persistent, low-latency storage shared across replicas and conversations.",
+    "zh": "Lakebase 提供跨副本和对话共享的持久、低延迟存储。"
+   }
+  },
+  {
+   "q": {
+    "en": "An agent needs a Databricks Vector Search index and a vendor API that already publishes an MCP server with a key. Minimal maintenance?",
+    "zh": "智能体需要一个 Databricks Vector Search 索引，以及一个已发布 MCP 服务器且需要密钥的供应商 API。如何做到维护最少？"
+   },
+   "options": [
+    {
+     "en": "One custom MCP server wrapping both",
+     "zh": "一个封装两者的自定义 MCP 服务器"
+    },
+    {
+     "en": "Managed MCP for the index; external MCP for the vendor with its key in secrets",
+     "zh": "索引用托管 MCP；供应商用外部 MCP 且密钥放在 secrets 中"
+    },
+    {
+     "en": "Copy vendor data into Delta nightly",
+     "zh": "每晚把供应商数据复制到 Delta"
+    },
+    {
+     "en": "Hard-code the key in the agent",
+     "zh": "在智能体中硬编码密钥"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Use what already exists: managed for Databricks capabilities, external for the vendor's server, credentials in secrets.",
+    "zh": "利用现有能力：Databricks 能力用托管，供应商服务器用外部，凭据放在 secrets 中。"
+   }
+  },
+  {
+   "q": {
+    "en": "A support web UI must use corporate sign-in and respect each agent's data permissions without exposing tokens. What fits?",
+    "zh": "某支持类网页界面必须使用公司登录、遵从每位客服的数据权限，且不暴露令牌。哪种方案合适？"
+   },
+   "options": [
+    {
+     "en": "PAT in the React front end",
+     "zh": "在 React 前端放置 PAT"
+    },
+    {
+     "en": "Public endpoint with API key in the page",
+     "zh": "公开端点并在页面中嵌入 API 密钥"
+    },
+    {
+     "en": "Databricks App backend using user authorization",
+     "zh": "使用用户授权的 Databricks App 后端"
+    },
+    {
+     "en": "AI Playground shared link",
+     "zh": "AI Playground 共享链接"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "An App backend keeps tokens server-side and user authorization applies each user's permissions.",
+    "zh": "App 后端把令牌留在服务端，用户授权则会应用每个用户的权限。"
+   }
+  },
+  {
+   "q": {
+    "en": "When is a custom MCP server the right choice?",
+    "zh": "什么时候应该选择自定义 MCP 服务器？"
+   },
+   "options": [
+    {
+     "en": "To expose a UC function",
+     "zh": "公开一个 UC 函数"
+    },
+    {
+     "en": "To wrap an internal REST API with custom logic that no existing server offers",
+     "zh": "用现有服务器都不提供的自定义逻辑封装内部 REST API"
+    },
+    {
+     "en": "To query a Genie space",
+     "zh": "查询 Genie 空间"
+    },
+    {
+     "en": "To search a Vector Search index",
+     "zh": "搜索 Vector Search 索引"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "UC functions, Genie and Vector Search already have managed servers; custom is for unmet needs.",
+    "zh": "UC 函数、Genie 和 Vector Search 已有托管服务器；自定义服务器用于满足其他需求。"
+   }
+  },
+  {
+   "q": {
+    "en": "A team built a REST service of pricing tools and wants any MCP-capable agent to discover them under UC governance. Which MCP kind?",
+    "zh": "团队构建了一个提供定价工具的 REST 服务，希望任何支持 MCP 的智能体都能在 UC 治理下发现它们。应选哪种 MCP？"
+   },
+   "options": [
+    {
+     "en": "Databricks-provided system.ai MCP",
+     "zh": "Databricks 提供的 system.ai MCP"
+    },
+    {
+     "en": "Custom MCP on Databricks Apps, registered in UC",
+     "zh": "在 Databricks Apps 上构建并在 UC 注册的自定义 MCP"
+    },
+    {
+     "en": "A Genie space MCP",
+     "zh": "Genie 空间 MCP"
+    },
+    {
+     "en": "UCFunctionToolkit",
+     "zh": "UCFunctionToolkit"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Your own server hosted on Databricks Apps and registered as a UC object is a custom MCP.",
+    "zh": "托管在 Databricks Apps 上并注册为 UC 对象的自有服务器就是自定义 MCP。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Short-term memory",
+    "zh": "短期记忆"
+   },
+   "def": {
+    "en": "State of the current conversation thread",
+    "zh": "当前对话线程的状态"
+   }
+  },
+  {
+   "term": {
+    "en": "Long-term memory",
+    "zh": "长期记忆"
+   },
+   "def": {
+    "en": "Durable facts recalled across conversations",
+    "zh": "跨对话召回的持久事实"
+   }
+  },
+  {
+   "term": {
+    "en": "Lakebase",
+    "zh": "Lakebase"
+   },
+   "def": {
+    "en": "Managed Postgres for low-latency agent state",
+    "zh": "用于低延迟智能体状态的托管 Postgres"
+   }
+  },
+  {
+   "term": {
+    "en": "Managed MCP",
+    "zh": "托管 MCP"
+   },
+   "def": {
+    "en": "Databricks-hosted MCP for Vector Search, functions, Genie",
+    "zh": "由 Databricks 托管、提供 Vector Search、函数、Genie 的 MCP"
+   }
+  },
+  {
+   "term": {
+    "en": "External MCP",
+    "zh": "外部 MCP"
+   },
+   "def": {
+    "en": "Third-party server proxied with stored credentials",
+    "zh": "使用存储凭据代理的第三方服务器"
+   }
+  },
+  {
+   "term": {
+    "en": "Custom MCP",
+    "zh": "自定义 MCP"
+   },
+   "def": {
+    "en": "Your server hosted on Databricks Apps",
+    "zh": "托管在 Databricks Apps 上的你的服务器"
+   }
+  },
+  {
+   "term": {
+    "en": "User authorization",
+    "zh": "用户授权"
+   },
+   "def": {
+    "en": "App calls resources with the signed-in user's token",
+    "zh": "应用以登录用户的令牌调用资源"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "My agent forgets everything between messages. What am I doing wrong?",
+   "zh": "我的智能体每条消息之间都会忘掉一切。我哪里做错了？"
+  },
+  {
+   "speaker": "B",
+   "en": "Probably keeping memory inside the model object. Serving containers are stateless: replicas restart and your next request may hit a different one. Memory needs a persistent store.",
+   "zh": "可能是把记忆放在了模型对象里。服务容器是无状态的：副本会重启，下一个请求也可能落到另一个副本。记忆需要持久化存储。"
+  },
+  {
+   "speaker": "A",
+   "en": "What kinds of memory does the exam care about?",
+   "zh": "考试关心哪几类记忆？"
+  },
+  {
+   "speaker": "B",
+   "en": "Short-term, which is the current conversation or thread state. Long-term, which is durable facts like preferences or past decisions across conversations. And structured intermediate results a multi-step agent reuses.",
+   "zh": "短期记忆，即当前对话或线程状态。长期记忆，即跨对话的偏好、历史决定等持久事实。还有多步骤智能体复用的结构化中间结果。"
+  },
+  {
+   "speaker": "A",
+   "en": "And where do they live?",
+   "zh": "它们存在哪里？"
+  },
+  {
+   "speaker": "B",
+   "en": "Lakebase for sessions and memory, because it's managed Postgres with millisecond reads and writes. Delta tables for analytics and logs. Online feature tables for keyed facts like a delivery date per transaction.",
+   "zh": "会话和记忆放在 Lakebase，因为它是毫秒级读写的托管 Postgres。分析和日志放在 Delta 表。按键查询的事实，比如按交易的送达日期，放在在线特征表。"
+  },
+  {
+   "speaker": "A",
+   "en": "Why not just put the whole history in the prompt?",
+   "zh": "为什么不直接把全部历史放进提示词？"
+  },
+  {
+   "speaker": "B",
+   "en": "It grows without limit, costs tokens and eventually overflows the context window. Summarise old turns and move durable facts to long-term memory.",
+   "zh": "它会无限增长、消耗 token，最终超出上下文窗口。应对旧轮次做摘要，并把持久事实移到长期记忆中。"
+  },
+  {
+   "speaker": "A",
+   "en": "Now MCP. Quick definition?",
+   "zh": "现在说 MCP。简单定义一下？"
+  },
+  {
+   "speaker": "B",
+   "en": "Model Context Protocol, an open standard for exposing tools to agents. Write the tool once, and any framework that speaks MCP can discover and call it.",
+   "zh": "模型上下文协议，一个向智能体公开工具的开放标准。工具只写一次，任何支持 MCP 的框架都能发现并调用它。"
+  },
+  {
+   "speaker": "A",
+   "en": "The exam says managed, external and custom. Decode that.",
+   "zh": "考试里说托管、外部和自定义。解释一下。"
+  },
+  {
+   "speaker": "B",
+   "en": "Managed servers are hosted by Databricks for Vector Search, Unity Catalog functions, Genie and SQL. Nothing to deploy, and calls respect Unity Catalog permissions. External servers are someone else's, proxied by Databricks, with keys in secrets. Custom servers are yours, hosted on Databricks Apps.",
+   "zh": "托管服务器由 Databricks 托管，提供 Vector Search、Unity Catalog 函数、Genie 和 SQL，无需部署，调用遵从 Unity Catalog 权限。外部服务器属于他人，由 Databricks 代理，密钥放在 secrets 中。自定义服务器是你自己的，托管在 Databricks Apps 上。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I pick?",
+   "zh": "怎么选？"
+  },
+  {
+   "speaker": "B",
+   "en": "Managed if Databricks already offers it. External if a vendor already publishes a server. Custom only when you need logic nobody offers. If the question says minimise maintenance, wrapping everything in one custom server is the trap.",
+   "zh": "Databricks 已提供的就用托管。供应商已发布服务器的就用外部。只有需要别人都不提供的逻辑时才用自定义。如果题目说最小化维护，把一切封装进一个自定义服务器就是陷阱。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the API key for the external server?",
+   "zh": "外部服务器的 API 密钥呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "In Databricks secrets or a Unity Catalog connection. Never in code and never in the prompt.",
+   "zh": "放在 Databricks secrets 或 Unity Catalog 连接中。绝不放在代码里，也绝不放在提示词里。"
+  },
+  {
+   "speaker": "A",
+   "en": "Last part: the user interface.",
+   "zh": "最后一部分：用户界面。"
+  },
+  {
+   "speaker": "B",
+   "en": "Ask where users already work and what identity rules apply. For an internal web chat, a Databricks App: corporate sign-in, and the backend calls the agent so tokens never reach the browser.",
+   "zh": "先问用户在哪里工作、适用什么身份规则。内部网页聊天用 Databricks App：公司身份登录，由后端调用智能体，令牌绝不进入浏览器。"
+  },
+  {
+   "speaker": "A",
+   "en": "App authorization or user authorization?",
+   "zh": "应用授权还是用户授权？"
+  },
+  {
+   "speaker": "B",
+   "en": "App authorization when everyone should see the same data. User authorization when answers must respect each person's permissions, row filters and masks.",
+   "zh": "所有人应看到相同数据时用应用授权。回答必须遵从每个人的权限、行过滤器和掩码时用用户授权。"
+  },
+  {
+   "speaker": "A",
+   "en": "And Slack or Teams?",
+   "zh": "Slack 或 Teams 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "A bot with a backend that calls the agent using a service principal. Map chat users to workspace identities if permissions are per user. And AI Playground or the Review App are for testing, not end users.",
+   "zh": "由后端以服务主体调用智能体的机器人。如果权限按用户区分，就把聊天用户映射到工作区身份。AI Playground 和 Review App 用于测试，不面向最终用户。"
+  },
+  {
+   "speaker": "A",
+   "en": "Summary?",
+   "zh": "总结？"
+  },
+  {
+   "speaker": "B",
+   "en": "Persist memory in Lakebase, not in the container. Prefer managed MCP, then external with secrets, then custom on Apps. And serve users through a backend that keeps tokens off the browser and respects their permissions.",
+   "zh": "把记忆持久化到 Lakebase，而不是容器里。优先托管 MCP，其次带 secrets 的外部 MCP，最后才是部署在 Apps 上的自定义 MCP。并通过让令牌远离浏览器、遵从用户权限的后端为用户提供服务。"
+  },
+  {
+   "speaker": "A",
+   "en": "How does the deployment course connect an agent to MCP?",
+   "zh": "部署课程如何把智能体连接到 MCP？"
+  },
+  {
+   "speaker": "B",
+   "en": "Every MCP is a Unity Catalog object behind Unity Gateway. The caller needs execute on it plus use catalog and use schema. There are Databricks-provided ones in system dot ai, external ones you register, and custom ones you build on Databricks Apps.",
+   "zh": "每个 MCP 都是位于 Unity Gateway 之后的 Unity Catalog 对象。调用者需要它的 execute 权限以及 use catalog 和 use schema。有 system.ai 下由 Databricks 提供的、你注册的外部 MCP，以及你在 Databricks Apps 上构建的自定义 MCP。"
+  },
+  {
+   "speaker": "A",
+   "en": "Any gotcha in a deployed app?",
+   "zh": "已部署应用里有什么坑？"
+  },
+  {
+   "speaker": "B",
+   "en": "Open the MCP connection inside each request, and remember the service principal also needs select on any table the tool queries.",
+   "zh": "在每个请求内打开 MCP 连接，并记住服务主体还需要工具所查询表的 select 权限。"
+  }
+ ],
+ "services": [
+  "lakebase",
+  "delta-lake",
+  "feature-store",
+  "mcp-managed",
+  "mcp-external",
+  "mcp-custom",
+  "secrets",
+  "databricks-apps",
+  "slack-teams",
+  "unity-catalog",
+  "genie",
+  "ai-search",
+  "uc-functions"
+ ],
+ "sources": [
+  {
+   "title": "Model Context Protocol (MCP) on Databricks",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+  },
+  {
+   "title": "AI agent memory",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+  },
+  {
+   "title": "Authentication for AI agents (Databricks Apps)",
+   "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+  },
+  {
+   "title": "Model Context Protocol specification",
+   "url": "https://modelcontextprotocol.io/"
+  },
+  {
+   "title": "Building Agentic Applications on Databricks (course)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5856/building-agentic-applications-on-databricks"
+  },
+  {
+   "title": "Databricks Academy: Deploying and Monitoring Agent Applications (5855)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5855"
+  },
+  {
+   "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
+   "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "App → Unity Gateway → UC MCPs (course 5855)",
+    "zh": "应用 → Unity Gateway → UC MCP（5855 课程）"
+   },
+   "nodes": [
+    {
+     "id": "app",
+     "label": {
+      "en": "Databricks App: agent + one MCP client per MCP",
+      "zh": "Databricks App：智能体 + 每个 MCP 一个客户端"
+     },
+     "x": 100,
+     "y": 250,
+     "kind": "service",
+     "service": "databricks-apps"
+    },
+    {
+     "id": "gw",
+     "label": {
+      "en": "Unity Gateway: EXECUTE + USE CATALOG/SCHEMA",
+      "zh": "Unity Gateway：EXECUTE + USE CATALOG/SCHEMA"
+     },
+     "x": 420,
+     "y": 250,
+     "kind": "decision",
+     "service": "unity-gateway"
+    },
+    {
+     "id": "m1",
+     "label": {
+      "en": "system.ai.dbsql (Databricks-provided)",
+      "zh": "system.ai.dbsql（Databricks 提供）"
+     },
+     "x": 760,
+     "y": 100,
+     "kind": "service",
+     "service": "mcp-managed"
+    },
+    {
+     "id": "m2",
+     "label": {
+      "en": "catalog.schema.partner_mcp (external)",
+      "zh": "catalog.schema.partner_mcp（外部）"
+     },
+     "x": 760,
+     "y": 250,
+     "kind": "external",
+     "service": "mcp-external"
+    },
+    {
+     "id": "m3",
+     "label": {
+      "en": "catalog.schema.my_mcp (custom, on Apps)",
+      "zh": "catalog.schema.my_mcp（自定义，基于 Apps）"
+     },
+     "x": 760,
+     "y": 400,
+     "kind": "service",
+     "service": "mcp-custom"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "gw",
+     "label": {
+      "en": "tools/list, tools/call",
+      "zh": "tools/list、tools/call"
+     }
+    },
+    {
+     "from": "gw",
+     "to": "m1"
+    },
+    {
+     "from": "gw",
+     "to": "m2"
+    },
+    {
+     "from": "gw",
+     "to": "m3"
+    }
+   ]
+  }
+ ]
+}

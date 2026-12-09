@@ -1,0 +1,2717 @@
+[
+ {
+  "id": "D3-T31-001",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Ivory Travel is building a booking assistant that must ask clarifying questions in a loop until it has dates, destination and budget, keep state between turns, call several tools, and pause for a human agent to approve any booking above $5,000 before continuing. The team writes Python and will deploy with the Mosaic AI Agent Framework. Which orchestration library fits these requirements BEST?",
+   "zh": "Ivory Travel 正在构建一个预订助手，它必须循环提出澄清问题，直到获得日期、目的地和预算，在轮次之间保持状态，调用多个工具，并在任何超过 5,000 美元的预订继续之前暂停，等待人工客服审批。团队使用 Python，并将通过 Mosaic AI Agent Framework 部署。哪个编排库最符合这些要求？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "LangGraph, modelling the flow as a stateful graph with checkpoints and a human-in-the-loop interrupt.",
+     "zh": "LangGraph，把流程建模为带检查点和人在回路中断的有状态图。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Cycles, persistent state and human approval are LangGraph's core features.",
+     "zh": "循环、持久状态和人工审批正是 LangGraph 的核心功能。"
+    }
+   },
+   {
+    "text": {
+     "en": "LlamaIndex query engines.",
+     "zh": "LlamaIndex 查询引擎。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Strong for ingestion and retrieval, not for cyclic stateful workflows with approvals.",
+     "zh": "擅长摄取和检索，但不适合带审批的循环式有状态工作流。"
+    }
+   },
+   {
+    "text": {
+     "en": "A single LCEL chain: prompt | llm | parser.",
+     "zh": "单条 LCEL 链：prompt | llm | parser。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A linear chain has no loops, persistent state or interrupts.",
+     "zh": "线性链没有循环、持久状态或中断。"
+    }
+   },
+   {
+    "text": {
+     "en": "DSPy prompt optimization.",
+     "zh": "DSPy 提示词优化。"
+    },
+    "correct": false,
+    "why": {
+     "en": "DSPy optimizes prompts against a metric; it does not orchestrate approvals.",
+     "zh": "DSPy 根据指标优化提示词；它不负责编排审批流程。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The cues are loops, state across turns, multiple tools and a human approval pause. LangGraph models these directly with graph cycles, checkpointers and interrupts, and it is supported by the Agent Framework through ResponsesAgent. LlamaIndex targets data indexing, a linear LCEL chain cannot loop or pause, and DSPy optimizes prompts.",
+   "zh": "线索是循环、跨轮次状态、多个工具和人工审批暂停。LangGraph 通过图循环、检查点和中断直接建模这些需求，并且 Agent Framework 通过 ResponsesAgent 支持它。LlamaIndex 面向数据索引，线性 LCEL 链无法循环或暂停，DSPy 用于优化提示词。"
+  },
+  "knowledge": [
+   {
+    "en": "LangGraph is the usual choice for stateful, cyclic and human-in-the-loop agents.",
+    "zh": "LangGraph 是有状态、可循环、人在回路智能体的常用选择。"
+   }
+  ],
+  "services": [
+   "langchain",
+   "agent-framework",
+   "responses-agent"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-002",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent at Copperline Energy works in a notebook: it calls an AI Search index and a Unity Catalog function. The engineer logs it with mlflow.pyfunc.log_model(python_model='agent.py', name='agent', input_example=...), registers it to Unity Catalog and deploys it with agents.deploy. Calls to the endpoint fail with permission errors when the agent queries the index and the function. What is the MOST likely cause?",
+   "zh": "Copperline Energy 的一个智能体在笔记本中运行正常：它会调用一个 AI Search 索引和一个 Unity Catalog 函数。工程师用 mlflow.pyfunc.log_model(python_model='agent.py', name='agent', input_example=...) 记录它，注册到 Unity Catalog，并用 agents.deploy 部署。智能体查询索引和函数时，对端点的调用因权限错误而失败。最可能的原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The agent was logged with models from code instead of being pickled.",
+     "zh": "智能体是以代码即模型方式记录的，而不是被序列化。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Models from code is the recommended approach.",
+     "zh": "代码即模型是推荐的方式。"
+    }
+   },
+   {
+    "text": {
+     "en": "The index and function were not declared in the resources parameter when logging, so no credentials were provisioned for the endpoint.",
+     "zh": "记录时没有在 resources 参数中声明索引和函数，因此没有为端点配置凭据。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Declared resources let Databricks set up automatic authentication passthrough for the served agent.",
+     "zh": "声明资源可以让 Databricks 为已部署的智能体设置自动认证透传。"
+    }
+   },
+   {
+    "text": {
+     "en": "agents.deploy does not support Unity Catalog models.",
+     "zh": "agents.deploy 不支持 Unity Catalog 模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "agents.deploy deploys Unity Catalog-registered agents.",
+     "zh": "agents.deploy 部署的正是在 Unity Catalog 中注册的智能体。"
+    }
+   },
+   {
+    "text": {
+     "en": "MLflow tracing was enabled.",
+     "zh": "启用了 MLflow 追踪。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Tracing does not affect permissions.",
+     "zh": "追踪不影响权限。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "In the notebook the agent runs with the developer's identity. In serving, it needs credentials for each dependency, which Databricks provisions automatically only for resources declared at logging time (for example DatabricksVectorSearchIndex and DatabricksFunction). Models from code, Unity Catalog registration and tracing are all correct practices.",
+   "zh": "在笔记本中，智能体以开发者的身份运行。在服务中，它需要每个依赖项的凭据，而 Databricks 只会为记录时声明的资源（例如 DatabricksVectorSearchIndex 和 DatabricksFunction）自动配置凭据。代码即模型、在 Unity Catalog 中注册和追踪都是正确的做法。"
+  },
+  "knowledge": [
+   {
+    "en": "Declare every dependency as a resource when logging an agent.",
+    "zh": "记录智能体时把每个依赖项都声明为资源。"
+   }
+  ],
+  "services": [
+   "pyfunc",
+   "agent-framework",
+   "model-serving",
+   "ai-search",
+   "uc-functions"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-003",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 1,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team at Linden Credit has evaluated its agent and registered version 3 as main.agents.loan_helper in Unity Catalog. It now needs a production endpoint with request logging to inference tables, traces written to the MLflow experiment, and a web interface where loan officers can give feedback on answers, with the LEAST setup work. What should the engineer run?",
+   "zh": "Linden Credit 的团队已评估其智能体，并把版本 3 注册为 Unity Catalog 中的 main.agents.loan_helper。现在需要一个生产端点：请求记录到推理表、追踪写入 MLflow 实验，并提供一个让信贷员对回答进行反馈的网页界面，且设置工作最少。工程师应该运行什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "mlflow.register_model again with a new alias.",
+     "zh": "再次调用 mlflow.register_model 并设置新别名。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Registration does not create an endpoint.",
+     "zh": "注册不会创建端点。"
+    }
+   },
+   {
+    "text": {
+     "en": "mlflow.langchain.autolog().",
+     "zh": "调用 mlflow.langchain.autolog()。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Enables tracing in the current session only.",
+     "zh": "只在当前会话中启用追踪。"
+    }
+   },
+   {
+    "text": {
+     "en": "databricks.agents.deploy('main.agents.loan_helper', 3).",
+     "zh": "databricks.agents.deploy('main.agents.loan_helper', 3) 调用。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Creates the serving endpoint, inference tables, tracing and the Review App in one call.",
+     "zh": "一次调用即可创建服务端点、推理表、追踪和 Review App。"
+    }
+   },
+   {
+    "text": {
+     "en": "Create a Databricks App that loads the model file directly.",
+     "zh": "创建一个直接加载模型文件的 Databricks App。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More work, and does not set up inference tables or the Review App.",
+     "zh": "工作量更大，也不会设置推理表或 Review App。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "agents.deploy is the Agent Framework call that turns a Unity Catalog-registered agent version into a Model Serving endpoint and sets up inference tables, tracing and the Review App for stakeholder feedback. Re-registering, enabling autolog or building a custom app each miss part of the requirement or add work.",
+   "zh": "agents.deploy 是 Agent Framework 中的调用，它把在 Unity Catalog 中注册的智能体版本变成 Model Serving 端点，并设置推理表、追踪以及供相关方反馈的 Review App。重新注册、启用 autolog 或构建自定义应用，要么遗漏部分需求，要么增加工作量。"
+  },
+  "knowledge": [
+   {
+    "en": "agents.deploy creates the endpoint, inference tables, tracing and the Review App.",
+    "zh": "agents.deploy 会创建端点、推理表、追踪和 Review App。"
+   }
+  ],
+  "services": [
+   "agent-framework",
+   "model-serving",
+   "review-app",
+   "inference-tables"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-004",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Crestfield Retail has a LangGraph supervisor agent that answers policy questions with a RAG node. Store managers now also ask 'What were my store's top five products by margin last month?' over curated sales tables. A Genie space already exists over those tables with trusted queries. The team wants the LEAST new code and answers that respect each manager's table permissions. How should it add this capability?",
+   "zh": "Crestfield Retail 有一个 LangGraph 监督者智能体，用 RAG 节点回答政策问题。门店经理现在还会针对精选的销售表提问：“上个月我门店按利润率排名前五的产品是什么？”这些表上已有一个带可信查询的 Genie 空间。团队希望新增代码最少，并且回答要遵从每位经理的表权限。应该如何添加这项能力？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Export the sales tables to CSV and add them to the RAG index.",
+     "zh": "把销售表导出为 CSV 并加入 RAG 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Vector search over exports handles aggregates poorly and bypasses table permissions.",
+     "zh": "对导出数据做向量搜索不擅长聚合，还绕过了表权限。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune the LLM on last year's sales data.",
+     "zh": "用去年的销售数据微调 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Stale, no permission enforcement and high effort.",
+     "zh": "数据过时、无法实施权限，且工作量大。"
+    }
+   },
+   {
+    "text": {
+     "en": "Write a custom text-to-SQL prompt that runs queries with a shared service principal.",
+     "zh": "编写自定义的文本转 SQL 提示词，用共享服务主体运行查询。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More code, loses curated trusted queries, and ignores per-manager permissions.",
+     "zh": "代码更多，失去了已配置的可信查询，还忽视了按经理的权限。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add the Genie space as a GenieAgent node in the LangGraph supervisor with a clear description, and declare the space and its warehouse as resources.",
+     "zh": "在 LangGraph 监督者中把 Genie 空间加为 GenieAgent 节点并写清描述，同时把空间及其仓库声明为资源。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Reuses the curated space, runs SQL with the caller's permissions, and needs little code.",
+     "zh": "复用已配置的空间，以调用者权限运行 SQL，所需代码很少。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Genie is the specialist for structured questions and already has trusted queries. Wrapping it as a GenieAgent node lets the supervisor route margin questions to it with minimal code, and Genie runs SQL under the caller's permissions. Exporting to RAG, fine-tuning or writing a custom text-to-SQL layer add work and lose governance.",
+   "zh": "Genie 是处理结构化问题的专家，且已有可信查询。把它封装为 GenieAgent 节点，监督者就能以最少代码把利润率类问题路由给它，Genie 会以调用者的权限运行 SQL。导出到 RAG、微调或自写文本转 SQL 层都会增加工作量并丧失治理能力。"
+  },
+  "knowledge": [
+   {
+    "en": "Add Genie to a multi-agent system with GenieAgent, the Conversation API or managed MCP.",
+    "zh": "通过 GenieAgent、Conversation API 或托管 MCP 把 Genie 加入多智能体系统。"
+   }
+  ],
+  "services": [
+   "genie",
+   "langchain",
+   "supervisor-agent"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-005",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A developer at Kepler Logistics integrates a Genie space into a custom Python service. Users ask a first question ('How many shipments were late last week?') and then follow-ups ('Which carrier caused most of them?'). Follow-up answers are often wrong because Genie seems unaware of the first question. The code calls start_conversation for every message. What should the developer change?",
+   "zh": "Kepler Logistics 的一名开发人员把 Genie 空间集成到一个自定义 Python 服务中。用户先问一个问题（“上周有多少票货延误？”），然后追问（“其中大部分是哪个承运商造成的？”）。追问的回答经常出错，因为 Genie 似乎不知道第一个问题。代码对每条消息都调用 start_conversation。开发人员应该修改什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Post follow-up messages to the existing conversation id (create_message) instead of starting a new conversation each time.",
+     "zh": "把后续消息发到已有的对话 id 中（create_message），而不是每次都发起新对话。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Genie keeps context within a conversation; new conversations lose it.",
+     "zh": "Genie 在同一对话内保留上下文；新对话会丢失上下文。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add the previous answer as a trusted query.",
+     "zh": "把上一个回答添加为可信查询。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Trusted queries curate SQL patterns; they do not hold conversation state.",
+     "zh": "可信查询用于整理 SQL 模式，并不保存对话状态。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase the SQL warehouse size.",
+     "zh": "增大 SQL 仓库规格。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Compute size does not provide conversational context.",
+     "zh": "计算规格不能提供对话上下文。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to the Genie managed MCP server with a new session per message.",
+     "zh": "改用 Genie 托管 MCP 服务器，每条消息新建会话。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A new session per message has the same context loss.",
+     "zh": "每条消息新建会话会造成同样的上下文丢失。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Genie Conversation API keeps context per conversation. Starting a new conversation for each message discards the earlier question, so 'them' cannot be resolved. Posting follow-ups to the same conversation fixes it. Trusted queries, warehouse size and a new MCP session per message do not provide conversation state.",
+   "zh": "Genie Conversation API 按对话保留上下文。每条消息都发起新对话会丢弃之前的问题，导致“其中”无法被解析。把追问发到同一个对话中即可解决。可信查询、仓库规格以及每条消息新建 MCP 会话都无法提供对话状态。"
+  },
+  "knowledge": [
+   {
+    "en": "Send Genie follow-ups to the same conversation to keep context.",
+    "zh": "把 Genie 追问发到同一个对话中以保留上下文。"
+   }
+  ],
+  "services": [
+   "genie-api",
+   "genie"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-006",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Moorfield Research has a RAG pipeline whose prompt was hand-tuned over many weeks. Each time the retrieval set or model changes, quality drops and engineers spend days rewriting the prompt and few-shot examples. They have a labelled dev set and a clear accuracy metric, and want to automate improving the prompt against that metric. Which library is designed for this?",
+   "zh": "Moorfield Research 有一条 RAG 管道，其提示词经过数周手工调优。每当检索集或模型发生变化，质量就会下降，工程师要花几天时间重写提示词和少样本示例。他们有带标注的开发集和明确的准确率指标，希望根据该指标自动改进提示词。哪个库是为此设计的？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "LangGraph checkpointers.",
+     "zh": "LangGraph 检查点。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Checkpointers persist state; they do not optimize prompts.",
+     "zh": "检查点用于持久化状态，并不优化提示词。"
+    }
+   },
+   {
+    "text": {
+     "en": "DSPy, which compiles and optimizes prompts and few-shot examples against a metric.",
+     "zh": "DSPy，可根据指标编译并优化提示词和少样本示例。"
+    },
+    "correct": true,
+    "why": {
+     "en": "DSPy treats prompts as programs and optimizes them automatically using a dev set and metric.",
+     "zh": "DSPy 把提示词视为程序，并利用开发集和指标自动优化。"
+    }
+   },
+   {
+    "text": {
+     "en": "BeautifulSoup.",
+     "zh": "BeautifulSoup 库。"
+    },
+    "correct": false,
+    "why": {
+     "en": "An HTML parser, unrelated to prompt optimization.",
+     "zh": "这是 HTML 解析器，与提示词优化无关。"
+    }
+   },
+   {
+    "text": {
+     "en": "LlamaIndex node parsers.",
+     "zh": "LlamaIndex 节点解析器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Node parsers split documents; they do not tune prompts.",
+     "zh": "节点解析器用于切分文档，不调优提示词。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The need is systematic prompt optimization against a metric using a labelled set, which is DSPy's purpose. LangGraph checkpointers manage state, BeautifulSoup parses HTML and LlamaIndex node parsers chunk documents; none optimize prompts.",
+   "zh": "需求是利用标注集、根据指标对提示词进行系统化优化，这正是 DSPy 的用途。LangGraph 检查点管理状态，BeautifulSoup 解析 HTML，LlamaIndex 节点解析器对文档分块；它们都不优化提示词。"
+  },
+  "knowledge": [
+   {
+    "en": "DSPy optimizes prompts and examples against a metric.",
+    "zh": "DSPy 根据指标优化提示词和示例。"
+   }
+  ],
+  "services": [
+   "dspy"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-007",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Users of Ashgrove Bank's deployed agent report occasional answers that ignore the retrieved policy. The team cannot tell whether the retriever returned the wrong chunks, a tool failed, or the LLM ignored good context, because the endpoint only logs the final request and response. Which change gives the MOST direct evidence for diagnosing each failing request?",
+   "zh": "Ashgrove Bank 已部署智能体的用户反映，偶尔会出现忽略检索到的政策的回答。团队无法判断是检索器返回了错误分块、某个工具失败，还是 LLM 忽略了正确的上下文，因为端点只记录最终的请求和回复。哪种修改能为诊断每个失败请求提供最直接的证据？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase the endpoint's provisioned concurrency.",
+     "zh": "提高端点的预配置并发数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Capacity does not reveal which component failed.",
+     "zh": "容量无法揭示是哪个组件失败。"
+    }
+   },
+   {
+    "text": {
+     "en": "Lower the LLM temperature.",
+     "zh": "降低 LLM 的 temperature。"
+    },
+    "correct": false,
+    "why": {
+     "en": "May change behaviour but gives no diagnostic evidence.",
+     "zh": "可能改变行为，但不能提供诊断证据。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable MLflow tracing (autolog or @mlflow.trace) so retrieval, tool and LLM calls are captured as spans per request.",
+     "zh": "启用 MLflow 追踪（autolog 或 @mlflow.trace），使每个请求的检索、工具和 LLM 调用都被记录为跨度。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Spans show each component's inputs and outputs, isolating the failing stage.",
+     "zh": "跨度显示每个组件的输入和输出，可定位出问题的阶段。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a thumbs-down button only.",
+     "zh": "只添加一个点踩按钮。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Feedback says that it failed, not where.",
+     "zh": "反馈只能说明失败了，不能说明在哪里失败。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Diagnosis requires seeing intermediate steps. MLflow tracing records each retrieval, tool and LLM call with inputs and outputs, so a failing request can be attributed to the retriever, a tool or the generator. Concurrency, temperature and a feedback button do not show where the failure occurred.",
+   "zh": "诊断需要看到中间步骤。MLflow 追踪会记录每次检索、工具和 LLM 调用及其输入输出，因此可以把失败请求归因于检索器、某个工具或生成器。并发数、temperature 和反馈按钮都无法显示故障发生在哪里。"
+  },
+  "knowledge": [
+   {
+    "en": "MLflow traces record every step as spans for debugging and evaluation.",
+    "zh": "MLflow 追踪把每一步记录为跨度，用于调试和评估。"
+   }
+  ],
+  "services": [
+   "mlflow-tracing",
+   "agent-framework"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-008",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 3,
+  "kind": "action",
+  "type": "multiple",
+  "pick": 3,
+  "stem": {
+   "en": "An engineer at Sterling Health must move a LangGraph agent from a notebook to production on Databricks with governance. The agent calls a Foundation Model API endpoint, an AI Search index and a Genie space. Which steps belong in the Agent Framework workflow? (Select THREE.)",
+   "zh": "Sterling Health 的一名工程师需要把一个 LangGraph 智能体从笔记本迁移到 Databricks 生产环境，并纳入治理。该智能体会调用一个 Foundation Model API 端点、一个 AI Search 索引和一个 Genie 空间。哪些步骤属于 Agent Framework 工作流？（选择三项。）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Wrap the graph in a ResponsesAgent and enable MLflow tracing.",
+     "zh": "把图封装在 ResponsesAgent 中并启用 MLflow 追踪。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Standard interface and observability.",
+     "zh": "标准接口和可观测性。"
+    }
+   },
+   {
+    "text": {
+     "en": "Pickle the compiled graph object and upload it to a public bucket.",
+     "zh": "把编译后的图对象序列化，并上传到公共存储桶。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Ungoverned, insecure and unsupported for agents.",
+     "zh": "不受治理、不安全，且不受智能体支持。"
+    }
+   },
+   {
+    "text": {
+     "en": "Register to the legacy workspace model registry.",
+     "zh": "注册到旧版工作区模型注册表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unity Catalog is the governed registry for agents.",
+     "zh": "Unity Catalog 才是智能体的受治理注册表。"
+    }
+   },
+   {
+    "text": {
+     "en": "Log the agent from code with resources for the endpoint, index and Genie space, then evaluate with mlflow.genai.evaluate.",
+     "zh": "以代码即模型方式记录智能体，为端点、索引和 Genie 空间声明资源，然后用 mlflow.genai.evaluate 评估。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Enables authentication and gates quality.",
+     "zh": "实现认证并把关质量。"
+    }
+   },
+   {
+    "text": {
+     "en": "Hard-code a personal access token in agent.py for the Genie space.",
+     "zh": "在 agent.py 中为 Genie 空间硬编码个人访问令牌。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Insecure; declared resources provide credentials.",
+     "zh": "不安全；声明资源即可提供凭据。"
+    }
+   },
+   {
+    "text": {
+     "en": "Register to Unity Catalog (databricks-uc) and deploy with agents.deploy.",
+     "zh": "注册到 Unity Catalog（databricks-uc），并用 agents.deploy 部署。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Governed registry and managed deployment.",
+     "zh": "受治理的注册表和托管部署。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Agent Framework path is: author against ResponsesAgent with tracing, log from code with declared resources, evaluate, register in Unity Catalog and deploy with agents.deploy. Pickled objects in a public bucket, the legacy registry and hard-coded tokens all bypass governance or security.",
+   "zh": "Agent Framework 的路径是：基于 ResponsesAgent 编写并启用追踪，以代码即模型方式记录并声明资源，评估，在 Unity Catalog 中注册，再用 agents.deploy 部署。公共存储桶中的序列化对象、旧版注册表和硬编码令牌都绕过了治理或安全。"
+  },
+  "knowledge": [
+   {
+    "en": "Author, trace, log with resources, evaluate, register in UC, agents.deploy.",
+    "zh": "编写、追踪、带资源记录、评估、在 UC 中注册、agents.deploy。"
+   }
+  ],
+  "services": [
+   "responses-agent",
+   "mlflow-tracing",
+   "pyfunc",
+   "model-registry-uc",
+   "agent-framework"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-009",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.1"
+  ],
+  "difficulty": 1,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A small team at Juniper Media needs a quick prototype that loads documents from Confluence, Google Drive and a website, splits them, embeds them with a Databricks embedding endpoint, stores them in an AI Search index and chains retrieval with a chat model. They value the broadest set of ready-made integrations and Databricks connectors. Which library is the MOST natural fit?",
+   "zh": "Juniper Media 的一个小团队需要快速做出原型：从 Confluence、Google Drive 和一个网站加载文档、切分、用 Databricks 嵌入端点进行嵌入、存入 AI Search 索引，并把检索与聊天模型串成链。他们最看重现成集成和 Databricks 连接器的丰富程度。哪个库最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "DSPy.",
+     "zh": "DSPy 库。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Focuses on prompt optimization, not connectors.",
+     "zh": "专注于提示词优化，而不是连接器。"
+    }
+   },
+   {
+    "text": {
+     "en": "pytesseract.",
+     "zh": "pytesseract 库。"
+    },
+    "correct": false,
+    "why": {
+     "en": "An OCR library only.",
+     "zh": "只是一个 OCR 库。"
+    }
+   },
+   {
+    "text": {
+     "en": "python-pptx.",
+     "zh": "python-pptx 库。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reads PowerPoint files only.",
+     "zh": "只能读取 PowerPoint 文件。"
+    }
+   },
+   {
+    "text": {
+     "en": "LangChain with the databricks-langchain package (DatabricksEmbeddings, DatabricksVectorSearch, ChatDatabricks).",
+     "zh": "LangChain 搭配 databricks-langchain 包（DatabricksEmbeddings、DatabricksVectorSearch、ChatDatabricks）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Widest loader and integration ecosystem plus first-party Databricks classes.",
+     "zh": "加载器和集成生态最广，还有官方 Databricks 类。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The deciding attribute is breadth of integrations for a fast prototype. LangChain has the largest set of document loaders and integrations, and databricks-langchain adds embeddings, the AI Search retriever and chat model classes. DSPy, pytesseract and python-pptx serve narrow purposes.",
+   "zh": "决定性因素是快速原型所需的集成广度。LangChain 拥有最多的文档加载器和集成，databricks-langchain 还提供嵌入、AI Search 检索器和聊天模型类。DSPy、pytesseract 和 python-pptx 的用途都很狭窄。"
+  },
+  "knowledge": [
+   {
+    "en": "LangChain offers the broadest integrations; databricks-langchain adds Databricks classes.",
+    "zh": "LangChain 提供最广的集成；databricks-langchain 增加了 Databricks 类。"
+   }
+  ],
+  "services": [
+   "langchain",
+   "ai-search",
+   "embedding-models"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-010",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Brookhaven Insurance added its claims Genie space to a Supervisor Agent. Adjusters in the EMEA team get 'You do not have access' when they ask claims-volume questions, while the same questions work for the team that built the space. The Genie space and the supervisor endpoint are shared with all adjusters. What is the MOST likely cause?",
+   "zh": "Brookhaven Insurance 把理赔 Genie 空间加入了一个 Supervisor Agent。EMEA 团队的理赔员在询问理赔量问题时收到“您没有访问权限”，而构建该空间的团队问同样的问题却正常。Genie 空间和监督者端点都已共享给所有理赔员。最可能的原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The EMEA adjusters lack SELECT on the underlying tables or CAN USE on the SQL warehouse, and Genie runs queries with the caller's permissions.",
+     "zh": "EMEA 理赔员对底层表缺少 SELECT 权限，或对 SQL 仓库缺少 CAN USE 权限，而 Genie 以调用者权限运行查询。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Access to the space is not enough; data and warehouse permissions are checked for the user.",
+     "zh": "只有空间访问权限是不够的；系统会检查用户对数据和仓库的权限。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Supervisor Agent has more than 50 subagents.",
+     "zh": "Supervisor Agent 的子智能体超过 50 个。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Would affect everyone, not one team.",
+     "zh": "这会影响所有人，而不只是一个团队。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Genie space needs a vector index.",
+     "zh": "Genie 空间需要向量索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie uses SQL, not vector search.",
+     "zh": "Genie 使用 SQL，而不是向量搜索。"
+    }
+   },
+   {
+    "text": {
+     "en": "The supervisor's temperature is too high.",
+     "zh": "监督者的 temperature 太高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Temperature does not produce access errors.",
+     "zh": "temperature 不会产生访问错误。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Only one group fails and the message is about access, so it is a permissions difference. Genie executes SQL as the calling user, who needs CAN RUN on the space, CAN USE on the warehouse and SELECT on the tables. The subagent limit, vector indexes and temperature would not cause a team-specific access error.",
+   "zh": "只有一个组失败，且提示信息与访问有关，因此是权限差异。Genie 以调用用户的身份执行 SQL，该用户需要对空间有 CAN RUN、对仓库有 CAN USE、对表有 SELECT 权限。子智能体上限、向量索引和 temperature 都不会造成特定团队的访问错误。"
+  },
+  "knowledge": [
+   {
+    "en": "Genie needs CAN RUN on the space, CAN USE on the warehouse and SELECT on the tables for each user.",
+    "zh": "每个用户都需要对 Genie 空间有 CAN RUN、对仓库有 CAN USE、对表有 SELECT 权限。"
+   }
+  ],
+  "services": [
+   "genie",
+   "unity-catalog",
+   "supervisor-agent"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-001",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Fairholm Electronics' support bot is asked 'Is the K7 router compatible with fibre in Spain?'. The AI Search index covers 30 products across 12 countries, with metadata columns product and country. Retrieved chunks often describe the K5 router or the UK. The team wants to improve retrieval without re-indexing. What should the engineer add?",
+   "zh": "Fairholm Electronics 的客服机器人被问到“K7 路由器在西班牙兼容光纤吗？”。AI Search 索引涵盖 12 个国家的 30 款产品，带有 product 和 country 元数据列。检索到的分块经常描述的是 K5 路由器或英国的情况。团队希望在不重建索引的情况下改进检索。工程师应该添加什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A higher k so more chunks are returned.",
+     "zh": "更大的 k，以返回更多分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More results include more wrong products.",
+     "zh": "更多结果会包含更多错误产品。"
+    }
+   },
+   {
+    "text": {
+     "en": "A step that extracts product and country from the question and passes them as filters on the AI Search query.",
+     "zh": "一个从问题中提取产品和国家，并将其作为 AI Search 查询过滤条件的步骤。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Key fields become metadata filters that restrict search to the right subset.",
+     "zh": "关键字段变成元数据过滤条件，把搜索限定在正确的子集中。"
+    }
+   },
+   {
+    "text": {
+     "en": "A longer system prompt about routers.",
+     "zh": "一段关于路由器的更长系统提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prompt text does not change what retrieval returns.",
+     "zh": "提示词文字不会改变检索返回的内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "A larger generation model.",
+     "zh": "更大的生成模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Generation cannot fix wrong retrieved chunks.",
+     "zh": "生成无法修复检索到的错误分块。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The index already has product and country metadata. Extracting those key fields from the user's input and applying them as filters narrows the search to K7 and Spain without re-indexing. Raising k adds noise, and prompt or model changes act after retrieval.",
+   "zh": "索引已有产品和国家元数据。从用户输入中提取这些关键字段并作为过滤条件，可以在不重建索引的情况下把搜索缩小到 K7 和西班牙。增大 k 会增加噪声，而修改提示词或模型都发生在检索之后。"
+  },
+  "knowledge": [
+   {
+    "en": "Extract key fields from the input and apply them as retrieval filters.",
+    "zh": "从输入中提取关键字段并作为检索过滤条件。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "ai-functions"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-002",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.2"
+  ],
+  "difficulty": 1,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Baseline response from Whitby Water's bot to 'Why is my bill higher?': five paragraphs about general tariff structures. Desired response: names the customer's tariff, states the specific charge that changed, cites the tariff page and ends with one next step, in under 80 words. Retrieval already returns the right tariff page and the customer's tariff is available from a tool. What should the engineer change FIRST?",
+   "zh": "Whitby Water 的机器人对“为什么我的账单变高了？”的基线回复：五段关于一般资费结构的内容。期望回复：点出客户的资费套餐、说明发生变化的具体费用、引用资费页面，并以一个下一步建议结尾，不超过 80 个词。检索已能返回正确的资费页面，客户的资费套餐也可通过工具获取。工程师首先应修改什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The embedding model.",
+     "zh": "嵌入模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Retrieval already works.",
+     "zh": "检索已经能正常工作。"
+    }
+   },
+   {
+    "text": {
+     "en": "The chunk size.",
+     "zh": "分块大小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Retrieval already returns the right page.",
+     "zh": "检索已能返回正确的页面。"
+    }
+   },
+   {
+    "text": {
+     "en": "The prompt's output specification: include the tariff and changed charge, cite the page, end with one next step, maximum 80 words.",
+     "zh": "提示词的输出规范：包含资费套餐和变化的费用、引用页面、以一个下一步建议结尾、最多 80 个词。"
+    },
+    "correct": true,
+    "why": {
+     "en": "The gap is content and format requirements that the prompt never stated.",
+     "zh": "差距在于提示词从未说明的内容和格式要求。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune the LLM on billing emails.",
+     "zh": "用账单邮件微调 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Costly and unnecessary for a prompt-level format gap.",
+     "zh": "成本高，而且对于提示词层面的格式差距没有必要。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Retrieval and data are in place; the difference between baseline and desired output is in required elements, length and structure. Stating those explicitly in the output specification is the first, cheapest fix. Embeddings and chunking are retrieval levers, and fine-tuning is excessive.",
+   "zh": "检索和数据都已就绪；基线输出与期望输出的差别在于必需元素、长度和结构。在输出规范中明确写出这些要求，是最先该做、成本最低的修复。嵌入和分块是检索层面的手段，而微调过于繁重。"
+  },
+  "knowledge": [
+   {
+    "en": "Close baseline-to-desired gaps by stating required elements, length and format in the prompt.",
+    "zh": "通过在提示词中写明必需元素、长度和格式来弥合基线与期望之间的差距。"
+   }
+  ],
+  "services": [
+   "prompt-registry",
+   "fm-api-ppt"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-003",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An assistant at Lockwood Pharma answers product questions from retrieved label text. In evaluation, the RetrievalGroundedness judge fails 18% of answers; inspection shows answers adding storage temperatures and side effects that are not in the retrieved chunks, although recall@5 is 0.92. Temperature is 0.7 and the prompt says 'Answer the question helpfully.' Which change addresses the MOST likely cause?",
+   "zh": "Lockwood Pharma 的一个助手根据检索到的说明书文本回答产品问题。评估中，RetrievalGroundedness 评审器判定 18% 的回答不合格；检查发现回答中添加了检索分块中没有的储存温度和副作用，而 recall@5 为 0.92。temperature 为 0.7，提示词写的是“有帮助地回答问题”。哪种修改针对最可能的原因？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Add a re-ranker.",
+     "zh": "加入重排序器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Recall is already high; the issue is in generation.",
+     "zh": "召回率已经很高；问题出在生成。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase chunk size.",
+     "zh": "增大分块大小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More context does not stop the model inventing facts.",
+     "zh": "更多上下文并不能阻止模型编造事实。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to a smaller embedding model.",
+     "zh": "改用更小的嵌入模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Embeddings affect retrieval, which is working.",
+     "zh": "嵌入影响的是检索，而检索运行正常。"
+    }
+   },
+   {
+    "text": {
+     "en": "Instruct the model to answer only from the provided context, cite the chunk for each claim, say it does not know otherwise, and lower temperature.",
+     "zh": "指示模型只根据提供的上下文回答、为每个论断引用分块、否则说明不知道，并降低 temperature。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Retrieval is good; the generator is adding unsupported facts, which grounding instructions and lower temperature reduce.",
+     "zh": "检索良好；是生成器添加了无依据的事实，有据性指令和更低的 temperature 可以减少这种情况。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "High recall with ungrounded answers means the generator adds facts beyond the evidence. A vague 'helpfully' prompt and temperature 0.7 encourage this. Grounding instructions, per-claim citations, an explicit 'I don't know' fallback and lower temperature target the cause. Re-ranking, chunk size and embedding changes act on retrieval.",
+   "zh": "召回率高而回答缺乏依据，说明生成器在证据之外添加了事实。含糊的“有帮助地”提示词和 0.7 的 temperature 助长了这一点。有据性指令、逐条引用、明确的“我不知道”兜底和更低的 temperature 才能对症下药。重排序、分块大小和嵌入修改都作用于检索。"
+  },
+  "knowledge": [
+   {
+    "en": "Ungrounded answers with good retrieval call for grounding instructions, citations and lower temperature.",
+    "zh": "检索良好但回答缺乏依据时，需要有据性指令、引用和更低的 temperature。"
+   }
+  ],
+  "services": [
+   "mlflow-judges",
+   "prompt-registry"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-004",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Penrose Bank tested three chunking variants for its procedures assistant on the same 300-question set with the same LLM and k=5. Results: A (256 tokens) recall@5 0.70, correctness 0.64, 2,100 tokens/request; B (512 tokens) 0.84, 0.81, 3,400 tokens; C (1,024 tokens) 0.89, 0.77, 6,300 tokens. The context budget is 4,000 tokens per request. Which variant should the team choose?",
+   "zh": "Penrose Bank 在同一个 300 题集上、使用相同的 LLM 和 k=5，为其流程助手测试了三种分块变体。结果：A（256 token）recall@5 0.70、正确性 0.64、每次请求 2,100 token；B（512 token）0.84、0.81、3,400 token；C（1,024 token）0.89、0.77、6,300 token。每次请求的上下文预算为 4,000 token。团队应选择哪种变体？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "B: highest correctness and within the 4,000-token budget.",
+     "zh": "B：正确性最高，且在 4,000 token 预算之内。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Applies the hard constraint first, then picks the best end-to-end quality.",
+     "zh": "先应用硬性约束，再选择端到端质量最好的。"
+    }
+   },
+   {
+    "text": {
+     "en": "A: lowest token usage.",
+     "zh": "A：token 用量最低。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Cheapest but clearly lowest quality.",
+     "zh": "最便宜，但质量明显最低。"
+    }
+   },
+   {
+    "text": {
+     "en": "C: highest recall.",
+     "zh": "C：召回率最高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Exceeds the token budget and has lower correctness than B.",
+     "zh": "超出 token 预算，且正确性低于 B。"
+    }
+   },
+   {
+    "text": {
+     "en": "None; switch to a larger LLM first.",
+     "zh": "都不选；先换更大的 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The experiment already identifies a good option within constraints.",
+     "zh": "实验已经找到了满足约束的好选项。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Only A and B fit the 4,000-token budget, and B has much higher recall and correctness. C wins recall but loses correctness and breaks the budget, showing why chunking should be chosen with retrieval and end-to-end metrics together.",
+   "zh": "只有 A 和 B 符合 4,000 token 的预算，而 B 的召回率和正确性都高得多。C 召回率最高，但正确性较低且超出预算，这说明分块方式应结合检索指标和端到端指标一起选择。"
+  },
+  "knowledge": [
+   {
+    "en": "Choose chunking from retrieval plus end-to-end metrics and cost constraints.",
+    "zh": "结合检索指标、端到端指标和成本约束来选择分块方式。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-005",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 2,
+  "stem": {
+   "en": "Users of Strand Software's internal IT bot write 'PTO balance?', 'VPN on MBP not working' and 'Need SSO reset for JIRA'. The knowledge base uses full terms such as 'paid time off', 'MacBook Pro', 'single sign-on' and 'Jira Software'. Vector-only retrieval often misses the right articles for these short queries. Which augmentation steps help MOST? (Select TWO.)",
+   "zh": "Strand Software 内部 IT 机器人的用户会写“PTO 余额？”“MBP 上的 VPN 用不了”以及“需要为 JIRA 重置 SSO”。知识库使用的是“带薪休假”“MacBook Pro”“单点登录”和“Jira Software”等完整术语。对于这些简短查询，纯向量检索经常找不到正确的文章。哪些增强步骤最有帮助？（选择两项。）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Raise the LLM temperature.",
+     "zh": "提高 LLM 的 temperature。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Affects generation, not retrieval.",
+     "zh": "影响的是生成，而不是检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "Expand abbreviations and jargon with a glossary before searching.",
+     "zh": "在搜索前用术语表扩展缩写和行话。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Aligns query vocabulary with the documents.",
+     "zh": "让查询用词与文档保持一致。"
+    }
+   },
+   {
+    "text": {
+     "en": "Remove all metadata from the index.",
+     "zh": "删除索引中的所有元数据。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reduces filtering ability with no gain.",
+     "zh": "会削弱过滤能力，毫无益处。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use hybrid search so exact product names and acronyms also score lexically.",
+     "zh": "使用混合搜索，让精确的产品名称和缩写也能按字面得分。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Keyword matching complements embeddings for short, term-heavy queries.",
+     "zh": "对于简短且术语密集的查询，关键词匹配能补充嵌入的不足。"
+    }
+   },
+   {
+    "text": {
+     "en": "Shorten documents to 50-token chunks.",
+     "zh": "把文档切成 50 token 的分块。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fragments context and does not fix vocabulary mismatch.",
+     "zh": "会把上下文打碎，也无法解决用词不匹配的问题。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The problem is vocabulary mismatch in short, abbreviation-heavy queries. Term expansion maps 'PTO' and 'MBP' to document vocabulary, and hybrid search lets exact terms such as 'Jira' match lexically. Temperature, removing metadata or tiny chunks do not address the mismatch.",
+   "zh": "问题在于简短、缩写密集的查询存在用词不匹配。术语扩展把“PTO”“MBP”映射为文档用词，混合搜索则让“Jira”之类的精确术语按字面匹配。temperature、删除元数据或极小的分块都无法解决这种不匹配。"
+  },
+  "knowledge": [
+   {
+    "en": "Expand terms and use hybrid search when users write abbreviations and jargon.",
+    "zh": "当用户使用缩写和行话时，扩展术语并使用混合搜索。"
+   }
+  ],
+  "services": [
+   "hybrid-search",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-006",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.1"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Elmstead Telecom's assistant handles 'cancel my contract', 'what does clause 7 mean?', 'how much data did I use last month?' and chit-chat. All requests currently go to one RAG prompt over contract documents, so usage questions get document answers and cancellation requests get clause explanations. The team wants each request handled by the right path with minimal extra latency. What should it add FIRST?",
+   "zh": "Elmstead Telecom 的助手要处理“取消我的合同”“第 7 条是什么意思？”“我上个月用了多少流量？”以及闲聊。目前所有请求都进入同一个基于合同文档的 RAG 提示词，导致用量问题得到的是文档回答，取消请求得到的是条款解释。团队希望每个请求都由正确的路径处理，且额外延迟最小。首先应该添加什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A larger context window so all paths fit in one prompt.",
+     "zh": "更大的上下文窗口，让所有路径都放进一个提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Does not decide which action or data source to use.",
+     "zh": "无法决定该使用哪种操作或数据源。"
+    }
+   },
+   {
+    "text": {
+     "en": "An intent classification step that routes to the contract RAG, a usage tool or Genie, an account-action flow, or a polite small-talk reply.",
+     "zh": "一个意图分类步骤，把请求路由到合同 RAG、用量工具或 Genie、账户操作流程，或礼貌的闲聊回复。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Intent determines the right index, tool or template for each request.",
+     "zh": "意图决定了每个请求应使用哪个索引、工具或模板。"
+    }
+   },
+   {
+    "text": {
+     "en": "A re-ranker for the contract index.",
+     "zh": "为合同索引添加重排序器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Improves document ranking only, not routing.",
+     "zh": "只能改进文档排序，不能实现路由。"
+    }
+   },
+   {
+    "text": {
+     "en": "More chunk overlap.",
+     "zh": "更多的分块重叠。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unrelated to routing different request types.",
+     "zh": "与路由不同类型的请求无关。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The failure is that every request type goes down the same document path. A lightweight intent classifier (an LLM call or small model) sends each request to the right handler: RAG for clauses, a tool or Genie for usage data, an action flow with confirmation for cancellations, and a short reply for chit-chat. Larger context, re-ranking and overlap do not route.",
+   "zh": "问题在于所有类型的请求都走同一条文档路径。一个轻量的意图分类器（一次 LLM 调用或小模型）能把每个请求发给正确的处理者：条款用 RAG，用量数据用工具或 Genie，取消请求用带确认的操作流程，闲聊用简短回复。更大的上下文、重排序和重叠都无法实现路由。"
+  },
+  "knowledge": [
+   {
+    "en": "Classify intent to route requests to the right index, tool or prompt.",
+    "zh": "识别意图，把请求路由到正确的索引、工具或提示词。"
+   }
+  ],
+  "services": [
+   "genie",
+   "uc-functions",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-007",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Kinross Insurance changed its claims-assistant prompt so answers always include the policy number and a regulatory disclaimer. The team must prove the new prompt is better without regressions before promoting it. It has an evaluation dataset of 200 questions with expected answers. What should it do?",
+   "zh": "Kinross Insurance 修改了理赔助手的提示词，使回答始终包含保单号和监管免责声明。团队必须在推广前证明新提示词更好且没有退化。它有一个包含 200 个带预期答案问题的评估数据集。应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Ask three colleagues which answers they prefer.",
+     "zh": "询问三位同事更喜欢哪些回答。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Small, unrepeatable and not tied to requirements.",
+     "zh": "样本小、不可重复，也没有对应需求。"
+    }
+   },
+   {
+    "text": {
+     "en": "Deploy the new prompt to production and watch for complaints.",
+     "zh": "把新提示词部署到生产环境，再观察投诉情况。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Skips offline evaluation and risks users.",
+     "zh": "跳过离线评估，会给用户带来风险。"
+    }
+   },
+   {
+    "text": {
+     "en": "Register the new prompt version, run mlflow.genai.evaluate for old and new versions with Guidelines judges for each requirement plus Correctness, and compare.",
+     "zh": "注册新提示词版本，为新旧版本分别运行 mlflow.genai.evaluate，为每项要求设置 Guidelines 评审器并加上 Correctness，然后比较。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Measures the new requirements and checks for regressions on the same dataset.",
+     "zh": "在同一数据集上衡量新要求，并检查是否有退化。"
+    }
+   },
+   {
+    "text": {
+     "en": "Compare token counts of the two prompts.",
+     "zh": "比较两个提示词的 token 数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Token count says nothing about quality.",
+     "zh": "token 数与质量无关。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "A prompt change should be treated as an experiment: version it, evaluate both versions on the same dataset with judges that encode the new requirements (Guidelines for policy number and disclaimer) and general quality (Correctness), and promote only if it improves without regressions. Informal opinions, production trial-and-error and token counts do not provide that evidence.",
+   "zh": "提示词修改应被当作一次实验：给它版本号，在同一数据集上用能体现新要求（保单号和免责声明的 Guidelines）以及整体质量（Correctness）的评审器评估新旧两个版本，只有在提升且无退化时才推广。非正式意见、在生产中试错以及 token 数都无法提供这样的证据。"
+  },
+  "knowledge": [
+   {
+    "en": "Evaluate prompt versions on the same dataset with Guidelines and Correctness before promoting.",
+    "zh": "推广前，在同一数据集上用 Guidelines 和 Correctness 评估提示词版本。"
+   }
+  ],
+  "services": [
+   "prompt-registry",
+   "mlflow-evaluate",
+   "guidelines-judge"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T32-008",
+  "domain": "D3",
+  "task": "3.2",
+  "skills": [
+   "3.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Ottery Foods compared two chunking variants on its recipe-compliance assistant. Variant B (structure-aware, tables kept whole) improved correctness on table-based questions from 0.52 to 0.86 but changed nothing on prose questions. Variant A (fixed 400 tokens) remains in production. Overall token use is the same. What does this result MOST likely indicate?",
+   "zh": "Ottery Foods 在其配方合规助手上比较了两种分块变体。变体 B（感知结构、表格保持完整）把基于表格的问题的正确性从 0.52 提高到 0.86，但对正文类问题没有影响。变体 A（固定 400 token）仍在生产环境中。总体 token 用量相同。这个结果最可能说明什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The LLM is too small for prose.",
+     "zh": "LLM 对正文来说太小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prose results did not change; the gain is specific to tables.",
+     "zh": "正文结果没有变化；提升只针对表格。"
+    }
+   },
+   {
+    "text": {
+     "en": "The embedding model truncates prose.",
+     "zh": "嵌入模型截断了正文。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prose results were unaffected by the change.",
+     "zh": "正文结果并未受此次修改影响。"
+    }
+   },
+   {
+    "text": {
+     "en": "The evaluation set is too small to use.",
+     "zh": "评估集太小，无法使用。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A large, specific improvement is strong evidence.",
+     "zh": "大幅且有针对性的提升是有力的证据。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fixed-size chunking was splitting tables, so variant B should be adopted.",
+     "zh": "固定大小分块切开了表格，因此应采用变体 B。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Gains only on table questions with equal cost point to table splitting as the cause.",
+     "zh": "只有表格类问题提升且成本相同，说明原因在于表格被切开。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The improvement appears only where table structure matters and costs no more tokens, which isolates the cause: fixed-size chunks were cutting tables apart. Adopting the structure-aware variant is supported by the evaluation. The other explanations do not match a table-only gain.",
+   "zh": "提升只出现在表格结构起作用的地方，且没有增加 token，这就定位了原因：固定大小的分块把表格切开了。评估结果支持采用感知结构的变体。其他解释都与仅在表格上的提升不符。"
+  },
+  "knowledge": [
+   {
+    "en": "Read chunking results by question type to find which structure is being broken.",
+    "zh": "按问题类型解读分块结果，找出哪种结构被破坏了。"
+   }
+  ],
+  "services": [
+   "text-splitters",
+   "mlflow-evaluate"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering for RAG (AI cookbook)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-rag-chain"
+   },
+   {
+    "title": "Vector Search filters",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-011",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "At Harbor Mutual a supervisor built with the OpenAI Agents SDK lists two workers in handoffs=[claims_agent, billing_agent]. A test shows the final reply to a billing question comes from the billing agent, but the product owner wanted the supervisor to merge answers from both specialists into one reply it writes itself. What change meets the requirement?",
+   "zh": "Harbor Mutual 用 OpenAI Agents SDK 构建了一个监督者，在 handoffs=[claims_agent, billing_agent] 中列出两个工作者。测试显示，账单问题的最终回复来自账单智能体，但产品负责人希望由监督者把两个专家的答案合并成一条由它自己撰写的回复。哪项修改能满足要求？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Expose the specialists to the supervisor as tools (agents-as-tools) so it keeps control and synthesizes the final answer.",
+     "zh": "把专家作为工具暴露给监督者（智能体即工具），让它保留控制权并综合最终答案。"
+    },
+    "correct": true,
+    "why": {
+     "en": "In agents-as-tools the manager calls specialists and owns the final response.",
+     "zh": "在智能体即工具模式中，经理调用专家并负责最终回复。"
+    }
+   },
+   {
+    "text": {
+     "en": "Keep handoffs and read result.last_agent.name to merge outputs.",
+     "zh": "保留交接，读取 result.last_agent.name 来合并输出。"
+    },
+    "correct": false,
+    "why": {
+     "en": "last_agent only reports who answered; after a handoff the worker owns the reply.",
+     "zh": "last_agent 只说明由谁回答；交接后回复归工作者所有。"
+    }
+   },
+   {
+    "text": {
+     "en": "Pass result.final_output from the supervisor to both workers.",
+     "zh": "把监督者的 result.final_output 传给两个工作者。"
+    },
+    "correct": false,
+    "why": {
+     "en": "That chains text forward; it does not make the supervisor synthesize.",
+     "zh": "这只是把文本往后传，并不会让监督者综合。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add both workers' MCP servers to the supervisor's handoffs list.",
+     "zh": "把两个工作者的 MCP 服务器加入监督者的 handoffs 列表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "handoffs takes agents, and a handoff still transfers ownership of the reply.",
+     "zh": "handoffs 接收的是智能体，而且交接仍会转移回复的归属。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "A handoff transfers the conversation, so the specialist answers the user directly, which is what the test showed. When a manager must call several specialists and write one combined answer, the pattern is agents-as-tools. Reading last_agent, chaining final_output or adding MCP servers does not change who owns the reply.",
+   "zh": "交接会转移对话，因此由专家直接回答用户，这正是测试看到的结果。当经理需要调用多个专家并写出一个合并答案时，应使用智能体即工具模式。读取 last_agent、链式传递 final_output 或添加 MCP 服务器都不会改变回复的归属。"
+  },
+  "knowledge": [
+   {
+    "en": "Handoff: specialist owns the reply. Agents-as-tools: manager owns and synthesizes.",
+    "zh": "交接：专家负责回复。智能体即工具：经理负责并综合。"
+   }
+  ],
+  "services": [
+   "openai-agents-sdk",
+   "supervisor-agent"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-012",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A research pipeline runs Runner.run(outline_agent, topic) and then Runner.run(draft_agent, ...). The draft agent keeps ignoring a constraint the user stated in the first turn, although it appears in the outline agent's conversation. What should be passed to the second run?",
+   "zh": "一个调研管道先运行 Runner.run(outline_agent, topic)，再运行 Runner.run(draft_agent, ...)。起草智能体总是忽略用户在第一轮提出的约束，尽管该约束出现在大纲智能体的对话中。第二次运行应传入什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "result1.final_output, which contains only the final text string.",
+     "zh": "result1.final_output，它只包含最终文本字符串。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Only the outline text is passed, so the user's earlier constraint is lost.",
+     "zh": "只传了大纲文本，用户之前的约束就丢失了。"
+    }
+   },
+   {
+    "text": {
+     "en": "result1.to_input_list(), which carries the full conversation history forward.",
+     "zh": "result1.to_input_list()，它会把完整对话历史传下去。"
+    },
+    "correct": true,
+    "why": {
+     "en": "to_input_list() includes earlier user turns and tool results, not just the final text.",
+     "zh": "to_input_list() 包含之前的用户轮次和工具结果，而不只是最终文本。"
+    }
+   },
+   {
+    "text": {
+     "en": "result1.last_agent, so the draft agent inherits the outline agent's instructions.",
+     "zh": "result1.last_agent，让起草智能体继承大纲智能体的指令。"
+    },
+    "correct": false,
+    "why": {
+     "en": "last_agent is an agent object, not conversation history.",
+     "zh": "last_agent 是智能体对象，不是对话历史。"
+    }
+   },
+   {
+    "text": {
+     "en": "asyncio.gather on both agents so they share context.",
+     "zh": "对两个智能体使用 asyncio.gather，让它们共享上下文。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Parallel runs share nothing and the draft depends on the outline.",
+     "zh": "并行运行不共享任何内容，而且起草依赖大纲。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Sequential chaining should pass result.to_input_list() when the next agent needs the full history. final_output is only the last text, last_agent is an agent object, and asyncio.gather runs independent agents in parallel, which is wrong for a dependent pipeline.",
+   "zh": "当下一个智能体需要完整历史时，顺序链式应传 result.to_input_list()。final_output 只是最后的文本，last_agent 是智能体对象，asyncio.gather 用于并行运行相互独立的智能体，不适用于有依赖关系的管道。"
+  },
+  "knowledge": [
+   {
+    "en": "Use to_input_list() to chain agents with full history.",
+    "zh": "用 to_input_list() 链接智能体以保留完整历史。"
+   }
+  ],
+  "services": [
+   "openai-agents-sdk"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-013",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A notebook agent built with the OpenAI Agents SDK runs on Databricks, but traces are missing from the MLflow experiment and the security team reports outbound trace uploads to an external service. The setup calls set_default_openai_client(AsyncDatabricksOpenAI()) and set_default_openai_api('chat_completions'). What is missing?",
+   "zh": "一个基于 OpenAI Agents SDK 的笔记本智能体在 Databricks 上运行，但 MLflow 实验中没有追踪，安全团队还发现有追踪被上传到外部服务。代码调用了 set_default_openai_client(AsyncDatabricksOpenAI()) 和 set_default_openai_api('chat_completions')。缺少什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Replace AsyncDatabricksOpenAI with OpenAI(api_key=...).",
+     "zh": "把 AsyncDatabricksOpenAI 换成 OpenAI(api_key=...)。"
+    },
+    "correct": false,
+    "why": {
+     "en": "That routes model calls to the public API, making it worse.",
+     "zh": "这会把模型调用路由到公共 API，情况更糟。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use DatabricksMCPClient instead of the OpenAI client.",
+     "zh": "用 DatabricksMCPClient 代替 OpenAI 客户端。"
+    },
+    "correct": false,
+    "why": {
+     "en": "DatabricksMCPClient calls MCP tools; it does not route models or traces.",
+     "zh": "DatabricksMCPClient 用于调用 MCP 工具，不负责路由模型或追踪。"
+    }
+   },
+   {
+    "text": {
+     "en": "set_trace_processors([]) plus mlflow.openai.autolog(), so the SDK stops exporting to OpenAI and MLflow captures the traces.",
+     "zh": "set_trace_processors([]) 加上 mlflow.openai.autolog()，让 SDK 不再导出到 OpenAI，并由 MLflow 捕获追踪。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Clearing the SDK's processors stops external export; autolog makes MLflow the trace sink.",
+     "zh": "清空 SDK 的处理器可停止外部导出；autolog 让 MLflow 接收追踪。"
+    }
+   },
+   {
+    "text": {
+     "en": "Set set_default_openai_api('responses') only.",
+     "zh": "只设置 set_default_openai_api('responses')。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The API flavor does not control where traces go.",
+     "zh": "API 类型不决定追踪发往何处。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Academy setup is three lines: route the SDK through AsyncDatabricksOpenAI, choose the API flavor, and call set_trace_processors([]) so the SDK's own exporter is off; then mlflow.openai.autolog() records traces in MLflow. The distractors either send calls to the public API or change unrelated settings.",
+   "zh": "Academy 的设置是三行：用 AsyncDatabricksOpenAI 路由 SDK、选择 API 类型，再调用 set_trace_processors([]) 关闭 SDK 自带的导出器；然后由 mlflow.openai.autolog() 在 MLflow 中记录追踪。干扰项要么把调用发往公共 API，要么修改了无关设置。"
+  },
+  "knowledge": [
+   {
+    "en": "set_trace_processors([]) disables the OpenAI Agents SDK's own trace export.",
+    "zh": "set_trace_processors([]) 会关闭 OpenAI Agents SDK 自带的追踪导出。"
+   }
+  ],
+  "services": [
+   "openai-agents-sdk",
+   "mlflow-tracing"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T31-014",
+  "domain": "D3",
+  "task": "3.1",
+  "skills": [
+   "3.1.3"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Northwind Retail wants an assistant where store managers ask follow-up questions like 'and how about last week?' about sales tables, with answers limited to each manager's own region through existing UC row filters. The team prefers no orchestration code. Which design fits BEST?",
+   "zh": "Northwind Retail 希望店长能对销售表连续追问，例如“那上周呢？”，并且通过现有的 UC 行过滤，让每位店长只能看到自己区域的数据。团队倾向于不写编排代码。哪种设计最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A code agent calling Genie through the managed MCP endpoint /api/2.0/mcp/genie/{space_id}.",
+     "zh": "编写代码智能体，通过托管 MCP 端点 /api/2.0/mcp/genie/{space_id} 调用 Genie。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Requires code, and in MCP mode conversation history is not passed to Genie.",
+     "zh": "需要写代码，而且 MCP 模式下不会把对话历史传给 Genie。"
+    }
+   },
+   {
+    "text": {
+     "en": "A UC function per region that returns sales totals.",
+     "zh": "为每个区域写一个返回销售总额的 UC 函数。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Parameterized functions do not handle open-ended follow-ups.",
+     "zh": "参数化函数无法处理开放式追问。"
+    }
+   },
+   {
+    "text": {
+     "en": "Embed the sales tables into an AI Search index for a Knowledge Assistant.",
+     "zh": "把销售表嵌入 AI Search 索引，交给 Knowledge Assistant。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Aggregates over tables are Genie's job, not vector retrieval.",
+     "zh": "表上的聚合查询是 Genie 的职责，不是向量检索的。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Supervisor Agent with the Genie space as a described subagent; Genie runs on behalf of each user, so row filters apply and multi-turn context is kept.",
+     "zh": "使用 Supervisor Agent，把 Genie 空间作为带描述的子智能体；Genie 代表每个用户运行，行过滤生效，多轮上下文得以保留。"
+    },
+    "correct": true,
+    "why": {
+     "en": "The subagent pattern keeps conversation context and enforces per-user UC permissions without code.",
+     "zh": "子智能体模式能保留对话上下文，并在无代码的情况下执行按用户的 UC 权限。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Follow-up questions need conversation context, which Genie keeps as a subagent but loses as an MCP tool. Genie runs queries on behalf of the user, so existing row filters limit each manager. UC functions suit known, parameterized logic, and vector indexes are wrong for aggregates.",
+   "zh": "追问需要对话上下文：Genie 作为子智能体时会保留上下文，作为 MCP 工具时则会丢失。Genie 代表用户执行查询，因此现有行过滤会限制每位店长的数据范围。UC 函数适合已知的参数化逻辑，向量索引不适合聚合查询。"
+  },
+  "knowledge": [
+   {
+    "en": "Genie via MCP drops conversation history; use a subagent for multi-turn.",
+    "zh": "通过 MCP 调用 Genie 不传对话历史；多轮场景用子智能体。"
+   }
+  ],
+  "services": [
+   "genie",
+   "supervisor-agent",
+   "mcp-managed"
+  ],
+  "sources": [
+   {
+    "title": "Author AI agents in code (Agent Framework)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+   },
+   {
+    "title": "Deploy an agent for generative AI applications",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent"
+   }
+  ]
+ },
+ {
+  "id": "D3-T33-001",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A legal team's RAG app embeds contract sections averaging 1,400 tokens with an embedding model whose context is 512 tokens. Retrieval misses clauses that appear late in long sections, though short sections work well. What is the MOST likely cause?",
+   "zh": "某法务团队的 RAG 应用用上下文为 512 token 的嵌入模型来嵌入平均 1,400 token 的合同章节。长章节后部的条款经常检索不到，而短章节效果良好。最可能的原因是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Text past the 512-token window is silently truncated, so late clauses never reach the vector.",
+     "zh": "超过 512 token 窗口的文本被静默截断，后部条款根本没有进入向量。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Chunks must fit the embedding model's window or be split.",
+     "zh": "块必须放得进嵌入模型的窗口，否则就要拆分。"
+    }
+   },
+   {
+    "text": {
+     "en": "The LLM's context window is too small.",
+     "zh": "LLM 的上下文窗口太小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The miss happens at retrieval, before the LLM sees anything.",
+     "zh": "问题发生在检索阶段，LLM 还没看到任何内容。"
+    }
+   },
+   {
+    "text": {
+     "en": "Cosine similarity cannot compare long texts.",
+     "zh": "余弦相似度无法比较长文本。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Vectors are fixed-length regardless of input size.",
+     "zh": "无论输入多长，向量都是定长的。"
+    }
+   },
+   {
+    "text": {
+     "en": "The index needs a reranker to see late clauses.",
+     "zh": "索引需要重排器才能看到后部条款。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A reranker cannot recover text that was never embedded.",
+     "zh": "重排器无法找回从未被嵌入的文本。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Only long sections fail and only late content is missed, which points to truncation at the 512-token embedding window. Fix it by chunking below the window or choosing a longer-context embedding model. The LLM window, cosine similarity and rerankers do not explain the pattern.",
+   "zh": "只有长章节出问题，而且只丢失后部内容，这说明在 512 token 的嵌入窗口处发生了截断。修复方法是把块切得比窗口小，或选择上下文更长的嵌入模型。LLM 窗口、余弦相似度和重排器都解释不了这个现象。"
+  },
+  "knowledge": [
+   {
+    "en": "Embedding models silently truncate past their context window.",
+    "zh": "嵌入模型会静默截断超出窗口的文本。"
+   }
+  ],
+  "services": [
+   "embedding-models",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ]
+ },
+ {
+  "id": "D3-T33-002",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team re-embedded its document index with databricks-qwen3-embedding-0-6b but kept the query path on databricks-gte-large-en to save time. Relevance collapsed. What should they do?",
+   "zh": "某团队用 databricks-qwen3-embedding-0-6b 重新嵌入了文档索引，但为了省事，查询路径仍使用 databricks-gte-large-en。相关性大幅下降。应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Switch the distance metric to inner product.",
+     "zh": "把距离度量改为内积。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A metric change cannot align two different vector spaces.",
+     "zh": "更换度量无法对齐两个不同的向量空间。"
+    }
+   },
+   {
+    "text": {
+     "en": "Embed queries with the same model used to build the index.",
+     "zh": "用构建索引时的同一个模型来嵌入查询。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Vectors from different models live in different spaces.",
+     "zh": "不同模型产生的向量位于不同的空间。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a reranker on top.",
+     "zh": "在上面加一个重排器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reranking poor candidates from a mismatched space does not fix recall.",
+     "zh": "对来自不匹配空间的劣质候选重排，无法修复召回率。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase num_results to 50.",
+     "zh": "把 num_results 增加到 50。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More results from the wrong space are still wrong.",
+     "zh": "来自错误空间的结果再多也是错的。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Indexing and querying must use the same embedding model so that both sets of vectors share one space; a managed-embedding index handles this automatically. Metric changes, rerankers and larger result sets do not repair a space mismatch.",
+   "zh": "索引和查询必须使用同一个嵌入模型，两组向量才处于同一空间；托管嵌入索引会自动保证这一点。更换度量、加重排器或扩大结果数都无法修复空间不匹配。"
+  },
+  "knowledge": [
+   {
+    "en": "Same embedding model for documents and queries.",
+    "zh": "文档和查询使用同一个嵌入模型。"
+   }
+  ],
+  "services": [
+   "embedding-models",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ]
+ },
+ {
+  "id": "D3-T33-003",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A support summarizer must run on 40 million historical tickets overnight in batch, where cost matters more than nuance, while a separate legal-drafting assistant needs the strongest reasoning for a few hundred requests a day. Which choice is MOST appropriate?",
+   "zh": "一个客服摘要任务需要在夜间批量处理 4,000 万条历史工单，成本比细腻程度更重要；另一个法律起草助手每天只有几百个请求，但需要最强的推理能力。哪种选择最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The largest model for both, to keep quality uniform.",
+     "zh": "两者都用最大的模型，以保持质量一致。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Massive batch volume on a frontier model wastes cost.",
+     "zh": "在前沿模型上跑海量批处理会浪费成本。"
+    }
+   },
+   {
+    "text": {
+     "en": "The small model for both, since both are text tasks.",
+     "zh": "两者都用小模型，因为都是文本任务。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Legal drafting needs stronger reasoning.",
+     "zh": "法律起草需要更强的推理能力。"
+    }
+   },
+   {
+    "text": {
+     "en": "A small, cheap model via ai_query() for the batch summaries, and a large frontier model for legal drafting.",
+     "zh": "批量摘要用 ai_query() 调用小而便宜的模型，法律起草用大型前沿模型。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Match model size to the task's quality bar and volume.",
+     "zh": "按任务的质量要求和规模来匹配模型大小。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune one mid-size model for both before trying anything else.",
+     "zh": "在尝试其他方案前，先为两者微调一个中等模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fine-tuning is not the first lever; selection by need comes first.",
+     "zh": "微调不是首选手段，应先按需选型。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Volume and quality bar drive selection: high-volume, low-nuance batch work suits a small model through ai_query(), while low-volume, high-stakes reasoning justifies a large model. Uniform choices either overspend or underperform, and fine-tuning is not the first step.",
+   "zh": "规模和质量要求决定选型：大批量、对细腻度要求低的批处理适合通过 ai_query() 使用小模型；量少、高风险的推理任务值得用大模型。统一选择要么超支、要么效果不足，而微调也不是第一步。"
+  },
+  "knowledge": [
+   {
+    "en": "Pick model size per workload: volume, latency, cost and quality bar.",
+    "zh": "按工作负载选模型大小：规模、延迟、成本和质量要求。"
+   }
+  ],
+  "services": [
+   "ai-query",
+   "fm-api-ppt"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ]
+ },
+ {
+  "id": "D3-T33-004",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.4"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Three candidate LLMs were evaluated with mlflow.genai.evaluate on 300 questions. Model A: Correctness 0.91, RetrievalGroundedness 0.78, p95 latency 4.2s. Model B: Correctness 0.88, RetrievalGroundedness 0.95, p95 2.1s. Model C: Correctness 0.80, RetrievalGroundedness 0.96, p95 0.9s. The app is a compliance Q&A where unsupported claims are the top risk and the latency budget is 3s. Which model?",
+   "zh": "在 300 道题上用 mlflow.genai.evaluate 评估了三个候选 LLM。模型 A：Correctness 0.91，RetrievalGroundedness 0.78，p95 延迟 4.2 秒。模型 B：Correctness 0.88，RetrievalGroundedness 0.95，p95 2.1 秒。模型 C：Correctness 0.80，RetrievalGroundedness 0.96，p95 0.9 秒。该应用是合规问答，最大风险是无依据的陈述，延迟预算为 3 秒。应选哪个模型？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Model A, because it has the highest correctness.",
+     "zh": "模型 A，因为正确率最高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "It breaks the latency budget and is least grounded.",
+     "zh": "它超出延迟预算，而且依据性最低。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model C, because it is fastest and most grounded.",
+     "zh": "模型 C，因为最快且依据性最高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Correctness 0.80 is a large drop for a 0.01 groundedness gain.",
+     "zh": "为了 0.01 的依据性提升，正确率下降到 0.80，代价太大。"
+    }
+   },
+   {
+    "text": {
+     "en": "None; average the three scores and retrain.",
+     "zh": "都不选；把三个分数取平均后重新训练。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The metrics already identify a model that meets the constraints.",
+     "zh": "这些指标已经找出了满足约束的模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model B: high groundedness within the 3s budget with only a small correctness gap.",
+     "zh": "模型 B：在 3 秒预算内依据性高，正确率差距很小。"
+    },
+    "correct": true,
+    "why": {
+     "en": "It satisfies the hard constraint and the top risk.",
+     "zh": "它同时满足硬性约束和首要风险。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Read metrics against the requirements: groundedness is the main risk and latency is a hard 3s limit. Model A fails latency and groundedness, Model C gives up a lot of correctness for a negligible groundedness gain, and Model B balances all three.",
+   "zh": "要对照需求解读指标：依据性是主要风险，3 秒延迟是硬性上限。模型 A 在延迟和依据性上都不达标，模型 C 为了微不足道的依据性提升牺牲了大量正确率，模型 B 在三者之间取得了平衡。"
+  },
+  "knowledge": [
+   {
+    "en": "Choose models by the metric tied to the top risk, within hard constraints.",
+    "zh": "在硬性约束内，按与首要风险相关的指标选择模型。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "mlflow-judges"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ]
+ },
+ {
+  "id": "D3-T33-005",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.3"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team needs an open-weight model with a permissive license for on-platform fine-tuning and wants to check the license terms and model card before use. Where should they look first?",
+   "zh": "某团队需要一个许可宽松的开放权重模型，用于在平台上微调，并希望在使用前查看许可条款和模型卡。首先应该去哪里查找？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The model's listing in Databricks Marketplace or Hugging Face Hub, reviewing its model card and license.",
+     "zh": "Databricks Marketplace 或 Hugging Face Hub 上该模型的页面，查看其模型卡和许可。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Hubs publish the card, intended use and license needed for selection.",
+     "zh": "模型中心会公布选型所需的模型卡、预期用途和许可。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Foundation Model API pricing page.",
+     "zh": "Foundation Model API 的定价页面。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Pricing does not state license or intended use.",
+     "zh": "定价页面不说明许可或预期用途。"
+    }
+   },
+   {
+    "text": {
+     "en": "The AI Search endpoint settings.",
+     "zh": "AI Search 端点设置。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unrelated to model licensing.",
+     "zh": "与模型许可无关。"
+    }
+   },
+   {
+    "text": {
+     "en": "The MLflow experiment's run list.",
+     "zh": "MLflow 实验的运行列表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Runs record your experiments, not upstream licenses.",
+     "zh": "运行记录的是你的实验，而不是上游许可。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Model hubs such as Databricks Marketplace and Hugging Face publish model cards with license terms, intended use and limitations, which is the first stop for licensing review. Pricing pages, search endpoints and experiment runs do not hold that information.",
+   "zh": "Databricks Marketplace、Hugging Face 等模型中心会发布包含许可条款、预期用途和局限性的模型卡，是许可审查的第一站。定价页面、搜索端点和实验运行都不包含这些信息。"
+  },
+  "knowledge": [
+   {
+    "en": "Check model cards and licenses in Marketplace or Hugging Face before choosing a model.",
+    "zh": "选模型前在 Marketplace 或 Hugging Face 查看模型卡和许可。"
+   }
+  ],
+  "services": [
+   "marketplace",
+   "hf-hub"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ]
+ },
+ {
+  "id": "D3-T34-001",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A public chatbot at Juniper Telecom must block prompt-injection attempts and toxic outputs, and limit each user to 30 requests per minute, without changing agent code. Where should these controls go?",
+   "zh": "Juniper Telecom 的公共聊天机器人必须拦截提示注入和有害输出，并把每个用户限制在每分钟 30 次请求，且不能修改智能体代码。这些控制应放在哪里？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "In the system prompt: 'refuse unsafe requests and slow down heavy users'.",
+     "zh": "写进系统提示词：“拒绝不安全请求，并让重度用户放慢速度”。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prompts cannot enforce rate limits and are bypassable.",
+     "zh": "提示词无法强制限流，而且可以被绕过。"
+    }
+   },
+   {
+    "text": {
+     "en": "On the Unity Gateway model service: guardrails for input/output safety and per-user QPM rate limits.",
+     "zh": "放在 Unity Gateway 模型服务上：用护栏做输入/输出安全过滤，并设置按用户的 QPM 限流。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Gateway policies apply without code changes.",
+     "zh": "Gateway 策略无需修改代码即可生效。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Safety scorer at 100% sampling in production monitoring.",
+     "zh": "在生产监控中以 100% 采样运行 Safety 评分器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Scorers assess after the fact; they do not block requests.",
+     "zh": "评分器是事后评估，不会拦截请求。"
+    }
+   },
+   {
+    "text": {
+     "en": "Endpoint ACLs on the AI Search endpoint.",
+     "zh": "在 AI Search 端点上设置端点 ACL。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Controls who can query the index, not prompts or rate.",
+     "zh": "这控制的是谁能查询索引，而不是提示或请求速率。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Guardrails and per-user rate limits are Unity Gateway features configured on the model service, so they take effect without code changes and block traffic in line. Prompt instructions are not enforcement, scorers only measure after the fact, and search endpoint ACLs govern something else.",
+   "zh": "护栏和按用户限流是在模型服务上配置的 Unity Gateway 功能，无需改代码即可生效，并能在请求路径上直接拦截。提示词指令不是强制手段，评分器只做事后衡量，搜索端点 ACL 管的是别的东西。"
+  },
+  "knowledge": [
+   {
+    "en": "Unity Gateway: guardrails, QPM/TPM per user or group, no code change.",
+    "zh": "Unity Gateway：护栏、按用户或用户组的 QPM/TPM，无需改代码。"
+   }
+  ],
+  "services": [
+   "unity-gateway",
+   "guardrails",
+   "rate-limits"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ]
+ },
+ {
+  "id": "D3-T34-002",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.1"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Production rationales from a RetrievalGroundedness judge repeatedly say 'claims a 60-day return window; retrieved context states 30 days'. Correctness on the offline set is high. What is the MOST likely issue and the right next step?",
+   "zh": "生产环境中 RetrievalGroundedness 评审器的理由反复写着“声称退货期为 60 天；检索到的上下文写的是 30 天”。离线集上的 Correctness 很高。最可能的问题是什么，下一步该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Retrieval is failing; increase chunk size.",
+     "zh": "检索失败了；增大块大小。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The rationale says the right context was retrieved.",
+     "zh": "理由表明已经检索到了正确的上下文。"
+    }
+   },
+   {
+    "text": {
+     "en": "The judge is wrong because offline Correctness is high.",
+     "zh": "评审器错了，因为离线 Correctness 很高。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Offline sets can miss real traffic; the rationale is specific and consistent.",
+     "zh": "离线集可能遗漏真实流量；而理由具体且一致。"
+    }
+   },
+   {
+    "text": {
+     "en": "The model is hallucinating beyond retrieved context; add these production cases to the evaluation set and tighten the prompt to answer only from context.",
+     "zh": "模型在检索内容之外产生了幻觉；把这些生产案例加入评估集，并收紧提示词，要求只依据上下文作答。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Rationales point to ungrounded claims that the offline set missed.",
+     "zh": "理由指出存在离线集没有覆盖到的无依据陈述。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch the judge to RelevanceToQuery.",
+     "zh": "把评审器换成 RelevanceToQuery。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Relevance would not catch a factual contradiction with context.",
+     "zh": "相关性评审器发现不了与上下文的事实矛盾。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The rationale shows the correct context was retrieved but the answer contradicted it, which is a grounding failure, not a retrieval one. Production examples like these should flow back into the offline set, and the prompt should restrict answers to the context. Dismissing the judge or switching to a relevance check hides the problem.",
+   "zh": "理由显示检索到了正确的上下文，但答案与之矛盾，这是依据性问题而不是检索问题。这类生产样例应回流到离线集，并在提示词中把回答限定在上下文内。否定评审器或改用相关性检查只会掩盖问题。"
+  },
+  "knowledge": [
+   {
+    "en": "Read rationales to separate retrieval failures from grounding failures.",
+    "zh": "通过阅读理由区分检索失败和依据性失败。"
+   }
+  ],
+  "services": [
+   "mlflow-judges",
+   "production-monitoring",
+   "eval-datasets"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ]
+ },
+ {
+  "id": "D3-T34-003",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Which pairing BEST describes the roles of evaluation and monitoring for an agent in the Databricks lifecycle?",
+   "zh": "下列哪组描述最准确地说明了 Databricks 生命周期中智能体评估与监控的角色？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Evaluation runs only after deployment; monitoring runs only in notebooks.",
+     "zh": "评估只在部署后运行；监控只在笔记本中运行。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reversed.",
+     "zh": "说反了。"
+    }
+   },
+   {
+    "text": {
+     "en": "Evaluation and monitoring must use different judges.",
+     "zh": "评估和监控必须使用不同的评审器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The same judges work in both.",
+     "zh": "两者可以使用同一套评审器。"
+    }
+   },
+   {
+    "text": {
+     "en": "Monitoring replaces evaluation once traffic exists.",
+     "zh": "有了流量之后，监控就取代了评估。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Both stay; production cases feed back into evaluation.",
+     "zh": "两者都保留；生产案例会回流到评估中。"
+    }
+   },
+   {
+    "text": {
+     "en": "Evaluation: curated datasets as a pre-deployment gate and for A/B tests. Monitoring: sampled production traces scored continuously to catch drift.",
+     "zh": "评估：用精选数据集作为部署前门禁并做 A/B 测试。监控：对采样的生产追踪持续打分，以发现漂移。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Matches the offline/online split taught in the Agent Evaluation course.",
+     "zh": "与 Agent Evaluation 课程讲授的离线/在线划分一致。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Offline evaluation gates releases with reproducible datasets, and online monitoring scores sampled production traces for drift and real-user issues. The same judges serve both, and the loop feeds production examples back into the evaluation set.",
+   "zh": "离线评估用可复现的数据集为发布把关，在线监控对采样的生产追踪打分，以发现漂移和真实用户问题。两者使用同一套评审器，闭环会把生产样例回流到评估集。"
+  },
+  "knowledge": [
+   {
+    "en": "Offline = gate; online = drift detection; same judges, one loop.",
+    "zh": "离线 = 门禁；在线 = 漂移检测；同一套评审器，一个闭环。"
+   }
+  ],
+  "services": [
+   "mlflow-evaluate",
+   "production-monitoring"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ]
+ },
+ {
+  "id": "D3-T34-004",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A healthcare assistant must never show patient identifiers to call-center agents, while clinicians using the same assistant may see them. Which control is MOST reliable?",
+   "zh": "某医疗助手绝不能向呼叫中心坐席显示患者标识，但使用同一助手的临床医生可以看到。哪种控制最可靠？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A Unity Catalog column mask on the identifier columns, with the agent querying on behalf of each user.",
+     "zh": "对标识列设置 Unity Catalog 列掩码，并让智能体代表每个用户查询。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Masks are enforced per identity at the data layer.",
+     "zh": "掩码在数据层按身份强制执行。"
+    }
+   },
+   {
+    "text": {
+     "en": "A system-prompt rule to redact identifiers for call-center users.",
+     "zh": "在系统提示词里规定对呼叫中心用户隐去标识。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prompts can be bypassed and do not know the caller's role reliably.",
+     "zh": "提示词可被绕过，也无法可靠地知道调用者角色。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Guidelines scorer that flags identifiers in responses.",
+     "zh": "用一个 Guidelines 评分器标记回复中的标识。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Detects after the fact; does not prevent exposure.",
+     "zh": "只能事后发现，无法阻止泄露。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run the agent as a single service principal with full access.",
+     "zh": "让智能体以一个拥有全部权限的服务主体运行。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Everyone would see identifiers.",
+     "zh": "所有人都会看到标识。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Data-layer masking with on-behalf-of execution shows or hides identifiers by identity, which is enforceable. Prompt rules are not access control, scorers only detect, and a shared full-access service principal exposes the data to everyone.",
+   "zh": "数据层掩码加代表用户执行，可以按身份显示或隐藏标识，是可强制执行的。提示词规则不是访问控制，评分器只能发现问题，而共享的全权限服务主体会把数据暴露给所有人。"
+  },
+  "knowledge": [
+   {
+    "en": "Enforce sensitive-data rules with UC masks and per-user execution, not prompts.",
+    "zh": "用 UC 掩码和按用户执行来落实敏感数据规则，而不是靠提示词。"
+   }
+  ],
+  "services": [
+   "column-masks",
+   "genie",
+   "guardrails"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ]
+ }
+]

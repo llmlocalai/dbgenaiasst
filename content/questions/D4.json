@@ -1,0 +1,2159 @@
+[
+ {
+  "id": "D4-T41-001",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A pyfunc model must redact email addresses from the user question before calling the LLM and must convert the LLM's JSON reply into a fixed response schema. Where should each step go?",
+   "zh": "一个 pyfunc 模型必须在调用 LLM 前从用户问题中去除邮箱地址，并把 LLM 返回的 JSON 转换为固定的响应 schema。每个步骤应放在哪里？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Both inside predict(): redact the input first, call the LLM, then post-process the output before returning.",
+     "zh": "都放在 predict() 内部：先处理输入，再调用 LLM，返回前再做后处理。"
+    },
+    "correct": true,
+    "why": {
+     "en": "A custom pyfunc wraps pre- and post-processing around the model call in predict().",
+     "zh": "自定义 pyfunc 在 predict() 中把前处理和后处理包在模型调用两侧。"
+    }
+   },
+   {
+    "text": {
+     "en": "Redaction in load_context(), formatting in predict().",
+     "zh": "去除邮箱放在 load_context()，格式化放在 predict()。"
+    },
+    "correct": false,
+    "why": {
+     "en": "load_context runs once at load time, not per request.",
+     "zh": "load_context 只在加载时运行一次，而不是每个请求都运行。"
+    }
+   },
+   {
+    "text": {
+     "en": "Both in the input_example passed to log_model.",
+     "zh": "两者都写在传给 log_model 的 input_example 中。"
+    },
+    "correct": false,
+    "why": {
+     "en": "input_example documents the signature; it runs no logic.",
+     "zh": "input_example 只用于说明签名，不执行逻辑。"
+    }
+   },
+   {
+    "text": {
+     "en": "Redaction in the serving endpoint's environment variables.",
+     "zh": "去除邮箱放在服务端点的环境变量中。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Environment variables hold configuration, not processing.",
+     "zh": "环境变量保存的是配置，不是处理逻辑。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "In a custom mlflow.pyfunc.PythonModel, predict() runs per request, so it is where input pre-processing, the LLM call and output post-processing belong. load_context() loads artifacts once; input_example and environment variables do not execute logic.",
+   "zh": "在自定义 mlflow.pyfunc.PythonModel 中，predict() 每个请求都会执行，因此输入前处理、LLM 调用和输出后处理都应放在这里。load_context() 只加载一次制品；input_example 和环境变量都不执行逻辑。"
+  },
+  "knowledge": [
+   {
+    "en": "predict() = per-request pre-process → model → post-process; load_context() = one-time setup.",
+    "zh": "predict() = 每次请求的前处理 → 模型 → 后处理；load_context() = 一次性初始化。"
+   }
+  ],
+  "services": [
+   "pyfunc"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ]
+ },
+ {
+  "id": "D4-T41-002",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.4"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "After evaluation, an engineer must register the agent as main.support.helpdesk so it can be governed with UC privileges and promoted with the @champion alias. Which code is correct?",
+   "zh": "评估完成后，工程师需要把智能体注册为 main.support.helpdesk，以便用 UC 权限治理并通过 @champion 别名推广。哪段代码正确？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "mlflow.register_model(model_uri, 'helpdesk') with the default workspace registry.",
+     "zh": "使用默认工作区注册表执行 mlflow.register_model(model_uri, 'helpdesk')。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Workspace registry names are not UC-governed.",
+     "zh": "工作区注册表中的名称不受 UC 治理。"
+    }
+   },
+   {
+    "text": {
+     "en": "mlflow.set_registry_uri('databricks-uc'); mlflow.register_model(model_uri, 'main.support.helpdesk')",
+     "zh": "设置注册表：mlflow.set_registry_uri('databricks-uc')；mlflow.register_model(model_uri, 'main.support.helpdesk')"
+    },
+    "correct": true,
+    "why": {
+     "en": "Points the registry at Unity Catalog and uses a three-level name.",
+     "zh": "把注册表指向 Unity Catalog 并使用三级名称。"
+    }
+   },
+   {
+    "text": {
+     "en": "mlflow.set_tracking_uri('databricks-uc') then register_model.",
+     "zh": "先 mlflow.set_tracking_uri('databricks-uc')，再 register_model。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The registry URI, not the tracking URI, selects UC.",
+     "zh": "决定是否使用 UC 的是注册表 URI，而不是追踪 URI。"
+    }
+   },
+   {
+    "text": {
+     "en": "mlflow.log_model(..., registered_model_name='champion').",
+     "zh": "记录模型：mlflow.log_model(..., registered_model_name='champion')。"
+    },
+    "correct": false,
+    "why": {
+     "en": "champion is an alias, not a three-level model name.",
+     "zh": "champion 是别名，不是三级模型名称。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Registering to Unity Catalog requires set_registry_uri('databricks-uc') and a catalog.schema.model name; aliases such as @champion are then set on versions. The tracking URI is a different setting, and a bare name lands in the workspace registry.",
+   "zh": "注册到 Unity Catalog 需要 set_registry_uri('databricks-uc') 和 catalog.schema.model 形式的名称，然后再给版本设置 @champion 等别名。追踪 URI 是另一个设置，裸名称会落入工作区注册表。"
+  },
+  "knowledge": [
+   {
+    "en": "UC registration: set_registry_uri('databricks-uc') + three-level name.",
+    "zh": "UC 注册：set_registry_uri('databricks-uc') + 三级名称。"
+   }
+  ],
+  "services": [
+   "model-registry-uc",
+   "mlflow"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ]
+ },
+ {
+  "id": "D4-T41-003",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team is assembling its first RAG app on Databricks from PDFs in a UC volume. Which set of components is the minimal complete pipeline?",
+   "zh": "某团队要基于 UC 卷中的 PDF 搭建第一个 Databricks RAG 应用。哪组组件构成最小且完整的管道？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "An LLM endpoint with the PDFs pasted into the system prompt.",
+     "zh": "一个 LLM 端点，把 PDF 内容粘贴进系统提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Does not scale and has no retrieval.",
+     "zh": "无法扩展，也没有检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Genie space over the PDF volume.",
+     "zh": "基于 PDF 卷建一个 Genie 空间。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie spaces target tables (NL→SQL); this is not a custom RAG pipeline.",
+     "zh": "Genie 空间面向表（自然语言转 SQL），这不是自定义 RAG 管道。"
+    }
+   },
+   {
+    "text": {
+     "en": "Parsed and chunked Delta table with CDF, an AI Search index with an embedding model, a retriever tool, an LLM endpoint, and MLflow tracing.",
+     "zh": "启用 CDF 的已解析切块 Delta 表、配有嵌入模型的 AI Search 索引、检索工具、LLM 端点以及 MLflow 追踪。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Covers indexing, retrieval, generation and observability.",
+     "zh": "覆盖了索引、检索、生成和可观测性。"
+    }
+   },
+   {
+    "text": {
+     "en": "A fine-tuned model trained on the PDFs and no index.",
+     "zh": "用 PDF 训练一个微调模型，不建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fine-tuning does not give fresh, citable retrieval.",
+     "zh": "微调无法提供新鲜、可引用的检索。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "A custom RAG app needs a chunk table (with CDF for sync), an AI Search index and embedding model, a retriever exposed to the agent, an LLM for generation and tracing so retrieval judges can run. Prompt stuffing, Genie spaces and fine-tuning do not deliver governed retrieval.",
+   "zh": "自定义 RAG 应用需要：块表（启用 CDF 以便同步）、AI Search 索引和嵌入模型、暴露给智能体的检索工具、负责生成的 LLM，以及让检索评审器能运行的追踪。把内容塞进提示词、Genie 空间和微调都无法提供受治理的检索。"
+  },
+  "knowledge": [
+   {
+    "en": "RAG basics: chunks + index + retriever + LLM + tracing.",
+    "zh": "RAG 基础：块 + 索引 + 检索器 + LLM + 追踪。"
+   }
+  ],
+  "services": [
+   "ai-search",
+   "delta-sync-index",
+   "mlflow-tracing"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ]
+ },
+ {
+  "id": "D4-T41-004",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent built with LangChain 1.x fails at import with 'cannot import name AgentExecutor'. The code follows an old tutorial using create_tool_calling_agent and AgentExecutor. What is the fix that matches current Databricks guidance?",
+   "zh": "一个基于 LangChain 1.x 的智能体在导入时报错“cannot import name AgentExecutor”。代码沿用了旧教程中的 create_tool_calling_agent 和 AgentExecutor。符合 Databricks 当前指导的修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Pin LangChain 0.x permanently.",
+     "zh": "永久固定 LangChain 0.x 版本。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Works short-term but ignores the supported pattern.",
+     "zh": "短期可行，但忽视了受支持的模式。"
+    }
+   },
+   {
+    "text": {
+     "en": "Replace LangChain with DSPy signatures.",
+     "zh": "用 DSPy 签名替换 LangChain。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A rewrite to another framework is unnecessary.",
+     "zh": "没必要改写成另一个框架。"
+    }
+   },
+   {
+    "text": {
+     "en": "Import AgentExecutor from databricks_langchain.",
+     "zh": "从 databricks_langchain 导入 AgentExecutor。"
+    },
+    "correct": false,
+    "why": {
+     "en": "That package does not provide it.",
+     "zh": "该包并不提供 AgentExecutor。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use create_agent from langchain.agents with ChatDatabricks and the tools, then wrap it in ResponsesAgent for deployment.",
+     "zh": "改用 langchain.agents 中的 create_agent，传入 ChatDatabricks 和工具，再封装进 ResponsesAgent 用于部署。"
+    },
+    "correct": true,
+    "why": {
+     "en": "create_agent replaced the 0.x AgentExecutor pattern.",
+     "zh": "create_agent 取代了 0.x 的 AgentExecutor 模式。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Academy course states create_agent (built on LangGraph) replaces the AgentExecutor plus create_tool_calling_agent pattern from LangChain 0.x, and every framework is deployed through ResponsesAgent. Pinning old versions or switching frameworks avoids rather than fixes the issue.",
+   "zh": "Academy 课程指出，create_agent（基于 LangGraph）取代了 LangChain 0.x 的 AgentExecutor 加 create_tool_calling_agent 模式，而所有框架都通过 ResponsesAgent 部署。固定旧版本或更换框架只是回避问题，而不是修复问题。"
+  },
+  "knowledge": [
+   {
+    "en": "LangChain 1.x: create_agent; deploy via ResponsesAgent.",
+    "zh": "LangChain 1.x：使用 create_agent；通过 ResponsesAgent 部署。"
+   }
+  ],
+  "services": [
+   "langchain",
+   "responses-agent"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-001",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An external pipeline at Orbit Media computes embeddings with a proprietary model and must upsert vectors within seconds of each article edit. There is no Delta source table. Which AI Search index type fits?",
+   "zh": "Orbit Media 的外部管道用专有模型计算嵌入，必须在每次文章编辑后几秒内 upsert 向量，并且没有 Delta 源表。哪种 AI Search 索引类型合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Direct Vector Access index, writing vectors through the REST API or SDK.",
+     "zh": "Direct Vector Access 索引，通过 REST API 或 SDK 写入向量。"
+    },
+    "correct": true,
+    "why": {
+     "en": "No source table, no auto-sync, real-time upserts.",
+     "zh": "无源表、无自动同步、支持实时 upsert。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delta Sync index with Databricks-managed embeddings.",
+     "zh": "使用 Databricks 托管嵌入的 Delta Sync 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needs a Delta source and uses a Databricks embedding endpoint.",
+     "zh": "需要 Delta 源表，并使用 Databricks 嵌入端点。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delta Sync index with self-managed embeddings.",
+     "zh": "使用自管理嵌入的 Delta Sync 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Still requires a Delta source table to sync from.",
+     "zh": "仍然需要一个用于同步的 Delta 源表。"
+    }
+   },
+   {
+    "text": {
+     "en": "Full-text index on a storage-optimized endpoint.",
+     "zh": "存储优化型端点上的全文索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Keyword-only; no vectors.",
+     "zh": "只支持关键词，没有向量。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Direct Vector Access is the only type without a source table, written directly via REST or SDK for real-time upserts. Both Delta Sync variants need a Delta table, and a full-text index stores no vectors.",
+   "zh": "Direct Vector Access 是唯一不需要源表的类型，可通过 REST 或 SDK 直接写入，支持实时 upsert。两种 Delta Sync 都需要 Delta 表，全文索引则不存储向量。"
+  },
+  "knowledge": [
+   {
+    "en": "Direct Vector Access = you write vectors, no sync.",
+    "zh": "Direct Vector Access = 由你写入向量，不做同步。"
+   }
+  ],
+  "services": [
+   "direct-access-index",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-002",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team built a Delta Sync index with a self-managed embedding column. A new architect wants Databricks to compute embeddings instead, using databricks-gte-large-en, without downtime. What must they do?",
+   "zh": "某团队建了一个使用自管理嵌入列的 Delta Sync 索引。新架构师希望改由 Databricks 使用 databricks-gte-large-en 计算嵌入，且不停机。应该怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Edit the index and set embedding_model_endpoint_name.",
+     "zh": "编辑该索引并设置 embedding_model_endpoint_name。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Not allowed on a self-managed index.",
+     "zh": "自管理索引不允许这样修改。"
+    }
+   },
+   {
+    "text": {
+     "en": "Create a new managed-embedding index on the text column, sync it, then switch the retriever to it; the existing index cannot be converted.",
+     "zh": "在文本列上新建一个托管嵌入索引并完成同步，然后把检索器切换过去；现有索引无法转换。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Self-managed indexes cannot be converted to managed.",
+     "zh": "自管理索引无法转换为托管索引。"
+    }
+   },
+   {
+    "text": {
+     "en": "Drop the vector column; the index will re-embed automatically.",
+     "zh": "删除向量列，索引会自动重新嵌入。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The index has no embedding model to fall back on.",
+     "zh": "该索引没有可回退使用的嵌入模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch pipeline_type to CONTINUOUS.",
+     "zh": "把 pipeline_type 改为 CONTINUOUS。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Sync mode does not change who embeds.",
+     "zh": "同步模式不会改变由谁来嵌入。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The AI Search lecture is explicit: a self-managed-embedding index cannot later be converted to managed embeddings; you recreate it. Building the new index side by side and switching the retriever avoids downtime. Editing, dropping columns or changing sync mode do not change the embedding source.",
+   "zh": "AI Search 讲座明确指出：自管理嵌入的索引之后不能转为托管嵌入，只能重建。并行建好新索引再切换检索器即可避免停机。修改设置、删除列或改变同步模式都不会改变嵌入的来源。"
+  },
+  "knowledge": [
+   {
+    "en": "Self-managed → managed embeddings requires a new index.",
+    "zh": "从自管理嵌入改为托管嵌入需要新建索引。"
+   }
+  ],
+  "services": [
+   "delta-sync-index",
+   "embedding-models"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-003",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Delta Sync index must stay current when chunk rows are updated or deleted, and the team updates chunks once a night in a batch job. Which configuration is correct?",
+   "zh": "当块行被更新或删除时，Delta Sync 索引必须保持最新，团队每晚用批处理作业更新一次块。哪种配置正确？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Use CONTINUOUS without CDF.",
+     "zh": "使用 CONTINUOUS 且不启用 CDF。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Without CDF, incremental sync on a standard endpoint is not possible.",
+     "zh": "没有 CDF，标准端点上无法增量同步。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable CDF and CONTINUOUS for a nightly batch.",
+     "zh": "为夜间批处理启用 CDF 和 CONTINUOUS。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Works but spends compute continuously for a once-a-night change.",
+     "zh": "能用，但为了每晚一次的变更持续消耗计算。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable delta.enableChangeDataFeed on the chunk table and use pipeline_type TRIGGERED, calling index.sync() after the batch.",
+     "zh": "在块表上启用 delta.enableChangeDataFeed，使用 TRIGGERED 管道类型，并在批处理后调用 index.sync()。"
+    },
+    "correct": true,
+    "why": {
+     "en": "CDF propagates updates and deletes; triggered sync fits nightly batches.",
+     "zh": "CDF 能同步更新和删除；触发式同步适合夜间批处理。"
+    }
+   },
+   {
+    "text": {
+     "en": "Rebuild the index from scratch every night.",
+     "zh": "每晚从头重建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-embeds the whole corpus unnecessarily.",
+     "zh": "不必要地重新嵌入整个语料库。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "CDF records inserts, updates and deletes so the index processes only changed rows, and TRIGGERED sync matches a nightly batch. CONTINUOUS is for near-real-time freshness at more cost, and full rebuilds waste embedding spend.",
+   "zh": "CDF 记录插入、更新和删除，使索引只处理变化的行；TRIGGERED 同步与夜间批处理相匹配。CONTINUOUS 以更高成本换取近实时的新鲜度，而全量重建会浪费嵌入开销。"
+  },
+  "knowledge": [
+   {
+    "en": "CDF for incremental sync; TRIGGERED for batch, CONTINUOUS for near-real-time.",
+    "zh": "CDF 用于增量同步；批处理用 TRIGGERED，近实时用 CONTINUOUS。"
+   }
+  ],
+  "services": [
+   "change-data-feed",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-004",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Product search must match exact SKUs like 'AX-2290-B' and also natural-language queries like 'quiet dishwasher for small kitchens', then refine the top 50 with a stronger relevance model before the LLM sees them. What should be configured?",
+   "zh": "商品搜索既要精确匹配“AX-2290-B”这样的 SKU，也要支持“适合小厨房的静音洗碗机”这类自然语言查询，并在交给 LLM 之前用更强的相关性模型精排前 50 条。应如何配置？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Lakebase Search hybrid with RRF.",
+     "zh": "使用 RRF 的 Lakebase Search 混合搜索。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Lakebase Search has hybrid but no managed reranker.",
+     "zh": "Lakebase Search 有混合搜索，但没有托管重排器。"
+    }
+   },
+   {
+    "text": {
+     "en": "ANN-only search with a larger num_results.",
+     "zh": "仅用 ANN 搜索并增大 num_results。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Vectors alone miss exact SKUs.",
+     "zh": "仅靠向量会漏掉精确的 SKU。"
+    }
+   },
+   {
+    "text": {
+     "en": "A full-text index only.",
+     "zh": "只用全文索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Keyword-only misses paraphrased intent.",
+     "zh": "仅用关键词会漏掉同义改写的意图。"
+    }
+   },
+   {
+    "text": {
+     "en": "AI Search hybrid search with the reranker enabled.",
+     "zh": "启用重排器的 AI Search 混合搜索。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Hybrid fuses BM25 and vectors with RRF; the reranker re-scores candidates.",
+     "zh": "混合搜索用 RRF 融合 BM25 和向量；重排器再对候选重新打分。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Mixed exact-term and semantic queries call for hybrid search, and only AI Search offers hybrid plus a reranker. Lakebase Search fuses BM25 and vectors but has no reranker, and single-mode search misses one of the two query types.",
+   "zh": "同时包含精确词项和语义的查询需要混合搜索，而只有 AI Search 提供混合 + 重排器。Lakebase Search 能融合 BM25 和向量，但没有重排器；单一模式搜索会漏掉两类查询之一。"
+  },
+  "knowledge": [
+   {
+    "en": "Hybrid + reranker is an AI Search-only capability.",
+    "zh": "混合 + 重排器是 AI Search 独有的能力。"
+   }
+  ],
+  "services": [
+   "hybrid-search",
+   "reranker",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-005",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Customer reviews already live in a Lakebase Postgres table. An app must find reviews semantically similar to a complaint AND join them to the orders table, filtered by the signed-in seller's row-level grants, in one transaction. What fits BEST?",
+   "zh": "客户评论已经存放在 Lakebase Postgres 表中。应用需要找到与某条投诉语义相似的评论，并与订单表 JOIN，同时按登录卖家的行级授权过滤，且在一个事务内完成。哪种方案最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Lakebase Search: a lakebase_ann index on the review embeddings, queried in SQL with the JOIN and Postgres grants.",
+     "zh": "Lakebase Search：在评论嵌入上建 lakebase_ann 索引，用 SQL 查询并结合 JOIN 和 Postgres 授权。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Search, JOIN and permissions run in one SQL transaction.",
+     "zh": "搜索、JOIN 和权限都在一个 SQL 事务中完成。"
+    }
+   },
+   {
+    "text": {
+     "en": "Sync the table to Delta and build an AI Search index, then join in the app.",
+     "zh": "把表同步到 Delta 并建 AI Search 索引，再在应用中 JOIN。"
+    },
+    "correct": false,
+    "why": {
+     "en": "AI Search returns a separate retrieval result; no in-transaction JOIN.",
+     "zh": "AI Search 返回的是独立的检索结果，无法在事务内 JOIN。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Genie space over the reviews table.",
+     "zh": "在评论表上建 Genie 空间。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie generates SQL from questions; it does not do vector similarity.",
+     "zh": "Genie 根据问题生成 SQL，不做向量相似度搜索。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Direct Vector Access index updated by triggers.",
+     "zh": "用触发器更新的 Direct Vector Access 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Still a separate service with no SQL JOIN.",
+     "zh": "仍然是独立服务，无法做 SQL JOIN。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Lakebase Search adds ANN (IVF + RaBitQ) and BM25 indexes inside Postgres, so similarity search, JOINs and row-level grants happen in one SQL transaction. AI Search and Direct Access are separate retrieval services, and Genie does not perform vector search.",
+   "zh": "Lakebase Search 在 Postgres 内部提供 ANN（IVF + RaBitQ）和 BM25 索引，因此相似度搜索、JOIN 和行级授权可在一个 SQL 事务中完成。AI Search 和 Direct Access 是独立的检索服务，Genie 不做向量搜索。"
+  },
+  "knowledge": [
+   {
+    "en": "Data in Postgres + JOIN in one query → Lakebase Search.",
+    "zh": "数据在 Postgres 中且需在一次查询中 JOIN → Lakebase Search。"
+   }
+  ],
+  "services": [
+   "lakebase-search",
+   "lakebase"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T42-006",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Lakebase table stores unit-normalized embeddings. A developer created the lakebase_ann index with vector_l2_ops and asks whether vector_ip_ops would rank differently but run faster. What is correct?",
+   "zh": "某 Lakebase 表存储的是已归一化为单位长度的嵌入。开发者用 vector_l2_ops 创建了 lakebase_ann 索引，问改用 vector_ip_ops 是否排名不同但更快。哪种说法正确？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Inner product only works on non-normalized vectors.",
+     "zh": "内积只适用于未归一化的向量。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Reversed; it is recommended for normalized vectors.",
+     "zh": "说反了；它推荐用于归一化向量。"
+    }
+   },
+   {
+    "text": {
+     "en": "On normalized vectors inner product (<#>) gives the same ranking as cosine and is faster.",
+     "zh": "在归一化向量上，内积（<#>）的排名与余弦相同，而且更快。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Normalization makes inner product rank-equivalent to cosine.",
+     "zh": "归一化使内积在排名上等价于余弦。"
+    }
+   },
+   {
+    "text": {
+     "en": "L2 (<->) is required for text embeddings.",
+     "zh": "文本嵌入必须使用 L2（<->）。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Cosine is the usual default for text.",
+     "zh": "文本通常默认用余弦。"
+    }
+   },
+   {
+    "text": {
+     "en": "Operator class affects only index build time, never ranking.",
+     "zh": "运算符类只影响索引构建时间，从不影响排名。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The metric defines distance and therefore ranking.",
+     "zh": "度量定义了距离，因此也决定了排名。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The Lakebase appendix lists cosine <=> as the default for text, L2 <-> for non-normalized vectors where absolute distance matters, and inner product <#> for pre-normalized vectors: faster with the same ranking as cosine.",
+   "zh": "Lakebase 附录列出：文本默认用余弦 <=>；未归一化且关心绝对距离时用 L2 <->；预先归一化的向量用内积 <#>，更快且排名与余弦相同。"
+  },
+  "knowledge": [
+   {
+    "en": "Normalized vectors: <#> inner product = cosine ranking, faster.",
+    "zh": "归一化向量：<#> 内积 = 余弦排名，且更快。"
+   }
+  ],
+  "services": [
+   "lakebase-search"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-001",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A new custom agent needs streaming responses, its own chat UI, Git-based releases and redeploys in seconds. According to current Databricks guidance, how should it be hosted?",
+   "zh": "一个新的自定义智能体需要流式响应、自带聊天界面、基于 Git 发布，并能在几秒内重新部署。按照 Databricks 当前的指导，应如何托管？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "As a Model Serving endpoint via agents.deploy, with a separate Review App.",
+     "zh": "通过 agents.deploy 部署为 Model Serving 端点，并配一个独立的 Review App。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Workable, but each change means repackaging and the UI is separate.",
+     "zh": "可行，但每次修改都要重新打包，界面也是独立的。"
+    }
+   },
+   {
+    "text": {
+     "en": "As a Lakeflow Job that runs the agent every minute.",
+     "zh": "作为每分钟运行一次智能体的 Lakeflow Job。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Jobs are batch, not interactive serving.",
+     "zh": "作业是批处理，不是交互式服务。"
+    }
+   },
+   {
+    "text": {
+     "en": "As a Databricks App (agent as software), calling LLMs through a Unity Gateway model service.",
+     "zh": "作为 Databricks App（把智能体当作软件），通过 Unity Gateway 模型服务调用 LLM。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Apps give routes, streaming, a UI and fast Git-driven deploys.",
+     "zh": "Apps 提供路由、流式输出、界面以及基于 Git 的快速部署。"
+    }
+   },
+   {
+    "text": {
+     "en": "Inside a Genie space.",
+     "zh": "放在 Genie 空间内部。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie spaces are not a host for custom code.",
+     "zh": "Genie 空间不能托管自定义代码。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The deployment course recommends Databricks Apps for new custom agents: the agent is a codebase in Git, served as a web service that can stream and ship a UI, redeployed in seconds. Model Serving treats the agent as a model artifact and still hosts the LLMs behind it.",
+   "zh": "部署课程推荐用 Databricks Apps 承载新的自定义智能体：智能体是 Git 中的代码库，以 Web 服务形式运行，可流式输出并自带界面，几秒即可重新部署。Model Serving 把智能体当作模型制品，并继续托管其背后的 LLM。"
+  },
+  "knowledge": [
+   {
+    "en": "New custom agents → Databricks Apps; models → Model Serving.",
+    "zh": "新自定义智能体 → Databricks Apps；模型 → Model Serving。"
+   }
+  ],
+  "services": [
+   "databricks-apps",
+   "model-serving",
+   "unity-gateway"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-002",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.1"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Databricks App's agent calls catalog.schema.agent-model and the system.ai.dbsql MCP. Model calls succeed, but every SQL tool call fails with a permission error on the sales table. databricks.yml grants MODEL_SERVICE EXECUTE and the MCP EXECUTE. What is missing?",
+   "zh": "某 Databricks App 中的智能体调用 catalog.schema.agent-model 和 system.ai.dbsql MCP。模型调用成功，但每次 SQL 工具调用都在 sales 表上报权限错误。databricks.yml 已授予 MODEL_SERVICE 的 EXECUTE 和 MCP 的 EXECUTE。缺少什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "CAN_EDIT on the MLflow experiment.",
+     "zh": "MLflow 实验的 CAN_EDIT。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needed for trace writes, not for SQL reads.",
+     "zh": "这是写追踪所需，不是读 SQL 所需。"
+    }
+   },
+   {
+    "text": {
+     "en": "A second model service for the SQL tool.",
+     "zh": "为 SQL 工具再建一个模型服务。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The tool is an MCP, not a model call.",
+     "zh": "该工具是 MCP，不是模型调用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switching the MCP connection to a shared long-lived client.",
+     "zh": "把 MCP 连接改为共享的长连接客户端。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Connection reuse does not grant data access.",
+     "zh": "复用连接并不会授予数据访问权限。"
+    }
+   },
+   {
+    "text": {
+     "en": "SELECT on the sales table (plus USE CATALOG/USE SCHEMA) for the app's service principal.",
+     "zh": "应用服务主体对 sales 表的 SELECT（以及 USE CATALOG/USE SCHEMA）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "The principal also needs access to the data its tools touch.",
+     "zh": "服务主体还需要访问其工具所触及的数据。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The deployment course states the service principal needs EXECUTE on each MCP plus access to the data the tools touch, such as SELECT on tables a SQL query reads. Experiment grants and connection handling do not affect table reads.",
+   "zh": "部署课程指出：服务主体需要每个 MCP 的 EXECUTE，以及工具所触及数据的访问权限，例如 SQL 查询所读表的 SELECT。实验授权和连接处理方式都不影响读表。"
+  },
+  "knowledge": [
+   {
+    "en": "MCP EXECUTE is not enough; grant the data its tools read.",
+    "zh": "仅有 MCP EXECUTE 不够；还要授予工具所读数据的权限。"
+   }
+  ],
+  "services": [
+   "databricks-apps",
+   "mcp-managed",
+   "unity-catalog"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-003",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.3"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Every night 2 million product descriptions in a Delta table must be classified into one of 12 categories by an LLM, writing results back to a table, with no serving endpoint to manage. What is the BEST approach?",
+   "zh": "每晚需要用 LLM 把 Delta 表中 200 万条商品描述分类到 12 个类别之一，并把结果写回表中，且不想管理服务端点。最佳做法是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A scheduled SQL job using ai_query() (or ai_classify) over the table, writing to a result table.",
+     "zh": "用 ai_query()（或 ai_classify）对该表运行定时 SQL 作业，并写入结果表。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Batch AI Functions run at scale without a custom endpoint.",
+     "zh": "批量 AI 函数可大规模运行，无需自定义端点。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Databricks App that loops over rows and calls the LLM.",
+     "zh": "一个逐行循环调用 LLM 的 Databricks App。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Interactive hosting is the wrong tool for batch.",
+     "zh": "交互式托管不适合批处理。"
+    }
+   },
+   {
+    "text": {
+     "en": "A real-time Model Serving endpoint called from a Python for-loop.",
+     "zh": "在 Python for 循环中调用实时 Model Serving 端点。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Slow and requires managing an endpoint.",
+     "zh": "速度慢，而且需要管理端点。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Genie space asked to classify each row.",
+     "zh": "让 Genie 空间对每一行进行分类。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie answers analytic questions, not row-wise labeling.",
+     "zh": "Genie 回答分析类问题，不做逐行打标签。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "ai_query() and task-specific AI Functions such as ai_classify run LLM inference over whole tables in SQL, which is the batch-inference pattern for this volume. Apps, row-by-row endpoint calls and Genie are designed for interactive use.",
+   "zh": "ai_query() 以及 ai_classify 等特定任务的 AI 函数可在 SQL 中对整张表做 LLM 推理，这正是该规模下的批量推理模式。Apps、逐行调用端点和 Genie 都是为交互式使用设计的。"
+  },
+  "knowledge": [
+   {
+    "en": "Batch LLM over tables → ai_query()/AI Functions in SQL.",
+    "zh": "对表做批量 LLM 推理 → 在 SQL 中使用 ai_query()/AI 函数。"
+   }
+  ],
+  "services": [
+   "ai-query",
+   "ai-functions",
+   "batch-inference"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-004",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team wants its agent to call Claude through Databricks with automatic failover to a second provider whenever the primary returns HTTP 429 or 5xx, without changing agent code. What should they configure?",
+   "zh": "团队希望智能体通过 Databricks 调用 Claude，并在主模型返回 HTTP 429 或 5xx 时自动切换到第二个提供商，且无需修改智能体代码。应该配置什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A try/except in the agent that switches the client base_url.",
+     "zh": "在智能体中用 try/except 切换客户端的 base_url。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Works, but it changes agent code, which the requirement forbids.",
+     "zh": "可行，但需要修改智能体代码，违反了要求。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Unity Gateway (AI Gateway) model service with a fallback route to the second provider.",
+     "zh": "配置带有回退路由到第二个提供商的 Unity Gateway（AI Gateway）模型服务。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Gateway fallbacks trigger on 429/5xx transparently to the caller.",
+     "zh": "网关回退在 429/5xx 时触发，对调用方透明。"
+    }
+   },
+   {
+    "text": {
+     "en": "A rate limit on the endpoint set to the provider's quota.",
+     "zh": "把端点的速率限制设为提供商的配额。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Rate limits cap traffic; they do not reroute it.",
+     "zh": "速率限制只是限流，并不会改道。"
+    }
+   },
+   {
+    "text": {
+     "en": "Inference tables on the endpoint.",
+     "zh": "在端点上启用推理表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Inference tables log requests; they do not fail over.",
+     "zh": "推理表只记录请求，不会故障切换。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Unity Gateway (formerly AI Gateway) lets a model service define fallbacks that fire on rate-limit (429) or server (5xx) errors, so routing changes without code changes. Rate limits and inference tables are governance features, not routing.",
+   "zh": "Unity Gateway（原 AI Gateway）允许模型服务定义回退，在限流（429）或服务器错误（5xx）时触发，因此无需改代码即可改变路由。速率限制和推理表属于治理功能，而不是路由功能。"
+  },
+  "knowledge": [
+   {
+    "en": "Fallback on 429/5xx = Unity Gateway route config, not agent code.",
+    "zh": "429/5xx 时回退 = Unity Gateway 路由配置，而不是智能体代码。"
+   }
+  ],
+  "services": [
+   "unity-gateway",
+   "fm-api-ppt"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-005",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A prototype uses pay-per-token Foundation Model APIs. Before launch, the workload needs guaranteed throughput and a predictable latency SLA. What is the recommended change?",
+   "zh": "某原型使用按 token 计费的 Foundation Model API。上线前，该负载需要有保障的吞吐量和可预期的延迟 SLA。推荐的改动是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Keep pay-per-token and add retries.",
+     "zh": "保持按 token 计费并增加重试。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Retries do not guarantee capacity.",
+     "zh": "重试无法保证容量。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch to batch ai_query().",
+     "zh": "改用批量 ai_query()。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Batch suits offline tables, not interactive SLAs.",
+     "zh": "批处理适合离线表，不适合交互式 SLA。"
+    }
+   },
+   {
+    "text": {
+     "en": "Move to a provisioned-throughput endpoint for the same model.",
+     "zh": "改为同一模型的预置吞吐量端点。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Provisioned throughput reserves capacity for production SLAs.",
+     "zh": "预置吞吐量为生产 SLA 预留容量。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune the model first.",
+     "zh": "先对模型进行微调。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fine-tuning changes quality, not throughput guarantees.",
+     "zh": "微调改变的是质量，而不是吞吐保障。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Pay-per-token FM APIs are shared capacity for exploration; provisioned throughput gives dedicated capacity with performance guarantees for production. Retries, batch and fine-tuning do not change capacity guarantees.",
+   "zh": "按 token 计费的 FM API 是用于探索的共享容量；预置吞吐量为生产提供专用容量和性能保障。重试、批处理和微调都不改变容量保障。"
+  },
+  "knowledge": [
+   {
+    "en": "Exploration → pay-per-token; production SLA → provisioned throughput.",
+    "zh": "探索 → 按 token 计费；生产 SLA → 预置吞吐量。"
+   }
+  ],
+  "services": [
+   "fm-api-ppt",
+   "model-serving"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T43-006",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.1"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Security asks that only the 'support-agents' group may call a Unity Gateway model service, and that every call is auditable through Unity Catalog. Which statement is correct?",
+   "zh": "安全团队要求只有 'support-agents' 组可以调用某个 Unity Gateway 模型服务，并且每次调用都能通过 Unity Catalog 审计。以下哪项说法正确？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Share a personal access token with the group.",
+     "zh": "把个人访问令牌分享给该组。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Shared tokens defeat per-user audit.",
+     "zh": "共享令牌会破坏逐用户审计。"
+    }
+   },
+   {
+    "text": {
+     "en": "Grant SELECT on the model service.",
+     "zh": "授予模型服务的 SELECT。"
+    },
+    "correct": false,
+    "why": {
+     "en": "SELECT applies to tables, not callable services.",
+     "zh": "SELECT 适用于表，而不是可调用的服务。"
+    }
+   },
+   {
+    "text": {
+     "en": "Put the group list in the system prompt.",
+     "zh": "把组名单写进系统提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prompts are not an access control.",
+     "zh": "提示词不是访问控制手段。"
+    }
+   },
+   {
+    "text": {
+     "en": "Model services are UC securables, so grant EXECUTE on the service to the group and rely on UC audit logs.",
+     "zh": "模型服务是 UC 安全对象，因此把该服务的 EXECUTE 授予该组，并依赖 UC 审计日志。"
+    },
+    "correct": true,
+    "why": {
+     "en": "UC governs model services like other objects.",
+     "zh": "UC 像治理其他对象一样治理模型服务。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "In the Unity Gateway model, model services are Unity Catalog securables: access is an EXECUTE grant and calls are audited. SELECT is for data, and tokens or prompts are not governance.",
+   "zh": "在 Unity Gateway 模型中，模型服务是 Unity Catalog 安全对象：访问权限通过 EXECUTE 授予，调用会被审计。SELECT 用于数据，令牌或提示词都不是治理手段。"
+  },
+  "knowledge": [
+   {
+    "en": "Call a model service = EXECUTE grant in UC.",
+    "zh": "调用模型服务 = 在 UC 中授予 EXECUTE。"
+   }
+  ],
+  "services": [
+   "unity-gateway",
+   "unity-catalog"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-001",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent must (a) query a Genie space, (b) call a GitHub server hosted by a vendor, and (c) run a team's own Python tools deployed as a Databricks App. Which MCP types map to a, b, c?",
+   "zh": "某智能体需要：(a) 查询 Genie 空间，(b) 调用供应商托管的 GitHub 服务器，(c) 运行团队自己部署为 Databricks App 的 Python 工具。a、b、c 分别对应哪种 MCP？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Managed, external, custom.",
+     "zh": "托管、外部、自定义。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Genie is a managed MCP; vendor servers are external; your own App is custom.",
+     "zh": "Genie 是托管 MCP；供应商服务器是外部；自己的 App 是自定义。"
+    }
+   },
+   {
+    "text": {
+     "en": "Custom, managed, external.",
+     "zh": "自定义、托管、外部。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Order is reversed.",
+     "zh": "顺序颠倒了。"
+    }
+   },
+   {
+    "text": {
+     "en": "Managed, managed, custom.",
+     "zh": "托管、托管、自定义。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A vendor server is reached through a UC connection as external MCP.",
+     "zh": "供应商服务器通过 UC 连接以外部 MCP 方式访问。"
+    }
+   },
+   {
+    "text": {
+     "en": "External, external, managed.",
+     "zh": "外部、外部、托管。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie is Databricks-managed, and your own App is custom.",
+     "zh": "Genie 由 Databricks 托管，自己的 App 是自定义。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Managed MCP servers are Databricks-hosted (Genie, AI Search, UC functions, DBSQL). External MCP servers are third-party, reached via a UC connection proxy. Custom MCP servers are your own code hosted as a Databricks App.",
+   "zh": "托管 MCP 服务器由 Databricks 托管（Genie、AI Search、UC 函数、DBSQL）。外部 MCP 服务器来自第三方，通过 UC 连接代理访问。自定义 MCP 服务器是你自己的代码，托管为 Databricks App。"
+  },
+  "knowledge": [
+   {
+    "en": "Managed = Databricks-hosted; external = third-party via UC connection; custom = your App.",
+    "zh": "托管 = Databricks 托管；外部 = 经 UC 连接的第三方；自定义 = 你的 App。"
+   }
+  ],
+  "services": [
+   "mcp-managed",
+   "mcp-external",
+   "mcp-custom"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-002",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.2"
+  ],
+  "difficulty": 3,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Which URL path is used to reach the managed MCP server for a Genie space?",
+   "zh": "访问 Genie 空间托管 MCP 服务器使用哪个 URL 路径？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "/api/2.0/mcp/genie/{catalog}/{schema}",
+     "zh": "/api/2.0/mcp/genie/{catalog}/{schema}（目录路径）"
+    },
+    "correct": false,
+    "why": {
+     "en": "catalog/schema form is used for UC functions and AI Search.",
+     "zh": "catalog/schema 形式用于 UC 函数和 AI Search。"
+    }
+   },
+   {
+    "text": {
+     "en": "/api/2.0/mcp/genie/{genie_space_id}",
+     "zh": "/api/2.0/mcp/genie/{genie_space_id}（Genie 空间路径）"
+    },
+    "correct": true,
+    "why": {
+     "en": "Managed Genie MCP is addressed by space id.",
+     "zh": "托管 Genie MCP 通过空间 ID 寻址。"
+    }
+   },
+   {
+    "text": {
+     "en": "/api/2.0/mcp/functions/{genie_space_id}",
+     "zh": "/api/2.0/mcp/functions/{genie_space_id}（函数路径）"
+    },
+    "correct": false,
+    "why": {
+     "en": "functions path expects catalog/schema.",
+     "zh": "functions 路径需要 catalog/schema。"
+    }
+   },
+   {
+    "text": {
+     "en": "/serving-endpoints/genie/invocations",
+     "zh": "/serving-endpoints/genie/invocations（端点路径）"
+    },
+    "correct": false,
+    "why": {
+     "en": "That is a model serving path, not MCP.",
+     "zh": "这是模型服务路径，不是 MCP。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Managed MCP paths: /api/2.0/mcp/genie/{space_id}, /api/2.0/mcp/functions/{catalog}/{schema}, /api/2.0/mcp/vector-search/{catalog}/{schema}, and /api/2.0/mcp/sql for DBSQL.",
+   "zh": "托管 MCP 路径：/api/2.0/mcp/genie/{space_id}、/api/2.0/mcp/functions/{catalog}/{schema}、/api/2.0/mcp/vector-search/{catalog}/{schema}，以及用于 DBSQL 的 /api/2.0/mcp/sql。"
+  },
+  "knowledge": [
+   {
+    "en": "Genie path uses space id; functions and vector-search use catalog/schema.",
+    "zh": "Genie 路径用空间 ID；functions 和 vector-search 用 catalog/schema。"
+   }
+  ],
+  "services": [
+   "mcp-managed",
+   "genie"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-003",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A custom MCP tool raises an exception when a customer id is not found. The agent then crashes the whole turn instead of telling the user. Per the course, how should the tool report the problem?",
+   "zh": "某自定义 MCP 工具在找不到客户 ID 时抛出异常，导致智能体整轮对话崩溃，而不是告知用户。根据课程，工具应如何报告该问题？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Return HTTP 500 from the server.",
+     "zh": "让服务器返回 HTTP 500。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Transport errors break the call rather than inform the model.",
+     "zh": "传输层错误会中断调用，而不是告知模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Return an empty string.",
+     "zh": "返回空字符串。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The model cannot tell failure from no data.",
+     "zh": "模型无法区分失败和无数据。"
+    }
+   },
+   {
+    "text": {
+     "en": "Return a tool result with isError=true and a readable message so the LLM can recover.",
+     "zh": "返回 isError=true 且带可读消息的工具结果，让 LLM 能够恢复。"
+    },
+    "correct": true,
+    "why": {
+     "en": "isError keeps the error inside the conversation.",
+     "zh": "isError 把错误留在对话之中。"
+    }
+   },
+   {
+    "text": {
+     "en": "Retry forever inside the tool.",
+     "zh": "在工具内部无限重试。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A missing id will never succeed.",
+     "zh": "不存在的 ID 永远不会成功。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "MCP tool results carry an isError flag: tool-level failures should be returned as results with isError=true and a clear message, so the LLM can apologize, ask again or choose another tool. Protocol errors are reserved for transport problems.",
+   "zh": "MCP 工具结果带有 isError 标志：工具级失败应作为 isError=true 且消息清晰的结果返回，这样 LLM 可以致歉、重新询问或改用其他工具。协议错误只用于传输问题。"
+  },
+  "knowledge": [
+   {
+    "en": "Tool failure → result with isError=true, not an exception.",
+    "zh": "工具失败 → 返回 isError=true 的结果，而不是抛异常。"
+   }
+  ],
+  "services": [
+   "mcp-custom"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-004",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An async OpenAI Agents SDK app on Databricks Apps creates one McpServer at startup and shares it across all requests. Under load, users see each other's permission scope and some calls hang. What does the course recommend?",
+   "zh": "某运行在 Databricks Apps 上的异步 OpenAI Agents SDK 应用在启动时创建一个 McpServer，并在所有请求间共享。负载较高时，用户看到彼此的权限范围，部分调用挂起。课程建议怎么做？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Switch to the sync DatabricksMCPClient in the async app.",
+     "zh": "在异步应用中改用同步的 DatabricksMCPClient。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Sync clients block the event loop.",
+     "zh": "同步客户端会阻塞事件循环。"
+    }
+   },
+   {
+    "text": {
+     "en": "Increase app compute size.",
+     "zh": "增大应用计算规格。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Does not fix shared identity.",
+     "zh": "无法解决身份共享的问题。"
+    }
+   },
+   {
+    "text": {
+     "en": "Cache tool results globally.",
+     "zh": "全局缓存工具结果。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Would leak data across users even more.",
+     "zh": "只会让数据在用户间泄漏得更严重。"
+    }
+   },
+   {
+    "text": {
+     "en": "Create the McpServer per request inside an async with block, using the caller's credentials.",
+     "zh": "在每个请求内用 async with 块创建 McpServer，并使用调用者的凭证。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Per-request servers isolate identity and connection lifecycle.",
+     "zh": "每请求创建可隔离身份与连接生命周期。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "The course pattern opens McpServer per request (async with) so each request uses its own auth and connection; DatabricksMCPClient is the synchronous client for scripts and notebooks.",
+   "zh": "课程模式是在每个请求中打开 McpServer（async with），使每个请求使用自己的认证和连接；DatabricksMCPClient 是用于脚本和笔记本的同步客户端。"
+  },
+  "knowledge": [
+   {
+    "en": "Async app: McpServer per request; sync scripts: DatabricksMCPClient.",
+    "zh": "异步应用：每请求一个 McpServer；同步脚本：DatabricksMCPClient。"
+   }
+  ],
+  "services": [
+   "mcp-managed",
+   "openai-agents-sdk",
+   "databricks-apps"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-005",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A support agent must remember each customer's preferences across sessions weeks apart, and look them up with low-latency transactional reads. Which store fits BEST?",
+   "zh": "某客服智能体需要在相隔数周的会话之间记住每位客户的偏好，并以低延迟的事务性读取查询。哪种存储最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Lakebase (managed Postgres) as long-term memory keyed by user id.",
+     "zh": "以 Lakebase（托管 Postgres）作为按用户 ID 索引的长期记忆。"
+    },
+    "correct": true,
+    "why": {
+     "en": "OLTP store with low-latency reads and persistence.",
+     "zh": "具备低延迟读取和持久性的 OLTP 存储。"
+    }
+   },
+   {
+    "text": {
+     "en": "The in-memory message list of the agent.",
+     "zh": "智能体的内存消息列表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Lost when the session ends.",
+     "zh": "会话结束即丢失。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Delta table read with a SQL warehouse each turn.",
+     "zh": "每轮通过 SQL 仓库读取一张 Delta 表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Analytic latency, not transactional.",
+     "zh": "这是分析型延迟，不是事务型。"
+    }
+   },
+   {
+    "text": {
+     "en": "The system prompt of the deployed model.",
+     "zh": "已部署模型的系统提示词。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Static and shared by all users.",
+     "zh": "内容静态，且所有用户共享。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Short-term memory is the conversation; long-term memory across sessions belongs in a persistent low-latency store such as Lakebase, keyed by user or thread id. Delta via a warehouse is analytic, and prompts are static.",
+   "zh": "短期记忆就是对话本身；跨会话的长期记忆应放在持久、低延迟的存储中，例如以用户或线程 ID 为键的 Lakebase。通过仓库读 Delta 属于分析型，而提示词是静态的。"
+  },
+  "knowledge": [
+   {
+    "en": "Cross-session memory → Lakebase keyed by user/thread.",
+    "zh": "跨会话记忆 → 以用户/线程为键的 Lakebase。"
+   }
+  ],
+  "services": [
+   "lakebase",
+   "databricks-apps"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T44-006",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.3"
+  ],
+  "difficulty": 1,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Employees already spend their day in Microsoft Teams and want to ask the HR agent questions there, without a new web page. Which interface is MOST appropriate?",
+   "zh": "员工整天都在 Microsoft Teams 中工作，希望直接在那里向 HR 智能体提问，而不打开新网页。哪种界面最合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A new Databricks App chat UI.",
+     "zh": "新建一个 Databricks App 聊天界面。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Requires a new web page, which users do not want.",
+     "zh": "需要新网页，而用户不想这样。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Teams bot integration that calls the deployed agent endpoint.",
+     "zh": "调用已部署智能体端点的 Teams 机器人集成。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Meets users where they already work.",
+     "zh": "在用户已有的工作场所提供服务。"
+    }
+   },
+   {
+    "text": {
+     "en": "The AI Playground.",
+     "zh": "AI Playground（AI 试验场）。"
+    },
+    "correct": false,
+    "why": {
+     "en": "A developer testing tool, not an end-user channel.",
+     "zh": "这是开发者测试工具，不是终端用户渠道。"
+    }
+   },
+   {
+    "text": {
+     "en": "A scheduled email report.",
+     "zh": "定时邮件报告。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Not interactive.",
+     "zh": "不具备交互性。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Choose the UI from the usage scenario: Teams or Slack bots for users living in chat tools; a Databricks App for a custom web experience; Playground only for developer testing.",
+   "zh": "根据使用场景选择界面：常驻聊天工具的用户用 Teams 或 Slack 机器人；需要定制网页体验时用 Databricks App；Playground 只用于开发者测试。"
+  },
+  "knowledge": [
+   {
+    "en": "Pick UI by where users already are.",
+    "zh": "按用户已在的位置选择界面。"
+   }
+  ],
+  "services": [
+   "slack-teams",
+   "databricks-apps"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ]
+ },
+ {
+  "id": "D4-T45-001",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team deploys an agent app with Declarative Automation Bundles (DABs). After `databricks bundle deploy -t prod`, the app still runs the old code. What step is missing?",
+   "zh": "团队用声明式自动化包（DABs）部署智能体应用。执行 `databricks bundle deploy -t prod` 后，应用仍运行旧代码。缺少哪一步？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "`databricks bundle validate`.",
+     "zh": "执行 `databricks bundle validate`。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Validate only checks the config.",
+     "zh": "validate 只检查配置。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delete and recreate the app by hand.",
+     "zh": "手动删除并重建应用。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unnecessary and loses history.",
+     "zh": "没有必要，还会丢失历史。"
+    }
+   },
+   {
+    "text": {
+     "en": "`databricks bundle run <app_key> -t prod` to start or redeploy the app with the uploaded source.",
+     "zh": "执行 `databricks bundle run <app_key> -t prod`，用已上传的源代码启动或重新部署应用。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Deploy uploads and creates resources; run starts the app.",
+     "zh": "deploy 负责上传和创建资源；run 负责启动应用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Commit the code to Git again.",
+     "zh": "再把代码提交到 Git 一次。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The bundle already uploaded the files.",
+     "zh": "包已经上传了文件。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Apps under DABs follow a two-step deploy: bundle deploy creates resources and syncs source; bundle run starts (or redeploys) the app so the new code runs.",
+   "zh": "DABs 下的应用采用两步部署：bundle deploy 创建资源并同步源码；bundle run 启动（或重新部署）应用，使新代码运行。"
+  },
+  "knowledge": [
+   {
+    "en": "DAB apps: deploy, then run.",
+    "zh": "DAB 应用：先 deploy，再 run。"
+   }
+  ],
+  "services": [
+   "dabs",
+   "databricks-apps",
+   "ci-cd"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ]
+ },
+ {
+  "id": "D4-T45-002",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A prompt is registered in the MLflow Prompt Registry. Prod should only pick up a new prompt version after it passes evaluation in staging, without redeploying the agent. What is the right mechanism?",
+   "zh": "某提示词已在 MLflow Prompt Registry 中注册。生产环境只应在新版本于预发环境通过评估后才使用它，且无需重新部署智能体。正确机制是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Hard-code the version number in the agent.",
+     "zh": "在智能体中硬编码版本号。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Every change would need a redeploy.",
+     "zh": "每次变更都需要重新部署。"
+    }
+   },
+   {
+    "text": {
+     "en": "Edit the existing version in place.",
+     "zh": "原地编辑现有版本。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Prompt versions are immutable.",
+     "zh": "提示词版本不可变。"
+    }
+   },
+   {
+    "text": {
+     "en": "Store prompts in an environment variable.",
+     "zh": "把提示词存放在环境变量中。"
+    },
+    "correct": false,
+    "why": {
+     "en": "No versioning, lineage or evaluation link.",
+     "zh": "没有版本、血缘或评估关联。"
+    }
+   },
+   {
+    "text": {
+     "en": "Agent loads prompts:/name@production; after evaluation, move the production alias to the new version.",
+     "zh": "智能体加载 prompts:/name@production；评估通过后，把 production 别名移到新版本。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Aliases decouple code from versions.",
+     "zh": "别名把代码与版本解耦。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Prompt Registry versions are immutable; aliases such as @production point to a version, so promotion is an alias move after evaluation and the agent picks it up without code changes.",
+   "zh": "Prompt Registry 的版本不可变；@production 等别名指向某个版本，因此推广就是在评估后移动别名，智能体无需改代码即可使用。"
+  },
+  "knowledge": [
+   {
+    "en": "Promote prompts by moving an alias; versions are immutable.",
+    "zh": "通过移动别名来推广提示词；版本不可变。"
+   }
+  ],
+  "services": [
+   "prompt-registry",
+   "mlflow"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ]
+ },
+ {
+  "id": "D4-T45-003",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.1"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "New documents land daily in a UC volume. The team wants the RAG index refreshed through CI/CD with no manual steps and no unnecessary compute. Which pipeline is BEST?",
+   "zh": "每天都有新文档进入 UC 卷。团队希望通过 CI/CD 刷新 RAG 索引，没有人工步骤，也不浪费计算。哪种管道最佳？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A scheduled job (defined in the bundle) that parses and chunks new files into a CDF-enabled table, then triggers a sync of the TRIGGERED Delta Sync index.",
+     "zh": "在包中定义定时作业：把新文件解析并切块写入启用 CDF 的表，然后触发 TRIGGERED Delta Sync 索引同步。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Incremental, automated and cost-aware.",
+     "zh": "增量、自动且兼顾成本。"
+    }
+   },
+   {
+    "text": {
+     "en": "A CONTINUOUS index on a table rebuilt by full overwrite each day.",
+     "zh": "对每天全量覆盖重建的表建立 CONTINUOUS 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Overwrites defeat incremental sync and continuous costs more.",
+     "zh": "全量覆盖破坏增量同步，连续模式成本更高。"
+    }
+   },
+   {
+    "text": {
+     "en": "Recreate the index from scratch in each release.",
+     "zh": "每次发布都从头重建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Wasteful and causes downtime.",
+     "zh": "浪费资源并造成停机。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Direct Vector Access index updated by an analyst notebook.",
+     "zh": "由分析师笔记本更新的直接向量访问索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Manual and outside CI/CD.",
+     "zh": "手工操作，不在 CI/CD 之中。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "CI/CD for RAG keeps the pipeline as code: incremental chunking into a CDF table and a TRIGGERED Delta Sync index synced after each batch gives freshness without continuous compute or full rebuilds.",
+   "zh": "RAG 的 CI/CD 把管道作为代码管理：增量切块写入 CDF 表，并在每批之后同步 TRIGGERED Delta Sync 索引，既保证新鲜度，又避免连续计算或全量重建。"
+  },
+  "knowledge": [
+   {
+    "en": "Daily docs → job + CDF table + TRIGGERED sync.",
+    "zh": "每日文档 → 作业 + CDF 表 + TRIGGERED 同步。"
+   }
+  ],
+  "services": [
+   "delta-sync-index",
+   "change-data-feed",
+   "ci-cd",
+   "lakeflow-jobs"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ]
+ }
+]
