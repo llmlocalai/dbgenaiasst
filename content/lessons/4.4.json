@@ -385,6 +385,108 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Three kinds of MCP on Databricks (course 5855)",
+    "zh": "Databricks 上的三种 MCP（5855 课程）"
+   },
+   "columns": [
+    {
+     "en": "Type",
+     "zh": "类型"
+    },
+    {
+     "en": "What it is",
+     "zh": "是什么"
+    },
+    {
+     "en": "Example",
+     "zh": "示例"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Databricks-provided",
+       "zh": "Databricks 提供"
+      },
+      {
+       "en": "Hosted in system.ai; no server to run",
+       "zh": "托管在 system.ai 中；无需运行服务器"
+      },
+      {
+       "en": "system.ai.dbsql, system.ai.genie_one_mcp, system.ai.github",
+       "zh": "system.ai.dbsql、system.ai.genie_one_mcp、system.ai.github"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "External",
+       "zh": "外部"
+      },
+      {
+       "en": "Third-party or self-hosted server you register in UC",
+       "zh": "在 UC 中注册的第三方或自托管服务器"
+      },
+      {
+       "en": "catalog.schema.partner_mcp",
+       "zh": "catalog.schema.partner_mcp"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Custom",
+       "zh": "自定义"
+      },
+      {
+       "en": "Your own server on Databricks Apps, registered",
+       "zh": "你在 Databricks Apps 上构建并注册的服务器"
+      },
+      {
+       "en": "catalog.schema.my_mcp (REST API as MCP tools)",
+       "zh": "catalog.schema.my_mcp（把 REST API 暴露为 MCP 工具）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Your UC functions",
+       "zh": "你的 UC 函数"
+      },
+      {
+       "en": "New Python agents: UCFunctionToolkit runs them directly; the UC functions MCP endpoint is now labelled legacy",
+       "zh": "新的 Python 智能体：用 UCFunctionToolkit 直接运行；UC 函数 MCP 端点现已标为旧版"
+      },
+      {
+       "en": "UCFunctionToolkit(function_names=[...])",
+       "zh": "UCFunctionToolkit(function_names=[...])"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Permissions",
+       "zh": "权限"
+      },
+      {
+       "en": "Gateway checks EXECUTE on the MCP + USE CATALOG + USE SCHEMA",
+       "zh": "网关检查 MCP 上的 EXECUTE + USE CATALOG + USE SCHEMA"
+      },
+      {
+       "en": "App SP also needs SELECT on tables the tool reads",
+       "zh": "应用服务主体还需要工具所读表的 SELECT 权限"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -453,7 +555,7 @@
      "zh": "应用后端（应用或用户授权）"
     },
     "service": "databricks-apps",
-    "x": 230,
+    "x": 260,
     "y": 300,
     "kind": "service"
    },
@@ -464,7 +566,7 @@
      "zh": "智能体端点"
     },
     "service": "model-serving",
-    "x": 420,
+    "x": 484,
     "y": 300,
     "kind": "service"
    },
@@ -475,7 +577,7 @@
      "zh": "Lakebase：会话 + 记忆"
     },
     "service": "lakebase",
-    "x": 420,
+    "x": 484,
     "y": 500,
     "kind": "data"
    },
@@ -486,7 +588,7 @@
      "zh": "托管 MCP：Vector Search、UC 函数、Genie"
     },
     "service": "mcp-managed",
-    "x": 680,
+    "x": 789,
     "y": 120,
     "kind": "service"
    },
@@ -497,7 +599,7 @@
      "zh": "外部 MCP（密钥在 secrets 中）"
     },
     "service": "mcp-external",
-    "x": 700,
+    "x": 813,
     "y": 300,
     "kind": "external"
    },
@@ -508,7 +610,7 @@
      "zh": "Databricks Apps 上的自定义 MCP"
     },
     "service": "mcp-custom",
-    "x": 680,
+    "x": 789,
     "y": 480,
     "kind": "service"
    },
@@ -519,7 +621,7 @@
      "zh": "Unity Catalog 权限"
     },
     "service": "unity-catalog",
-    "x": 920,
+    "x": 1072,
     "y": 300,
     "kind": "decision"
    }
@@ -1290,6 +1392,651 @@
     {
      "from": "gw",
      "to": "m3"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Agent as MCP client: discover and call tools (course 5856)",
+    "zh": "智能体作为 MCP 客户端：发现并调用工具（5856 课程）"
+   },
+   "source": "5856 L1",
+   "nodes": [
+    {
+     "id": "q",
+     "label": {
+      "en": "User query",
+      "zh": "用户查询"
+     },
+     "x": 100,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agent (MCP client): lists tools at runtime, then calls them",
+      "zh": "智能体（MCP 客户端）：运行时列出工具，再调用"
+     },
+     "x": 360,
+     "y": 300,
+     "kind": "decision",
+     "service": "agent-framework"
+    },
+    {
+     "id": "ge",
+     "label": {
+      "en": "Genie MCP: structured data",
+      "zh": "Genie MCP：结构化数据"
+     },
+     "x": 720,
+     "y": 130,
+     "kind": "service",
+     "service": "genie"
+    },
+    {
+     "id": "vs",
+     "label": {
+      "en": "AI Search MCP: unstructured data",
+      "zh": "AI Search MCP：非结构化数据"
+     },
+     "x": 720,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "uf",
+     "label": {
+      "en": "UC functions MCP: custom logic",
+      "zh": "UC 函数 MCP：自定义逻辑"
+     },
+     "x": 720,
+     "y": 470,
+     "kind": "service",
+     "service": "uc-functions"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Response",
+      "zh": "回答"
+     },
+     "x": 360,
+     "y": 520,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "q",
+     "to": "ag"
+    },
+    {
+     "from": "ag",
+     "to": "ge",
+     "label": {
+      "en": "tools/list, tools/call",
+      "zh": "tools/list、tools/call"
+     }
+    },
+    {
+     "from": "ag",
+     "to": "vs"
+    },
+    {
+     "from": "ag",
+     "to": "uf"
+    },
+    {
+     "from": "ag",
+     "to": "r"
+    }
+   ],
+   "caption": {
+    "en": "MCP solves the N frameworks × M tools problem: define a tool once, any MCP-aware agent can discover and call it, with UC permissions enforced.",
+    "zh": "MCP 解决了“N 个框架 × M 个工具”的集成问题：工具定义一次，任何支持 MCP 的智能体都能发现并调用，且仍执行 UC 权限。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "q",
+      "ag"
+     ],
+     "text": {
+      "en": "The agent is the MCP client. It does not hard-code tools; it lists them and their schemas at runtime.",
+      "zh": "智能体是 MCP 客户端。它不硬编码工具，而是在运行时列出工具及其 schema。"
+     }
+    },
+    {
+     "nodes": [
+      "ge",
+      "vs",
+      "uf"
+     ],
+     "text": {
+      "en": "Databricks hosts managed MCP servers for Genie spaces, AI Search indexes, UC functions and Databricks SQL.",
+      "zh": "Databricks 为 Genie 空间、AI Search 索引、UC 函数和 Databricks SQL 托管 MCP 服务器。"
+     }
+    },
+    {
+     "nodes": [
+      "r"
+     ],
+     "text": {
+      "en": "Results return through the same interface; usage can be governed by Unity Gateway.",
+      "zh": "结果通过同一接口返回；使用情况可由 Unity Gateway 治理。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Databricks managed MCP servers (also Databricks SQL)",
+      "zh": "Databricks 托管 MCP 服务器（另有 Databricks SQL）"
+     },
+     "x": 600,
+     "y": 70,
+     "w": 260,
+     "h": 470,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "McpServer layers: agent → MCP → Unity Catalog (course 5856)",
+    "zh": "McpServer 分层：智能体 → MCP → Unity Catalog（5856 课程）"
+   },
+   "source": "5856 L2",
+   "nodes": [
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agent (OpenAI Agents SDK)",
+      "zh": "智能体（OpenAI Agents SDK）"
+     },
+     "x": 120,
+     "y": 300,
+     "kind": "decision",
+     "service": "openai-agents-sdk"
+    },
+    {
+     "id": "ms",
+     "label": {
+      "en": "McpServer (databricks_openai.agents)",
+      "zh": "McpServer（databricks_openai.agents）"
+     },
+     "x": 370,
+     "y": 300,
+     "kind": "service",
+     "service": "mcp-managed",
+     "note": {
+      "en": "Extends MCPServerStreamableHttp; adds DatabricksOAuthClientProvider auth, URL building and a TOOL span on every call_tool. Factories: McpServer(url=...), .from_uc_function(cat, schema, fn), .from_vector_search(cat, schema, index).",
+      "zh": "继承 MCPServerStreamableHttp；增加 DatabricksOAuthClientProvider 认证、URL 构建，并为每次 call_tool 记录 TOOL span。工厂方法：McpServer(url=...)、.from_uc_function(cat, schema, fn)、.from_vector_search(cat, schema, index)。"
+     }
+    },
+    {
+     "id": "pr",
+     "label": {
+      "en": "MCP protocol over Streamable HTTP",
+      "zh": "基于 Streamable HTTP 的 MCP 协议"
+     },
+     "x": 620,
+     "y": 300,
+     "kind": "external"
+    },
+    {
+     "id": "f",
+     "label": {
+      "en": "/api/2.0/mcp/functions/{cat}/{schema}",
+      "zh": "/api/2.0/mcp/functions/{cat}/{schema}"
+     },
+     "x": 870,
+     "y": 140,
+     "kind": "service",
+     "service": "uc-functions"
+    },
+    {
+     "id": "v",
+     "label": {
+      "en": "/api/2.0/mcp/vector-search/{cat}/{schema}",
+      "zh": "/api/2.0/mcp/vector-search/{cat}/{schema}"
+     },
+     "x": 870,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "/api/2.0/mcp/genie/{space_id}",
+      "zh": "/api/2.0/mcp/genie/{space_id}"
+     },
+     "x": 870,
+     "y": 460,
+     "kind": "service",
+     "service": "genie"
+    }
+   ],
+   "edges": [
+    {
+     "from": "ag",
+     "to": "ms",
+     "label": {
+      "en": "mcp_servers=[...]",
+      "zh": "mcp_servers=[...]"
+     }
+    },
+    {
+     "from": "ms",
+     "to": "pr",
+     "label": {
+      "en": "tools/list, tools/call",
+      "zh": "tools/list、tools/call"
+     }
+    },
+    {
+     "from": "pr",
+     "to": "f"
+    },
+    {
+     "from": "pr",
+     "to": "v"
+    },
+    {
+     "from": "pr",
+     "to": "g"
+    }
+   ],
+   "caption": {
+    "en": "Wrap the whole run in `async with McpServer(...)` so the connection stays open; UC permissions of the caller are always enforced.",
+    "zh": "把整个运行包在 `async with McpServer(...)` 中以保持连接；始终执行调用方的 UC 权限。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "ag",
+      "ms"
+     ],
+     "text": {
+      "en": "The agent gets mcp_servers=[server] and treats each server as a tool source.",
+      "zh": "智能体获得 mcp_servers=[server]，把每个服务器视为工具来源。"
+     }
+    },
+    {
+     "nodes": [
+      "pr"
+     ],
+     "text": {
+      "en": "async with opens the HTTP connection; tools/list discovers tools; tools/call runs one; exit closes it. OAuth tokens refresh automatically.",
+      "zh": "async with 打开 HTTP 连接；tools/list 发现工具；tools/call 执行工具；退出时关闭。OAuth 令牌自动刷新。"
+     }
+    },
+    {
+     "nodes": [
+      "f",
+      "v",
+      "g"
+     ],
+     "text": {
+      "en": "Managed servers translate calls into UC functions, AI Search queries or Genie questions.",
+      "zh": "托管服务器把调用转换为 UC 函数、AI Search 查询或 Genie 提问。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Databricks managed MCP servers",
+      "zh": "Databricks 托管 MCP 服务器"
+     },
+     "x": 740,
+     "y": 70,
+     "w": 250,
+     "h": 460,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Lakebase in the platform: transactions and agent memory (course 5857)",
+    "zh": "Lakebase 在平台中的位置：事务与智能体记忆（5857 课程）"
+   },
+   "source": "5857 L1",
+   "nodes": [
+    {
+     "id": "lf",
+     "label": {
+      "en": "Lakeflow: ingest, ETL, streaming (100+ connectors)",
+      "zh": "Lakeflow：数据接入、ETL、流处理（100+ 连接器）"
+     },
+     "x": 170,
+     "y": 160,
+     "kind": "service",
+     "service": "lakeflow-jobs"
+    },
+    {
+     "id": "lh",
+     "label": {
+      "en": "Lakehouse: real-time + batch analytics",
+      "zh": "Lakehouse：实时 + 批量分析"
+     },
+     "x": 500,
+     "y": 160,
+     "kind": "service",
+     "service": "delta-lake"
+    },
+    {
+     "id": "lb",
+     "label": {
+      "en": "Lakebase: managed serverless Postgres",
+      "zh": "Lakebase：托管的 serverless Postgres"
+     },
+     "x": 830,
+     "y": 160,
+     "kind": "service",
+     "service": "lakebase",
+     "note": {
+      "en": "Autoscaling, scale-to-zero, instant branching, fast failover; sync UC Delta tables in for sub-millisecond reads; online feature store; state and memory store for agents.",
+      "zh": "自动伸缩、缩容到零、即时分支、快速故障切换；把 UC Delta 表同步进来实现亚毫秒读取；在线特征存储；智能体的状态与记忆存储。"
+     }
+    },
+    {
+     "id": "dl",
+     "label": {
+      "en": "One open data lake (Delta Lake, Iceberg): single copy, no sync",
+      "zh": "统一开放数据湖（Delta Lake、Iceberg）：单份数据，无需同步"
+     },
+     "x": 500,
+     "y": 380,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agent: short-term state + long-term memory",
+      "zh": "智能体：短期状态 + 长期记忆"
+     },
+     "x": 830,
+     "y": 380,
+     "kind": "user",
+     "service": "agent-framework"
+    }
+   ],
+   "edges": [
+    {
+     "from": "lf",
+     "to": "dl"
+    },
+    {
+     "from": "lh",
+     "to": "dl"
+    },
+    {
+     "from": "lb",
+     "to": "dl"
+    },
+    {
+     "from": "lb",
+     "to": "ag",
+     "label": {
+      "en": "memory store",
+      "zh": "记忆存储"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Lakeflow moves data, Lakehouse analyses it, Lakebase serves transactions and agent memory, all on one governed copy of the data.",
+    "zh": "Lakeflow 负责搬运数据，Lakehouse 负责分析，Lakebase 负责事务和智能体记忆，全部基于同一份受治理的数据。"
+   }
+  },
+  {
+   "title": {
+    "en": "MCP participants: host, client, server, primitives (course 5855)",
+    "zh": "MCP 参与方：宿主、客户端、服务器、原语（5855 课程）"
+   },
+   "source": "5855 L2",
+   "nodes": [
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agent",
+      "zh": "智能体"
+     },
+     "x": 160,
+     "y": 300,
+     "kind": "decision",
+     "service": "agent-framework"
+    },
+    {
+     "id": "c1",
+     "label": {
+      "en": "MCP client #1 (one per server)",
+      "zh": "MCP 客户端 #1（每个服务器一个）"
+     },
+     "x": 420,
+     "y": 180,
+     "kind": "service"
+    },
+    {
+     "id": "c2",
+     "label": {
+      "en": "MCP client #2",
+      "zh": "MCP 客户端 #2"
+     },
+     "x": 420,
+     "y": 420,
+     "kind": "service"
+    },
+    {
+     "id": "s1",
+     "label": {
+      "en": "MCP server: GitHub (system.ai.github)",
+      "zh": "MCP 服务器：GitHub（system.ai.github）"
+     },
+     "x": 780,
+     "y": 180,
+     "kind": "external",
+     "service": "mcp-managed",
+     "note": {
+      "en": "Exposes Tools (functions), Resources (read-only data) and Prompts (templates). Tools are the main integration point for agents.",
+      "zh": "暴露 Tools（函数）、Resources（只读数据）和 Prompts（模板）。Tools 是智能体的主要集成点。"
+     }
+    },
+    {
+     "id": "s2",
+     "label": {
+      "en": "MCP server: Postgres",
+      "zh": "MCP 服务器：Postgres"
+     },
+     "x": 780,
+     "y": 420,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "ag",
+     "to": "c1"
+    },
+    {
+     "from": "ag",
+     "to": "c2"
+    },
+    {
+     "from": "c1",
+     "to": "s1",
+     "label": {
+      "en": "dedicated connection",
+      "zh": "专用连接"
+     }
+    },
+    {
+     "from": "c2",
+     "to": "s2",
+     "label": {
+      "en": "dedicated connection",
+      "zh": "专用连接"
+     }
+    }
+   ],
+   "caption": {
+    "en": "The host (for example a Databricks App) runs one client per MCP server. MCP is the 'USB-C port for AI': a common protocol instead of a custom wrapper per tool.",
+    "zh": "宿主（例如 Databricks App）为每个 MCP 服务器运行一个客户端。MCP 是“AI 的 USB-C 接口”：用通用协议取代为每个工具写定制包装。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "MCP host: the AI application",
+      "zh": "MCP 宿主：AI 应用"
+     },
+     "x": 50,
+     "y": 80,
+     "w": 520,
+     "h": 440,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "An MCP exchange: list, call, and two kinds of error (course 5855)",
+    "zh": "一次 MCP 交互：列出、调用和两类错误（5855 课程）"
+   },
+   "source": "5855 L2",
+   "nodes": [
+    {
+     "id": "cl",
+     "label": {
+      "en": "MCP client inside the host",
+      "zh": "宿主中的 MCP 客户端"
+     },
+     "x": 130,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "ls",
+     "label": {
+      "en": "tools/list → name, description, input schema (paged)",
+      "zh": "tools/list → 名称、描述、输入 schema（分页）"
+     },
+     "x": 480,
+     "y": 110,
+     "kind": "service"
+    },
+    {
+     "id": "ca",
+     "label": {
+      "en": "tools/call execute_sql {query: 'SELECT AVG(price)…'}",
+      "zh": "tools/call execute_sql {query: 'SELECT AVG(price)…'}"
+     },
+     "x": 480,
+     "y": 300,
+     "kind": "service",
+     "service": "mcp-managed"
+    },
+    {
+     "id": "ok",
+     "label": {
+      "en": "Result: content [...] + structuredContent avg_price = 188.63",
+      "zh": "结果：content [...] + structuredContent avg_price = 188.63"
+     },
+     "x": 850,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "e1",
+     "label": {
+      "en": "Tool failure / bad args → normal result with isError: true (model can retry)",
+      "zh": "工具失败 / 参数错误 → 正常结果且 isError: true（模型可重试）"
+     },
+     "x": 480,
+     "y": 500,
+     "kind": "external"
+    },
+    {
+     "id": "e2",
+     "label": {
+      "en": "Unknown tool / malformed request → JSON-RPC error",
+      "zh": "未知工具 / 请求格式错误 → JSON-RPC 错误"
+     },
+     "x": 850,
+     "y": 500,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "cl",
+     "to": "ls"
+    },
+    {
+     "from": "cl",
+     "to": "ca"
+    },
+    {
+     "from": "ca",
+     "to": "ok"
+    },
+    {
+     "from": "ca",
+     "to": "e1",
+     "dashed": true
+    },
+    {
+     "from": "ca",
+     "to": "e2",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Protocol 2026-07-28 is stateless (no handshake); Databricks MCPs still begin with initialize, done for you. The host and its model, not MCP, decide when to call a tool.",
+    "zh": "协议版本 2026-07-28 是无状态的（无握手）；Databricks MCP 仍以 initialize 开始，由客户端代为完成。何时调用工具由宿主及其模型决定，而不是 MCP。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "cl",
+      "ls"
+     ],
+     "text": {
+      "en": "The client lists tools; new tools appear next time with no redeploy.",
+      "zh": "客户端列出工具；新增工具下次即可出现，无需重新部署。"
+     }
+    },
+    {
+     "nodes": [
+      "ca",
+      "ok"
+     ],
+     "text": {
+      "en": "It calls one tool and receives a content array, often with structuredContent.",
+      "zh": "它调用一个工具，收到 content 数组，通常还带有 structuredContent。"
+     }
+    },
+    {
+     "nodes": [
+      "e1"
+     ],
+     "text": {
+      "en": "A tool-level failure comes back as a normal result flagged isError so the model can self-correct.",
+      "zh": "工具层面的失败以带 isError 标记的正常结果返回，让模型可以自我纠正。"
+     }
+    },
+    {
+     "nodes": [
+      "e2"
+     ],
+     "text": {
+      "en": "Protocol-level problems come back as JSON-RPC errors; version mismatch returns UnsupportedProtocolVersionError.",
+      "zh": "协议层面的问题以 JSON-RPC 错误返回；版本不匹配返回 UnsupportedProtocolVersionError。"
+     }
     }
    ]
   }

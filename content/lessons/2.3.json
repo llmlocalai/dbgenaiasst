@@ -1022,5 +1022,455 @@
    "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
    "url": "https://customer-academy.databricks.com/learn/courses/5857"
   }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Two-stage retrieval: recall then precision",
+    "zh": "两阶段检索：先召回后精排"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "q",
+     "label": {
+      "en": "User query",
+      "zh": "用户查询"
+     },
+     "x": 60,
+     "y": 260,
+     "kind": "user"
+    },
+    {
+     "id": "emb",
+     "label": {
+      "en": "Embed query",
+      "zh": "查询向量化"
+     },
+     "x": 260,
+     "y": 260,
+     "kind": "service",
+     "service": "embedding-models"
+    },
+    {
+     "id": "vs",
+     "label": {
+      "en": "Vector / hybrid search",
+      "zh": "向量 / 混合检索"
+     },
+     "x": 484,
+     "y": 160,
+     "kind": "service",
+     "service": "ai-search",
+     "note": {
+      "en": "Bi-encoder: query and chunk embedded separately. Fast over millions. Returns generous top-50.",
+      "zh": "双编码器：查询与片段分别编码。在百万级数据上很快。返回较宽的前 50。"
+     }
+    },
+    {
+     "id": "bm",
+     "label": {
+      "en": "BM25 keyword",
+      "zh": "BM25 关键词"
+     },
+     "x": 484,
+     "y": 360,
+     "kind": "service",
+     "service": "hybrid-search",
+     "note": {
+      "en": "Exact terms: SKUs, codes, error strings.",
+      "zh": "精确词：SKU、编码、错误信息。"
+     }
+    },
+    {
+     "id": "rrf",
+     "label": {
+      "en": "RRF fusion",
+      "zh": "RRF 融合"
+     },
+     "x": 695,
+     "y": 260,
+     "kind": "decision",
+     "note": {
+      "en": "Reciprocal Rank Fusion merges the two ranked lists; items ranked well by both rise.",
+      "zh": "倒数排名融合合并两个排序列表；两者都排名靠前的会上升。"
+     }
+    },
+    {
+     "id": "rr",
+     "label": {
+      "en": "Reranker (cross-encoder)",
+      "zh": "重排器（交叉编码器）"
+     },
+     "x": 895,
+     "y": 260,
+     "kind": "service",
+     "service": "reranker",
+     "note": {
+      "en": "Reads query + chunk together; precise but slow, so only on candidates. Cannot recover chunks stage 1 missed.",
+      "zh": "同时读取查询和片段；精确但慢，所以只对候选集。无法找回第一阶段漏掉的片段。"
+     }
+    },
+    {
+     "id": "top",
+     "label": {
+      "en": "Top-5 evidence → LLM",
+      "zh": "前 5 证据 → LLM"
+     },
+     "x": 895,
+     "y": 460,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "q",
+     "to": "emb"
+    },
+    {
+     "from": "emb",
+     "to": "vs"
+    },
+    {
+     "from": "q",
+     "to": "bm",
+     "dashed": true
+    },
+    {
+     "from": "vs",
+     "to": "rrf",
+     "label": {
+      "en": "top-50",
+      "zh": "前 50"
+     }
+    },
+    {
+     "from": "bm",
+     "to": "rrf"
+    },
+    {
+     "from": "rrf",
+     "to": "rr"
+    },
+    {
+     "from": "rr",
+     "to": "top",
+     "label": {
+      "en": "keep best k",
+      "zh": "保留最佳 k"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Reranking fixes ORDER (precision, MRR), not RECALL. If recall@50 is low, fix chunking, embeddings or hybrid search first.",
+    "zh": "重排修复的是排序（精确率、MRR），不是召回。如果 recall@50 低，先修分块、嵌入模型或混合检索。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "q",
+      "emb",
+      "vs"
+     ],
+     "text": {
+      "en": "Stage 1 (recall): cheap vector search over the whole index returns a wide candidate set.",
+      "zh": "第一阶段（召回）：在整个索引上做低成本向量检索，返回较宽的候选集。"
+     }
+    },
+    {
+     "nodes": [
+      "bm",
+      "rrf"
+     ],
+     "text": {
+      "en": "Optional hybrid: BM25 catches exact terms; RRF merges both lists.",
+      "zh": "可选混合：BM25 捕获精确词；RRF 合并两个列表。"
+     }
+    },
+    {
+     "nodes": [
+      "rr"
+     ],
+     "text": {
+      "en": "Stage 2 (precision): the reranker scores each candidate with the query; adds tens–hundreds of ms.",
+      "zh": "第二阶段（精排）：重排器对每个候选与查询打分；增加几十到几百毫秒。"
+     }
+    },
+    {
+     "nodes": [
+      "top"
+     ],
+     "text": {
+      "en": "Only the best few reach the prompt: less noise, fewer tokens.",
+      "zh": "只有最好的几个进入提示词：噪声更少，token 更少。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Stage 1: recall",
+      "zh": "第一阶段：召回"
+     },
+     "x": 436,
+     "y": 110,
+     "w": 353,
+     "h": 320,
+     "tone": "blue"
+    },
+    {
+     "label": {
+      "en": "Stage 2: precision",
+      "zh": "第二阶段：精排"
+     },
+     "x": 836,
+     "y": 200,
+     "w": 282,
+     "h": 330,
+     "tone": "brand"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Which retrieval metric answers which question",
+    "zh": "哪个检索指标回答哪个问题"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "gt",
+     "label": {
+      "en": "Eval set with expected chunk ids",
+      "zh": "带预期片段 id 的评估集"
+     },
+     "x": 60,
+     "y": 80,
+     "kind": "data",
+     "service": "eval-datasets"
+    },
+    {
+     "id": "ret",
+     "label": {
+      "en": "Retriever top-k (RETRIEVER span)",
+      "zh": "检索器 top-k（RETRIEVER span）"
+     },
+     "x": 60,
+     "y": 320,
+     "kind": "service",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "rec",
+     "label": {
+      "en": "Recall@k",
+      "zh": "召回率@k"
+     },
+     "x": 380,
+     "y": 40,
+     "kind": "service",
+     "note": {
+      "en": "Did the evidence reach the LLM at all? Usually the most important RAG metric.",
+      "zh": "证据到底有没有到达 LLM？通常是 RAG 最重要的指标。"
+     }
+    },
+    {
+     "id": "prec",
+     "label": {
+      "en": "Precision@k",
+      "zh": "精确率@k"
+     },
+     "x": 380,
+     "y": 140,
+     "kind": "service",
+     "note": {
+      "en": "How much noise is in the prompt?",
+      "zh": "提示词里有多少噪声？"
+     }
+    },
+    {
+     "id": "mrr",
+     "label": {
+      "en": "MRR",
+      "zh": "MRR"
+     },
+     "x": 380,
+     "y": 240,
+     "kind": "service",
+     "note": {
+      "en": "Is the first relevant chunk near the top? 1/rank averaged.",
+      "zh": "第一个相关片段是否靠前？1/排名的平均值。"
+     }
+    },
+    {
+     "id": "ndcg",
+     "label": {
+      "en": "NDCG@k",
+      "zh": "NDCG@k"
+     },
+     "x": 380,
+     "y": 340,
+     "kind": "service",
+     "note": {
+      "en": "Rank-weighted, handles graded relevance.",
+      "zh": "按排名加权，支持分级相关性。"
+     }
+    },
+    {
+     "id": "rel",
+     "label": {
+      "en": "RetrievalRelevance judge",
+      "zh": "RetrievalRelevance 评审"
+     },
+     "x": 700,
+     "y": 180,
+     "kind": "service",
+     "service": "mlflow-judges",
+     "note": {
+      "en": "No ground truth: is each chunk relevant to the question?",
+      "zh": "无需标准答案：每个片段是否与问题相关？"
+     }
+    },
+    {
+     "id": "suf",
+     "label": {
+      "en": "RetrievalSufficiency judge",
+      "zh": "RetrievalSufficiency 评审"
+     },
+     "x": 700,
+     "y": 320,
+     "kind": "service",
+     "service": "mlflow-judges",
+     "note": {
+      "en": "Needs expectations: does context contain what the expected answer needs?",
+      "zh": "需要 expectations：上下文是否包含预期答案所需内容？"
+     }
+    },
+    {
+     "id": "grd",
+     "label": {
+      "en": "RetrievalGroundedness judge",
+      "zh": "RetrievalGroundedness 评审"
+     },
+     "x": 700,
+     "y": 460,
+     "kind": "service",
+     "service": "mlflow-judges",
+     "note": {
+      "en": "Generator check: is the answer supported by the retrieved chunks?",
+      "zh": "生成端检查：答案是否由检索片段支持？"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "gt",
+     "to": "rec"
+    },
+    {
+     "from": "gt",
+     "to": "prec"
+    },
+    {
+     "from": "gt",
+     "to": "mrr"
+    },
+    {
+     "from": "gt",
+     "to": "ndcg"
+    },
+    {
+     "from": "ret",
+     "to": "rec"
+    },
+    {
+     "from": "ret",
+     "to": "rel",
+     "dashed": true
+    },
+    {
+     "from": "ret",
+     "to": "suf",
+     "dashed": true
+    },
+    {
+     "from": "ret",
+     "to": "grd",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Retriever missed it → low recall / sufficiency. Generator misused it → low groundedness with good recall. Evaluate the stages separately.",
+    "zh": "检索漏掉 → 召回 / 充分性低。生成端误用 → 召回好但依据性低。分阶段评估。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "gt",
+      "ret"
+     ],
+     "text": {
+      "en": "Labelled ids + the RETRIEVER span give ranking metrics.",
+      "zh": "标注 id + RETRIEVER span 可计算排序指标。"
+     }
+    },
+    {
+     "nodes": [
+      "rec",
+      "prec"
+     ],
+     "text": {
+      "en": "Recall = coverage, precision = noise.",
+      "zh": "召回 = 覆盖，精确 = 噪声。"
+     }
+    },
+    {
+     "nodes": [
+      "mrr",
+      "ndcg"
+     ],
+     "text": {
+      "en": "MRR / NDCG reward good ordering, which a reranker improves.",
+      "zh": "MRR / NDCG 奖励好的排序，这是重排器能改善的。"
+     }
+    },
+    {
+     "nodes": [
+      "rel",
+      "suf",
+      "grd"
+     ],
+     "text": {
+      "en": "Judges score without full labels; groundedness checks the generator, not the retriever.",
+      "zh": "评审无需完整标注即可打分；依据性检查的是生成端，不是检索器。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Needs ground-truth ids",
+      "zh": "需要标准 id"
+     },
+     "x": 340,
+     "y": 10,
+     "w": 260,
+     "h": 400,
+     "tone": "blue"
+    },
+    {
+     "label": {
+      "en": "LLM judges",
+      "zh": "LLM 评审"
+     },
+     "x": 660,
+     "y": 140,
+     "w": 300,
+     "h": 380,
+     "dashed": true,
+     "tone": "brand"
+    }
+   ]
+  }
  ]
 }

@@ -1,7 +1,7 @@
 // Server-only content loaders. Content is JSON under content/ (see docs/CONTENT-SPEC.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Blueprint, Lesson, LessonMeta, Question, Service, Term, Task, DomainId } from './types';
+import type { Blueprint, Lesson, LessonMeta, Question, Service, Term, Task, DomainId, VideoLesson, VideoMedia } from './types';
 
 const dir = (...p: string[]) => path.join(process.cwd(), 'content', ...p);
 const cache = new Map<string, unknown>();
@@ -75,3 +75,14 @@ export const outline = () => blueprint().domains.map((d) => ({ id: d.id, weight:
 export type Outline = ReturnType<typeof outline>;
 // Every flashcard id with its task, for the global review queue.
 export const cardIndex = () => lessons().flatMap((l) => l.flashcards.map((c) => ({ id: c.id, task: l.id })));
+
+// Narrated video lessons and their media (YouTube ids are filled in content/video-youtube.json after upload).
+export function videoLesson(id: string): VideoLesson | null {
+  const f = dir('video', `${id}.json`);
+  return fs.existsSync(f) ? readJson<VideoLesson | null>(f, null) : null;
+}
+export function videoMedia(id: string): VideoMedia {
+  const yt = readJson<Record<string, { en?: string; zh?: string; both?: string }>>(dir('video-youtube.json'), {});
+  const ch = readJson<Record<string, VideoMedia['chapters']>>(dir('video-chapters.json'), {});
+  return { youtube: yt[id], chapters: ch[id] };
+}

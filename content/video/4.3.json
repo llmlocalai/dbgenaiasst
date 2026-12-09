@@ -1,0 +1,1988 @@
+{
+ "id": "4.3",
+ "title": {
+  "en": "Model Serving, Foundation Model APIs and batch ai_query()",
+  "zh": "Model Serving、Foundation Model API 与批量 ai_query()"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 4.3: Model Serving, Foundation Model APIs and batch ai_query()",
+    "zh": "第 4.3 课：Model Serving、Foundation Model API 与批量 ai_query()"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 4 · narrated deep dive",
+     "zh": "第 4 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Pick the right serving option (pay-per-token, provisioned throughput, external model, cu…",
+      "zh": "为 LLM 应用选择合适的服务方式（按 token 付费、预置吞吐量、外部模型、自定义端点）。"
+     },
+     {
+      "en": "Control what a serving endpoint can access: declared resources with automatic passthroug…",
+      "zh": "控制服务端点可访问的资源：声明资源并自动透传、代表用户认证，或使用密钥。"
+     },
+     {
+      "en": "Recognise batch workloads and write ai_query() calls for them.",
+      "zh": "识别批处理工作负载并为其编写 ai_query() 调用。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 4.3: Model Serving, Foundation Model APIs and batch ai_query(). Once a chain or agent works, it has to be served. This lesson explains how Databricks Model Serving hosts agents and LLMs, how Foundation Model APIs give you hosted LLMs in pay-per-token or provisioned-throughput mode, how an agent endpoint authenticates to the resources it uses, and when to skip real-time serving and run batch inference with ai_query().",
+     "zh": "欢迎来到第 4.3 课：Model Serving、Foundation Model API 与批量 ai_query()。链或智能体可以工作后，就需要对外提供服务。本课讲解 Databricks Model Serving 如何托管智能体和 LLM，Foundation Model API 如何以按 token 付费或预置吞吐量模式提供托管 LLM，智能体端点如何对其使用的资源进行身份验证，以及何时应跳过实时服务、改用 ai_query() 进行批量推理。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Pick the right serving option (pay-per-token, provisioned throughput, external model, custom endpoint) for an LLM application.",
+     "zh": "为 LLM 应用选择合适的服务方式（按 token 付费、预置吞吐量、外部模型、自定义端点）。",
+     "step": 0
+    },
+    {
+     "en": "Control what a serving endpoint can access: declared resources with automatic passthrough, on-behalf-of-user, or secrets.",
+     "zh": "控制服务端点可访问的资源：声明资源并自动透传、代表用户认证，或使用密钥。",
+     "step": 1
+    },
+    {
+     "en": "Recognise batch workloads and write ai_query() calls for them.",
+     "zh": "识别批处理工作负载并为其编写 ai_query() 调用。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Serving an LLM application with Foundation Model APIs",
+    "zh": "使用 Foundation Model API 部署 LLM 应用"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Pay-per-token: preconfigured endpoints that already exist in every supported workspace (for ex…",
+      "zh": "按 token 付费：每个受支持工作区中已预先配置好的端点（例如 databric…"
+     },
+     {
+      "en": "Provisioned throughput: an endpoint you create with dedicated capacity and performance guarant…",
+      "zh": "预置吞吐量：你自行创建的端点，拥有专用容量和性能保证，可按需或按期预留"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Model Serving (formerly Mosaic AI Model Serving) is the serverless layer that exposes models and agents as REST endpoints. A typical RAG agent involves several endpoints: the agent endpoint (your logged chain or agent), the LLM endpoint it calls, and the embedding endpoint behind Vector Search.",
+     "zh": "Model Serving（原 Mosaic AI Model Serving）是把模型和智能体以 REST 端点形式对外提供的无服务器层。一个典型的 RAG 智能体涉及多个端点：智能体端点（你记录的链或智能体）、它调用的 LLM 端点，以及 Vector Search 背后的嵌入端点。",
+     "step": -1
+    },
+    {
+     "en": "For the LLM you rarely host weights yourself. Foundation Model APIs give you Databricks-hosted models (open models such as Llama, GPT-OSS, Qwen, embedding models such as GTE and BGE, and partner models) in two main modes:",
+     "zh": "对于 LLM，你很少需要自己托管权重。Foundation Model API 提供由 Databricks 托管的模型（Llama、GPT-OSS、Qwen 等开放模型，GTE、BGE 等嵌入模型，以及合作伙伴模型），主要有两种模式：",
+     "step": -1
+    },
+    {
+     "en": "Pay-per-token: preconfigured endpoints that already exist in every supported workspace (for example databricks-gte-large-en or a databricks-meta-llama-... chat model). No setup, no idle cost, billed per token. Best for development, prototypes and variable traffic. A priority tier exists for latency-sensitive requests.",
+     "zh": "按 token 付费：每个受支持工作区中已预先配置好的端点（例如 databricks-gte-large-en 或某个 databricks-meta-llama-... 聊天模型）。无需设置、没有闲置成本，按 token 计费。最适合开发、原型和波动流量。还有面向延迟敏感请求的优先级层级。",
+     "step": 0
+    },
+    {
+     "en": "Provisioned throughput: an endpoint you create with dedicated capacity and performance guarantees, on-demand or reserved for a term. Required for fine-tuned variants or custom weights, and recommended for high, steady production traffic or compliance needs.",
+     "zh": "预置吞吐量：你自行创建的端点，拥有专用容量和性能保证，可按需或按期预留。微调变体或自定义权重必须使用它，也推荐用于高且稳定的生产流量或有合规要求的场景。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "Serving an LLM application with Foundation Model APIs",
+    "zh": "使用 Foundation Model API 部署 LLM 应用"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Two neighbours complete the picture: external models route to third-party providers (for examp…",
+      "zh": "另外两种方式补全全貌：外部模型 通过 Databricks 端点路由到第三方提供商…"
+     },
+     {
+      "en": "Most Foundation Model API endpoints are OpenAI-compatible, so an agent can call them with the…",
+      "zh": "大多数 Foundation Model API 端点兼容 OpenAI，因此智能…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Two neighbours complete the picture: external models route to third-party providers (for example OpenAI or Anthropic) through a Databricks endpoint so credentials and governance stay central, and custom model endpoints serve any MLflow model, including your pyfunc chain or agent.",
+     "zh": "另外两种方式补全全貌：外部模型 通过 Databricks 端点路由到第三方提供商（例如 OpenAI 或 Anthropic），使凭据和治理集中管理；自定义模型端点 可部署任何 MLflow 模型，包括你的 pyfunc 链或智能体。",
+     "step": 0
+    },
+    {
+     "en": "Most Foundation Model API endpoints are OpenAI-compatible, so an agent can call them with the OpenAI client pointed at the workspace, with the MLflow Deployments client, or with framework wrappers such as ChatDatabricks.",
+     "zh": "大多数 Foundation Model API 端点兼容 OpenAI，因此智能体可以用指向工作区的 OpenAI 客户端、MLflow Deployments 客户端或 ChatDatabricks 等框架封装来调用它们。",
+     "step": 1
+    },
+    {
+     "en": "To deploy an agent, you log it with MLflow, register it in Unity Catalog, and call databricks.agents.deploy(), which creates the agent endpoint and wires up inference tables, tracing and the Review App.",
+     "zh": "部署智能体时，用 MLflow 记录它，注册到 Unity Catalog，然后调用 databricks.agents.deploy()，它会创建智能体端点并自动配置推理表、追踪和 Review App。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "How a served agent reaches its resources",
+    "zh": "已部署智能体如何访问资源"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "Databricks App / client",
+        "zh": "Databricks App / 客户端"
+       },
+       "service": "databricks-apps",
+       "x": 60,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "Agent endpoint (Model Serving)",
+        "zh": "智能体端点（Model Serving）"
+       },
+       "service": "model-serving",
+       "x": 271,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "Auth: passthrough / OBO / secrets?",
+        "zh": "认证：透传 / OBO / 密钥？"
+       },
+       "service": "secrets",
+       "x": 471,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "FM API LLM (pay-per-token or provisioned)",
+        "zh": "FM API LLM（按 token 或预置）"
+       },
+       "service": "fm-api-ppt",
+       "x": 713,
+       "y": 90,
+       "kind": "service"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "Vector Search index",
+        "zh": "Vector Search 索引"
+       },
+       "service": "ai-search",
+       "x": 713,
+       "y": 220,
+       "kind": "service"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "UC function tools",
+        "zh": "UC 函数工具"
+       },
+       "service": "uc-functions",
+       "x": 713,
+       "y": 350,
+       "kind": "service"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "Genie space / SQL warehouse",
+        "zh": "Genie 空间 / SQL 仓库"
+       },
+       "service": "genie",
+       "x": 713,
+       "y": 480,
+       "kind": "service"
+      },
+      {
+       "id": "n8",
+       "label": {
+        "en": "Nightly job: ai_query() over Delta table",
+        "zh": "夜间作业：对 Delta 表执行 ai_query()"
+       },
+       "service": "ai-query",
+       "x": 944,
+       "y": 300,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2",
+       "label": {
+        "en": "CAN QUERY",
+        "zh": "CAN QUERY"
+       }
+      },
+      {
+       "from": "n2",
+       "to": "n3"
+      },
+      {
+       "from": "n3",
+       "to": "n4"
+      },
+      {
+       "from": "n3",
+       "to": "n5"
+      },
+      {
+       "from": "n3",
+       "to": "n6"
+      },
+      {
+       "from": "n3",
+       "to": "n7"
+      },
+      {
+       "from": "n8",
+       "to": "n4",
+       "label": {
+        "en": "batch, no endpoint loop",
+        "zh": "批量，无需循环调用"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: How a served agent reaches its resources.",
+     "zh": "我们来逐步讲解这张图：已部署智能体如何访问资源。",
+     "step": -1
+    },
+    {
+     "en": "Databricks App / client → Agent endpoint (Model Serving), CAN QUERY.",
+     "zh": "Databricks App / 客户端 → 智能体端点（Model Serving），CAN QUERY。"
+    },
+    {
+     "en": "Agent endpoint (Model Serving) → Auth: passthrough / OBO / secrets?.",
+     "zh": "智能体端点（Model Serving） → 认证：透传 / OBO / 密钥？。"
+    },
+    {
+     "en": "Auth: passthrough / OBO / secrets? → FM API LLM (pay-per-token or provisioned).",
+     "zh": "认证：透传 / OBO / 密钥？ → FM API LLM（按 token 或预置）。"
+    },
+    {
+     "en": "Auth: passthrough / OBO / secrets? → Vector Search index.",
+     "zh": "认证：透传 / OBO / 密钥？ → Vector Search 索引。"
+    },
+    {
+     "en": "Auth: passthrough / OBO / secrets? → UC function tools.",
+     "zh": "认证：透传 / OBO / 密钥？ → UC 函数工具。"
+    },
+    {
+     "en": "Auth: passthrough / OBO / secrets? → Genie space / SQL warehouse.",
+     "zh": "认证：透传 / OBO / 密钥？ → Genie 空间 / SQL 仓库。"
+    },
+    {
+     "en": "Nightly job: ai_query() over Delta table → FM API LLM (pay-per-token or provisioned), batch, no endpoint loop.",
+     "zh": "夜间作业：对 Delta 表执行 ai_query() → FM API LLM（按 token 或预置），批量，无需循环调用。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Controlling access from serving endpoints",
+    "zh": "控制服务端点的资源访问"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Automatic authentication passthrough: (the default)",
+      "zh": "自动认证透传：（默认）"
+     },
+     {
+      "en": "On-behalf-of-user (OBO)",
+      "zh": "代表用户（OBO）认证"
+     },
+     {
+      "en": "Manual authentication",
+      "zh": "手动认证"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "An agent endpoint calls other things: an LLM endpoint, a Vector Search index, Unity Catalog functions, a Genie space, a SQL warehouse, tables, Lakebase. The exam asks how that endpoint gets permission, and Databricks offers three methods, which can be mixed per resource.",
+     "zh": "智能体端点会调用其他资源：LLM 端点、Vector Search 索引、Unity Catalog 函数、Genie 空间、SQL 仓库、表、Lakebase。考试问的是端点如何获得权限。Databricks 提供三种方法，可按资源混合使用。",
+     "step": -1
+    },
+    {
+     "en": "Automatic authentication passthrough (the default). When you log the agent, list its dependencies in the resources parameter of mlflow.pyfunc.log_model() (or mlflow.<flavor>.log_model), for example DatabricksServingEndpoint(\"databricks-meta-llama-...\"), DatabricksVectorSearchIndex(\"cat.sch.idx\"), DatabricksFunction(\"cat.sch.lookup_order\"), DatabricksGenieSpace(...), DatabricksSQLWarehouse(...), DatabricksTable(...), DatabricksUCConnection(...) and DatabricksLakebase(...). At deployment Databricks creates a service principal for the model version with access to exactly those resources and injects short-lived, rotated OAuth tokens. The deployer must already have access to them. No secrets in code.",
+     "zh": "自动认证透传（默认）。记录智能体时，在 mlflow.pyfunc.log_model()（或 mlflow.<flavor>.log_model）的 resources 参数中列出其依赖，例如 DatabricksServingEndpoint(\"databricks-meta-llama-...\")、DatabricksVectorSearchIndex(\"cat.sch.idx\")、DatabricksFunction(\"cat.sch.lookup_order\")、DatabricksGenieSpace(...)、DatabricksSQLWarehouse(...)、DatabricksTable(...)、DatabricksUCConnection(...) 和 DatabricksLakebase(...)。部署时，Databricks 为该模型版本创建一个服务主体，只授予对这些资源的访问权限，并注入短期、自动轮换的 OAuth 令牌。部署者本人必须已拥有这些资源的访问权限。代码中无需密钥。",
+     "step": 0
+    },
+    {
+     "en": "On-behalf-of-user (OBO). The agent acts as the person sending the request, limited to API scopes you declare in an auth policy, and you create the user client inside predict, not __init__. Choose it when answers must respect each user's Unity Catalog permissions, row filters and column masks, or when actions must be attributable to the user.",
+     "zh": "代表用户（OBO）认证。智能体以发送请求的用户身份行事，权限限于你在认证策略中声明的 API 范围，且用户客户端要在 predict 中而不是 __init__ 中创建。当回答必须遵从每个用户的 Unity Catalog 权限、行过滤器和列掩码，或者操作必须可追溯到用户时选择它。",
+     "step": 1
+    },
+    {
+     "en": "Manual authentication. Store a service principal's OAuth credentials (or a PAT) in Databricks secrets and pass them as environment variables in agents.deploy(). Use it for resources that do not support passthrough, for external APIs, or when the agent needs a different identity than the deployer.",
+     "zh": "手动认证。把服务主体的 OAuth 凭据（或 PAT）存入 Databricks secrets，并在 agents.deploy() 中作为环境变量传入。用于不支持透传的资源、外部 API，或智能体需要不同于部署者的身份时。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s1p",
+   "kind": "bullets",
+   "title": {
+    "en": "Controlling access from serving endpoints",
+    "zh": "控制服务端点的资源访问"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Decision order: OBO if you need per-user access;",
+      "zh": "决策顺序：需要按用户控制访问就用 OBO"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Decision order: OBO if you need per-user access; otherwise passthrough if every resource supports it; otherwise manual secrets. Separately, control who can call the endpoint with endpoint permissions (CAN QUERY, CAN MANAGE), and never ship long-lived tokens to a browser. A Databricks App backend should call the endpoint with the app's own credentials or the signed-in user's token.",
+     "zh": "决策顺序：需要按用户控制访问就用 OBO；否则如果所有资源都支持透传就用透传；否则使用手动密钥。另外，用端点权限（CAN QUERY、CAN MANAGE）控制谁能调用端点，并且绝不把长期令牌发送到浏览器。Databricks App 后端应使用应用自身的凭据或已登录用户的令牌调用端点。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "Resource injection in a Databricks App (course 5855)",
+    "zh": "Databricks App 中的资源注入（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "y",
+       "label": {
+        "en": "databricks.yml: resources + permissions",
+        "zh": "databricks.yml：资源 + 权限"
+       },
+       "x": 100,
+       "y": 150,
+       "kind": "data"
+      },
+      {
+       "id": "sp",
+       "label": {
+        "en": "App service principal",
+        "zh": "应用服务主体"
+       },
+       "x": 100,
+       "y": 400,
+       "kind": "user"
+      },
+      {
+       "id": "a",
+       "label": {
+        "en": "app.yaml: env valueFrom: model-service",
+        "zh": "app.yaml：env valueFrom: model-service"
+       },
+       "x": 400,
+       "y": 150,
+       "kind": "data"
+      },
+      {
+       "id": "c",
+       "label": {
+        "en": "agent.py: os.getenv('MODEL_SERVICE')",
+        "zh": "agent.py：os.getenv('MODEL_SERVICE')"
+       },
+       "x": 700,
+       "y": 150,
+       "kind": "service"
+      },
+      {
+       "id": "g",
+       "label": {
+        "en": "Unity Gateway → model service (catalog.schema.agent-model)",
+        "zh": "Unity Gateway → 模型服务（catalog.schema.agent-model）"
+       },
+       "x": 700,
+       "y": 400,
+       "kind": "service",
+       "service": "unity-gateway"
+      },
+      {
+       "id": "m",
+       "label": {
+        "en": "system.ai foundation model",
+        "zh": "system.ai 基础模型"
+       },
+       "x": 950,
+       "y": 400,
+       "kind": "external",
+       "service": "fm-api-ppt"
+      }
+     ],
+     "edges": [
+      {
+       "from": "y",
+       "to": "sp",
+       "label": {
+        "en": "grants EXECUTE / CAN_EDIT",
+        "zh": "授予 EXECUTE / CAN_EDIT"
+       }
+      },
+      {
+       "from": "y",
+       "to": "a",
+       "label": {
+        "en": "resource key",
+        "zh": "资源键"
+       }
+      },
+      {
+       "from": "a",
+       "to": "c",
+       "label": {
+        "en": "env var",
+        "zh": "环境变量"
+       }
+      },
+      {
+       "from": "c",
+       "to": "g",
+       "label": {
+        "en": "use_ai_gateway=True",
+        "zh": "use_ai_gateway=True"
+       }
+      },
+      {
+       "from": "g",
+       "to": "m"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Resource injection in a Databricks App (course 5855).",
+     "zh": "我们来逐步讲解这张图：Databricks App 中的资源注入（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "databricks.yml: resources + permissions → App service principal, grants EXECUTE / CAN_EDIT.",
+     "zh": "databricks.yml：资源 + 权限 → 应用服务主体，授予 EXECUTE / CAN_EDIT。"
+    },
+    {
+     "en": "databricks.yml: resources + permissions → app.yaml: env valueFrom: model-service, resource key.",
+     "zh": "databricks.yml：资源 + 权限 → app.yaml：env valueFrom: model-service，资源键。"
+    },
+    {
+     "en": "app.yaml: env valueFrom: model-service → agent.py: os.getenv('MODEL_SERVICE'), env var.",
+     "zh": "app.yaml：env valueFrom: model-service → agent.py：os.getenv('MODEL_SERVICE')，环境变量。"
+    },
+    {
+     "en": "agent.py: os.getenv('MODEL_SERVICE') → Unity Gateway → model service (catalog.schema.agent-model), use_ai_gateway=True.",
+     "zh": "agent.py：os.getenv('MODEL_SERVICE') → Unity Gateway → 模型服务（catalog.schema.agent-model），use_ai_gateway=True。"
+    },
+    {
+     "en": "Unity Gateway → model service (catalog.schema.agent-model) → system.ai foundation model.",
+     "zh": "Unity Gateway → 模型服务（catalog.schema.agent-model） → system.ai 基础模型。"
+    }
+   ]
+  },
+  {
+   "id": "s2c0",
+   "kind": "code",
+   "title": {
+    "en": "Batch inference with ai_query()",
+    "zh": "使用 ai_query() 进行批量推理"
+   },
+   "visual": {
+    "code": "SELECT ticket_id,\n  ai_query(\n    'databricks-meta-llama-3-3-70b-instruct',\n    CONCAT('Summarise this ticket in one sentence: ', body),\n    modelParameters => named_struct('max_tokens', 100, 'temperature', 0.0)\n  ) AS summary\nFROM support.tickets",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Not every LLM workload is a chat. Summarising every support ticket from last year, classifying a million product reviews, extracting fields from contracts, or translating a catalogue are batch workloads: a known set of rows, no user waiting, throughput and cost matter more than latency.",
+     "zh": "并非所有 LLM 工作负载都是聊天。汇总去年的每张客服工单、对一百万条商品评论分类、从合同中抽取字段、翻译商品目录，这些都是批处理工作负载：行集合已知，没有用户在等待，吞吐量和成本比延迟更重要。"
+    },
+    {
+     "en": "For these, Databricks recommends AI Functions, especially ai_query(), which calls a model for every row of a table from SQL or PySpark:",
+     "zh": "对此，Databricks 推荐使用 AI Functions，尤其是 ai_query()，它可以在 SQL 或 PySpark 中为表的每一行调用模型："
+    }
+   ]
+  },
+  {
+   "id": "s2l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Batch inference with ai_query()",
+    "zh": "使用 ai_query() 进行批量推理"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "endpoint can be a Foundation Model API model (Databricks recommends batch-optimized hosted mod…",
+      "zh": "endpoint 可以是 Foundation Model API 模型（Data…"
+     },
+     {
+      "en": "returnType and structured output (responseFormat) let you get typed results such as BOOLEAN or…",
+      "zh": "returnType 和结构化输出（responseFormat）可以得到 BOO…"
+     },
+     {
+      "en": "Set failOnError => false on large jobs so a few bad rows do not fail the whole run;",
+      "zh": "对大型作业设置 failOnError => false，避免少数坏行导致整个运行…"
+     },
+     {
+      "en": "Submit the whole dataset in one query;",
+      "zh": "在一次查询中提交整个数据集，Databricks 会自动并行化"
+     },
+     {
+      "en": "Task-specific AI Functions (ai_summarize, ai_classify, ai_extract, ai_translate, ai_mask, ai_p…",
+      "zh": "面向特定任务的 AI Functions（ai_summarize、ai_clas…"
+     },
+     {
+      "en": "Schedule it as a Lakeflow Job and write results to a Delta table.",
+      "zh": "将其安排为 Lakeflow Job，并把结果写入 Delta 表"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Useful details:",
+     "zh": "实用细节：",
+     "step": -1
+    },
+    {
+     "en": "endpoint can be a Foundation Model API model (Databricks recommends batch-optimized hosted models), a provisioned throughput endpoint for a fine-tuned model, an external model endpoint, or a custom model endpoint.",
+     "zh": "endpoint 可以是 Foundation Model API 模型（Databricks 推荐针对批处理优化的托管模型）、部署微调模型的预置吞吐量端点、外部模型端点或自定义模型端点。",
+     "step": 0
+    },
+    {
+     "en": "returnType and structured output (responseFormat) let you get typed results such as BOOLEAN or a JSON schema instead of free text.",
+     "zh": "returnType 和结构化输出（responseFormat）可以得到 BOOLEAN 或 JSON schema 等类型化结果，而不是自由文本。",
+     "step": 1
+    },
+    {
+     "en": "Set failOnError => false on large jobs so a few bad rows do not fail the whole run; failed rows are reported.",
+     "zh": "对大型作业设置 failOnError => false，避免少数坏行导致整个运行失败；失败的行会被报告。",
+     "step": 2
+    },
+    {
+     "en": "Submit the whole dataset in one query; Databricks parallelises it. Splitting into tiny manual batches lowers throughput.",
+     "zh": "在一次查询中提交整个数据集，Databricks 会自动并行化。手动拆分成很小的批次反而会降低吞吐量。",
+     "step": 3
+    },
+    {
+     "en": "Task-specific AI Functions (ai_summarize, ai_classify, ai_extract, ai_translate, ai_mask, ai_parse_document) are shortcuts for common tasks.",
+     "zh": "面向特定任务的 AI Functions（ai_summarize、ai_classify、ai_extract、ai_translate、ai_mask、ai_parse_document）是常见任务的快捷方式。",
+     "step": 4
+    },
+    {
+     "en": "Schedule it as a Lakeflow Job and write results to a Delta table.",
+     "zh": "将其安排为 Lakeflow Job，并把结果写入 Delta 表。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "s2p",
+   "kind": "bullets",
+   "title": {
+    "en": "Batch inference with ai_query()",
+    "zh": "使用 ai_query() 进行批量推理"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "How to spot a batch question: words like \"nightly\", \"backfill\", \"entire table\", \"millions of r…",
+      "zh": "如何识别批处理题：出现“每晚”“回填”“整张表”“数百万条记录”“无实时要求”等字样"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "How to spot a batch question: words like \"nightly\", \"backfill\", \"entire table\", \"millions of records\", \"no real-time requirement\". The wrong answers usually loop over rows calling a real-time endpoint, or deploy a new provisioned throughput endpoint just for a one-off job.",
+     "zh": "如何识别批处理题：出现“每晚”“回填”“整张表”“数百万条记录”“无实时要求”等字样。错误选项通常是循环逐行调用实时端点，或仅为一次性作业部署新的预置吞吐量端点。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "From workspace endpoints to UC model services (course 5856)",
+    "zh": "从工作区端点到 UC 模型服务（5856 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "a",
+       "label": {
+        "en": "Endpoint in workspace A",
+        "zh": "工作区 A 中的端点"
+       },
+       "x": 150,
+       "y": 170,
+       "kind": "external"
+      },
+      {
+       "id": "b",
+       "label": {
+        "en": "Duplicate endpoint in workspace B",
+        "zh": "工作区 B 中的重复端点"
+       },
+       "x": 150,
+       "y": 330,
+       "kind": "external"
+      },
+      {
+       "id": "p",
+       "label": {
+        "en": "Per-workspace permissions",
+        "zh": "按工作区设置的权限"
+       },
+       "x": 150,
+       "y": 490,
+       "kind": "external"
+      },
+      {
+       "id": "ms",
+       "label": {
+        "en": "Model service: a UC securable in catalog.schema",
+        "zh": "模型服务：catalog.schema 中的 UC 安全对象"
+       },
+       "x": 560,
+       "y": 330,
+       "kind": "service",
+       "service": "unity-gateway",
+       "note": {
+        "en": "Defined once, shared across the metastore, discoverable in Catalog Explorer; apps get EXECUTE on it as a MODEL_SERVICE resource.",
+        "zh": "定义一次，在整个 metastore 共享，可在 Catalog Explorer 中发现；应用以 MODEL_SERVICE 资源获得 EXECUTE 权限。"
+       }
+      },
+      {
+       "id": "ctl",
+       "label": {
+        "en": "Unity Gateway controls + central UC privileges",
+        "zh": "Unity Gateway 控制 + 集中的 UC 权限"
+       },
+       "x": 860,
+       "y": 330,
+       "kind": "decision",
+       "service": "unity-gateway"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "ms",
+       "label": {
+        "en": "define once, govern centrally",
+        "zh": "定义一次，集中治理"
+       }
+      },
+      {
+       "from": "b",
+       "to": "ms"
+      },
+      {
+       "from": "p",
+       "to": "ms"
+      },
+      {
+       "from": "ms",
+       "to": "ctl"
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "Legacy: workspace-scoped AI Gateway",
+        "zh": "旧版：工作区范围的 AI Gateway"
+       },
+       "x": 40,
+       "y": 100,
+       "w": 240,
+       "h": 460,
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: From workspace endpoints to UC model services (course 5856).",
+     "zh": "我们来逐步讲解这张图：从工作区端点到 UC 模型服务（5856 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Endpoint in workspace A → Model service: a UC securable in catalog.schema, define once, govern centrally.",
+     "zh": "工作区 A 中的端点 → 模型服务：catalog.schema 中的 UC 安全对象，定义一次，集中治理。"
+    },
+    {
+     "en": "Duplicate endpoint in workspace B → Model service: a UC securable in catalog.schema.",
+     "zh": "工作区 B 中的重复端点 → 模型服务：catalog.schema 中的 UC 安全对象。"
+    },
+    {
+     "en": "Per-workspace permissions → Model service: a UC securable in catalog.schema.",
+     "zh": "按工作区设置的权限 → 模型服务：catalog.schema 中的 UC 安全对象。"
+    },
+    {
+     "en": "Model service: a UC securable in catalog.schema → Unity Gateway controls + central UC privileges.",
+     "zh": "模型服务：catalog.schema 中的 UC 安全对象 → Unity Gateway 控制 + 集中的 UC 权限。"
+    },
+    {
+     "en": "Serving endpoints are not legacy for every workload, but for governed LLM access Databricks now recommends model services.",
+     "zh": "服务端点并非对所有工作负载都是旧方案，但对于受治理的 LLM 访问，Databricks 现在推荐使用模型服务。"
+    }
+   ]
+  },
+  {
+   "id": "s3l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Agent as a model versus agent as an app (Academy)",
+    "zh": "智能体作为模型与智能体作为应用（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Model Serving treats the agent as a model.: You package the code as an MLflow model (for examp…",
+      "zh": "Model Serving 把智能体当作模型。：你把代码打包成 MLflow 模型…"
+     },
+     {
+      "en": "Databricks Apps treats the agent as an application.: Your Python lives in Git and runs as a we…",
+      "zh": "Databricks Apps 把智能体当作应用。：你的 Python 代码放在…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The deployment course contrasts two hosting models.",
+     "zh": "部署课程对比了两种托管模式。",
+     "step": -1
+    },
+    {
+     "en": "Model Serving treats the agent as a model. You package the code as an MLflow model (for example a ResponsesAgent), log and register it in UC, and Databricks hosts it behind a REST endpoint. Databricks owns the server and you fit its predict interface. Interactions are request and response, versions live in the model registry, and every change means repackaging.",
+     "zh": "Model Serving 把智能体当作模型。 你把代码打包成 MLflow 模型（例如 ResponsesAgent），在 UC 中记录并注册，由 Databricks 在 REST 端点后托管。",
+     "step": 0
+    },
+    {
+     "en": "The front end is separate, such as the Review App. Identity is the endpoint owner's credentials (automatic passthrough) or on-behalf-of the user.",
+     "zh": "服务器归 Databricks 所有，你只需符合它的 predict 接口。交互是请求-响应式，版本保存在模型注册表中，每次修改都要重新打包。前端是独立的（如 Review App）。身份使用端点所有者的凭据（自动透传）或代表用户。",
+     "step": 0
+    },
+    {
+     "en": "Databricks Apps treats the agent as an application. Your Python lives in Git and runs as a web service (FastAPI server.py wrapping agent.py, plus an optional chat.html) on managed compute. Each app gets its own service principal and a URL like <app>.databricksapps.com.",
+     "zh": "Databricks Apps 把智能体当作应用。 你的 Python 代码放在 Git 中，作为 Web 服务运行在托管计算上（FastAPI 的 server.py 封装 agent.py，可选附带 chat.html）。",
+     "step": 1
+    },
+    {
+     "en": "You own the routes and middleware, so the app can be long-running, async or streaming, and it can ship its own chat UI. Changes redeploy in seconds.",
+     "zh": "每个应用都有 自己的服务主体 和形如 <app>.databricksapps.com 的 URL。路由和中间件由你掌控，因此可以长时间运行、异步或流式输出，还能自带聊天界面。修改后几秒即可重新部署。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s3p",
+   "kind": "bullets",
+   "title": {
+    "en": "Agent as a model versus agent as an app (Academy)",
+    "zh": "智能体作为模型与智能体作为应用（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Databricks now recommends Apps for new custom agents and publishes a migration path from Model…",
+      "zh": "Databricks 现在推荐用 Apps 承载新的自定义智能体，并提供从 Mod…"
+     },
+     {
+      "en": "On either path, the agent reaches LLMs through a model service, a Unity Catalog securable that…",
+      "zh": "无论哪种方式，智能体都通过 模型服务（model service） 访问 LLM"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Databricks now recommends Apps for new custom agents and publishes a migration path from Model Serving. The reason: agents behave like software, with loops, tool calls, state and frequent prompt and tool changes. What stays the same: MLflow tracing and evaluation work identically on both, and Model Serving still hosts the LLMs and classic models that the agent calls.",
+     "zh": "Databricks 现在推荐用 Apps 承载新的自定义智能体，并提供从 Model Serving 迁移的路径。原因是智能体更像软件：有循环、工具调用、状态，提示词和工具也会频繁变化。",
+     "step": 0
+    },
+    {
+     "en": "Apps host the agent; serving endpoints host the models behind it.",
+     "zh": "保持不变的部分：MLflow 追踪和评估在两者上完全相同，而且 Model Serving 仍然托管智能体所调用的 LLM 和传统模型。应用托管智能体，服务端点托管背后的模型。",
+     "step": 0
+    },
+    {
+     "en": "On either path, the agent reaches LLMs through a model service, a Unity Catalog securable that routes to a foundation model through Unity Gateway. Use DatabricksOpenAI(use_ai_gateway=True) with model=\"catalog.schema.agent-model\". Gateway applies guardrails, rate limits, usage tracking, traffic splitting and inference tables with no agent code change.",
+     "zh": "无论哪种方式，智能体都通过 模型服务（model service） 访问 LLM。模型服务是 Unity Catalog 中的安全对象，经由 Unity Gateway 路由到基础模型。写法是 DatabricksOpenAI(use_ai_gateway=True) 配合 model=\"catalog.schema.agent-model\"。Gateway 负责护栏、限流、用量跟踪、流量拆分和推理表，无需修改智能体代码。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "kind": "map",
+   "title": {
+    "en": "Anatomy of a Databricks App and what its service principal is granted (course 5855)",
+    "zh": "Databricks App 的构成及其服务主体获得的权限（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "app",
+       "label": {
+        "en": "my-agent-app: agent.py + server.py, managed compute, <app>.databricksapps.com",
+        "zh": "my-agent-app：agent.py + server.py，托管计算，<app>.databricksapps.com"
+       },
+       "x": 170,
+       "y": 300,
+       "kind": "service",
+       "service": "databricks-apps"
+      },
+      {
+       "id": "sp",
+       "label": {
+        "en": "Service principal: the app's identity",
+        "zh": "服务主体：应用的身份"
+       },
+       "x": 440,
+       "y": 300,
+       "kind": "decision",
+       "service": "secrets"
+      },
+      {
+       "id": "r1",
+       "label": {
+        "en": "agent-model (model service) → EXECUTE",
+        "zh": "agent-model（模型服务）→ EXECUTE"
+       },
+       "x": 780,
+       "y": 90,
+       "kind": "service",
+       "service": "unity-gateway"
+      },
+      {
+       "id": "r2",
+       "label": {
+        "en": "my-agent-experiment (MLflow) → CAN_EDIT",
+        "zh": "my-agent-experiment（MLflow）→ CAN_EDIT"
+       },
+       "x": 780,
+       "y": 230,
+       "kind": "data",
+       "service": "mlflow"
+      },
+      {
+       "id": "r3",
+       "label": {
+        "en": "listings (table) → SELECT",
+        "zh": "listings（表）→ SELECT"
+       },
+       "x": 780,
+       "y": 370,
+       "kind": "data",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "r4",
+       "label": {
+        "en": "my_warehouse (SQL warehouse) → CAN_USE",
+        "zh": "my_warehouse（SQL 仓库）→ CAN_USE"
+       },
+       "x": 780,
+       "y": 510,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "sp",
+       "label": {
+        "en": "runs as",
+        "zh": "以其身份运行"
+       }
+      },
+      {
+       "from": "sp",
+       "to": "r1"
+      },
+      {
+       "from": "sp",
+       "to": "r2"
+      },
+      {
+       "from": "sp",
+       "to": "r3"
+      },
+      {
+       "from": "sp",
+       "to": "r4"
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "Bundle resources granted to the service principal",
+        "zh": "授予服务主体的 bundle 资源"
+       },
+       "x": 640,
+       "y": 40,
+       "w": 290,
+       "h": 530,
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Anatomy of a Databricks App and what its service principal is granted (course 5855).",
+     "zh": "我们来逐步讲解这张图：Databricks App 的构成及其服务主体获得的权限（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "my-agent-app: agent.py + server.py, managed compute, <app>.databricksapps.com → Service principal: the app's identity, runs as.",
+     "zh": "my-agent-app：agent.py + server.py，托管计算，<app>.databricksapps.com → 服务主体：应用的身份，以其身份运行。"
+    },
+    {
+     "en": "Service principal: the app's identity → agent-model (model service) → EXECUTE.",
+     "zh": "服务主体：应用的身份 → agent-model（模型服务）→ EXECUTE。"
+    },
+    {
+     "en": "Service principal: the app's identity → my-agent-experiment (MLflow) → CAN_EDIT.",
+     "zh": "服务主体：应用的身份 → my-agent-experiment（MLflow）→ CAN_EDIT。"
+    },
+    {
+     "en": "Service principal: the app's identity → listings (table) → SELECT.",
+     "zh": "服务主体：应用的身份 → listings（表）→ SELECT。"
+    },
+    {
+     "en": "Service principal: the app's identity → my_warehouse (SQL warehouse) → CAN_USE.",
+     "zh": "服务主体：应用的身份 → my_warehouse（SQL 仓库）→ CAN_USE。"
+    },
+    {
+     "en": "Every resource the app touches is declared in databricks.yml and granted to the app's service principal, so least privilege is visible in one file.",
+     "zh": "应用用到的每个资源都在 databricks.yml 中声明并授予应用的服务主体，因此最小权限在一个文件中一目了然。"
+    }
+   ]
+  },
+  {
+   "id": "s4c0",
+   "kind": "code",
+   "title": {
+    "en": "Controlling access: service principal and resource injection (Academy)",
+    "zh": "访问控制：服务主体与资源注入（Academy 课程）"
+   },
+   "visual": {
+    "code": "# databricks.yml (grants access)\nresources:\n  - name: model-service\n    uc_securable:\n      securable_full_name: dbacademy.agent_deployment.agent-model\n      securable_type: MODEL_SERVICE\n      permission: EXECUTE",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "An app reaches only what its service principal is granted. The three files work together.",
+     "zh": "应用只能访问其 服务主体 被授予的资源。三个文件协同工作："
+    }
+   ]
+  },
+  {
+   "id": "s4c1",
+   "kind": "code",
+   "title": {
+    "en": "Controlling access: service principal and resource injection (Academy)",
+    "zh": "访问控制：服务主体与资源注入（Academy 课程）"
+   },
+   "visual": {
+    "code": "# app.yaml (injects the name)\ncommand: [\"uv\", \"run\", \"start-server\"]\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service     # a resource key from databricks.yml\n  - name: MLFLOW_EXPERIMENT_NAME\n    value: \"/Users/me/my-experiment\"   # a literal",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Here is the code.",
+     "zh": "下面是代码。"
+    }
+   ]
+  },
+  {
+   "id": "s4c2",
+   "kind": "code",
+   "title": {
+    "en": "Controlling access: service principal and resource injection (Academy)",
+    "zh": "访问控制：服务主体与资源注入（Academy 课程）"
+   },
+   "visual": {
+    "code": "# agent.py (reads it)\nMODEL_SERVICE = os.getenv(\"MODEL_SERVICE\")",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Here is the code.",
+     "zh": "下面是代码。"
+    }
+   ]
+  },
+  {
+   "id": "s4l3",
+   "kind": "bullets",
+   "title": {
+    "en": "Controlling access: service principal and resource injection (Academy)",
+    "zh": "访问控制：服务主体与资源注入（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "the model service: MODEL_SERVICE / EXECUTE;",
+      "zh": "模型服务：MODEL_SERVICE / EXECUTE"
+     },
+     {
+      "en": "the MLflow experiment: CAN_EDIT, so traces can be written;",
+      "zh": "MLflow 实验：CAN_EDIT，才能写入追踪"
+     },
+     {
+      "en": "tables: SELECT;",
+      "zh": "表：SELECT"
+     },
+     {
+      "en": "the SQL warehouse: CAN_USE.",
+      "zh": "SQL 仓库：CAN_USE"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Typical grants:",
+     "zh": "常见授权：",
+     "step": -1
+    },
+    {
+     "en": "the model service: MODEL_SERVICE / EXECUTE;",
+     "zh": "模型服务：MODEL_SERVICE / EXECUTE；",
+     "step": 0
+    },
+    {
+     "en": "the MLflow experiment: CAN_EDIT, so traces can be written;",
+     "zh": "MLflow 实验：CAN_EDIT，才能写入追踪；",
+     "step": 1
+    },
+    {
+     "en": "tables: SELECT;",
+     "zh": "表：SELECT；",
+     "step": 2
+    },
+    {
+     "en": "the SQL warehouse: CAN_USE.",
+     "zh": "SQL 仓库：CAN_USE。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s4p",
+   "kind": "bullets",
+   "title": {
+    "en": "Controlling access: service principal and resource injection (Academy)",
+    "zh": "访问控制：服务主体与资源注入（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "valueFrom references a resource key, while value is a literal.",
+      "zh": "valueFrom 引用的是 资源键，value 是字面值"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "valueFrom references a resource key, while value is a literal. In databricks.yml, env vars nest under config.env; in app.yaml they sit under a top-level env:. Because the code only reads environment variables, the same code runs in dev, staging and prod with different resource declarations.",
+     "zh": "valueFrom 引用的是 资源键，value 是字面值。在 databricks.yml 中环境变量嵌套在 config.env 下，在 app.yaml 中则位于顶层 env:。",
+     "step": 0
+    },
+    {
+     "en": "In an app, tools can run as the app's service principal, as the user, or both. Managed MCP and the Agent Bricks CLI default to on-behalf-of the requesting user.",
+     "zh": "由于代码只读取环境变量，同一份代码可在开发、预发布和生产环境运行，只需更换资源声明。在应用中，工具可以以应用的服务主体身份、用户身份或两者结合运行；托管 MCP 和 Agent Bricks CLI 默认 代表发起请求的用户。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m4",
+   "kind": "map",
+   "title": {
+    "en": "Unity Gateway between the app, its judges and the models (course 5855)",
+    "zh": "Unity Gateway 位于应用、评审器与模型之间（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "app",
+       "label": {
+        "en": "Your app: my-agent-app",
+        "zh": "你的应用：my-agent-app"
+       },
+       "x": 120,
+       "y": 170,
+       "kind": "user",
+       "service": "databricks-apps"
+      },
+      {
+       "id": "jd",
+       "label": {
+        "en": "Judges: production scorers",
+        "zh": "评审器：生产评分器"
+       },
+       "x": 120,
+       "y": 430,
+       "kind": "user",
+       "service": "mlflow-judges"
+      },
+      {
+       "id": "ms1",
+       "label": {
+        "en": "Model service dbacademy.agent_deployment.agent-model",
+        "zh": "模型服务 dbacademy.agent_deployment.agent-model"
+       },
+       "x": 470,
+       "y": 170,
+       "kind": "decision",
+       "service": "unity-gateway"
+      },
+      {
+       "id": "ms2",
+       "label": {
+        "en": "Model service …judge-model",
+        "zh": "模型服务 …judge-model"
+       },
+       "x": 470,
+       "y": 430,
+       "kind": "decision",
+       "service": "unity-gateway"
+      },
+      {
+       "id": "m1",
+       "label": {
+        "en": "system.ai foundation model (agent)",
+        "zh": "system.ai 基础模型（智能体）"
+       },
+       "x": 830,
+       "y": 170,
+       "kind": "service",
+       "service": "fm-api-ppt"
+      },
+      {
+       "id": "m2",
+       "label": {
+        "en": "system.ai foundation model (judge)",
+        "zh": "system.ai 基础模型（评审）"
+       },
+       "x": 830,
+       "y": 430,
+       "kind": "service",
+       "service": "fm-api-ppt"
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "ms1"
+      },
+      {
+       "from": "ms1",
+       "to": "m1"
+      },
+      {
+       "from": "jd",
+       "to": "ms2"
+      },
+      {
+       "from": "ms2",
+       "to": "m2"
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "Unity Gateway: rate limits · guardrails · usage · fallbacks",
+        "zh": "Unity Gateway：速率限制 · 护栏 · 用量 · 回退"
+       },
+       "x": 330,
+       "y": 90,
+       "w": 280,
+       "h": 430,
+       "dashed": true,
+       "tone": "blue"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Unity Gateway between the app, its judges and the models (course 5855).",
+     "zh": "我们来逐步讲解这张图：Unity Gateway 位于应用、评审器与模型之间（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Your app: my-agent-app → Model service dbacademy.agent_deployment.agent-model.",
+     "zh": "你的应用：my-agent-app → 模型服务 dbacademy.agent_deployment.agent-model。"
+    },
+    {
+     "en": "Model service dbacademy.agent_deployment.agent-model → system.ai foundation model (agent).",
+     "zh": "模型服务 dbacademy.agent_deployment.agent-model → system.ai 基础模型（智能体）。"
+    },
+    {
+     "en": "Judges: production scorers → Model service …judge-model.",
+     "zh": "评审器：生产评分器 → 模型服务 …judge-model。"
+    },
+    {
+     "en": "Model service …judge-model → system.ai foundation model (judge).",
+     "zh": "模型服务 …judge-model → system.ai 基础模型（评审）。"
+    },
+    {
+     "en": "Code names only the model service (DatabricksOpenAI(use_ai_gateway=True), model='catalog.schema.agent-model'); rate limits, guardrails, usage tracking, traffic splitting and fallbacks change with no code change.",
+     "zh": "代码中只写模型服务名称（DatabricksOpenAI(use_ai_gateway=True)，model='catalog.schema.agent-model'）；速率限制、护栏、用量跟踪、流量拆分和回退的调整都无需改代码。"
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "Serving options",
+    "zh": "服务方式"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Option",
+      "zh": "选项"
+     },
+     {
+      "en": "What it serves",
+      "zh": "服务对象"
+     },
+     {
+      "en": "Choose when",
+      "zh": "适用场景"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "FM API pay-per-token",
+       "zh": "FM API 按 token 付费"
+      },
+      {
+       "en": "Databricks-hosted base models",
+       "zh": "Databricks 托管的基础模型"
+      },
+      {
+       "en": "Dev, prototypes, variable traffic",
+       "zh": "开发、原型、波动流量"
+      }
+     ],
+     [
+      {
+       "en": "FM API provisioned throughput",
+       "zh": "FM API 预置吞吐量"
+      },
+      {
+       "en": "Base or fine-tuned models with dedicated capacity",
+       "zh": "具备专用容量的基础或微调模型"
+      },
+      {
+       "en": "Steady high volume, fine-tunes, guarantees",
+       "zh": "稳定大流量、微调模型、性能保证"
+      }
+     ],
+     [
+      {
+       "en": "External model",
+       "zh": "外部模型"
+      },
+      {
+       "en": "Third-party provider models",
+       "zh": "第三方提供商模型"
+      },
+      {
+       "en": "Need a specific vendor model with central governance",
+       "zh": "需要特定厂商模型并集中治理"
+      }
+     ],
+     [
+      {
+       "en": "Custom model / agent endpoint",
+       "zh": "自定义模型 / 智能体端点"
+      },
+      {
+       "en": "Your MLflow pyfunc, chain or agent",
+       "zh": "你的 MLflow pyfunc、链或智能体"
+      },
+      {
+       "en": "Serving your own application logic",
+       "zh": "部署你自己的应用逻辑"
+      }
+     ],
+     [
+      {
+       "en": "ai_query() batch",
+       "zh": "ai_query() 批量"
+      },
+      {
+       "en": "Any of the above over a table",
+       "zh": "对整张表调用以上任一模型"
+      },
+      {
+       "en": "Offline, large, no user waiting",
+       "zh": "离线、大规模、无用户等待"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Serving options. Read it row by row.",
+     "zh": "这张表对比的是：服务方式。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "FM API pay-per-token. What it serves: Databricks-hosted base models; Choose when: Dev, prototypes, variable traffic.",
+     "zh": "FM API 按 token 付费。服务对象：Databricks 托管的基础模型；适用场景：开发、原型、波动流量。",
+     "step": 0
+    },
+    {
+     "en": "FM API provisioned throughput. What it serves: Base or fine-tuned models with dedicated capacity; Choose when: Steady high volume, fine-tunes, guarantees.",
+     "zh": "FM API 预置吞吐量。服务对象：具备专用容量的基础或微调模型；适用场景：稳定大流量、微调模型、性能保证。",
+     "step": 1
+    },
+    {
+     "en": "External model. What it serves: Third-party provider models; Choose when: Need a specific vendor model with central governance.",
+     "zh": "外部模型。服务对象：第三方提供商模型；适用场景：需要特定厂商模型并集中治理。",
+     "step": 2
+    },
+    {
+     "en": "Custom model / agent endpoint. What it serves: Your MLflow pyfunc, chain or agent; Choose when: Serving your own application logic.",
+     "zh": "自定义模型 / 智能体端点。服务对象：你的 MLflow pyfunc、链或智能体；适用场景：部署你自己的应用逻辑。",
+     "step": 3
+    },
+    {
+     "en": "ai_query() batch. What it serves: Any of the above over a table; Choose when: Offline, large, no user waiting.",
+     "zh": "ai_query() 批量。服务对象：对整张表调用以上任一模型；适用场景：离线、大规模、无用户等待。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Agent authentication methods",
+    "zh": "智能体认证方式"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Method",
+      "zh": "方式"
+     },
+     {
+      "en": "Identity",
+      "zh": "身份"
+     },
+     {
+      "en": "Use when",
+      "zh": "适用场景"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Automatic passthrough",
+       "zh": "自动透传"
+      },
+      {
+       "en": "Auto-created service principal for declared resources",
+       "zh": "为已声明资源自动创建的服务主体"
+      },
+      {
+       "en": "Same access for all users; resources support it",
+       "zh": "所有用户访问相同；资源支持透传"
+      }
+     ],
+     [
+      {
+       "en": "On-behalf-of-user",
+       "zh": "代表用户"
+      },
+      {
+       "en": "The requesting user, scoped",
+       "zh": "发起请求的用户（限定范围）"
+      },
+      {
+       "en": "Per-user permissions, row filters, masks",
+       "zh": "按用户的权限、行过滤、掩码"
+      }
+     ],
+     [
+      {
+       "en": "Manual (secrets)",
+       "zh": "手动（密钥）"
+      },
+      {
+       "en": "Service principal or PAT you supply",
+       "zh": "你提供的服务主体或 PAT"
+      },
+      {
+       "en": "External APIs, unsupported resources",
+       "zh": "外部 API、不支持透传的资源"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Agent authentication methods. Read it row by row.",
+     "zh": "这张表对比的是：智能体认证方式。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Automatic passthrough. Identity: Auto-created service principal for declared resources; Use when: Same access for all users; resources support it.",
+     "zh": "自动透传。身份：为已声明资源自动创建的服务主体；适用场景：所有用户访问相同；资源支持透传。",
+     "step": 0
+    },
+    {
+     "en": "On-behalf-of-user. Identity: The requesting user, scoped; Use when: Per-user permissions, row filters, masks.",
+     "zh": "代表用户。身份：发起请求的用户（限定范围）；适用场景：按用户的权限、行过滤、掩码。",
+     "step": 1
+    },
+    {
+     "en": "Manual (secrets). Identity: Service principal or PAT you supply; Use when: External APIs, unsupported resources.",
+     "zh": "手动（密钥）。身份：你提供的服务主体或 PAT；适用场景：外部 API、不支持透传的资源。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "kind": "table",
+   "title": {
+    "en": "Model Serving vs Databricks Apps for agents (Academy 5855)",
+    "zh": "智能体部署：Model Serving 与 Databricks Apps（Academy 5855）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Concept",
+      "zh": "概念"
+     },
+     {
+      "en": "Model Serving",
+      "zh": "Model Serving"
+     },
+     {
+      "en": "Databricks Apps",
+      "zh": "Databricks Apps"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Unit of deployment",
+       "zh": "部署单元"
+      },
+      {
+       "en": "Versioned model artifact",
+       "zh": "带版本的模型制品"
+      },
+      {
+       "en": "Codebase / application",
+       "zh": "代码库 / 应用"
+      }
+     ],
+     [
+      {
+       "en": "Versioning",
+       "zh": "版本管理"
+      },
+      {
+       "en": "Model registry versions",
+       "zh": "模型注册表版本"
+      },
+      {
+       "en": "Git commits and branches",
+       "zh": "Git 提交和分支"
+      }
+     ],
+     [
+      {
+       "en": "Server code owner",
+       "zh": "服务器代码归属"
+      },
+      {
+       "en": "Databricks (fit its interface)",
+       "zh": "Databricks（适配其接口）"
+      },
+      {
+       "en": "You (routes, middleware)",
+       "zh": "你（路由、中间件）"
+      }
+     ],
+     [
+      {
+       "en": "Interaction",
+       "zh": "交互形态"
+      },
+      {
+       "en": "Request/response",
+       "zh": "请求/响应"
+      },
+      {
+       "en": "Long-running, async, streaming",
+       "zh": "长时运行、异步、流式"
+      }
+     ],
+     [
+      {
+       "en": "Identity",
+       "zh": "身份"
+      },
+      {
+       "en": "Owner passthrough or on-behalf-of user",
+       "zh": "所有者透传或代表用户"
+      },
+      {
+       "en": "App service principal, user, or both",
+       "zh": "应用服务主体、用户或两者"
+      }
+     ],
+     [
+      {
+       "en": "Front end",
+       "zh": "前端"
+      },
+      {
+       "en": "Separate (Review App)",
+       "zh": "独立（Review App）"
+      },
+      {
+       "en": "Can ship a chat UI",
+       "zh": "可自带聊天界面"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Model Serving vs Databricks Apps for agents (Academy 5855). Read it row by row.",
+     "zh": "这张表对比的是：智能体部署：Model Serving 与 Databricks Apps（Academy 5855）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Unit of deployment. Model Serving: Versioned model artifact; Databricks Apps: Codebase / application.",
+     "zh": "部署单元。Model Serving：带版本的模型制品；Databricks Apps：代码库 / 应用。",
+     "step": 0
+    },
+    {
+     "en": "Versioning. Model Serving: Model registry versions; Databricks Apps: Git commits and branches.",
+     "zh": "版本管理。Model Serving：模型注册表版本；Databricks Apps：Git 提交和分支。",
+     "step": 1
+    },
+    {
+     "en": "Server code owner. Model Serving: Databricks (fit its interface); Databricks Apps: You (routes, middleware).",
+     "zh": "服务器代码归属。Model Serving：Databricks（适配其接口）；Databricks Apps：你（路由、中间件）。",
+     "step": 2
+    },
+    {
+     "en": "Interaction. Model Serving: Request/response; Databricks Apps: Long-running, async, streaming.",
+     "zh": "交互形态。Model Serving：请求/响应；Databricks Apps：长时运行、异步、流式。",
+     "step": 3
+    },
+    {
+     "en": "Identity. Model Serving: Owner passthrough or on-behalf-of user; Databricks Apps: App service principal, user, or both.",
+     "zh": "身份。Model Serving：所有者透传或代表用户；Databricks Apps：应用服务主体、用户或两者。",
+     "step": 4
+    },
+    {
+     "en": "Front end. Model Serving: Separate (Review App); Databricks Apps: Can ship a chat UI.",
+     "zh": "前端。Model Serving：独立（Review App）；Databricks Apps：可自带聊天界面。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: A claims agent and a backlog",
+    "zh": "案例：理赔智能体与积压工单"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Use a pay-per-token Foundation Model API chat model during development; move to provisioned throughput only if production traffic becomes steady and high.",
+      "zh": "开发阶段使用按 token 付费的 Foundation Model API 聊天模型；只有当生产流量稳定且很高时才改用预置吞吐量。"
+     },
+     {
+      "en": "Declare the LLM endpoint and Vector Search index as resources at log time so automatic passthrough handles them.",
+      "zh": "在记录模型时把 LLM 端点和 Vector Search 索引声明为资源，由自动透传处理。"
+     },
+     {
+      "en": "Use on-behalf-of-user auth for the UC function that reads claims, so each adjuster's row filter by region applies.",
+      "zh": "对读取理赔记录的 UC 函数使用代表用户认证，使每位理赔员按地区的行过滤器生效。"
+     },
+     {
+      "en": "Deploy with agents.deploy(); give adjusters CAN QUERY on the endpoint through the Databricks App backend, never a token in the browser.",
+      "zh": "用 agents.deploy() 部署；通过 Databricks App 后端授予理赔员对端点的 CAN QUERY 权限，绝不在浏览器中放置令牌。"
+     },
+     {
+      "en": "For the 3 million summaries, run one ai_query() SQL statement with failOnError => false in a scheduled job and write results to Delta.",
+      "zh": "对 300 万条摘要，在定时作业中运行一条设 failOnError => false 的 ai_query() SQL 语句，并把结果写入 Delta。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: A claims agent and a backlog. Atlas Insurance is deploying a claims agent that calls an LLM, searches a policy index, runs a UC function that reads claim records, and must show each adjuster only claims in their region. Separately, 3 million historic claims need a one-line summary for analytics.",
+     "zh": "案例：理赔智能体与积压工单。Atlas Insurance 正在部署一个理赔智能体，它调用 LLM、检索政策索引、运行读取理赔记录的 UC 函数，并且必须只向每位理赔员显示其所在地区的理赔。另外，300 万条历史理赔需要生成一句话摘要用于分析。",
+     "step": -1
+    },
+    {
+     "en": "Use a pay-per-token Foundation Model API chat model during development; move to provisioned throughput only if production traffic becomes steady and high.",
+     "zh": "开发阶段使用按 token 付费的 Foundation Model API 聊天模型；只有当生产流量稳定且很高时才改用预置吞吐量。",
+     "step": 0
+    },
+    {
+     "en": "Declare the LLM endpoint and Vector Search index as resources at log time so automatic passthrough handles them.",
+     "zh": "在记录模型时把 LLM 端点和 Vector Search 索引声明为资源，由自动透传处理。",
+     "step": 1
+    },
+    {
+     "en": "Use on-behalf-of-user auth for the UC function that reads claims, so each adjuster's row filter by region applies.",
+     "zh": "对读取理赔记录的 UC 函数使用代表用户认证，使每位理赔员按地区的行过滤器生效。",
+     "step": 2
+    },
+    {
+     "en": "Deploy with agents.deploy(); give adjusters CAN QUERY on the endpoint through the Databricks App backend, never a token in the browser.",
+     "zh": "用 agents.deploy() 部署；通过 Databricks App 后端授予理赔员对端点的 CAN QUERY 权限，绝不在浏览器中放置令牌。",
+     "step": 3
+    },
+    {
+     "en": "For the 3 million summaries, run one ai_query() SQL statement with failOnError => false in a scheduled job and write results to Delta.",
+     "zh": "对 300 万条摘要，在定时作业中运行一条设 failOnError => false 的 ai_query() SQL 语句，并把结果写入 Delta。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Creating a provisioned throughput endpoint for a prototype with occasional traffic. Pay-per-token has no idle cost.",
+      "zh": "为偶尔有流量的原型创建预置吞吐量端点。按 token 付费没有闲置成本。"
+     },
+     {
+      "en": "Trying to serve a fine-tuned model on pay-per-token. Fine-tunes need provisioned throughput.",
+      "zh": "试图以按 token 付费方式部署微调模型。微调模型需要预置吞吐量。"
+     },
+     {
+      "en": "Hard-coding a personal access token in agent code instead of declaring resources for passthrough.",
+      "zh": "在智能体代码中硬编码个人访问令牌，而不是声明资源以使用透传。"
+     },
+     {
+      "en": "Using passthrough when answers must respect each user's row filters; that needs on-behalf-of-user auth.",
+      "zh": "在回答必须遵从每个用户行过滤器时使用透传；这需要代表用户认证。"
+     },
+     {
+      "en": "Creating the OBO user client in __init__; it must be created per request in predict().",
+      "zh": "在 __init__ 中创建 OBO 用户客户端；必须在 predict() 中按请求创建。"
+     },
+     {
+      "en": "Looping over a million rows calling a real-time endpoint instead of ai_query().",
+      "zh": "循环遍历一百万行调用实时端点，而不是使用 ai_query()。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Creating a provisioned throughput endpoint for a prototype with occasional traffic. Pay-per-token has no idle cost.",
+     "zh": "为偶尔有流量的原型创建预置吞吐量端点。按 token 付费没有闲置成本。",
+     "step": 0
+    },
+    {
+     "en": "Trying to serve a fine-tuned model on pay-per-token. Fine-tunes need provisioned throughput.",
+     "zh": "试图以按 token 付费方式部署微调模型。微调模型需要预置吞吐量。",
+     "step": 1
+    },
+    {
+     "en": "Hard-coding a personal access token in agent code instead of declaring resources for passthrough.",
+     "zh": "在智能体代码中硬编码个人访问令牌，而不是声明资源以使用透传。",
+     "step": 2
+    },
+    {
+     "en": "Using passthrough when answers must respect each user's row filters; that needs on-behalf-of-user auth.",
+     "zh": "在回答必须遵从每个用户行过滤器时使用透传；这需要代表用户认证。",
+     "step": 3
+    },
+    {
+     "en": "Creating the OBO user client in __init__; it must be created per request in predict().",
+     "zh": "在 __init__ 中创建 OBO 用户客户端；必须在 predict() 中按请求创建。",
+     "step": 4
+    },
+    {
+     "en": "Looping over a million rows calling a real-time endpoint instead of ai_query().",
+     "zh": "循环遍历一百万行调用实时端点，而不是使用 ai_query()。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Model Serving = formerly Mosaic AI Model Serving; serves agents, custom models, FM APIs and external models as REST endpoints.",
+      "zh": "Model Serving 即原 Mosaic AI Model Serving；以 REST 端点形式提供智能体、自定义模型、FM API 和外部模型。"
+     },
+     {
+      "en": "Pay-per-token FM API endpoints are preconfigured in the workspace: no setup, no idle cost.",
+      "zh": "按 token 付费的 FM API 端点已在工作区中预先配置：无需设置，没有闲置成本。"
+     },
+     {
+      "en": "Provisioned throughput: dedicated capacity with guarantees; required for fine-tuned models.",
+      "zh": "预置吞吐量：有保证的专用容量；部署微调模型时必须使用。"
+     },
+     {
+      "en": "External models route to third-party providers through a governed Databricks endpoint.",
+      "zh": "外部模型通过受治理的 Databricks 端点路由到第三方提供商。"
+     },
+     {
+      "en": "FM API endpoints are OpenAI-compatible; ChatDatabricks and the OpenAI client both work.",
+      "zh": "FM API 端点兼容 OpenAI；ChatDatabricks 和 OpenAI 客户端都能使用。"
+     },
+     {
+      "en": "agents.deploy() creates the agent endpoint plus inference tables, tracing and the Review App.",
+      "zh": "agents.deploy() 会创建智能体端点，并配置推理表、追踪和 Review App。"
+     },
+     {
+      "en": "Automatic auth passthrough: declare resources (DatabricksServingEndpoint, DatabricksVectorSearchIndex, DatabricksFunction, DatabricksGenieSpace...) at log time.",
+      "zh": "自动认证透传：在记录模型时声明资源（DatabricksServingEndpoint、DatabricksVectorSearchIndex、DatabricksFunction、DatabricksGenieSpace 等）。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "Model Serving = formerly Mosaic AI Model Serving; serves agents, custom models, FM APIs and external models as REST endpoints.",
+     "zh": "Model Serving 即原 Mosaic AI Model Serving；以 REST 端点形式提供智能体、自定义模型、FM API 和外部模型。",
+     "step": 0
+    },
+    {
+     "en": "Pay-per-token FM API endpoints are preconfigured in the workspace: no setup, no idle cost.",
+     "zh": "按 token 付费的 FM API 端点已在工作区中预先配置：无需设置，没有闲置成本。",
+     "step": 1
+    },
+    {
+     "en": "Provisioned throughput: dedicated capacity with guarantees; required for fine-tuned models.",
+     "zh": "预置吞吐量：有保证的专用容量；部署微调模型时必须使用。",
+     "step": 2
+    },
+    {
+     "en": "External models route to third-party providers through a governed Databricks endpoint.",
+     "zh": "外部模型通过受治理的 Databricks 端点路由到第三方提供商。",
+     "step": 3
+    },
+    {
+     "en": "FM API endpoints are OpenAI-compatible; ChatDatabricks and the OpenAI client both work.",
+     "zh": "FM API 端点兼容 OpenAI；ChatDatabricks 和 OpenAI 客户端都能使用。",
+     "step": 4
+    },
+    {
+     "en": "agents.deploy() creates the agent endpoint plus inference tables, tracing and the Review App.",
+     "zh": "agents.deploy() 会创建智能体端点，并配置推理表、追踪和 Review App。",
+     "step": 5
+    },
+    {
+     "en": "Automatic auth passthrough: declare resources (DatabricksServingEndpoint, DatabricksVectorSearchIndex, DatabricksFunction, DatabricksGenieSpace...) at log time.",
+     "zh": "自动认证透传：在记录模型时声明资源（DatabricksServingEndpoint、DatabricksVectorSearchIndex、DatabricksFunction、DatabricksGenieSpace 等）。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A prototype chatbot gets a few dozen requests a day. Which LLM serving option is most cost-effective?",
+     "zh": "某原型聊天机器人每天只有几十个请求。哪种 LLM 服务方式最具成本效益？"
+    },
+    "options": [
+     {
+      "en": "Provisioned throughput, reserved term",
+      "zh": "预置吞吐量，按期预留"
+     },
+     {
+      "en": "Pay-per-token Foundation Model API",
+      "zh": "按 token 付费的 Foundation Model API"
+     },
+     {
+      "en": "A GPU custom model endpoint",
+      "zh": "GPU 自定义模型端点"
+     },
+     {
+      "en": "ai_query() in a nightly job",
+      "zh": "夜间作业中的 ai_query()"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "A prototype chatbot gets a few dozen requests a day. Which LLM serving option is most cost-effective? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "某原型聊天机器人每天只有几十个请求。哪种 LLM 服务方式最具成本效益？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: Pay-per-token Foundation Model API. Pay-per-token has no idle cost and needs no setup, ideal for low, variable traffic.",
+     "zh": "答案是 B：按 token 付费的 Foundation Model API。按 token 付费没有闲置成本且无需设置，适合低且波动的流量。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "An agent must return only rows each user is allowed to see under UC row filters. Which auth method?",
+     "zh": "智能体只能返回每个用户在 UC 行过滤器下可见的行。应使用哪种认证方式？"
+    },
+    "options": [
+     {
+      "en": "Automatic passthrough",
+      "zh": "自动透传"
+     },
+     {
+      "en": "A shared PAT in secrets",
+      "zh": "密钥中共享的 PAT"
+     },
+     {
+      "en": "On-behalf-of-user",
+      "zh": "代表用户"
+     },
+     {
+      "en": "Endpoint CAN MANAGE",
+      "zh": "端点 CAN MANAGE"
+     }
+    ],
+    "answer": 2
+   },
+   "lines": [
+    {
+     "en": "An agent must return only rows each user is allowed to see under UC row filters. Which auth method? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "智能体只能返回每个用户在 UC 行过滤器下可见的行。应使用哪种认证方式？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is C: On-behalf-of-user. OBO runs as the requesting user, so their row filters and masks apply.",
+     "zh": "答案是 C：代表用户。OBO 以发起请求的用户身份运行，因此其行过滤器和掩码会生效。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Model Serving, Foundation Model APIs and batch ai_query()",
+     "zh": "Model Serving、Foundation Model API 与批量 ai_query()"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 4.3. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 4.3 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 16
+}

@@ -485,6 +485,242 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "AI Search vs Lakebase Search, full comparison (course 5857)",
+    "zh": "AI Search 与 Lakebase Search 全面对比（5857 课程）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "AI Search",
+     "zh": "AI Search"
+    },
+    {
+     "en": "Lakebase Search",
+     "zh": "Lakebase Search"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "What it is",
+       "zh": "是什么"
+      },
+      {
+       "en": "Managed search service over UC tables and volumes",
+       "zh": "基于 UC 表和卷的托管搜索服务"
+      },
+      {
+       "en": "Postgres extensions inside a Lakebase project",
+       "zh": "Lakebase 项目中的 Postgres 扩展"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "ANN algorithm",
+       "zh": "ANN 算法"
+      },
+      {
+       "en": "HNSW",
+       "zh": "HNSW"
+      },
+      {
+       "en": "IVF + RaBitQ (lakebase_ann)",
+       "zh": "IVF + RaBitQ（lakebase_ann）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Search modes",
+       "zh": "搜索模式"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF), hybrid + reranker",
+       "zh": "向量、BM25、混合（RRF）、混合 + 重排"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF); no built-in reranker",
+       "zh": "向量、BM25、混合（RRF）；无内置重排"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "JOIN with operational data",
+       "zh": "与运营数据 JOIN"
+      },
+      {
+       "en": "No: a separate retrieval call",
+       "zh": "不支持：需单独的检索调用"
+      },
+      {
+       "en": "Yes: search, JOIN, filter in one SQL transaction",
+       "zh": "支持：在一个 SQL 事务中搜索、JOIN、过滤"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Permissions",
+       "zh": "权限"
+      },
+      {
+       "en": "UC ACLs on the index; endpoint ACLs",
+       "zh": "索引上的 UC ACL；端点 ACL"
+      },
+      {
+       "en": "Postgres GRANTs and row-level security",
+       "zh": "Postgres GRANT 与行级安全"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Index management",
+       "zh": "索引管理"
+      },
+      {
+       "en": "Fully managed (Delta Sync from UC)",
+       "zh": "完全托管（从 UC 进行 Delta Sync）"
+      },
+      {
+       "en": "CREATE INDEX ... USING lakebase_ann / lakebase_bm25",
+       "zh": "CREATE INDEX ... USING lakebase_ann / lakebase_bm25"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Typical users",
+       "zh": "典型使用方"
+      },
+      {
+       "en": "Search bars, recommenders, Genie Agents, custom RAG agents",
+       "zh": "搜索栏、推荐系统、Genie Agents、自定义 RAG 智能体"
+      },
+      {
+       "en": "Lakebase-backed apps, internal tools, agent memory",
+       "zh": "基于 Lakebase 的应用、内部工具、智能体记忆"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "BM25 in Lakebase, step by step (course 5857 appendix)",
+    "zh": "Lakebase 中的 BM25 逐步讲解（5857 课程附录）"
+   },
+   "columns": [
+    {
+     "en": "Step",
+     "zh": "步骤"
+    },
+    {
+     "en": "SQL",
+     "zh": "SQL"
+    },
+    {
+     "en": "Remember",
+     "zh": "要点"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Tokenise",
+       "zh": "分词"
+      },
+      {
+       "en": "to_tsvector('english', passage)",
+       "zh": "to_tsvector('english', passage)"
+      },
+      {
+       "en": "Stemming and stop-word removal",
+       "zh": "词干提取和停用词去除"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Index",
+       "zh": "建索引"
+      },
+      {
+       "en": "CREATE INDEX ... USING lakebase_bm25 (vector)",
+       "zh": "CREATE INDEX ... USING lakebase_bm25 (vector)"
+      },
+      {
+       "en": "Build AFTER loading data: corpus statistics are computed at build time",
+       "zh": "在加载数据之后再建：语料统计在构建时计算"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Query",
+       "zh": "查询"
+      },
+      {
+       "en": "vector <@> to_bm25query(...) AS score",
+       "zh": "vector <@> to_bm25query(...) AS score"
+      },
+      {
+       "en": "Scores are negative: ORDER BY score ascending",
+       "zh": "分数为负数：按 score 升序排列"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Top-K",
+       "zh": "Top-K"
+      },
+      {
+       "en": "Block-Max WAND",
+       "zh": "Block-Max WAND"
+      },
+      {
+       "en": "Returns only the K best rows without scoring every match",
+       "zh": "只返回最好的 K 行，不为每个匹配打分"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Why BM25",
+       "zh": "为何用 BM25"
+      },
+      {
+       "en": "TF × IDF × length normalisation",
+       "zh": "词频 × 逆文档频率 × 长度归一化"
+      },
+      {
+       "en": "More stable than ts_rank, which lacks corpus-wide statistics",
+       "zh": "比缺少全局语料统计的 ts_rank 更稳定"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -553,7 +789,7 @@
      "zh": "变更数据馈送"
     },
     "service": "change-data-feed",
-    "x": 230,
+    "x": 249,
     "y": 180,
     "kind": "service"
    },
@@ -564,7 +800,7 @@
      "zh": "嵌入端点"
     },
     "service": "embedding-models",
-    "x": 230,
+    "x": 249,
     "y": 440,
     "kind": "service"
    },
@@ -575,7 +811,7 @@
      "zh": "Delta Sync 索引"
     },
     "service": "delta-sync-index",
-    "x": 420,
+    "x": 460,
     "y": 300,
     "kind": "service"
    },
@@ -586,7 +822,7 @@
      "zh": "端点：标准型还是存储优化型？"
     },
     "service": "ai-search-endpoint",
-    "x": 600,
+    "x": 660,
     "y": 180,
     "kind": "decision"
    },
@@ -597,7 +833,7 @@
      "zh": "similarity_search（ANN / 混合）"
     },
     "service": "ai-search",
-    "x": 600,
+    "x": 660,
     "y": 420,
     "kind": "service"
    },
@@ -608,7 +844,7 @@
      "zh": "重排器（可选）"
     },
     "service": "reranker",
-    "x": 780,
+    "x": 860,
     "y": 420,
     "kind": "service"
    },
@@ -619,7 +855,7 @@
      "zh": "智能体 / LLM"
     },
     "service": "agent-framework",
-    "x": 930,
+    "x": 1027,
     "y": 300,
     "kind": "service"
    },
@@ -629,7 +865,7 @@
      "en": "User question",
      "zh": "用户问题"
     },
-    "x": 930,
+    "x": 1027,
     "y": 120,
     "kind": "user"
    }
@@ -1598,6 +1834,591 @@
      }
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Genie Agent retrieval: attach a volume, Lakebase does the search (course 5857)",
+    "zh": "Genie Agent 检索：挂载卷，由 Lakebase 完成搜索（5857 课程）"
+   },
+   "source": "5857 L1",
+   "nodes": [
+    {
+     "id": "u",
+     "label": {
+      "en": "User (session identity)",
+      "zh": "用户（会话身份）"
+     },
+     "x": 100,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "ga",
+     "label": {
+      "en": "Genie Agent: natural language over governed data",
+      "zh": "Genie Agent：基于受治理数据的自然语言接口"
+     },
+     "x": 350,
+     "y": 300,
+     "kind": "decision",
+     "service": "genie"
+    },
+    {
+     "id": "st",
+     "label": {
+      "en": "Structured: tables, views, metric views (Chat + Agent mode)",
+      "zh": "结构化：表、视图、指标视图（Chat 与 Agent 模式）"
+     },
+     "x": 650,
+     "y": 140,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "un",
+     "label": {
+      "en": "Unstructured: PDFs, Word, PowerPoint, images in UC volumes (Agent mode only)",
+      "zh": "非结构化：UC 卷中的 PDF、Word、PowerPoint、图片（仅 Agent 模式）"
+     },
+     "x": 650,
+     "y": 460,
+     "kind": "data",
+     "service": "uc-volumes"
+    },
+    {
+     "id": "lb",
+     "label": {
+      "en": "Lakebase index table: chunks + pgvector + tsvector",
+      "zh": "Lakebase 索引表：文本块 + pgvector + tsvector"
+     },
+     "x": 900,
+     "y": 460,
+     "kind": "service",
+     "service": "lakebase-search",
+     "note": {
+      "en": "Columns: chunk_id, chunk_text, parser, splitter, chunk_size, chunk_overlap, embedding_model, a VECTOR(1024) column and a TSVECTOR column. Indexes: LAKEBASE_ANN (vectors), LAKEBASE_BM25 (keywords), BTREE (chunk_id).",
+      "zh": "列：chunk_id、chunk_text、parser、splitter、chunk_size、chunk_overlap、embedding_model、一个 VECTOR(1024) 列和一个 TSVECTOR 列。索引：LAKEBASE_ANN（向量）、LAKEBASE_BM25（关键词）、BTREE（chunk_id）。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "ga",
+     "label": {
+      "en": "asks",
+      "zh": "提问"
+     }
+    },
+    {
+     "from": "ga",
+     "to": "st"
+    },
+    {
+     "from": "ga",
+     "to": "un"
+    },
+    {
+     "from": "un",
+     "to": "lb",
+     "label": {
+      "en": "parse, chunk, index",
+      "zh": "解析、分块、索引"
+     }
+    },
+    {
+     "from": "ga",
+     "to": "u",
+     "label": {
+      "en": "answer with cited source",
+      "zh": "带引用来源的回答"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "The fastest managed RAG path: attach a UC volume and Databricks parses, chunks, indexes and searches it (hybrid ANN + BM25 in Lakebase). Unstructured files work in Agent mode only.",
+    "zh": "最快的托管 RAG 路径：挂载一个 UC 卷，由 Databricks 负责解析、分块、索引和搜索（在 Lakebase 中混合使用 ANN + BM25）。非结构化文件仅在 Agent 模式下可用。"
+   }
+  },
+  {
+   "title": {
+    "en": "Lakebase Search: two extensions, one hybrid ranking (course 5857)",
+    "zh": "Lakebase Search：两个扩展，一个混合排序（5857 课程）"
+   },
+   "source": "5857 L1",
+   "nodes": [
+    {
+     "id": "q",
+     "label": {
+      "en": "Query: 'laptop won't power on' (text + embedding)",
+      "zh": "查询：“笔记本电脑开不了机”（文本 + 向量）"
+     },
+     "x": 110,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "v",
+     "label": {
+      "en": "lakebase_vector: lakebase_ann index (IVF + RaBitQ), pgvector syntax",
+      "zh": "lakebase_vector：lakebase_ann 索引（IVF + RaBitQ），pgvector 语法"
+     },
+     "x": 420,
+     "y": 140,
+     "kind": "service",
+     "service": "lakebase-search",
+     "note": {
+      "en": "Matches by MEANING: finds 'machine is dead, no lights' with zero shared words. 1B+ vectors per index, builds 50–100x faster than HNSW, survives scale-to-zero.",
+      "zh": "按语义匹配：即使没有共同词也能找到“机器没反应，灯不亮”。每个索引支持 10 亿以上向量，构建速度比 HNSW 快 50–100 倍，缩容到零后索引仍保留。"
+     }
+    },
+    {
+     "id": "k",
+     "label": {
+      "en": "lakebase_text: lakebase_bm25 index on tsvector",
+      "zh": "lakebase_text：基于 tsvector 的 lakebase_bm25 索引"
+     },
+     "x": 420,
+     "y": 460,
+     "kind": "service",
+     "service": "lakebase-search",
+     "note": {
+      "en": "Matches by EXACT TERMS ('laptop', 'power'); Block-Max WAND pushdown returns only the top K instead of scoring every match.",
+      "zh": "按精确词匹配（“laptop”“power”）；Block-Max WAND 下推只返回前 K 个，而不是为每个匹配打分。"
+     }
+    },
+    {
+     "id": "rrf",
+     "label": {
+      "en": "Reciprocal rank fusion (RRF)",
+      "zh": "倒数排名融合（RRF）"
+     },
+     "x": 720,
+     "y": 300,
+     "kind": "decision",
+     "service": "hybrid-search"
+    },
+    {
+     "id": "out",
+     "label": {
+      "en": "One ranked list: semantic + exact-term hits",
+      "zh": "一个排序列表：语义命中 + 精确词命中"
+     },
+     "x": 920,
+     "y": 300,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "q",
+     "to": "v"
+    },
+    {
+     "from": "q",
+     "to": "k"
+    },
+    {
+     "from": "v",
+     "to": "rrf"
+    },
+    {
+     "from": "k",
+     "to": "rrf"
+    },
+    {
+     "from": "rrf",
+     "to": "out"
+    }
+   ],
+   "caption": {
+    "en": "Search inside your operational Postgres so one SQL query can retrieve, JOIN and enforce permissions in a single transaction.",
+    "zh": "在你的运营型 Postgres 内部做搜索，一条 SQL 查询就能在同一事务中完成检索、JOIN 和权限控制。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "q"
+     ],
+     "text": {
+      "en": "The query carries both text and an embedding.",
+      "zh": "查询同时携带文本和向量。"
+     }
+    },
+    {
+     "nodes": [
+      "v"
+     ],
+     "text": {
+      "en": "Vector search finds rows by meaning, even with no shared words.",
+      "zh": "向量搜索按语义找到行，即使没有共同词。"
+     }
+    },
+    {
+     "nodes": [
+      "k"
+     ],
+     "text": {
+      "en": "BM25 keyword search finds exact terms such as names, codes and error ids.",
+      "zh": "BM25 关键词搜索找到名称、代码、错误编号等精确词。"
+     }
+    },
+    {
+     "nodes": [
+      "rrf",
+      "out"
+     ],
+     "text": {
+      "en": "RRF merges both lists: rows ranked well by either rise, rows ranked well by both rise to the top.",
+      "zh": "RRF 合并两份列表：任一信号排名高的会上升，两者都高的排到最前。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "What happens when you create an AI Search index (course 5857)",
+    "zh": "创建 AI Search 索引时发生了什么（5857 课程）"
+   },
+   "source": "5857 L2",
+   "nodes": [
+    {
+     "id": "s1",
+     "label": {
+      "en": "1. Read the source Delta table (CDF on)",
+      "zh": "1. 读取源 Delta 表（已启用 CDF）"
+     },
+     "x": 130,
+     "y": 300,
+     "kind": "data",
+     "service": "delta-lake"
+    },
+    {
+     "id": "s2",
+     "label": {
+      "en": "2. Compute embeddings for embedding_source_column",
+      "zh": "2. 为 embedding_source_column 计算向量"
+     },
+     "x": 370,
+     "y": 300,
+     "kind": "service",
+     "service": "embedding-models"
+    },
+    {
+     "id": "s3",
+     "label": {
+      "en": "3. Build the ANN index",
+      "zh": "3. 构建 ANN 索引"
+     },
+     "x": 610,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "s4",
+     "label": {
+      "en": "4. Store columns_to_sync with the vectors",
+      "zh": "4. 把 columns_to_sync 与向量一起存储"
+     },
+     "x": 850,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "tr",
+     "label": {
+      "en": "TRIGGERED: index.sync() or UI",
+      "zh": "TRIGGERED：index.sync() 或界面操作"
+     },
+     "x": 370,
+     "y": 500,
+     "kind": "decision"
+    },
+    {
+     "id": "co",
+     "label": {
+      "en": "CONTINUOUS: syncs as the table changes (more compute)",
+      "zh": "CONTINUOUS：表变化时自动同步（耗费更多计算）"
+     },
+     "x": 610,
+     "y": 500,
+     "kind": "decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "s1",
+     "to": "s2"
+    },
+    {
+     "from": "s2",
+     "to": "s3"
+    },
+    {
+     "from": "s3",
+     "to": "s4"
+    },
+    {
+     "from": "tr",
+     "to": "s1",
+     "label": {
+      "en": "later syncs: changed rows only",
+      "zh": "后续同步：只处理变化的行"
+     },
+     "dashed": true
+    },
+    {
+     "from": "co",
+     "to": "s1",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Key parameters: endpoint_name, source_table_name, index_name, pipeline_type, primary_key, embedding_source_column, embedding_model_endpoint_name, columns_to_sync.",
+    "zh": "关键参数：endpoint_name、source_table_name、index_name、pipeline_type、primary_key、embedding_source_column、embedding_model_endpoint_name、columns_to_sync。"
+   }
+  },
+  {
+   "title": {
+    "en": "Three ways to provide embeddings to an AI Search index (course 5857)",
+    "zh": "为 AI Search 索引提供向量的三种方式（5857 课程）"
+   },
+   "source": "5857 L3",
+   "nodes": [
+    {
+     "id": "src",
+     "label": {
+      "en": "Source Delta table (CDF on)",
+      "zh": "源 Delta 表（已启用 CDF）"
+     },
+     "x": 130,
+     "y": 180,
+     "kind": "data",
+     "service": "delta-lake"
+    },
+    {
+     "id": "man",
+     "label": {
+      "en": "Delta Sync, Databricks-managed embeddings: pick a text column + embedding model",
+      "zh": "Delta Sync，Databricks 托管向量：选择文本列 + 嵌入模型"
+     },
+     "x": 470,
+     "y": 90,
+     "kind": "service",
+     "service": "delta-sync-index",
+     "note": {
+      "en": "Simplest. The same model embeds the query at search time.",
+      "zh": "最简单。搜索时由同一模型嵌入查询。"
+     }
+    },
+    {
+     "id": "self",
+     "label": {
+      "en": "Delta Sync, self-managed: a precomputed vector column",
+      "zh": "Delta Sync，自管向量：预先计算的向量列"
+     },
+     "x": 470,
+     "y": 270,
+     "kind": "service",
+     "service": "delta-sync-index",
+     "note": {
+      "en": "Still auto-syncs. You cannot convert it to managed later; you must recreate it.",
+      "zh": "仍会自动同步。之后无法转换为托管方式，只能重建。"
+     }
+    },
+    {
+     "id": "da",
+     "label": {
+      "en": "Direct Access: write vectors via REST / SDK",
+      "zh": "Direct Access：通过 REST / SDK 写入向量"
+     },
+     "x": 470,
+     "y": 470,
+     "kind": "service",
+     "service": "direct-access-index",
+     "note": {
+      "en": "No source table and no automatic sync; for external embedding pipelines and real-time upserts.",
+      "zh": "没有源表，也不会自动同步；适用于外部嵌入管道和实时 upsert。"
+     }
+    },
+    {
+     "id": "ext",
+     "label": {
+      "en": "External pipeline / app",
+      "zh": "外部管道 / 应用"
+     },
+     "x": 130,
+     "y": 470,
+     "kind": "external"
+    },
+    {
+     "id": "idx",
+     "label": {
+      "en": "Vector index on an AI Search endpoint",
+      "zh": "AI Search 端点上的向量索引"
+     },
+     "x": 830,
+     "y": 270,
+     "kind": "data",
+     "service": "ai-search-endpoint"
+    },
+    {
+     "id": "fts",
+     "label": {
+      "en": "Full-text index (Beta): storage-optimized only, BM25, no embedding column",
+      "zh": "全文索引（Beta）：仅限存储优化端点，BM25，无需向量列"
+     },
+     "x": 830,
+     "y": 480,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "src",
+     "to": "man",
+     "label": {
+      "en": "auto-sync",
+      "zh": "自动同步"
+     }
+    },
+    {
+     "from": "src",
+     "to": "self",
+     "label": {
+      "en": "auto-sync",
+      "zh": "自动同步"
+     }
+    },
+    {
+     "from": "ext",
+     "to": "da",
+     "label": {
+      "en": "upsert",
+      "zh": "写入"
+     }
+    },
+    {
+     "from": "man",
+     "to": "idx"
+    },
+    {
+     "from": "self",
+     "to": "idx"
+    },
+    {
+     "from": "da",
+     "to": "idx"
+    }
+   ],
+   "caption": {
+    "en": "Managed = least work; self-managed = your own vectors but still synced; Direct Access = you push vectors and own freshness.",
+    "zh": "托管方式最省事；自管方式用自己的向量但仍会同步；Direct Access 由你推送向量并负责数据新鲜度。"
+   }
+  },
+  {
+   "title": {
+    "en": "Inside lakebase_ann: IVF partitions and the tuning knobs (course 5857 appendix)",
+    "zh": "lakebase_ann 内部：IVF 分区与调优参数（5857 课程附录）"
+   },
+   "source": "5857 L4",
+   "nodes": [
+    {
+     "id": "b",
+     "label": {
+      "en": "Build: cluster vectors into partitions around centroids",
+      "zh": "构建：把向量聚类到以质心为中心的分区"
+     },
+     "x": 150,
+     "y": 150,
+     "kind": "service",
+     "service": "lakebase-search"
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "Query vector",
+      "zh": "查询向量"
+     },
+     "x": 150,
+     "y": 420,
+     "kind": "user"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "Compare to centroids, scan only the nearest partitions (probes)",
+      "zh": "与质心比较，只扫描最近的几个分区（probes）"
+     },
+     "x": 470,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Rerank candidates at full precision (epsilon)",
+      "zh": "以全精度重排候选（epsilon）"
+     },
+     "x": 780,
+     "y": 300,
+     "kind": "service"
+    },
+    {
+     "id": "f",
+     "label": {
+      "en": "prefilter on: apply cheap, selective filters before reranking",
+      "zh": "prefilter 开启：在重排前应用廉价且选择性高的过滤"
+     },
+     "x": 780,
+     "y": 480,
+     "kind": "external"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "Operator class: cosine <=> (default), L2 <->, inner product <#>",
+      "zh": "运算符类：余弦 <=>（默认）、L2 <->、内积 <#>"
+     },
+     "x": 470,
+     "y": 90,
+     "kind": "data",
+     "note": {
+      "en": "Cosine for most text embeddings; L2 when vectors are not normalised and absolute distance matters; inner product when vectors are unit length (faster, same ranking).",
+      "zh": "大多数文本向量用余弦；向量未归一化且绝对距离重要时用 L2；向量为单位长度时用内积（更快，排序相同）。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "b",
+     "to": "c"
+    },
+    {
+     "from": "q",
+     "to": "c"
+    },
+    {
+     "from": "c",
+     "to": "r"
+    },
+    {
+     "from": "f",
+     "to": "r",
+     "dashed": true
+    },
+    {
+     "from": "m",
+     "to": "b",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "More probes or a larger epsilon = higher recall, slower queries. Defaults are 'auto'; raise them for benchmarks, lower them for latency.",
+    "zh": "probes 越多或 epsilon 越大 = 召回率越高、查询越慢。默认值为 'auto'；做基准测试时调高，追求低延迟时调低。"
+   }
   }
  ]
 }

@@ -2155,5 +2155,700 @@
     "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
    }
   ]
+ },
+ {
+  "id": "D4-T41-005",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.4"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent logged with mlflow.pyfunc.log_model(python_model=MyAgent(), ...) fails with a pickling error on a Vector Search client created in __init__. What is the recommended fix?",
+   "zh": "使用 mlflow.pyfunc.log_model(python_model=MyAgent(), ...) 记录的智能体，因在 __init__ 中创建的 Vector Search 客户端而出现序列化（pickle）错误。推荐的修复方法是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Pass the client as an artifact so MLflow copies it.",
+     "zh": "把客户端作为 artifact 传入，让 MLflow 复制它。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Live clients are not artifacts.",
+     "zh": "活动的客户端不是 artifact。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use models from code: put the agent in agent.py ending with mlflow.models.set_model(agent) and log python_model='agent.py'.",
+     "zh": "使用代码即模型：把智能体放在以 mlflow.models.set_model(agent) 结尾的 agent.py 中，并记录 python_model='agent.py'。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Logs the file, no object pickling.",
+     "zh": "记录文件，不序列化对象。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch the registry URI to the workspace registry.",
+     "zh": "把注册表 URI 切换到工作区注册表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Registry choice does not affect pickling.",
+     "zh": "注册表的选择不影响序列化。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add cloudpickle to pip_requirements.",
+     "zh": "把 cloudpickle 加到 pip_requirements。"
+    },
+    "correct": false,
+    "why": {
+     "en": "It is already used; clients still can't pickle.",
+     "zh": "它本来就在用；客户端仍无法序列化。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Databricks recommends models from code for agents: MLflow stores the source file and re-executes it at load time, so clients and connections are created fresh rather than serialised.",
+   "zh": "Databricks 推荐用代码即模型来记录智能体：MLflow 保存源文件，并在加载时重新执行，因此客户端和连接是新建的，而不是被序列化。"
+  },
+  "knowledge": [
+   {
+    "en": "Pickling errors → models from code + set_model.",
+    "zh": "序列化错误 → 代码即模型 + set_model。"
+   }
+  ],
+  "services": [
+   "pyfunc",
+   "mlflow"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T41-006",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.4"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Version 7 of main.support.agent is served via the @champion alias. After promoting version 8 to @champion, quality drops. What is the fastest correct rollback?",
+   "zh": "main.support.agent 的第 7 版通过 @champion 别名提供服务。将第 8 版提升为 @champion 后质量下降。最快的正确回滚方式是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Transition version 8 to the Archived stage.",
+     "zh": "把第 8 版转换到 Archived 阶段。"
+    },
+    "correct": false,
+    "why": {
+     "en": "UC models use aliases, not stages.",
+     "zh": "UC 模型使用别名，不使用阶段。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delete version 8 so 7 becomes latest.",
+     "zh": "删除第 8 版，让第 7 版成为最新。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Destructive and not how serving resolves.",
+     "zh": "具破坏性，且服务并非这样解析。"
+    }
+   },
+   {
+    "text": {
+     "en": "Reassign the @champion alias to version 7.",
+     "zh": "把 @champion 别名重新指向第 7 版。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Alias move = promotion or rollback.",
+     "zh": "移动别名 = 推广或回滚。"
+    }
+   },
+   {
+    "text": {
+     "en": "Re-register version 7 as version 9.",
+     "zh": "把第 7 版重新注册为第 9 版。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unnecessary; just move the alias.",
+     "zh": "没必要；移动别名即可。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Unity Catalog model registry replaces Staging/Production stages with aliases. Deployments and CI/CD reference the alias, so moving it back is the rollback.",
+   "zh": "Unity Catalog 模型注册表用别名取代了 Staging/Production 阶段。部署和 CI/CD 引用别名，所以把别名移回就是回滚。"
+  },
+  "knowledge": [
+   {
+    "en": "UC: aliases not stages.",
+    "zh": "UC：用别名而不是阶段。"
+   }
+  ],
+  "services": [
+   "model-registry-uc"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T41-007",
+  "domain": "D4",
+  "task": "4.1",
+  "skills": [
+   "4.1.3"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A RAG agent works in a notebook but, once served, every request fails with a permission error when querying the vector index. The model was logged without the resources argument. What is the MOST likely fix?",
+   "zh": "某 RAG 智能体在笔记本中正常，但部署服务后，每次查询向量索引都报权限错误。模型记录时没有传 resources 参数。最可能的修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Add databricks-vectorsearch to pip_requirements.",
+     "zh": "把 databricks-vectorsearch 加到 pip_requirements。"
+    },
+    "correct": false,
+    "why": {
+     "en": "That would cause an import error, not permission.",
+     "zh": "缺依赖会导致导入错误，而不是权限错误。"
+    }
+   },
+   {
+    "text": {
+     "en": "Provide an input_example.",
+     "zh": "提供 input_example。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Affects signature, not auth.",
+     "zh": "影响签名，不影响认证。"
+    }
+   },
+   {
+    "text": {
+     "en": "Grant the notebook user SELECT on the index.",
+     "zh": "授予笔记本用户对索引的 SELECT 权限。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The notebook already worked; serving identity differs.",
+     "zh": "笔记本本来就能运行；服务时的身份不同。"
+    }
+   },
+   {
+    "text": {
+     "en": "Re-log with resources=[DatabricksServingEndpoint(...), DatabricksVectorSearchIndex(...)] so serving provisions automatic auth passthrough.",
+     "zh": "重新记录模型并传入 resources=[DatabricksServingEndpoint(...), DatabricksVectorSearchIndex(...)]，让服务自动配置认证透传。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Declared resources get credentials at serving.",
+     "zh": "声明的资源会在服务时获得凭证。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Notebooks run as you; a serving endpoint runs as its own identity. Declaring Databricks resources when logging lets Model Serving issue short-lived credentials for those dependencies.",
+   "zh": "笔记本以你的身份运行；服务端点以它自己的身份运行。记录模型时声明 Databricks 资源，可让模型服务为这些依赖签发短期凭证。"
+  },
+  "knowledge": [
+   {
+    "en": "Permission errors at serving → declare resources.",
+    "zh": "服务时权限错误 → 声明 resources。"
+   }
+  ],
+  "services": [
+   "pyfunc",
+   "model-serving"
+  ],
+  "sources": [
+   {
+    "title": "Log and register agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/log-agent"
+   },
+   {
+    "title": "Author an agent and deploy it on Model Serving",
+    "url": "https://learn.microsoft.com/en-sg/azure/databricks/agents/custom-agents/model-serving/author-agent-model-serving"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T42-007",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team creates a Delta Sync index on main.docs.chunks and the creation fails. The table has a primary key column and an embedding source column. What is MOST likely missing?",
+   "zh": "团队在 main.docs.chunks 上创建 Delta Sync 索引失败。该表有主键列和用于嵌入的源列。最可能缺少什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A Direct Vector Access API key.",
+     "zh": "Direct Vector Access 的 API 密钥。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Different index type.",
+     "zh": "那是另一种索引类型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Precomputed embeddings in the table.",
+     "zh": "表中预先计算好的向量。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Managed embeddings compute them for you.",
+     "zh": "托管嵌入会替你计算。"
+    }
+   },
+   {
+    "text": {
+     "en": "Change Data Feed enabled on the source Delta table.",
+     "zh": "源 Delta 表上启用 Change Data Feed。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Delta Sync reads CDF to sync incrementally.",
+     "zh": "Delta Sync 读取 CDF 实现增量同步。"
+    }
+   },
+   {
+    "text": {
+     "en": "A provisioned-throughput LLM endpoint.",
+     "zh": "一个预置吞吐的 LLM 端点。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Indexing needs an embedding model, not an LLM.",
+     "zh": "建索引需要嵌入模型，而不是 LLM。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Delta Sync indexes track the source table through Change Data Feed (delta.enableChangeDataFeed = true), so only changed rows are re-embedded on each sync.",
+   "zh": "Delta Sync 索引通过 Change Data Feed（delta.enableChangeDataFeed = true）跟踪源表，每次同步只重新嵌入变化的行。"
+  },
+  "knowledge": [
+   {
+    "en": "Delta Sync needs CDF + primary key.",
+    "zh": "Delta Sync 需要 CDF + 主键。"
+   }
+  ],
+  "services": [
+   "delta-sync-index",
+   "change-data-feed"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T42-008",
+  "domain": "D4",
+  "task": "4.2",
+  "skills": [
+   "4.2.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An app must make a user's newly saved note searchable within a second, and the notes are not stored in a Delta table. Which index type fits?",
+   "zh": "某应用必须让用户新保存的笔记在一秒内可被检索，而这些笔记没有存储在 Delta 表中。哪种索引类型适合？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Delta Sync index in triggered mode.",
+     "zh": "触发模式的 Delta Sync 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needs a Delta source and a sync run.",
+     "zh": "需要 Delta 源表并运行同步。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delta Sync index in continuous mode.",
+     "zh": "连续模式的 Delta Sync 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Still requires a Delta source table.",
+     "zh": "仍然需要 Delta 源表。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Genie space over the notes.",
+     "zh": "基于笔记的 Genie 空间。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie is text-to-SQL, not vector search.",
+     "zh": "Genie 是文本转 SQL，不是向量检索。"
+    }
+   },
+   {
+    "text": {
+     "en": "Direct Vector Access index, writing vectors with the upsert API.",
+     "zh": "Direct Vector Access 索引，通过 upsert API 写入向量。"
+    },
+    "correct": true,
+    "why": {
+     "en": "App controls writes directly; no Delta source.",
+     "zh": "应用直接控制写入；无需 Delta 源表。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Direct Vector Access indexes are written and deleted through the REST/SDK API by your application, with you supplying embeddings. Delta Sync indexes require a Delta source with CDF.",
+   "zh": "Direct Vector Access 索引由你的应用通过 REST/SDK API 写入和删除，由你提供向量。Delta Sync 索引需要启用 CDF 的 Delta 源表。"
+  },
+  "knowledge": [
+   {
+    "en": "No Delta source + app-controlled writes → Direct Vector Access.",
+    "zh": "无 Delta 源 + 应用控制写入 → Direct Vector Access。"
+   }
+  ],
+  "services": [
+   "direct-access-index",
+   "delta-sync-index"
+  ],
+  "sources": [
+   {
+    "title": "AI Search best practices",
+    "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+   },
+   {
+    "title": "Create AI Search endpoints and indexes",
+    "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T44-007",
+  "domain": "D4",
+  "task": "4.4",
+  "skills": [
+   "4.4.3"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An agent should call Unity Catalog functions in main.finance through Databricks managed MCP. Which server URL should it connect to?",
+   "zh": "某智能体需通过 Databricks 托管 MCP 调用 main.finance 中的 Unity Catalog 函数。它应连接哪个服务器 URL？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "https://<workspace>/api/2.0/mcp/vector-search/main/finance",
+     "zh": "https://<workspace>/api/2.0/mcp/vector-search/main/finance"
+    },
+    "correct": false,
+    "why": {
+     "en": "Exposes vector indexes, not functions.",
+     "zh": "暴露的是向量索引，不是函数。"
+    }
+   },
+   {
+    "text": {
+     "en": "https://<workspace>/api/2.0/mcp/genie/main/finance",
+     "zh": "https://<workspace>/api/2.0/mcp/genie/main/finance"
+    },
+    "correct": false,
+    "why": {
+     "en": "Genie servers take a space id.",
+     "zh": "Genie 服务器使用空间 id。"
+    }
+   },
+   {
+    "text": {
+     "en": "https://<workspace>/api/2.0/mcp/functions/main/finance",
+     "zh": "https://<workspace>/api/2.0/mcp/functions/main/finance"
+    },
+    "correct": true,
+    "why": {
+     "en": "Functions server is scoped by catalog/schema.",
+     "zh": "函数服务器按 catalog/schema 划分。"
+    }
+   },
+   {
+    "text": {
+     "en": "https://<workspace>/serving-endpoints/main.finance/invocations",
+     "zh": "https://<workspace>/serving-endpoints/main.finance/invocations"
+    },
+    "correct": false,
+    "why": {
+     "en": "A model endpoint, not MCP.",
+     "zh": "这是模型端点，不是 MCP。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Managed MCP servers: /api/2.0/mcp/functions/{catalog}/{schema} for UC functions, /api/2.0/mcp/vector-search/{catalog}/{schema} for indexes, /api/2.0/mcp/genie/{space_id} for Genie. UC permissions still apply on behalf of the caller.",
+   "zh": "托管 MCP 服务器：UC 函数用 /api/2.0/mcp/functions/{catalog}/{schema}，索引用 /api/2.0/mcp/vector-search/{catalog}/{schema}，Genie 用 /api/2.0/mcp/genie/{space_id}。UC 权限仍按调用者身份生效。"
+  },
+  "knowledge": [
+   {
+    "en": "functions / vector-search / genie MCP paths.",
+    "zh": "functions / vector-search / genie 三种 MCP 路径。"
+   }
+  ],
+  "services": [
+   "mcp-managed",
+   "uc-functions"
+  ],
+  "sources": [
+   {
+    "title": "Model Context Protocol (MCP) on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+   },
+   {
+    "title": "AI agent memory",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/stateful-agents"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T43-007",
+  "domain": "D4",
+  "task": "4.3",
+  "skills": [
+   "4.3.3"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Databricks App deployed as a chat front end returns 403 when calling the agent's serving endpoint, although the developer can query it. What should be fixed?",
+   "zh": "某作为聊天前端部署的 Databricks App 调用智能体服务端点时返回 403，而开发者本人可以查询该端点。应修复什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Put the developer's personal access token in app.yaml.",
+     "zh": "把开发者的个人访问令牌写进 app.yaml。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Insecure; secrets in config.",
+     "zh": "不安全；把密钥写进配置。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable inference tables.",
+     "zh": "启用推理表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Logging, not authorization.",
+     "zh": "这是日志，不是授权。"
+    }
+   },
+   {
+    "text": {
+     "en": "Raise the endpoint's rate limit.",
+     "zh": "提高端点的速率限制。"
+    },
+    "correct": false,
+    "why": {
+     "en": "403 is permission, not 429.",
+     "zh": "403 是权限问题，不是 429。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add the serving endpoint as an app resource so the app's service principal gets CAN QUERY on it.",
+     "zh": "把服务端点添加为应用资源，使应用的服务主体获得 CAN QUERY 权限。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Apps run as their own service principal.",
+     "zh": "应用以自己的服务主体身份运行。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Each Databricks App gets a dedicated service principal. Declaring resources (serving endpoint, SQL warehouse, secret) grants that identity the needed permission and injects references as environment variables.",
+   "zh": "每个 Databricks App 都有专属服务主体。声明资源（服务端点、SQL 仓库、密钥）会授予该身份所需权限，并以环境变量形式注入引用。"
+  },
+  "knowledge": [
+   {
+    "en": "App 403 → grant its service principal via app resources.",
+    "zh": "应用 403 → 通过应用资源授权给其服务主体。"
+   }
+  ],
+  "services": [
+   "databricks-apps",
+   "model-serving"
+  ],
+  "sources": [
+   {
+    "title": "Authentication for agents (Model Serving)",
+    "url": "https://docs.databricks.com/aws/en/agents/custom-agents/model-serving/agent-authentication-model-serving.md"
+   },
+   {
+    "title": "Authentication for AI agents (Databricks Apps)",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D4-T45-004",
+  "domain": "D4",
+  "task": "4.5",
+  "skills": [
+   "4.5.1"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Declarative Automation Bundle (formerly Databricks Asset Bundle) defines a Databricks App. After `databricks bundle deploy -t prod`, the app's code is updated in the workspace but the running app still shows the old version. What is the next step?",
+   "zh": "某声明式自动化包（原 Databricks Asset Bundle）定义了一个 Databricks App。执行 `databricks bundle deploy -t prod` 后，工作区中的应用代码已更新，但运行中的应用仍显示旧版本。下一步是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Run `databricks bundle run <app_key> -t prod` to deploy the new source to the app and start it.",
+     "zh": "运行 `databricks bundle run <app_key> -t prod`，将新源码部署到应用并启动。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Deploy uploads; run starts the app.",
+     "zh": "deploy 负责上传；run 负责启动应用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run `databricks bundle validate`.",
+     "zh": "运行 `databricks bundle validate`。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Only checks configuration.",
+     "zh": "只检查配置。"
+    }
+   },
+   {
+    "text": {
+     "en": "Delete and recreate the app.",
+     "zh": "删除并重建应用。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Unnecessary and loses history.",
+     "zh": "没必要且会丢失历史。"
+    }
+   },
+   {
+    "text": {
+     "en": "Run `databricks bundle deploy` again with --force.",
+     "zh": "加 --force 再次运行 `databricks bundle deploy`。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Uploads again; still not started.",
+     "zh": "只是再次上传；仍未启动。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "For apps, bundles use two steps: `bundle deploy` syncs files and resources, `bundle run` deploys that source to the app compute and starts it. The same pattern triggers jobs.",
+   "zh": "对于应用，包分两步：`bundle deploy` 同步文件和资源，`bundle run` 把源码部署到应用计算并启动。触发作业也是同样的模式。"
+  },
+  "knowledge": [
+   {
+    "en": "bundle deploy → bundle run.",
+    "zh": "bundle deploy → bundle run。"
+   }
+  ],
+  "services": [
+   "dabs",
+   "databricks-apps"
+  ],
+  "sources": [
+   {
+    "title": "Prompt Registry (MLflow 3 on Databricks)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/prompt-version-mgmt/prompt-registry/"
+   },
+   {
+    "title": "What are Databricks Asset Bundles?",
+    "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

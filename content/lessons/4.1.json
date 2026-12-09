@@ -351,6 +351,156 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Model Serving vs Databricks Apps for agents (course 5855)",
+    "zh": "智能体部署：Model Serving 与 Databricks Apps（5855 课程）"
+   },
+   "columns": [
+    {
+     "en": "Concept",
+     "zh": "概念"
+    },
+    {
+     "en": "Model Serving",
+     "zh": "Model Serving"
+    },
+    {
+     "en": "Databricks Apps",
+     "zh": "Databricks Apps"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Unit of deployment",
+       "zh": "部署单位"
+      },
+      {
+       "en": "A versioned model artifact",
+       "zh": "带版本的模型制品"
+      },
+      {
+       "en": "A codebase / application",
+       "zh": "代码库 / 应用"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Lifecycle",
+       "zh": "生命周期"
+      },
+      {
+       "en": "Log, register, deploy an endpoint",
+       "zh": "记录、注册、部署端点"
+      },
+      {
+       "en": "Edit code, deploy the app (Git CI/CD)",
+       "zh": "修改代码、部署应用（Git CI/CD）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Versioning",
+       "zh": "版本管理"
+      },
+      {
+       "en": "Model versions in the registry",
+       "zh": "注册表中的模型版本"
+      },
+      {
+       "en": "Git commits and branches",
+       "zh": "Git 提交和分支"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Server code",
+       "zh": "服务器代码"
+      },
+      {
+       "en": "Databricks owns it; you fit its interface",
+       "zh": "由 Databricks 掌控；你适配其接口"
+      },
+      {
+       "en": "You own routes and middleware; Databricks hosts",
+       "zh": "你掌控路由和中间件；由 Databricks 托管"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Iteration speed",
+       "zh": "迭代速度"
+      },
+      {
+       "en": "Slower: repackage and redeploy",
+       "zh": "较慢：需重新打包和部署"
+      },
+      {
+       "en": "Fast: change code, redeploy in seconds",
+       "zh": "较快：改代码，秒级重新部署"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Interaction shape",
+       "zh": "交互形态"
+      },
+      {
+       "en": "Request and response",
+       "zh": "请求与响应"
+      },
+      {
+       "en": "Long-running, async or streaming",
+       "zh": "长时间运行、异步或流式"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Identity",
+       "zh": "身份"
+      },
+      {
+       "en": "Endpoint owner's credentials or on-behalf-of-user",
+       "zh": "端点所有者凭据或代表用户"
+      },
+      {
+       "en": "App service principal, user identity, or both",
+       "zh": "应用服务主体、用户身份或两者"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Front end",
+       "zh": "前端"
+      },
+      {
+       "en": "Separate, e.g. the Review App",
+       "zh": "单独提供，例如 Review App"
+      },
+      {
+       "en": "Can ship a chat UI with the agent",
+       "zh": "可随智能体一起提供聊天界面"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -1071,6 +1221,345 @@
   {
    "title": "Databricks Academy: Building Agentic Applications on Databricks (5856)",
    "url": "https://customer-academy.databricks.com/learn/courses/5856"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "An agent as a model vs an agent as an application (course 5855)",
+    "zh": "把智能体当作模型 vs 当作应用（5855 课程）"
+   },
+   "source": "5855 L1",
+   "nodes": [
+    {
+     "id": "c1",
+     "label": {
+      "en": "Agent code (any framework, in a model interface)",
+      "zh": "智能体代码（任意框架，封装为模型接口）"
+     },
+     "x": 160,
+     "y": 150,
+     "kind": "user"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "MLflow model: logged, registered, versioned in UC",
+      "zh": "MLflow 模型：记录、注册、在 UC 中做版本管理"
+     },
+     "x": 500,
+     "y": 150,
+     "kind": "service",
+     "service": "model-registry-uc"
+    },
+    {
+     "id": "ep",
+     "label": {
+      "en": "Serving endpoint: Databricks owns the server",
+      "zh": "服务端点：服务器由 Databricks 掌控"
+     },
+     "x": 840,
+     "y": 150,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "c2",
+     "label": {
+      "en": "Agent code (any framework, versioned in Git)",
+      "zh": "智能体代码（任意框架，在 Git 中做版本管理）"
+     },
+     "x": 160,
+     "y": 450,
+     "kind": "user"
+    },
+    {
+     "id": "ws",
+     "label": {
+      "en": "Web service: your routes, async, streaming, optional UI",
+      "zh": "Web 服务：你的路由、异步、流式、可选界面"
+     },
+     "x": 500,
+     "y": 450,
+     "kind": "service"
+    },
+    {
+     "id": "app",
+     "label": {
+      "en": "Databricks App: Databricks hosts your server code",
+      "zh": "Databricks App：由 Databricks 托管你的服务器代码"
+     },
+     "x": 840,
+     "y": 450,
+     "kind": "service",
+     "service": "databricks-apps",
+     "note": {
+      "en": "Recommended for NEW custom agents. Identity: the app's service principal, the user's identity, or both.",
+      "zh": "推荐用于新的自定义智能体。身份：应用的服务主体、用户身份，或两者兼有。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "c1",
+     "to": "m",
+     "label": {
+      "en": "log + register",
+      "zh": "记录 + 注册"
+     }
+    },
+    {
+     "from": "m",
+     "to": "ep",
+     "label": {
+      "en": "deploy",
+      "zh": "部署"
+     }
+    },
+    {
+     "from": "c2",
+     "to": "ws"
+    },
+    {
+     "from": "ws",
+     "to": "app",
+     "label": {
+      "en": "bundle deploy + apps deploy",
+      "zh": "bundle deploy + apps deploy"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Model Serving asks 'How do I host this artifact?'; Apps asks 'How do I run this software?'. Apps host the agent; serving endpoints still host the models behind it.",
+    "zh": "Model Serving 问“如何托管这个制品？”；Apps 问“如何运行这个软件？”。Apps 托管智能体，服务端点仍托管其背后的模型。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Model Serving: an agent as a model",
+      "zh": "Model Serving：把智能体当作模型"
+     },
+     "x": 40,
+     "y": 90,
+     "w": 940,
+     "h": 130,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "Databricks Apps: an agent as an application",
+      "zh": "Databricks Apps：把智能体当作应用"
+     },
+     "x": 40,
+     "y": 385,
+     "w": 940,
+     "h": 130,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "From chain code to a governed UC model",
+    "zh": "从链代码到受治理的 UC 模型"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "code",
+     "label": {
+      "en": "agent.py (chain or ResponsesAgent)",
+      "zh": "agent.py（链或 ResponsesAgent）"
+     },
+     "x": 60,
+     "y": 100,
+     "kind": "data",
+     "service": "responses-agent",
+     "note": {
+      "en": "Models from code: file ends with mlflow.models.set_model(agent). No pickling of clients.",
+      "zh": "代码即模型：文件以 mlflow.models.set_model(agent) 结尾。无需序列化客户端。"
+     }
+    },
+    {
+     "id": "pre",
+     "label": {
+      "en": "Pre/post-processing in predict()",
+      "zh": "predict() 中的前/后处理"
+     },
+     "x": 60,
+     "y": 280,
+     "kind": "service",
+     "service": "pyfunc",
+     "note": {
+      "en": "load_context once; predict per request: validate, mask, route → call chain → parse, cite, truncate.",
+      "zh": "load_context 只运行一次；predict 每次请求：校验、脱敏、路由 → 调用链 → 解析、引用、截断。"
+     }
+    },
+    {
+     "id": "log",
+     "label": {
+      "en": "mlflow.pyfunc.log_model",
+      "zh": "mlflow.pyfunc.log_model"
+     },
+     "x": 330,
+     "y": 190,
+     "kind": "service",
+     "service": "mlflow",
+     "note": {
+      "en": "python_model=\"agent.py\", input_example, resources=[endpoint, index], pip_requirements.",
+      "zh": "python_model=\"agent.py\"、input_example、resources=[端点, 索引]、pip_requirements。"
+     }
+    },
+    {
+     "id": "sig",
+     "label": {
+      "en": "Signature from input example",
+      "zh": "由输入示例推断签名"
+     },
+     "x": 330,
+     "y": 380,
+     "kind": "data"
+    },
+    {
+     "id": "res",
+     "label": {
+      "en": "Declared resources",
+      "zh": "声明的资源"
+     },
+     "x": 330,
+     "y": 20,
+     "kind": "data",
+     "note": {
+      "en": "Serving endpoint + vector index → automatic auth passthrough at serving.",
+      "zh": "服务端点 + 向量索引 → 服务时自动认证透传。"
+     }
+    },
+    {
+     "id": "reg",
+     "label": {
+      "en": "Register catalog.schema.model",
+      "zh": "注册 catalog.schema.model"
+     },
+     "x": 600,
+     "y": 190,
+     "kind": "service",
+     "service": "model-registry-uc",
+     "note": {
+      "en": "set_registry_uri(\"databricks-uc\"); needs CREATE MODEL on the schema; each registration = new version.",
+      "zh": "set_registry_uri(\"databricks-uc\")；需对 schema 有 CREATE MODEL 权限；每次注册 = 新版本。"
+     }
+    },
+    {
+     "id": "alias",
+     "label": {
+      "en": "Aliases @champion / @challenger",
+      "zh": "别名 @champion / @challenger"
+     },
+     "x": 600,
+     "y": 380,
+     "kind": "decision",
+     "note": {
+      "en": "Replace old stages. Promote = move alias; rollback = move it back.",
+      "zh": "取代旧的阶段。推广 = 移动别名；回滚 = 移回去。"
+     }
+    },
+    {
+     "id": "srv",
+     "label": {
+      "en": "Model Serving / agents.deploy",
+      "zh": "模型服务 / agents.deploy"
+     },
+     "x": 860,
+     "y": 190,
+     "kind": "service",
+     "service": "model-serving"
+    }
+   ],
+   "edges": [
+    {
+     "from": "pre",
+     "to": "code"
+    },
+    {
+     "from": "code",
+     "to": "log"
+    },
+    {
+     "from": "res",
+     "to": "log"
+    },
+    {
+     "from": "log",
+     "to": "sig",
+     "dashed": true
+    },
+    {
+     "from": "log",
+     "to": "reg",
+     "label": {
+      "en": "model_uri",
+      "zh": "model_uri"
+     }
+    },
+    {
+     "from": "reg",
+     "to": "alias"
+    },
+    {
+     "from": "alias",
+     "to": "srv",
+     "label": {
+      "en": "deploy by alias",
+      "zh": "按别名部署"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Most \"works in notebook, fails in serving\" questions trace to a missing dependency, missing resources, or no input example/signature.",
+    "zh": "大多数“笔记本里能跑、服务时失败”的问题，原因是缺依赖、缺资源声明，或缺输入示例/签名。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "pre",
+      "code"
+     ],
+     "text": {
+      "en": "Write the chain or agent in a file; processing lives in predict().",
+      "zh": "把链或智能体写在文件中；处理逻辑放在 predict() 里。"
+     }
+    },
+    {
+     "nodes": [
+      "res",
+      "log",
+      "sig"
+     ],
+     "text": {
+      "en": "Log from code with resources, pinned requirements and an input example (signature inferred).",
+      "zh": "从代码记录模型，带资源、固定依赖和输入示例（自动推断签名）。"
+     }
+    },
+    {
+     "nodes": [
+      "reg"
+     ],
+     "text": {
+      "en": "Register to Unity Catalog with a three-level name.",
+      "zh": "用三级名称注册到 Unity Catalog。"
+     }
+    },
+    {
+     "nodes": [
+      "alias",
+      "srv"
+     ],
+     "text": {
+      "en": "Serve the alias; promotion and rollback just move the alias.",
+      "zh": "服务别名；推广和回滚只是移动别名。"
+     }
+    }
+   ]
   }
  ]
 }

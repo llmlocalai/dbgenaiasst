@@ -474,6 +474,426 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Five orchestration patterns at a glance (course 5856)",
+    "zh": "五种编排模式一览（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Pattern",
+     "zh": "模式"
+    },
+    {
+     "en": "Who decides the flow",
+     "zh": "谁决定流程"
+    },
+    {
+     "en": "Code",
+     "zh": "代码"
+    },
+    {
+     "en": "Use when",
+     "zh": "适用场景"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Handoffs",
+       "zh": "Handoffs"
+      },
+      {
+       "en": "LLM",
+       "zh": "LLM"
+      },
+      {
+       "en": "Agent(handoffs=[a, b])",
+       "zh": "Agent(handoffs=[a, b])"
+      },
+      {
+       "en": "Specialist should answer directly; swap prompts and tools per route",
+       "zh": "专家应直接回答；按路由切换提示和工具"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Agents as tools",
+       "zh": "Agents as tools"
+      },
+      {
+       "en": "LLM",
+       "zh": "LLM"
+      },
+      {
+       "en": "Agent(tools=[s.as_tool()])",
+       "zh": "Agent(tools=[s.as_tool()])"
+      },
+      {
+       "en": "One agent must own and synthesise the final answer",
+       "zh": "需要由一个智能体负责并综合最终回答"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Sequential chaining",
+       "zh": "顺序链式"
+      },
+      {
+       "en": "Code",
+       "zh": "代码"
+      },
+      {
+       "en": "Runner.run(a2, r1.to_input_list())",
+       "zh": "Runner.run(a2, r1.to_input_list())"
+      },
+      {
+       "en": "Task splits into fixed steps",
+       "zh": "任务可拆成固定步骤"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Parallel",
+       "zh": "并行"
+      },
+      {
+       "en": "Code",
+       "zh": "代码"
+      },
+      {
+       "en": "asyncio.gather(Runner.run(...), ...)",
+       "zh": "asyncio.gather(Runner.run(...), ...)"
+      },
+      {
+       "en": "Independent analyses of the same input",
+       "zh": "对同一输入做独立分析"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Feedback loop",
+       "zh": "反馈循环"
+      },
+      {
+       "en": "Code",
+       "zh": "代码"
+      },
+      {
+       "en": "while not approved and i < max_iter",
+       "zh": "while not approved and i < max_iter"
+      },
+      {
+       "en": "Quality is measurable and worth extra cost",
+       "zh": "质量可衡量且值得额外成本"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Prototype a tool, then use the governed UC tool (course 5856)",
+    "zh": "先原型化工具，再使用受治理的 UC 工具（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Framework",
+     "zh": "框架"
+    },
+    {
+     "en": "Prototype",
+     "zh": "原型"
+    },
+    {
+     "en": "Governed UC tool",
+     "zh": "受治理的 UC 工具"
+    },
+    {
+     "en": "Tracing",
+     "zh": "追踪"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "OpenAI Agents SDK",
+       "zh": "OpenAI Agents SDK"
+      },
+      {
+       "en": "@function_tool",
+       "zh": "@function_tool"
+      },
+      {
+       "en": "McpServer (databricks_openai.agents), mcp_servers=[...]",
+       "zh": "McpServer（databricks_openai.agents），mcp_servers=[...]"
+      },
+      {
+       "en": "mlflow.openai.autolog()",
+       "zh": "mlflow.openai.autolog()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "LangChain",
+       "zh": "LangChain"
+      },
+      {
+       "en": "@tool",
+       "zh": "@tool"
+      },
+      {
+       "en": "DatabricksMCPClient → StructuredTool (or UCFunctionToolkit)",
+       "zh": "DatabricksMCPClient → StructuredTool（或 UCFunctionToolkit）"
+      },
+      {
+       "en": "mlflow.langchain.autolog()",
+       "zh": "mlflow.langchain.autolog()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "LangGraph",
+       "zh": "LangGraph"
+      },
+      {
+       "en": "@tool",
+       "zh": "@tool"
+      },
+      {
+       "en": "DatabricksMultiServerMCPClient → create_agent",
+       "zh": "DatabricksMultiServerMCPClient → create_agent"
+      },
+      {
+       "en": "mlflow.langchain.autolog()",
+       "zh": "mlflow.langchain.autolog()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "DSPy",
+       "zh": "DSPy"
+      },
+      {
+       "en": "Plain typed function (optional dspy.Tool)",
+       "zh": "普通带类型函数（可选 dspy.Tool）"
+      },
+      {
+       "en": "dspy.Tool.from_mcp_tool(...)",
+       "zh": "dspy.Tool.from_mcp_tool(...)"
+      },
+      {
+       "en": "mlflow.dspy.autolog()",
+       "zh": "mlflow.dspy.autolog()"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Choosing a framework (course 5856)",
+    "zh": "选择框架（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Framework",
+     "zh": "框架"
+    },
+    {
+     "en": "Strength",
+     "zh": "优势"
+    },
+    {
+     "en": "Key Databricks pieces",
+     "zh": "Databricks 关键组件"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "OpenAI Agents SDK",
+       "zh": "OpenAI Agents SDK"
+      },
+      {
+       "en": "Handoffs, agents-as-tools, simple async runner",
+       "zh": "handoffs、agents-as-tools、简单的异步 Runner"
+      },
+      {
+       "en": "McpServer, AsyncDatabricksOpenAI, set_trace_processors([])",
+       "zh": "McpServer、AsyncDatabricksOpenAI、set_trace_processors([])"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "LangChain",
+       "zh": "LangChain"
+      },
+      {
+       "en": "Composable chains and tools",
+       "zh": "可组合的链与工具"
+      },
+      {
+       "en": "ChatDatabricks, UCFunctionToolkit, create_agent (replaces AgentExecutor)",
+       "zh": "ChatDatabricks、UCFunctionToolkit、create_agent（取代 AgentExecutor）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "LangGraph",
+       "zh": "LangGraph"
+      },
+      {
+       "en": "Stateful graphs, conditional edges, checkpointing for long-running flows",
+       "zh": "有状态图、条件边、为长流程提供检查点"
+      },
+      {
+       "en": "create_agent (built on LangGraph), DatabricksMCPServer",
+       "zh": "create_agent（基于 LangGraph）、DatabricksMCPServer"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "DSPy",
+       "zh": "DSPy"
+      },
+      {
+       "en": "Signatures; compiler optimises prompts (and weights)",
+       "zh": "签名；编译器优化提示（及权重）"
+      },
+      {
+       "en": "databricks-dspy, dspy.LM('databricks/...')",
+       "zh": "databricks-dspy、dspy.LM('databricks/...')"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Any framework",
+       "zh": "任何框架"
+      },
+      {
+       "en": "Deployment contract",
+       "zh": "部署约定"
+      },
+      {
+       "en": "Wrap with MLflow ResponsesAgent",
+       "zh": "用 MLflow ResponsesAgent 封装"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Genie space or UC function for structured data? (course 5856)",
+    "zh": "结构化数据用 Genie 空间还是 UC 函数？（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Genie space",
+     "zh": "Genie 空间"
+    },
+    {
+     "en": "UC function",
+     "zh": "UC 函数"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Query style",
+       "zh": "查询方式"
+      },
+      {
+       "en": "Natural language, translated to SQL",
+       "zh": "自然语言，转换为 SQL"
+      },
+      {
+       "en": "Parameterised: agent fills values into fixed logic",
+       "zh": "参数化：智能体把值填入固定逻辑"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Flexibility",
+       "zh": "灵活性"
+      },
+      {
+       "en": "High: open-ended questions",
+       "zh": "高：开放式问题"
+      },
+      {
+       "en": "Scoped: logic known ahead of time",
+       "zh": "限定：逻辑预先确定"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Best for",
+       "zh": "最适合"
+      },
+      {
+       "en": "Exploratory, ad hoc analytics ('What drove Q4 growth?')",
+       "zh": "探索性、临时分析（“是什么推动了第四季度增长？”）"
+      },
+      {
+       "en": "Deterministic, repeatable lookups ('Look up customer 1234')",
+       "zh": "确定性、可重复的查询（“查找客户 1234”）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Role in multi-agent",
+       "zh": "在多智能体中的角色"
+      },
+      {
+       "en": "Structured-data subagent or MCP tool",
+       "zh": "结构化数据子智能体或 MCP 工具"
+      },
+      {
+       "en": "Targeted tool on any agent",
+       "zh": "任意智能体上的定向工具"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -557,7 +977,7 @@
      "zh": "追踪：mlflow autolog"
     },
     "service": "mlflow-tracing",
-    "x": 290,
+    "x": 301,
     "y": 150,
     "kind": "service"
    },
@@ -568,7 +988,7 @@
      "zh": "代码即模型记录 + 资源"
     },
     "service": "pyfunc",
-    "x": 480,
+    "x": 501,
     "y": 150,
     "kind": "service"
    },
@@ -579,7 +999,7 @@
      "zh": "评估：mlflow.genai.evaluate"
     },
     "service": "mlflow-evaluate",
-    "x": 480,
+    "x": 501,
     "y": 420,
     "kind": "decision"
    },
@@ -590,7 +1010,7 @@
      "zh": "注册：catalog.schema.agent"
     },
     "service": "model-registry-uc",
-    "x": 690,
+    "x": 722,
     "y": 150,
     "kind": "data"
    },
@@ -601,7 +1021,7 @@
      "zh": "agents.deploy：端点 + Review App"
     },
     "service": "model-serving",
-    "x": 900,
+    "x": 943,
     "y": 150,
     "kind": "service"
    },
@@ -612,7 +1032,7 @@
      "zh": "推理表 + 监控"
     },
     "service": "inference-tables",
-    "x": 900,
+    "x": 943,
     "y": 420,
     "kind": "data"
    }
@@ -1572,6 +1992,961 @@
     {
      "from": "mcp",
      "to": "app"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "LLM-driven orchestration: handoffs vs agents-as-tools (course 5856)",
+    "zh": "LLM 驱动编排：handoffs 与 agents-as-tools（5856 课程）"
+   },
+   "source": "5856 L2",
+   "nodes": [
+    {
+     "id": "u1",
+     "label": {
+      "en": "User",
+      "zh": "用户"
+     },
+     "x": 90,
+     "y": 160,
+     "kind": "user"
+    },
+    {
+     "id": "sv",
+     "label": {
+      "en": "Supervisor (triage)",
+      "zh": "监督者（分诊）"
+     },
+     "x": 300,
+     "y": 160,
+     "kind": "decision",
+     "note": {
+      "en": "Agent(handoffs=[agent_a, agent_b]). It reads each specialist's name and instructions to pick one.",
+      "zh": "Agent(handoffs=[agent_a, agent_b])。它读取各专家的名称和指令来选择。"
+     }
+    },
+    {
+     "id": "sp",
+     "label": {
+      "en": "Specialist becomes the active agent and replies",
+      "zh": "专家成为活动智能体并直接回复"
+     },
+     "x": 560,
+     "y": 160,
+     "kind": "service"
+    },
+    {
+     "id": "u2",
+     "label": {
+      "en": "User",
+      "zh": "用户"
+     },
+     "x": 90,
+     "y": 440,
+     "kind": "user"
+    },
+    {
+     "id": "mg",
+     "label": {
+      "en": "Manager keeps the conversation",
+      "zh": "经理智能体始终掌控对话"
+     },
+     "x": 300,
+     "y": 440,
+     "kind": "decision",
+     "note": {
+      "en": "Agent(tools=[specialist.as_tool()]). The manager calls specialists like functions and writes the final answer itself.",
+      "zh": "Agent(tools=[specialist.as_tool()])。经理像调用函数一样调用专家，并自己撰写最终回答。"
+     }
+    },
+    {
+     "id": "ta",
+     "label": {
+      "en": "Tool agent A",
+      "zh": "工具智能体 A"
+     },
+     "x": 600,
+     "y": 370,
+     "kind": "service"
+    },
+    {
+     "id": "tb",
+     "label": {
+      "en": "Tool agent B",
+      "zh": "工具智能体 B"
+     },
+     "x": 600,
+     "y": 510,
+     "kind": "service"
+    },
+    {
+     "id": "syn",
+     "label": {
+      "en": "Manager synthesises one answer",
+      "zh": "经理综合成一个回答"
+     },
+     "x": 870,
+     "y": 440,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "u1",
+     "to": "sv"
+    },
+    {
+     "from": "sv",
+     "to": "sp",
+     "label": {
+      "en": "handoff: ownership transfers",
+      "zh": "handoff：所有权转移"
+     }
+    },
+    {
+     "from": "sp",
+     "to": "u1",
+     "label": {
+      "en": "answers directly",
+      "zh": "直接回答"
+     },
+     "dashed": true
+    },
+    {
+     "from": "u2",
+     "to": "mg"
+    },
+    {
+     "from": "mg",
+     "to": "ta",
+     "label": {
+      "en": "as_tool()",
+      "zh": "as_tool()"
+     }
+    },
+    {
+     "from": "mg",
+     "to": "tb"
+    },
+    {
+     "from": "ta",
+     "to": "mg",
+     "dashed": true
+    },
+    {
+     "from": "tb",
+     "to": "mg",
+     "dashed": true
+    },
+    {
+     "from": "mg",
+     "to": "syn"
+    }
+   ],
+   "caption": {
+    "en": "The one question to ask: who talks to the user at the end? Handoff → the specialist. Agents-as-tools → the manager.",
+    "zh": "只需问一个问题：最后由谁对用户说话？handoff → 专家；agents-as-tools → 经理。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "u1",
+      "sv"
+     ],
+     "text": {
+      "en": "Handoffs: a triage agent receives the request and picks a specialist.",
+      "zh": "Handoffs：分诊智能体接收请求并挑选一位专家。"
+     }
+    },
+    {
+     "nodes": [
+      "sp"
+     ],
+     "text": {
+      "en": "Conversation ownership transfers. The specialist answers the user; the supervisor does not post-process.",
+      "zh": "对话所有权转移。由专家回答用户；监督者不做后处理。"
+     }
+    },
+    {
+     "nodes": [
+      "u2",
+      "mg"
+     ],
+     "text": {
+      "en": "Agents as tools: the manager keeps the conversation the whole time.",
+      "zh": "Agents as tools：经理智能体始终掌控对话。"
+     }
+    },
+    {
+     "nodes": [
+      "ta",
+      "tb"
+     ],
+     "text": {
+      "en": "It calls specialists through as_tool(), possibly several of them.",
+      "zh": "它通过 as_tool() 调用专家，可能调用多个。"
+     }
+    },
+    {
+     "nodes": [
+      "syn"
+     ],
+     "text": {
+      "en": "The manager combines their outputs into one final answer. Swapping these two is a classic distractor.",
+      "zh": "经理把它们的输出综合成一个最终回答。把这两者弄混是典型的干扰项。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Handoffs: specialist takes over",
+      "zh": "Handoffs：专家接管"
+     },
+     "x": 30,
+     "y": 95,
+     "w": 680,
+     "h": 140,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "Agents as tools: manager calls specialists",
+      "zh": "Agents as tools：经理调用专家"
+     },
+     "x": 30,
+     "y": 310,
+     "w": 940,
+     "h": 260,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Code-driven orchestration: chain, parallel, feedback loop (course 5856)",
+    "zh": "代码驱动编排：链式、并行、反馈循环（5856 课程）"
+   },
+   "source": "5856 L2",
+   "nodes": [
+    {
+     "id": "r",
+     "label": {
+      "en": "Research",
+      "zh": "研究"
+     },
+     "x": 110,
+     "y": 120,
+     "kind": "service"
+    },
+    {
+     "id": "o",
+     "label": {
+      "en": "Outline",
+      "zh": "大纲"
+     },
+     "x": 330,
+     "y": 120,
+     "kind": "service"
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "Draft",
+      "zh": "草稿"
+     },
+     "x": 550,
+     "y": 120,
+     "kind": "service"
+    },
+    {
+     "id": "rv",
+     "label": {
+      "en": "Review",
+      "zh": "审阅"
+     },
+     "x": 770,
+     "y": 120,
+     "kind": "service",
+     "note": {
+      "en": "Pass result.to_input_list() to keep the full history, not just final_output text.",
+      "zh": "传入 result.to_input_list() 以保留完整历史，而不仅是 final_output 文本。"
+     }
+    },
+    {
+     "id": "in",
+     "label": {
+      "en": "Input",
+      "zh": "输入"
+     },
+     "x": 110,
+     "y": 330,
+     "kind": "user"
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Agent A",
+      "zh": "智能体 A"
+     },
+     "x": 380,
+     "y": 260,
+     "kind": "service"
+    },
+    {
+     "id": "b",
+     "label": {
+      "en": "Agent B",
+      "zh": "智能体 B"
+     },
+     "x": 380,
+     "y": 330,
+     "kind": "service"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "Agent C",
+      "zh": "智能体 C"
+     },
+     "x": 380,
+     "y": 400,
+     "kind": "service"
+    },
+    {
+     "id": "cb",
+     "label": {
+      "en": "Combine (asyncio.gather)",
+      "zh": "合并（asyncio.gather）"
+     },
+     "x": 660,
+     "y": 330,
+     "kind": "decision"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "Generator",
+      "zh": "生成器"
+     },
+     "x": 200,
+     "y": 520,
+     "kind": "service"
+    },
+    {
+     "id": "ev",
+     "label": {
+      "en": "Evaluator (output_type: approved, feedback)",
+      "zh": "评估器（output_type：approved、feedback）"
+     },
+     "x": 500,
+     "y": 520,
+     "kind": "decision"
+    },
+    {
+     "id": "ok",
+     "label": {
+      "en": "Approved or max iterations",
+      "zh": "通过或达到最大迭代次数"
+     },
+     "x": 820,
+     "y": 520,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "r",
+     "to": "o"
+    },
+    {
+     "from": "o",
+     "to": "d"
+    },
+    {
+     "from": "d",
+     "to": "rv"
+    },
+    {
+     "from": "in",
+     "to": "a"
+    },
+    {
+     "from": "in",
+     "to": "b"
+    },
+    {
+     "from": "in",
+     "to": "c"
+    },
+    {
+     "from": "a",
+     "to": "cb"
+    },
+    {
+     "from": "b",
+     "to": "cb"
+    },
+    {
+     "from": "c",
+     "to": "cb"
+    },
+    {
+     "from": "g",
+     "to": "ev"
+    },
+    {
+     "from": "ev",
+     "to": "g",
+     "label": {
+      "en": "feedback",
+      "zh": "反馈"
+     },
+     "dashed": true
+    },
+    {
+     "from": "ev",
+     "to": "ok",
+     "label": {
+      "en": "pass",
+      "zh": "通过"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Code-driven patterns trade flexibility for predictability, speed and cost control: your code, not the LLM, decides what runs next.",
+    "zh": "代码驱动模式以灵活性换取可预测性、速度和成本控制：由你的代码而不是 LLM 决定下一步运行什么。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "r",
+      "o",
+      "d",
+      "rv"
+     ],
+     "text": {
+      "en": "Chaining: each agent runs exactly once in a fixed order. Use to_input_list() to carry the full conversation forward.",
+      "zh": "链式：每个智能体按固定顺序恰好运行一次。用 to_input_list() 传递完整对话。"
+     }
+    },
+    {
+     "nodes": [
+      "in",
+      "a",
+      "b",
+      "c",
+      "cb"
+     ],
+     "text": {
+      "en": "Parallel: independent agents run concurrently with asyncio.gather, then results are combined.",
+      "zh": "并行：独立的智能体用 asyncio.gather 并发运行，然后合并结果。"
+     }
+    },
+    {
+     "nodes": [
+      "g",
+      "ev",
+      "ok"
+     ],
+     "text": {
+      "en": "Feedback loop: an evaluator with a structured output_type returns approved and feedback; the generator retries with that feedback until approved or a max iteration count.",
+      "zh": "反馈循环：带结构化 output_type 的评估器返回 approved 和 feedback；生成器根据反馈重试，直到通过或达到最大迭代次数。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Sequential chaining",
+      "zh": "顺序链式"
+     },
+     "x": 30,
+     "y": 70,
+     "w": 940,
+     "h": 100,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "Parallel execution",
+      "zh": "并行执行"
+     },
+     "x": 30,
+     "y": 215,
+     "w": 940,
+     "h": 235,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "Feedback loop",
+      "zh": "反馈循环"
+     },
+     "x": 30,
+     "y": 470,
+     "w": 940,
+     "h": 110,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Distributed tracing across a multi-agent run (course 5856)",
+    "zh": "多智能体运行的分布式追踪（5856 课程）"
+   },
+   "source": "5856 L2",
+   "nodes": [
+    {
+     "id": "root",
+     "label": {
+      "en": "@mlflow.trace(span_type='AGENT', name='supervisor_orchestration')",
+      "zh": "@mlflow.trace(span_type='AGENT', name='supervisor_orchestration')"
+     },
+     "x": 500,
+     "y": 90,
+     "kind": "decision",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "rt",
+     "label": {
+      "en": "Routing LLM call (supervisor)",
+      "zh": "路由 LLM 调用（监督者）"
+     },
+     "x": 220,
+     "y": 260,
+     "kind": "service"
+    },
+    {
+     "id": "w",
+     "label": {
+      "en": "Worker agent LLM calls",
+      "zh": "工作者智能体的 LLM 调用"
+     },
+     "x": 500,
+     "y": 260,
+     "kind": "service"
+    },
+    {
+     "id": "t",
+     "label": {
+      "en": "MCP tool call (TOOL span)",
+      "zh": "MCP 工具调用（TOOL span）"
+     },
+     "x": 780,
+     "y": 260,
+     "kind": "service",
+     "service": "mcp-managed"
+    },
+    {
+     "id": "bad",
+     "label": {
+      "en": "Without the parent span: one separate trace per agent",
+      "zh": "没有父 span：每个智能体各自一条追踪"
+     },
+     "x": 500,
+     "y": 470,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "root",
+     "to": "rt",
+     "label": {
+      "en": "child",
+      "zh": "子 span"
+     }
+    },
+    {
+     "from": "root",
+     "to": "w",
+     "label": {
+      "en": "child",
+      "zh": "子 span"
+     }
+    },
+    {
+     "from": "w",
+     "to": "t",
+     "label": {
+      "en": "child",
+      "zh": "子 span"
+     }
+    },
+    {
+     "from": "bad",
+     "to": "root",
+     "label": {
+      "en": "fix",
+      "zh": "修复"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "autolog alone gives one trace per agent call; a parent @mlflow.trace span stitches supervisor, workers and tools into one tree.",
+    "zh": "仅用 autolog，每次智能体调用都是一条独立追踪；一个父 @mlflow.trace span 能把监督者、工作者和工具缝合成一棵树。"
+   }
+  },
+  {
+   "title": {
+    "en": "Two ways to use Genie in an agent system (course 5856)",
+    "zh": "在智能体系统中使用 Genie 的两种方式（5856 课程）"
+   },
+   "source": "5856 L3",
+   "nodes": [
+    {
+     "id": "u",
+     "label": {
+      "en": "User: 'What were Q4 revenues?'",
+      "zh": "用户：“第四季度收入是多少？”"
+     },
+     "x": 100,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "ag",
+     "label": {
+      "en": "Code-first agent (OpenAI Agents SDK)",
+      "zh": "代码优先智能体（OpenAI Agents SDK）"
+     },
+     "x": 380,
+     "y": 150,
+     "kind": "decision",
+     "service": "openai-agents-sdk"
+    },
+    {
+     "id": "mcp",
+     "label": {
+      "en": "Genie via managed MCP /api/2.0/mcp/genie/{space_id}: a TOOL",
+      "zh": "通过托管 MCP 使用 Genie：/api/2.0/mcp/genie/{space_id}：作为工具"
+     },
+     "x": 700,
+     "y": 150,
+     "kind": "service",
+     "service": "genie",
+     "note": {
+      "en": "Conversation history is NOT passed to Genie in MCP mode; each call is a fresh question.",
+      "zh": "在 MCP 模式下不会把对话历史传给 Genie；每次调用都是新问题。"
+     }
+    },
+    {
+     "id": "sup",
+     "label": {
+      "en": "Supervisor Agent (UI-first)",
+      "zh": "Supervisor Agent（UI 优先）"
+     },
+     "x": 380,
+     "y": 450,
+     "kind": "decision",
+     "service": "supervisor-agent",
+     "note": {
+      "en": "Routes by the descriptions you write for each subagent; end users only get data they are allowed to see.",
+      "zh": "依据你为每个子智能体写的描述来路由；最终用户只能获得其有权查看的数据。"
+     }
+    },
+    {
+     "id": "sub",
+     "label": {
+      "en": "Genie space as a SUBAGENT (multi-turn context)",
+      "zh": "Genie 空间作为子智能体（多轮上下文）"
+     },
+     "x": 700,
+     "y": 450,
+     "kind": "service",
+     "service": "genie"
+    },
+    {
+     "id": "sql",
+     "label": {
+      "en": "Genie: natural language → SQL → results",
+      "zh": "Genie：自然语言 → SQL → 结果"
+     },
+     "x": 920,
+     "y": 300,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "ag"
+    },
+    {
+     "from": "u",
+     "to": "sup"
+    },
+    {
+     "from": "ag",
+     "to": "mcp",
+     "label": {
+      "en": "tool call",
+      "zh": "工具调用"
+     }
+    },
+    {
+     "from": "sup",
+     "to": "sub",
+     "label": {
+      "en": "route by description",
+      "zh": "按描述路由"
+     }
+    },
+    {
+     "from": "mcp",
+     "to": "sql"
+    },
+    {
+     "from": "sub",
+     "to": "sql"
+    }
+   ],
+   "caption": {
+    "en": "Need multi-turn follow-ups with context? Use Genie as a subagent. Need one-shot structured lookups inside your own agent? Use the Genie MCP tool.",
+    "zh": "需要带上下文的多轮追问？把 Genie 用作子智能体。只需在自己的智能体里做一次性结构化查询？使用 Genie MCP 工具。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "u",
+      "ag",
+      "mcp"
+     ],
+     "text": {
+      "en": "Path 1: your code-first agent calls Genie through its managed MCP URL, like any tool.",
+      "zh": "路径一：你的代码优先智能体像调用其他工具一样，通过托管 MCP URL 调用 Genie。"
+     }
+    },
+    {
+     "nodes": [
+      "mcp"
+     ],
+     "text": {
+      "en": "Trap: in MCP mode, conversation history is not passed to Genie.",
+      "zh": "陷阱：在 MCP 模式下，对话历史不会传给 Genie。"
+     }
+    },
+    {
+     "nodes": [
+      "sup",
+      "sub"
+     ],
+     "text": {
+      "en": "Path 2: a Supervisor Agent routes structured-data questions to a Genie space subagent, based on your descriptions.",
+      "zh": "路径二：Supervisor Agent 根据你写的描述，把结构化数据问题路由给 Genie 空间子智能体。"
+     }
+    },
+    {
+     "nodes": [
+      "sql"
+     ],
+     "text": {
+      "en": "Either way, Genie turns the question into SQL and answers with data.",
+      "zh": "无论哪种方式，Genie 都把问题转成 SQL 并用数据作答。"
+     }
+    }
+   ]
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Single agent with the OpenAI Agents SDK, from @function_tool to MCP",
+    "zh": "使用 OpenAI Agents SDK 构建单智能体：从 @function_tool 到 MCP"
+   },
+   "source": "5856 demo 05 (10:59)",
+   "goal": {
+    "en": "Build a Data Analyst agent, test it, move its tool into Unity Catalog, reach it through MCP, and get one clean trace.",
+    "zh": "构建 Data Analyst 智能体并测试，把工具迁入 Unity Catalog，通过 MCP 访问，并得到一条干净的追踪。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Point the SDK at Databricks",
+      "zh": "把 SDK 指向 Databricks"
+     },
+     "see": {
+      "en": "set_default_openai_client(AsyncDatabricksOpenAI()); set_default_openai_api('chat_completions'); set_trace_processors([]).",
+      "zh": "set_default_openai_client(AsyncDatabricksOpenAI())；set_default_openai_api('chat_completions')；set_trace_processors([])。"
+     },
+     "why": {
+      "en": "Databricks endpoints speak Chat Completions; set_trace_processors([]) stops the SDK's own exporter so MLflow owns the traces.",
+      "zh": "Databricks 端点使用 Chat Completions 协议；set_trace_processors([]) 关闭 SDK 自带的导出器，让 MLflow 接管追踪。"
+     },
+     "code": "from databricks_openai import AsyncDatabricksOpenAI\nset_default_openai_client(AsyncDatabricksOpenAI())\nset_default_openai_api(\"chat_completions\")\nset_trace_processors([])"
+    },
+    {
+     "title": {
+      "en": "Prototype the tool",
+      "zh": "原型化工具"
+     },
+     "see": {
+      "en": "@function_tool def classify_price_tier(price: float) -> str with a docstring that lists example questions ('Is $180/night a good deal?') and returns JSON: tier, percentile band, interpretation.",
+      "zh": "@function_tool def classify_price_tier(price: float) -> str，docstring 中列出示例问题（“每晚 180 美元划算吗？”），返回 JSON：等级、百分位区间、解读。"
+     },
+     "why": {
+      "en": "The SDK builds the tool schema from the signature and docstring, so example questions improve tool selection.",
+      "zh": "SDK 根据签名和 docstring 生成工具 schema，因此示例问题能改进工具选择。"
+     }
+    },
+    {
+     "title": {
+      "en": "Create and test the agent",
+      "zh": "创建并测试智能体"
+     },
+     "see": {
+      "en": "Agent(name='Data Analyst', instructions=..., model='databricks-gpt-5-2', tools=[classify_price_tier]); await Runner.run(agent, 'Is $150/night a good deal in SF?').final_output → Mid-Range. 'Classify $80, $200, $350' makes three tool calls.",
+      "zh": "Agent(name='Data Analyst', instructions=..., model='databricks-gpt-5-2', tools=[classify_price_tier])；await Runner.run(agent, '旧金山每晚 150 美元划算吗？').final_output → Mid-Range。“对 80、200、350 美元分类”会产生三次工具调用。"
+     }
+    },
+    {
+     "title": {
+      "en": "Register it in Unity Catalog",
+      "zh": "在 Unity Catalog 中注册"
+     },
+     "see": {
+      "en": "A plain function classify_price_uc (no decorator) registered with create_python_function; verify with SELECT cat.schema.classify_price_uc(150.0).",
+      "zh": "把普通函数 classify_price_uc（不带装饰器）用 create_python_function 注册；用 SELECT cat.schema.classify_price_uc(150.0) 验证。"
+     }
+    },
+    {
+     "title": {
+      "en": "Reach it through MCP",
+      "zh": "通过 MCP 访问"
+     },
+     "see": {
+      "en": "Notebook: DatabricksMCPClient lists 3 tools (all functions in the schema). App: McpServer.from_uc_function(catalog, schema, 'classify_price_uc', timeout=60) exposes only that one.",
+      "zh": "笔记本中：DatabricksMCPClient 列出 3 个工具（schema 中的所有函数）。应用中：McpServer.from_uc_function(catalog, schema, 'classify_price_uc', timeout=60) 只暴露这一个。"
+     },
+     "why": {
+      "en": "DatabricksMCPClient (sync) for notebooks; McpServer (async context manager) for Databricks Apps.",
+      "zh": "笔记本用 DatabricksMCPClient（同步）；Databricks Apps 用 McpServer（异步上下文管理器）。"
+     }
+    },
+    {
+     "title": {
+      "en": "Trace it as one operation",
+      "zh": "将其作为一个操作来追踪"
+     },
+     "see": {
+      "en": "mlflow.openai.autolog(), then wrap `async with mcp_server: await Runner.run(...)` in @mlflow.trace(span_type='AGENT'). The trace tree: data_analyst_mcp_execution → completion → call_tool → completion.",
+      "zh": "先 mlflow.openai.autolog()，再把 `async with mcp_server: await Runner.run(...)` 包在 @mlflow.trace(span_type='AGENT') 中。追踪树：data_analyst_mcp_execution → completion → call_tool → completion。"
+     },
+     "why": {
+      "en": "Without the wrapper, the MCP connection, LLM call and tool call show up as separate traces.",
+      "zh": "没有这层包装，MCP 连接、LLM 调用和工具调用会显示为各自独立的追踪。"
+     },
+     "code": "@mlflow.trace(span_type=\"AGENT\", name=\"data_analyst_mcp_execution\")\nasync def run(question):\n    async with mcp_server:\n        r = await Runner.run(agent, question)\n        return r.final_output"
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "Prototype with @function_tool → register to UC → expose via MCP → production agent.",
+     "zh": "用 @function_tool 原型化 → 注册到 UC → 通过 MCP 暴露 → 生产智能体。"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Multi-agent supervisor with handoffs and a unified trace",
+    "zh": "带 handoffs 和统一追踪的多智能体监督者"
+   },
+   "source": "5856 demo 06 (9:18)",
+   "goal": {
+    "en": "A supervisor with no tools routes to two MCP-scoped workers, routing is tested, and traces are stitched into one tree.",
+    "zh": "一个不带工具的监督者把请求路由给两个按 MCP 限定范围的工作者，测试路由，并把追踪缝合成一棵树。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Keep prompts in config files",
+      "zh": "把提示放在配置文件中"
+     },
+     "see": {
+      "en": "agent_config/ holds supervisor_agent.json, data_analyst_agent.json, business_data_analyst_agent.json with name, llm_endpoint and system_prompt.",
+      "zh": "agent_config/ 下有 supervisor_agent.json、data_analyst_agent.json、business_data_analyst_agent.json，包含 name、llm_endpoint 和 system_prompt。"
+     },
+     "why": {
+      "en": "Recommended practice: prompts and endpoints outside the notebook, so they can change without code edits.",
+      "zh": "推荐做法：把提示和端点放在笔记本之外，修改时无需改代码。"
+     }
+    },
+    {
+     "title": {
+      "en": "One McpServer per worker (least privilege)",
+      "zh": "每个工作者一个 McpServer（最小权限）"
+     },
+     "see": {
+      "en": "da_mcp = McpServer.from_uc_function(..., 'classify_price_tier'); ba_mcp = McpServer.from_uc_function(..., 'neighborhood_summary'); each worker Agent gets only its own server.",
+      "zh": "da_mcp = McpServer.from_uc_function(..., 'classify_price_tier')；ba_mcp = McpServer.from_uc_function(..., 'neighborhood_summary')；每个工作者 Agent 只拿到自己的服务器。"
+     }
+    },
+    {
+     "title": {
+      "en": "Build the supervisor",
+      "zh": "构建监督者"
+     },
+     "see": {
+      "en": "Agent(name=..., instructions=..., handoffs=[data_analyst_agent, business_analyst_agent]). It holds no tools.",
+      "zh": "Agent(name=..., instructions=..., handoffs=[data_analyst_agent, business_analyst_agent])。它不持有任何工具。"
+     },
+     "why": {
+      "en": "The SDK turns each handoff into a tool named transfer_to_Data_Analyst / transfer_to_Business_Analyst; they are not in your code.",
+      "zh": "SDK 把每个 handoff 变成名为 transfer_to_Data_Analyst / transfer_to_Business_Analyst 的工具；它们不在你的代码中。"
+     }
+    },
+    {
+     "title": {
+      "en": "Test routing",
+      "zh": "测试路由"
+     },
+     "see": {
+      "en": "Inside `async with da_mcp, ba_mcp:` run four queries and compare result.last_agent.name with the expected worker: all PASS.",
+      "zh": "在 `async with da_mcp, ba_mcp:` 中运行四个查询，并把 result.last_agent.name 与预期工作者比较：全部 PASS。"
+     },
+     "why": {
+      "en": "last_agent is the worker, not the supervisor, because after a handoff the worker owns the conversation.",
+      "zh": "last_agent 是工作者而不是监督者，因为 handoff 之后由工作者掌控对话。"
+     }
+    },
+    {
+     "title": {
+      "en": "See the fractured traces",
+      "zh": "查看碎片化的追踪"
+     },
+     "see": {
+      "en": "With mlflow.openai.autolog() alone, each run shows several separate traces (supervisor call, worker call, tool call).",
+      "zh": "仅使用 mlflow.openai.autolog() 时，每次运行会出现多条独立追踪（监督者调用、工作者调用、工具调用）。"
+     }
+    },
+    {
+     "title": {
+      "en": "Unify them",
+      "zh": "把它们统一起来"
+     },
+     "see": {
+      "en": "Wrap the whole flow in @mlflow.trace(span_type='AGENT', name='supervisor_orchestration'): supervisor LLM call → handoff → worker LLM call → tool call, in one tree.",
+      "zh": "把整个流程包在 @mlflow.trace(span_type='AGENT', name='supervisor_orchestration') 中：监督者 LLM 调用 → handoff → 工作者 LLM 调用 → 工具调用，全部在一棵树中。"
+     },
+     "why": {
+      "en": "Across services, propagate context with get_tracing_context_headers_for_http_request() and set_tracing_context_from_http_request_headers().",
+      "zh": "跨服务时，用 get_tracing_context_headers_for_http_request() 和 set_tracing_context_from_http_request_headers() 传播上下文。"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "Handoff: worker answers directly; check result.last_agent.name in tests.",
+     "zh": "Handoff：工作者直接回答；在测试中检查 result.last_agent.name。"
+    },
+    {
+     "en": "Scope each worker's MCP server to the one function it needs.",
+     "zh": "把每个工作者的 MCP 服务器限定为它需要的那一个函数。"
     }
    ]
   }

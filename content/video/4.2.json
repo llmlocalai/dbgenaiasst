@@ -1,0 +1,2906 @@
+{
+ "id": "4.2",
+ "title": {
+  "en": "Vector Search (AI Search): concepts, indexes and sizing",
+  "zh": "Vector Search（AI Search）：概念、索引与规格选择"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 4.2: Vector Search (AI Search): concepts, indexes and sizing",
+    "zh": "第 4.2 课：Vector Search（AI Search）：概念、索引与规格选择"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 4 · narrated deep dive",
+     "zh": "第 4 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Name every component of Vector Search and what it is responsible for.",
+      "zh": "说出 Vector Search 的每个组成部分及其职责。"
+     },
+     {
+      "en": "Create a Delta Sync or Direct Access index and query it with ANN, hybrid or full-text se…",
+      "zh": "创建 Delta Sync 或 Direct Access 索引，并使用 ANN、混合或全文搜索进行查询。"
+     },
+     {
+      "en": "Choose standard or storage-optimized endpoints, triggered or continuous sync, and manage…",
+      "zh": "根据给定需求选择标准型或存储优化型端点、触发式或连续同步，以及托管或自管理嵌入。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 4.2: Vector Search (AI Search): concepts, indexes and sizing. Mosaic AI Vector Search, now called Databricks AI Search, is the retrieval engine behind most Databricks RAG agents. This lesson covers its building blocks (endpoints, indexes, embeddings, sync), how to create and query an index in Python and SQL, and how to size it for vector count, update frequency, latency and cost.",
+     "zh": "欢迎来到第 4.2 课：Vector Search（AI Search）：概念、索引与规格选择。Mosaic AI Vector Search（现更名为 Databricks AI Search）是大多数 Databricks RAG 智能体背后的检索引擎。本课讲解其组成部分（端点、索引、嵌入、同步），如何用 Python 和 SQL 创建并查询索引，以及如何根据向量数量、更新频率、延迟和成本来选择规格。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Name every component of Vector Search and what it is responsible for.",
+     "zh": "说出 Vector Search 的每个组成部分及其职责。",
+     "step": 0
+    },
+    {
+     "en": "Create a Delta Sync or Direct Access index and query it with ANN, hybrid or full-text search.",
+     "zh": "创建 Delta Sync 或 Direct Access 索引，并使用 ANN、混合或全文搜索进行查询。",
+     "step": 1
+    },
+    {
+     "en": "Choose standard or storage-optimized endpoints, triggered or continuous sync, and managed or self-managed embeddings from stated requirements.",
+     "zh": "根据给定需求选择标准型或存储优化型端点、触发式或连续同步，以及托管或自管理嵌入。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0l0",
+   "kind": "bullets",
+   "title": {
+    "en": "The building blocks and the name change",
+    "zh": "组成部分与名称变化"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Endpoint: the serverless compute that hosts one or more indexes and answers queries",
+      "zh": "端点（Endpoint）：承载一个或多个索引并响应查询的无服务器计算资源"
+     },
+     {
+      "en": "Index: a Unity Catalog object with a three-part name (catalog.schema.index)",
+      "zh": "索引（Index）：Unity Catalog 中的对象，采用三段式名称（cata…"
+     },
+     {
+      "en": "Embedding model: turns text into vectors",
+      "zh": "嵌入模型（Embedding model）：把文本转换为向量"
+     },
+     {
+      "en": "Source data: for a Delta Sync index, a Delta table in Unity Catalog with Change Data Feed enab…",
+      "zh": "源数据：对于 Delta Sync 索引，源数据是 Unity Catalog 中…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The exam guide (March 2026) calls the product Mosaic AI Vector Search. Databricks has since renamed it Databricks AI Search, and the newest Academy course and documentation use that name. They are the same service. On the exam, read \"Vector Search\" and think of everything below.",
+     "zh": "考试指南（2026 年 3 月版）称该产品为 Mosaic AI Vector Search。此后 Databricks 将其更名为 Databricks AI Search，最新的 Academy 课程和文档都使用新名称。二者是同一个服务。在考试中看到“Vector Search”时，请联想到以下全部内容。",
+     "step": -1
+    },
+    {
+     "en": "There are four building blocks:",
+     "zh": "它有四个组成部分：",
+     "step": -1
+    },
+    {
+     "en": "Endpoint: the serverless compute that hosts one or more indexes and answers queries. You create it once and choose its type, STANDARD or STORAGE_OPTIMIZED. Endpoint access is controlled with ACLs.",
+     "zh": "端点（Endpoint）：承载一个或多个索引并响应查询的无服务器计算资源。只需创建一次并选择类型：STANDARD（标准型） 或 STORAGE_OPTIMIZED（存储优化型）。端点访问通过 ACL 控制。",
+     "step": 0
+    },
+    {
+     "en": "Index: a Unity Catalog object with a three-part name (catalog.schema.index). It stores the vectors plus the columns you choose to sync, which you can return in results or use as filters. Because it lives in Unity Catalog, it inherits governance and lineage.",
+     "zh": "索引（Index）：Unity Catalog 中的对象，采用三段式名称（catalog.schema.index）。它存储向量以及你选择同步的列，这些列可以在结果中返回或用作过滤条件。由于位于 Unity Catalog 中，它继承了治理与血缘能力。",
+     "step": 1
+    },
+    {
+     "en": "Embedding model: turns text into vectors. With managed embeddings you name a model serving endpoint (for example a Foundation Model APIs embedding model such as GTE or BGE) and Databricks embeds both rows and queries. With self-managed embeddings you compute the vectors yourself and pass them in.",
+     "zh": "嵌入模型（Embedding model）：把文本转换为向量。使用托管嵌入时，你指定一个模型服务端点（例如 Foundation Model API 中的 GTE 或 BGE 嵌入模型），Databricks 会同时为数据行和查询生成嵌入。使用自管理嵌入时，你自行计算向量并传入。",
+     "step": 2
+    },
+    {
+     "en": "Source data: for a Delta Sync index, a Delta table in Unity Catalog with Change Data Feed enabled, so the index can process only changed rows.",
+     "zh": "源数据：对于 Delta Sync 索引，源数据是 Unity Catalog 中启用了 Change Data Feed（变更数据馈送） 的 Delta 表，这样索引只需处理发生变化的行。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "The building blocks and the name change",
+    "zh": "组成部分与名称变化"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Under the hood, queries use approximate nearest neighbour (ANN) search (HNSW) over the vectors…",
+      "zh": "在底层，查询使用基于向量的近似最近邻（ANN）搜索（HNSW），并可选择结合关键词…"
+     },
+     {
+      "en": "The SDK also moved: older notebooks use from databricks.vector_search.client import VectorSear…",
+      "zh": "SDK 也有变化：旧笔记本使用 from databricks.vector_se…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Under the hood, queries use approximate nearest neighbour (ANN) search (HNSW) over the vectors, optionally combined with keyword search (hybrid) and a reranker.",
+     "zh": "在底层，查询使用基于向量的近似最近邻（ANN）搜索（HNSW），并可选择结合关键词搜索（混合搜索）和重排器。",
+     "step": 0
+    },
+    {
+     "en": "The SDK also moved: older notebooks use from databricks.vector_search.client import VectorSearchClient (package databricks-vectorsearch); current docs use AISearchClient from databricks-ai-search. Method names such as create_endpoint, create_delta_sync_index, similarity_search and sync are the same in both.",
+     "zh": "SDK 也有变化：旧笔记本使用 from databricks.vector_search.client import VectorSearchClient（包名 databricks-vectorsearch）；当前文档使用 databricks-ai-search 包中的 AISearchClient。create_endpoint、create_delta_sync_index、similarity_search、sync 等方法名在两者中相同。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "Vector Search process map: from chunks to cited answers",
+    "zh": "Vector Search 流程图：从分块到带引用的回答"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "Chunked Delta table (UC)",
+        "zh": "已分块的 Delta 表（UC）"
+       },
+       "service": "delta-lake",
+       "x": 60,
+       "y": 300,
+       "kind": "data"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "Change Data Feed",
+        "zh": "变更数据馈送"
+       },
+       "service": "change-data-feed",
+       "x": 249,
+       "y": 180,
+       "kind": "service"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "Embedding endpoint",
+        "zh": "嵌入端点"
+       },
+       "service": "embedding-models",
+       "x": 249,
+       "y": 440,
+       "kind": "service"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "Delta Sync index",
+        "zh": "Delta Sync 索引"
+       },
+       "service": "delta-sync-index",
+       "x": 460,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "Endpoint: standard or storage-optimized?",
+        "zh": "端点：标准型还是存储优化型？"
+       },
+       "service": "ai-search-endpoint",
+       "x": 660,
+       "y": 180,
+       "kind": "decision"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "similarity_search (ANN / hybrid)",
+        "zh": "similarity_search（ANN / 混合）"
+       },
+       "service": "ai-search",
+       "x": 660,
+       "y": 420,
+       "kind": "service"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "Reranker (optional)",
+        "zh": "重排器（可选）"
+       },
+       "service": "reranker",
+       "x": 860,
+       "y": 420,
+       "kind": "service"
+      },
+      {
+       "id": "n8",
+       "label": {
+        "en": "Agent / LLM",
+        "zh": "智能体 / LLM"
+       },
+       "service": "agent-framework",
+       "x": 1027,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n9",
+       "label": {
+        "en": "User question",
+        "zh": "用户问题"
+       },
+       "x": 1027,
+       "y": 120,
+       "kind": "user"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2",
+       "label": {
+        "en": "changed rows",
+        "zh": "变化的行"
+       }
+      },
+      {
+       "from": "n2",
+       "to": "n4",
+       "label": {
+        "en": "sync",
+        "zh": "同步"
+       }
+      },
+      {
+       "from": "n1",
+       "to": "n3",
+       "label": {
+        "en": "text",
+        "zh": "文本"
+       }
+      },
+      {
+       "from": "n3",
+       "to": "n4",
+       "label": {
+        "en": "vectors",
+        "zh": "向量"
+       }
+      },
+      {
+       "from": "n4",
+       "to": "n5",
+       "label": {
+        "en": "hosted on",
+        "zh": "部署于"
+       }
+      },
+      {
+       "from": "n9",
+       "to": "n8"
+      },
+      {
+       "from": "n8",
+       "to": "n6",
+       "label": {
+        "en": "query + filters",
+        "zh": "查询 + 过滤"
+       }
+      },
+      {
+       "from": "n4",
+       "to": "n6"
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": {
+        "en": "top-k",
+        "zh": "前 k 个"
+       }
+      },
+      {
+       "from": "n7",
+       "to": "n8",
+       "label": {
+        "en": "context",
+        "zh": "上下文"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Vector Search process map: from chunks to cited answers.",
+     "zh": "我们来逐步讲解这张图：Vector Search 流程图：从分块到带引用的回答。",
+     "step": -1
+    },
+    {
+     "en": "Chunked Delta table (UC) → Change Data Feed, changed rows.",
+     "zh": "已分块的 Delta 表（UC） → 变更数据馈送，变化的行。"
+    },
+    {
+     "en": "Change Data Feed → Delta Sync index, sync.",
+     "zh": "变更数据馈送 → Delta Sync 索引，同步。"
+    },
+    {
+     "en": "Chunked Delta table (UC) → Embedding endpoint, text.",
+     "zh": "已分块的 Delta 表（UC） → 嵌入端点，文本。"
+    },
+    {
+     "en": "Embedding endpoint → Delta Sync index, vectors.",
+     "zh": "嵌入端点 → Delta Sync 索引，向量。"
+    },
+    {
+     "en": "Delta Sync index → Endpoint: standard or storage-optimized?, hosted on.",
+     "zh": "Delta Sync 索引 → 端点：标准型还是存储优化型？，部署于。"
+    },
+    {
+     "en": "User question → Agent / LLM.",
+     "zh": "用户问题 → 智能体 / LLM。"
+    },
+    {
+     "en": "Agent / LLM → similarity_search (ANN / hybrid), query + filters.",
+     "zh": "智能体 / LLM → similarity_search（ANN / 混合），查询 + 过滤。"
+    },
+    {
+     "en": "Delta Sync index → similarity_search (ANN / hybrid).",
+     "zh": "Delta Sync 索引 → similarity_search（ANN / 混合）。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Delta Sync index versus Direct Vector Access index",
+    "zh": "Delta Sync 索引与 Direct Vector Access 索引"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "columns_to_sync limits which columns are copied.",
+      "zh": "columns_to_sync 用于限定复制哪些列"
+     },
+     {
+      "en": "A source schema change needs a new index.",
+      "zh": "源表结构（schema）变化需要新建索引"
+     },
+     {
+      "en": "The column name _id is reserved, and index names must be three-part names.",
+      "zh": "列名 _id 是保留字，索引名称必须是三段式名称"
+     },
+     {
+      "en": "With managed embeddings you can save the computed vectors to a write-back table (<index_name>_…",
+      "zh": "使用托管嵌入时，可以将计算出的向量保存到回写表（<index_name>_writ…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "There are two index types, and the exam likes to test which one fits.",
+     "zh": "索引有两种类型，考试常考哪一种更合适。",
+     "step": -1
+    },
+    {
+     "en": "Delta Sync index keeps itself in step with a source Delta table. You point it at the table, give a primary_key, and either an embedding_source_column plus embedding_model_endpoint_name (managed embeddings) or an embedding_vector_column plus embedding_dimension (self-managed). When rows change, the sync pipeline reads the Change Data Feed and updates only those rows. This is the default choice for RAG over documents that already land in Delta, because it needs no extra write code and stays governed by Unity Catalog.",
+     "zh": "Delta Sync 索引 会自动与源 Delta 表保持同步。你只需指定源表和 primary_key，再提供 embedding_source_column 加 embedding_model_endpoint_name（托管嵌入），或者 embedding_vector_column 加 embedding_dimension（自管理嵌入）。当数据行发生变化时，同步管道读取 Change Data Feed，只更新变化的行。对于已经落地到 Delta 的文档，这是 RAG 的默认选择，因为无需额外编写写入代码，并且始终受 Unity Catalog 治理。",
+     "step": -1
+    },
+    {
+     "en": "Direct Vector Access index has no source table. Your code writes vectors and metadata with index.upsert([...]) and removes them through the delete API using primary keys. You must create it with the SDK or REST API, not the UI, and you must always supply the vectors yourself.",
+     "zh": "Direct Vector Access 索引 没有源表。你的代码通过 index.upsert([...]) 写入向量和元数据，并通过删除 API 按主键删除。它必须用 SDK 或 REST API 创建，不能在 UI 中创建，而且向量始终需要你自己提供。",
+     "step": -1
+    },
+    {
+     "en": "Choose it when vectors are produced outside Databricks or by a streaming application that needs to write each record directly, and you accept owning the write path.",
+     "zh": "当向量在 Databricks 之外生成，或由需要逐条直接写入的流式应用产生，并且你愿意自行维护写入路径时，选择它。",
+     "step": -1
+    },
+    {
+     "en": "Useful details:",
+     "zh": "实用细节：",
+     "step": -1
+    },
+    {
+     "en": "columns_to_sync limits which columns are copied. Only synced columns can be returned or filtered on; the primary key and embedding columns are always included.",
+     "zh": "columns_to_sync 用于限定复制哪些列。只有已同步的列才能被返回或用于过滤；主键和嵌入列始终包含在内。",
+     "step": 0
+    },
+    {
+     "en": "A source schema change needs a new index. To avoid downtime, build the new index, switch traffic, then drop the old one.",
+     "zh": "源表结构（schema）变化需要新建索引。为避免停机，先建新索引，切换流量，再删除旧索引。",
+     "step": 1
+    },
+    {
+     "en": "The column name _id is reserved, and index names must be three-part names.",
+     "zh": "列名 _id 是保留字，索引名称必须是三段式名称。",
+     "step": 2
+    },
+    {
+     "en": "With managed embeddings you can save the computed vectors to a write-back table (<index_name>_writeback_table), which you must not edit.",
+     "zh": "使用托管嵌入时，可以将计算出的向量保存到回写表（<index_name>_writeback_table），该表不得修改。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "Governance across the retrieval pipeline (course 5857)",
+    "zh": "检索管道中的治理（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "v",
+       "label": {
+        "en": "UC Volume: source PDFs",
+        "zh": "UC 卷：源 PDF"
+       },
+       "x": 80,
+       "y": 200,
+       "kind": "data",
+       "service": "uc-volumes"
+      },
+      {
+       "id": "t",
+       "label": {
+        "en": "Delta table: chunks + metadata",
+        "zh": "Delta 表：块 + 元数据"
+       },
+       "x": 300,
+       "y": 200,
+       "kind": "data",
+       "service": "delta-lake"
+      },
+      {
+       "id": "i",
+       "label": {
+        "en": "AI Search index: vectors + synced cols",
+        "zh": "AI Search 索引：向量 + 同步列"
+       },
+       "x": 520,
+       "y": 200,
+       "kind": "service",
+       "service": "ai-search"
+      },
+      {
+       "id": "e",
+       "label": {
+        "en": "AI Search endpoint",
+        "zh": "AI Search 端点"
+       },
+       "x": 740,
+       "y": 200,
+       "kind": "service"
+      },
+      {
+       "id": "a",
+       "label": {
+        "en": "RAG agent",
+        "zh": "RAG 智能体"
+       },
+       "x": 940,
+       "y": 200,
+       "kind": "user"
+      },
+      {
+       "id": "g1",
+       "label": {
+        "en": "UC privileges",
+        "zh": "UC 权限"
+       },
+       "x": 300,
+       "y": 420,
+       "kind": "decision",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "g2",
+       "label": {
+        "en": "Endpoint ACLs",
+        "zh": "端点 ACL"
+       },
+       "x": 740,
+       "y": 420,
+       "kind": "decision"
+      }
+     ],
+     "edges": [
+      {
+       "from": "v",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "i",
+       "label": {
+        "en": "Delta Sync",
+        "zh": "Delta Sync"
+       }
+      },
+      {
+       "from": "i",
+       "to": "e"
+      },
+      {
+       "from": "e",
+       "to": "a",
+       "label": {
+        "en": "query",
+        "zh": "查询"
+       }
+      },
+      {
+       "from": "g1",
+       "to": "t"
+      },
+      {
+       "from": "g2",
+       "to": "e"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Governance across the retrieval pipeline (course 5857).",
+     "zh": "我们来逐步讲解这张图：检索管道中的治理（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "UC Volume: source PDFs → Delta table: chunks + metadata.",
+     "zh": "UC 卷：源 PDF → Delta 表：块 + 元数据。"
+    },
+    {
+     "en": "Delta table: chunks + metadata → AI Search index: vectors + synced cols, Delta Sync.",
+     "zh": "Delta 表：块 + 元数据 → AI Search 索引：向量 + 同步列，Delta Sync。"
+    },
+    {
+     "en": "AI Search index: vectors + synced cols → AI Search endpoint.",
+     "zh": "AI Search 索引：向量 + 同步列 → AI Search 端点。"
+    },
+    {
+     "en": "AI Search endpoint → RAG agent, query.",
+     "zh": "AI Search 端点 → RAG 智能体，查询。"
+    },
+    {
+     "en": "UC privileges → Delta table: chunks + metadata.",
+     "zh": "UC 权限 → Delta 表：块 + 元数据。"
+    },
+    {
+     "en": "Endpoint ACLs → AI Search endpoint.",
+     "zh": "端点 ACL → AI Search 端点。"
+    }
+   ]
+  },
+  {
+   "id": "s2l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Creating and querying an index in code",
+    "zh": "用代码创建和查询索引"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Enable CDF: ALTER TABLE catalog.schema.chunks SET TBLPROPERTIES (delta.enableChangeDataFeed =…",
+      "zh": "启用 CDF：ALTER TABLE catalog.schema.chunks…"
+     },
+     {
+      "en": "Endpoint: client.create_endpoint(name=\"rag_ep\", endpoint_type=\"STANDARD\").",
+      "zh": "端点：client.create_endpoint(name=\"rag_ep\",…"
+     },
+     {
+      "en": "Index: client.create_delta_sync_index(endpoint_name=\"rag_ep\", source_table_name=\"catalog.schem…",
+      "zh": "索引：client.create_delta_sync_index(endpoin…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The sequence the exam expects is: prepare a chunked Delta table with a primary key, enable Change Data Feed, create (or reuse) an endpoint, create the index, wait for it to be ready, then query.",
+     "zh": "考试期望的步骤顺序是：准备一张带主键的已分块 Delta 表，启用 Change Data Feed，创建（或复用）端点，创建索引，等待其就绪，然后查询。",
+     "step": -1
+    },
+    {
+     "en": "Enable CDF: ALTER TABLE catalog.schema.chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true).",
+     "zh": "启用 CDF：ALTER TABLE catalog.schema.chunks SET TBLPROPERTIES (delta.enableChangeDataFeed = true)。",
+     "step": 0
+    },
+    {
+     "en": "Endpoint: client.create_endpoint(name=\"rag_ep\", endpoint_type=\"STANDARD\").",
+     "zh": "端点：client.create_endpoint(name=\"rag_ep\", endpoint_type=\"STANDARD\")。",
+     "step": 1
+    },
+    {
+     "en": "Index: client.create_delta_sync_index(endpoint_name=\"rag_ep\", source_table_name=\"catalog.schema.chunks\", index_name=\"catalog.schema.chunks_idx\", pipeline_type=\"TRIGGERED\", primary_key=\"chunk_id\", embedding_source_column=\"text\", embedding_model_endpoint_name=\"databricks-gte-large-en\").",
+     "zh": "索引：client.create_delta_sync_index(endpoint_name=\"rag_ep\", source_table_name=\"catalog.schema.chunks\", index_name=\"catalog.schema.chunks_idx\", pipeline_type=\"TRIGGERED\", primary_key=\"chunk_id\", embedding_source_column=\"text\", embedding_model_endpoint_name=\"databricks-gte-large-en\")。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s2l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Creating and querying an index in code",
+    "zh": "用代码创建和查询索引"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "query_text (managed embeddings embed it for you) or query_vector (self-managed).",
+      "zh": "query_text（托管嵌入会替你生成查询向量）或 query_vector（自…"
+     },
+     {
+      "en": "columns: which synced columns to return, for example the chunk text and source URL for citatio…",
+      "zh": "columns：要返回的已同步列，例如用于引用的分块文本和来源 URL"
+     },
+     {
+      "en": "num_results: how many chunks.",
+      "zh": "num_results：返回的分块数量"
+     },
+     {
+      "en": "filters: metadata filtering.",
+      "zh": "filters：元数据过滤"
+     },
+     {
+      "en": "query_type: ann (default), hybrid, or FULL_TEXT (beta, keyword-only).",
+      "zh": "query_type：ann（默认）、hybrid（混合）或 FULL_TEXT（…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Querying uses index.similarity_search(...) with:",
+     "zh": "查询使用 index.similarity_search(...)，参数包括：",
+     "step": -1
+    },
+    {
+     "en": "query_text (managed embeddings embed it for you) or query_vector (self-managed).",
+     "zh": "query_text（托管嵌入会替你生成查询向量）或 query_vector（自管理嵌入）。",
+     "step": 0
+    },
+    {
+     "en": "columns: which synced columns to return, for example the chunk text and source URL for citations.",
+     "zh": "columns：要返回的已同步列，例如用于引用的分块文本和来源 URL。",
+     "step": 1
+    },
+    {
+     "en": "num_results: how many chunks. Keep it in the 10 to 100 range; ten times more results can roughly double latency.",
+     "zh": "num_results：返回的分块数量。建议保持在 10 到 100 之间；结果数增加十倍，延迟大约翻倍。",
+     "step": 2
+    },
+    {
+     "en": "filters: metadata filtering. Standard endpoints take a dictionary with operators in the key, for example {\"doc_type\": [\"policy\", \"faq\"], \"year >=\": 2024}. Storage-optimized endpoints take a SQL-like string such as \"doc_type IN ('policy','faq') AND year >= 2024\".",
+     "zh": "filters：元数据过滤。标准型端点使用字典，运算符写在键中，例如 {\"doc_type\": [\"policy\", \"faq\"], \"year >=\": 2024}。存储优化型端点使用类 SQL 字符串，例如 \"doc_type IN ('policy','faq') AND year >= 2024\"。",
+     "step": 3
+    },
+    {
+     "en": "query_type: ann (default), hybrid, or FULL_TEXT (beta, keyword-only).",
+     "zh": "query_type：ann（默认）、hybrid（混合）或 FULL_TEXT（测试版，仅关键词）。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s2p",
+   "kind": "bullets",
+   "title": {
+    "en": "Creating and querying an index in code",
+    "zh": "用代码创建和查询索引"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "From SQL, the vector_search() table-valued function queries an index, which is handy for batch…",
+      "zh": "在 SQL 中，可用表值函数 vector_search() 查询索引，适合批处理…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "From SQL, the vector_search() table-valued function queries an index, which is handy for batch jobs or Genie. Inside an agent, Databricks provides retriever tools (for example VectorSearchRetrieverTool in databricks-langchain or databricks-openai) that wrap the same call and log retrieval spans to MLflow Tracing.",
+     "zh": "在 SQL 中，可用表值函数 vector_search() 查询索引，适合批处理作业或 Genie。在智能体内部，Databricks 提供检索器工具（例如 databricks-langchain 或 databricks-openai 中的 VectorSearchRetrieverTool），封装同样的调用，并把检索 span 记录到 MLflow Tracing。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "Search modes: vector, keyword, hybrid (course 5857)",
+    "zh": "搜索模式：向量、关键词、混合（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "q",
+       "label": {
+        "en": "Query: text + embedding",
+        "zh": "查询：文本 + 嵌入"
+       },
+       "x": 80,
+       "y": 250,
+       "kind": "user"
+      },
+      {
+       "id": "v",
+       "label": {
+        "en": "Vector: HNSW / IVF nearest by meaning",
+        "zh": "向量：按含义找最近邻（HNSW / IVF）"
+       },
+       "x": 380,
+       "y": 110,
+       "kind": "service"
+      },
+      {
+       "id": "k",
+       "label": {
+        "en": "Keyword: BM25 exact terms",
+        "zh": "关键词：BM25 精确词项"
+       },
+       "x": 380,
+       "y": 390,
+       "kind": "service"
+      },
+      {
+       "id": "r",
+       "label": {
+        "en": "RRF fusion → one ranked list",
+        "zh": "RRF 融合 → 一个排序列表"
+       },
+       "x": 680,
+       "y": 250,
+       "kind": "decision"
+      },
+      {
+       "id": "rr",
+       "label": {
+        "en": "Reranker (AI Search only)",
+        "zh": "重排器（仅 AI Search）"
+       },
+       "x": 920,
+       "y": 250,
+       "kind": "service",
+       "service": "ai-search"
+      }
+     ],
+     "edges": [
+      {
+       "from": "q",
+       "to": "v"
+      },
+      {
+       "from": "q",
+       "to": "k"
+      },
+      {
+       "from": "v",
+       "to": "r"
+      },
+      {
+       "from": "k",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "rr",
+       "label": {
+        "en": "optional",
+        "zh": "可选"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Search modes: vector, keyword, hybrid (course 5857).",
+     "zh": "我们来逐步讲解这张图：搜索模式：向量、关键词、混合（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Query: text + embedding → Vector: HNSW / IVF nearest by meaning.",
+     "zh": "查询：文本 + 嵌入 → 向量：按含义找最近邻（HNSW / IVF）。"
+    },
+    {
+     "en": "Query: text + embedding → Keyword: BM25 exact terms.",
+     "zh": "查询：文本 + 嵌入 → 关键词：BM25 精确词项。"
+    },
+    {
+     "en": "Vector: HNSW / IVF nearest by meaning → RRF fusion → one ranked list.",
+     "zh": "向量：按含义找最近邻（HNSW / IVF） → RRF 融合 → 一个排序列表。"
+    },
+    {
+     "en": "Keyword: BM25 exact terms → RRF fusion → one ranked list.",
+     "zh": "关键词：BM25 精确词项 → RRF 融合 → 一个排序列表。"
+    },
+    {
+     "en": "RRF fusion → one ranked list → Reranker (AI Search only), optional.",
+     "zh": "RRF 融合 → 一个排序列表 → 重排器（仅 AI Search），可选。"
+    }
+   ]
+  },
+  {
+   "id": "s3l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Sizing: standard versus storage-optimized endpoints",
+    "zh": "规格选择：标准型与存储优化型端点"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Latency is the most critical metric and traffic is high (for example 80 searches per second):…",
+      "zh": "延迟是最关键的指标且流量很高（例如每秒 80 次搜索）：选择标准型，并关闭混合搜索…"
+     },
+     {
+      "en": "Hundreds of millions to a billion vectors, cost matters more than latency, data refreshed dail…",
+      "zh": "数亿到十亿级向量、成本比延迟更重要、数据每日刷新：选择存储优化型，使用触发式同步"
+     },
+     {
+      "en": "Index must reflect changes within seconds: continuous sync, which needs a standard endpoint an…",
+      "zh": "索引需要在几秒内反映变化：使用连续同步，这需要标准型端点，且由于流式管道持续运行，…"
+     },
+     {
+      "en": "Nightly refresh is fine: triggered sync, started with index.sync() from a job.",
+      "zh": "每晚刷新即可：使用触发式同步，由作业调用 index.sync() 启动"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The configuration objective gives you four levers to read from a scenario: number of embeddings, update frequency, latency, and cost.",
+     "zh": "配置类目标要求你从场景中读出四个因素：嵌入数量、更新频率、延迟和成本。",
+     "step": -1
+    },
+    {
+     "en": "Standard endpoints are built for low latency: Databricks documents roughly 20 to 50 ms per query and 30 to 200+ QPS, with capacity up to about 320 million vectors per endpoint (2 million vectors per unit). They support continuous sync and an optional target QPS setting for high-traffic apps, billed whether or not traffic arrives.",
+     "zh": "标准型端点 面向低延迟：文档给出的数据约为每次查询 20 到 50 毫秒、30 到 200+ QPS，单个端点容量约 3.2 亿个向量（每个单元 200 万个向量）。它支持连续同步，并可为高流量应用设置可选的目标 QPS，无论是否有流量都会计费。",
+     "step": -1
+    },
+    {
+     "en": "Storage-optimized endpoints are built for scale and cost: up to about 1 billion vectors, documented as up to 7x cheaper per vector, but with roughly 300 to 500 ms latency and 30 to 50 QPS.",
+     "zh": "存储优化型端点 面向规模与成本：最多约 10 亿个向量，文档称每个向量成本最多便宜 7 倍，但延迟约为 300 到 500 毫秒，QPS 约为 30 到 50。",
+     "step": -1
+    },
+    {
+     "en": "They support triggered sync only, rebuild partially on each sync while reusing unchanged embeddings, and apply filters after fetching candidates, so very selective filters can miss matches.",
+     "zh": "它只支持触发式同步，每次同步只部分重建并复用未变化行的嵌入，而且在获取候选结果之后才应用过滤，因此选择性很强的过滤条件可能漏掉匹配项。",
+     "step": -1
+    },
+    {
+     "en": "How to read the scenario:",
+     "zh": "如何解读场景：",
+     "step": -1
+    },
+    {
+     "en": "Latency is the most critical metric and traffic is high (for example 80 searches per second): standard, and keep hybrid search and reranking off because both add latency.",
+     "zh": "延迟是最关键的指标且流量很高（例如每秒 80 次搜索）：选择标准型，并关闭混合搜索和重排序，因为二者都会增加延迟。",
+     "step": 0
+    },
+    {
+     "en": "Hundreds of millions to a billion vectors, cost matters more than latency, data refreshed daily: storage-optimized with triggered sync.",
+     "zh": "数亿到十亿级向量、成本比延迟更重要、数据每日刷新：选择存储优化型，使用触发式同步。",
+     "step": 1
+    },
+    {
+     "en": "Index must reflect changes within seconds: continuous sync, which needs a standard endpoint and costs more because a streaming pipeline keeps running.",
+     "zh": "索引需要在几秒内反映变化：使用连续同步，这需要标准型端点，且由于流式管道持续运行，成本更高。",
+     "step": 2
+    },
+    {
+     "en": "Nightly refresh is fine: triggered sync, started with index.sync() from a job.",
+     "zh": "每晚刷新即可：使用触发式同步，由作业调用 index.sync() 启动。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s3p",
+   "kind": "bullets",
+   "title": {
+    "en": "Sizing: standard versus storage-optimized endpoints",
+    "zh": "规格选择：标准型与存储优化型端点"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Other levers: smaller embedding dimensions (384 instead of 768) give roughly 1.5x QPS and abou…",
+      "zh": "其他手段：更小的嵌入维度（384 而非 768）约可带来 1.5 倍 QPS 和约…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Other levers: smaller embedding dimensions (384 instead of 768) give roughly 1.5x QPS and about 20% lower latency; self-managed embeddings remove the query-time call to an embedding endpoint; never put a scale-to-zero embedding endpoint in production because cold starts can take minutes; and use a service principal with OAuth rather than personal access tokens, which add latency.",
+     "zh": "其他手段：更小的嵌入维度（384 而非 768）约可带来 1.5 倍 QPS 和约 20% 的延迟降低；自管理嵌入省去了查询时调用嵌入端点的开销；生产环境中不要使用可缩容到零的嵌入端点，因为冷启动可能需要几分钟；并使用服务主体加 OAuth，而不是会增加延迟的个人访问令牌。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "kind": "map",
+   "title": {
+    "en": "Genie Agent retrieval: attach a volume, Lakebase does the search (course 5857)",
+    "zh": "Genie Agent 检索：挂载卷，由 Lakebase 完成搜索（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "u",
+       "label": {
+        "en": "User (session identity)",
+        "zh": "用户（会话身份）"
+       },
+       "x": 100,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "ga",
+       "label": {
+        "en": "Genie Agent: natural language over governed data",
+        "zh": "Genie Agent：基于受治理数据的自然语言接口"
+       },
+       "x": 350,
+       "y": 300,
+       "kind": "decision",
+       "service": "genie"
+      },
+      {
+       "id": "st",
+       "label": {
+        "en": "Structured: tables, views, metric views (Chat + Agent mode)",
+        "zh": "结构化：表、视图、指标视图（Chat 与 Agent 模式）"
+       },
+       "x": 650,
+       "y": 140,
+       "kind": "data",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "un",
+       "label": {
+        "en": "Unstructured: PDFs, Word, PowerPoint, images in UC volumes (Agent mode only)",
+        "zh": "非结构化：UC 卷中的 PDF、Word、PowerPoint、图片（仅 Agent 模式）"
+       },
+       "x": 650,
+       "y": 460,
+       "kind": "data",
+       "service": "uc-volumes"
+      },
+      {
+       "id": "lb",
+       "label": {
+        "en": "Lakebase index table: chunks + pgvector + tsvector",
+        "zh": "Lakebase 索引表：文本块 + pgvector + tsvector"
+       },
+       "x": 900,
+       "y": 460,
+       "kind": "service",
+       "service": "lakebase-search",
+       "note": {
+        "en": "Columns: chunk_id, chunk_text, parser, splitter, chunk_size, chunk_overlap, embedding_model, a VECTOR(1024) column and a TSVECTOR column. Indexes: LAKEBASE_ANN (vectors), LAKEBASE_BM25 (keywords), BTREE (chunk_id).",
+        "zh": "列：chunk_id、chunk_text、parser、splitter、chunk_size、chunk_overlap、embedding_model、一个 VECTOR(1024) 列和一个 TSVECTOR 列。索引：LAKEBASE_ANN（向量）、LAKEBASE_BM25（关键词）、BTREE（chunk_id）。"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "ga",
+       "label": {
+        "en": "asks",
+        "zh": "提问"
+       }
+      },
+      {
+       "from": "ga",
+       "to": "st"
+      },
+      {
+       "from": "ga",
+       "to": "un"
+      },
+      {
+       "from": "un",
+       "to": "lb",
+       "label": {
+        "en": "parse, chunk, index",
+        "zh": "解析、分块、索引"
+       }
+      },
+      {
+       "from": "ga",
+       "to": "u",
+       "label": {
+        "en": "answer with cited source",
+        "zh": "带引用来源的回答"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Genie Agent retrieval: attach a volume, Lakebase does the search (course 5857).",
+     "zh": "我们来逐步讲解这张图：Genie Agent 检索：挂载卷，由 Lakebase 完成搜索（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "User (session identity) → Genie Agent: natural language over governed data, asks.",
+     "zh": "用户（会话身份） → Genie Agent：基于受治理数据的自然语言接口，提问。"
+    },
+    {
+     "en": "Genie Agent: natural language over governed data → Structured: tables, views, metric views (Chat + Agent mode).",
+     "zh": "Genie Agent：基于受治理数据的自然语言接口 → 结构化：表、视图、指标视图（Chat 与 Agent 模式）。"
+    },
+    {
+     "en": "Genie Agent: natural language over governed data → Unstructured: PDFs, Word, PowerPoint, images in UC volumes (Agent mode only).",
+     "zh": "Genie Agent：基于受治理数据的自然语言接口 → 非结构化：UC 卷中的 PDF、Word、PowerPoint、图片（仅 Agent 模式）。"
+    },
+    {
+     "en": "Unstructured: PDFs, Word, PowerPoint, images in UC volumes (Agent mode only) → Lakebase index table: chunks + pgvector + tsvector, parse, chunk, index.",
+     "zh": "非结构化：UC 卷中的 PDF、Word、PowerPoint、图片（仅 Agent 模式） → Lakebase 索引表：文本块 + pgvector + tsvector，解析、分块、索引。"
+    },
+    {
+     "en": "Genie Agent: natural language over governed data → User (session identity), answer with cited source.",
+     "zh": "Genie Agent：基于受治理数据的自然语言接口 → 用户（会话身份），带引用来源的回答。"
+    },
+    {
+     "en": "The fastest managed RAG path: attach a UC volume and Databricks parses, chunks, indexes and searches it (hybrid ANN + BM25 in Lakebase). Unstructured files work in Agent mode only.",
+     "zh": "最快的托管 RAG 路径：挂载一个 UC 卷，由 Databricks 负责解析、分块、索引和搜索（在 Lakebase 中混合使用 ANN + BM25）。非结构化文件仅在 Agent 模式下可用。"
+    }
+   ]
+  },
+  {
+   "id": "s4l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Hybrid search, full-text search and the reranker",
+    "zh": "混合搜索、全文搜索与重排器"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Hybrid search: (query_type=\"hybrid\") runs vector and keyword retrieval and fuses the two ranke…",
+      "zh": "混合搜索：（query_type=\"hybrid\"）同时执行向量检索和关键词检索，…"
+     },
+     {
+      "en": "Full-text search: (FULL_TEXT, beta) is keyword-only",
+      "zh": "全文搜索：（FULL_TEXT，测试版）仅基于关键词"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Pure vector (ANN) search matches meaning, so it can miss exact tokens such as part numbers, error codes or product SKUs. Two options fix that, each with a cost.",
+     "zh": "纯向量（ANN）搜索匹配的是语义，因此可能漏掉零件号、错误码或产品 SKU 这类精确词元。有两种方案可以弥补，各有代价。",
+     "step": -1
+    },
+    {
+     "en": "Hybrid search (query_type=\"hybrid\") runs vector and keyword retrieval and fuses the two ranked lists. It improves recall on domain keywords but uses about 4x the resources of ANN and can significantly reduce throughput.",
+     "zh": "混合搜索（query_type=\"hybrid\"）同时执行向量检索和关键词检索，并融合两份排序列表。它能提升领域关键词的召回率，但资源消耗约为 ANN 的 4 倍，可能显著降低吞吐量。",
+     "step": 0
+    },
+    {
+     "en": "Full-text search (FULL_TEXT, beta) is keyword-only. It needs a storage-optimized endpoint with triggered sync and no embedding settings.",
+     "zh": "全文搜索（FULL_TEXT，测试版）仅基于关键词。它需要存储优化型端点、触发式同步，且不设置嵌入参数。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s4p",
+   "kind": "bullets",
+   "title": {
+    "en": "Hybrid search, full-text search and the reranker",
+    "zh": "混合搜索、全文搜索与重排器"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "The reranker is an optional second pass: a cross-encoder scores each retrieved candidate again…",
+      "zh": "重排器 是可选的第二轮处理：交叉编码器（cross-encoder）针对查询为每个…"
+     },
+     {
+      "en": "Exam heuristic: if the stem says accuracy matters and a few hundred milliseconds are acceptabl…",
+      "zh": "考试经验：如果题干说准确性重要且可接受几百毫秒的延迟，就开启混合搜索加重排序"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The reranker is an optional second pass: a cross-encoder scores each retrieved candidate against the query and reorders them. Databricks reports it typically improves retrieval quality by about 10%, at the price of extra latency (usually under one second).",
+     "zh": "重排器 是可选的第二轮处理：交叉编码器（cross-encoder）针对查询为每个候选结果打分并重新排序。Databricks 称它通常能将检索质量提升约 10%，代价是额外的延迟（通常不到一秒）。",
+     "step": 0
+    },
+    {
+     "en": "You enable it with reranker=DatabricksReranker(columns_to_rerank=[...]); only the first 2,000 characters of each listed column are used, and if the reranker is temporarily unavailable results come back unreranked with a warning.",
+     "zh": "通过 reranker=DatabricksReranker(columns_to_rerank=[...]) 启用；每个列只取前 2,000 个字符；若重排器暂时不可用，结果会以未重排的形式返回并附带警告。",
+     "step": 0
+    },
+    {
+     "en": "Exam heuristic: if the stem says accuracy matters and a few hundred milliseconds are acceptable, turn on hybrid plus reranking. If it says latency is the most critical metric, keep both off and improve quality elsewhere, for example with a better or fine-tuned embedding model.",
+     "zh": "考试经验：如果题干说准确性重要且可接受几百毫秒的延迟，就开启混合搜索加重排序。如果题干说延迟是最关键的指标，就同时关闭二者，改从其他方面提升质量，例如采用更好的或经过微调的嵌入模型。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m4",
+   "kind": "map",
+   "title": {
+    "en": "Lakebase Search: two extensions, one hybrid ranking (course 5857)",
+    "zh": "Lakebase Search：两个扩展，一个混合排序（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "q",
+       "label": {
+        "en": "Query: 'laptop won't power on' (text + embedding)",
+        "zh": "查询：“笔记本电脑开不了机”（文本 + 向量）"
+       },
+       "x": 110,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "v",
+       "label": {
+        "en": "lakebase_vector: lakebase_ann index (IVF + RaBitQ), pgvector syntax",
+        "zh": "lakebase_vector：lakebase_ann 索引（IVF + RaBitQ），pgvector 语法"
+       },
+       "x": 420,
+       "y": 140,
+       "kind": "service",
+       "service": "lakebase-search",
+       "note": {
+        "en": "Matches by MEANING: finds 'machine is dead, no lights' with zero shared words. 1B+ vectors per index, builds 50–100x faster than HNSW, survives scale-to-zero.",
+        "zh": "按语义匹配：即使没有共同词也能找到“机器没反应，灯不亮”。每个索引支持 10 亿以上向量，构建速度比 HNSW 快 50–100 倍，缩容到零后索引仍保留。"
+       }
+      },
+      {
+       "id": "k",
+       "label": {
+        "en": "lakebase_text: lakebase_bm25 index on tsvector",
+        "zh": "lakebase_text：基于 tsvector 的 lakebase_bm25 索引"
+       },
+       "x": 420,
+       "y": 460,
+       "kind": "service",
+       "service": "lakebase-search",
+       "note": {
+        "en": "Matches by EXACT TERMS ('laptop', 'power'); Block-Max WAND pushdown returns only the top K instead of scoring every match.",
+        "zh": "按精确词匹配（“laptop”“power”）；Block-Max WAND 下推只返回前 K 个，而不是为每个匹配打分。"
+       }
+      },
+      {
+       "id": "rrf",
+       "label": {
+        "en": "Reciprocal rank fusion (RRF)",
+        "zh": "倒数排名融合（RRF）"
+       },
+       "x": 720,
+       "y": 300,
+       "kind": "decision",
+       "service": "hybrid-search"
+      },
+      {
+       "id": "out",
+       "label": {
+        "en": "One ranked list: semantic + exact-term hits",
+        "zh": "一个排序列表：语义命中 + 精确词命中"
+       },
+       "x": 920,
+       "y": 300,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "q",
+       "to": "v"
+      },
+      {
+       "from": "q",
+       "to": "k"
+      },
+      {
+       "from": "v",
+       "to": "rrf"
+      },
+      {
+       "from": "k",
+       "to": "rrf"
+      },
+      {
+       "from": "rrf",
+       "to": "out"
+      }
+     ]
+    },
+    "steps": [
+     [
+      "q"
+     ],
+     [
+      "v"
+     ],
+     [
+      "k"
+     ],
+     [
+      "rrf",
+      "out"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Lakebase Search: two extensions, one hybrid ranking (course 5857).",
+     "zh": "我们来逐步讲解这张图：Lakebase Search：两个扩展，一个混合排序（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "The query carries both text and an embedding.",
+     "zh": "查询同时携带文本和向量。",
+     "step": 0
+    },
+    {
+     "en": "Vector search finds rows by meaning, even with no shared words.",
+     "zh": "向量搜索按语义找到行，即使没有共同词。",
+     "step": 1
+    },
+    {
+     "en": "BM25 keyword search finds exact terms such as names, codes and error ids.",
+     "zh": "BM25 关键词搜索找到名称、代码、错误编号等精确词。",
+     "step": 2
+    },
+    {
+     "en": "RRF merges both lists: rows ranked well by either rise, rows ranked well by both rise to the top.",
+     "zh": "RRF 合并两份列表：任一信号排名高的会上升，两者都高的排到最前。",
+     "step": 3
+    },
+    {
+     "en": "Search inside your operational Postgres so one SQL query can retrieve, JOIN and enforce permissions in a single transaction.",
+     "zh": "在你的运营型 Postgres 内部做搜索，一条 SQL 查询就能在同一事务中完成检索、JOIN 和权限控制。"
+    }
+   ]
+  },
+  {
+   "id": "s5l0",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search under the hood: embeddings, HNSW and three index types (Academy)",
+    "zh": "AI Search 原理：嵌入、HNSW 与三种索引类型（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Databricks-managed embeddings (Delta Sync): point at a text column and pick the embedding model",
+      "zh": "Databricks 托管嵌入（Delta Sync）：指定文本列并选择嵌入模型，…"
+     },
+     {
+      "en": "Self-managed embeddings (Delta Sync): you precompute a vector column and the index still auto-…",
+      "zh": "自管理嵌入（Delta Sync）：你预先计算好向量列，索引仍自动同步"
+     },
+     {
+      "en": "Direct Vector Access: write vectors through the REST API or SDK",
+      "zh": "Direct Vector Access：通过 REST API 或 SDK 直接…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "An embedding maps any text to a fixed-length vector, often 1,024 dimensions, so similar meanings land close together. \"cozy apartment near the park\" sits near \"comfortable flat close to green space\". The embedding models on Databricks include databricks-gte-large-en, databricks-bge-large-en and databricks-qwen3-embedding-0-6b, or you can bring an external model. Three rules: use the same model for indexing and queries, respect the context window (text past 512 tokens is silently truncated), and remember that more dimensions add nuance but also storage and search cost.",
+     "zh": "嵌入 把任意文本映射为 固定长度 的向量（常见为 1,024 维），含义相近的文本会落在相近位置，例如“cozy apartment near the park”靠近“comfortable flat close to green space”。Databricks 上可用的嵌入模型包括 databricks-gte-large-en、databricks-bge-large-en 和 databricks-qwen3-embedding-0-6b，也可以使用外部模型。三条规则：索引和查询 使用同一个模型；遵守上下文窗口（超过 512 token 的部分会被静默截断）；维度越多越细腻，但存储和搜索成本也越高。",
+     "step": -1
+    },
+    {
+     "en": "A query is embedded, compared against the index, and the top chunks come back with similarity scores. At scale this uses approximate nearest neighbors (ANN). AI Search uses HNSW. Every deployment is endpoints (the compute that serves queries) plus indexes.",
+     "zh": "查询先被嵌入，再与索引比较，返回带相似度分数的前若干个块。大规模时使用 近似最近邻（ANN），AI Search 采用 HNSW。每个部署都由 端点（提供查询服务的计算）加 索引 组成。",
+     "step": -1
+    },
+    {
+     "en": "The three ways to provide embeddings:",
+     "zh": "提供嵌入的三种方式：",
+     "step": -1
+    },
+    {
+     "en": "Databricks-managed embeddings (Delta Sync): point at a text column and pick the embedding model. Databricks computes the embeddings and keeps the index synced. This is the simplest option.",
+     "zh": "Databricks 托管嵌入（Delta Sync）：指定文本列并选择嵌入模型，由 Databricks 计算嵌入并保持索引同步，最简单。",
+     "step": 0
+    },
+    {
+     "en": "Self-managed embeddings (Delta Sync): you precompute a vector column and the index still auto-syncs. You cannot convert it to managed later; you would have to recreate it.",
+     "zh": "自管理嵌入（Delta Sync）：你预先计算好向量列，索引仍自动同步；之后无法转为托管，只能重建。",
+     "step": 1
+    },
+    {
+     "en": "Direct Vector Access: write vectors through the REST API or SDK. There is no source table and no auto-sync. Use it for external embedding pipelines or real-time upserts.",
+     "zh": "Direct Vector Access：通过 REST API 或 SDK 直接写入向量，没有源表，也不自动同步。适合外部嵌入管道或实时 upsert。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s5p",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search under the hood: embeddings, HNSW and three index types (Academy)",
+    "zh": "AI Search 原理：嵌入、HNSW 与三种索引类型（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "A full-text index (Beta) needs no embedding column.",
+      "zh": "全文索引（Beta） 不需要嵌入列，只做 BM25 关键词匹配，仅限 存储优化型端…"
+     },
+     {
+      "en": "Governance: UC privileges apply to the volume, the chunk table and the index.",
+      "zh": "治理：卷、块表和索引都受 UC 权限控制"
+     },
+     {
+      "en": "Managed versus custom RAG.",
+      "zh": "托管 RAG 与自定义 RAG"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "A full-text index (Beta) needs no embedding column. It does BM25 keyword matching only, runs only on storage-optimized endpoints, and uses triggered sync.",
+     "zh": "全文索引（Beta） 不需要嵌入列，只做 BM25 关键词匹配，仅限 存储优化型端点，采用触发式同步。",
+     "step": 0
+    },
+    {
+     "en": "Governance: UC privileges apply to the volume, the chunk table and the index. Endpoint ACLs control the AI Search endpoint. System tables provide audit, and lineage is captured.",
+     "zh": "治理：卷、块表和索引都受 UC 权限控制；AI Search 端点由 端点 ACL 控制；系统表提供审计，并自动记录数据血缘。",
+     "step": 1
+    },
+    {
+     "en": "Managed versus custom RAG. With Genie Agents (managed), you attach a volume or index and the platform parses, chunks, embeds, indexes and serves. It optimizes itself via feedback, and setup takes minutes. With a custom agent plus AI Search, you own every component. That suits unique requirements and multi-step reasoning, and takes hours to days.",
+     "zh": "托管 RAG 与自定义 RAG。 使用 Genie Agents（托管）时，你挂接卷或索引，平台负责解析、切块、嵌入、索引和服务，并通过反馈自动优化，几分钟即可就绪。使用自定义智能体加 AI Search 时，你掌控每个组件，适合特殊需求和多步推理，需要数小时到数天。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "m5",
+   "kind": "map",
+   "title": {
+    "en": "What happens when you create an AI Search index (course 5857)",
+    "zh": "创建 AI Search 索引时发生了什么（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "s1",
+       "label": {
+        "en": "1. Read the source Delta table (CDF on)",
+        "zh": "1. 读取源 Delta 表（已启用 CDF）"
+       },
+       "x": 130,
+       "y": 300,
+       "kind": "data",
+       "service": "delta-lake"
+      },
+      {
+       "id": "s2",
+       "label": {
+        "en": "2. Compute embeddings for embedding_source_column",
+        "zh": "2. 为 embedding_source_column 计算向量"
+       },
+       "x": 370,
+       "y": 300,
+       "kind": "service",
+       "service": "embedding-models"
+      },
+      {
+       "id": "s3",
+       "label": {
+        "en": "3. Build the ANN index",
+        "zh": "3. 构建 ANN 索引"
+       },
+       "x": 610,
+       "y": 300,
+       "kind": "service",
+       "service": "ai-search"
+      },
+      {
+       "id": "s4",
+       "label": {
+        "en": "4. Store columns_to_sync with the vectors",
+        "zh": "4. 把 columns_to_sync 与向量一起存储"
+       },
+       "x": 850,
+       "y": 300,
+       "kind": "data"
+      },
+      {
+       "id": "tr",
+       "label": {
+        "en": "TRIGGERED: index.sync() or UI",
+        "zh": "TRIGGERED：index.sync() 或界面操作"
+       },
+       "x": 370,
+       "y": 500,
+       "kind": "decision"
+      },
+      {
+       "id": "co",
+       "label": {
+        "en": "CONTINUOUS: syncs as the table changes (more compute)",
+        "zh": "CONTINUOUS：表变化时自动同步（耗费更多计算）"
+       },
+       "x": 610,
+       "y": 500,
+       "kind": "decision"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s1",
+       "to": "s2"
+      },
+      {
+       "from": "s2",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "s4"
+      },
+      {
+       "from": "tr",
+       "to": "s1",
+       "label": {
+        "en": "later syncs: changed rows only",
+        "zh": "后续同步：只处理变化的行"
+       },
+       "dashed": true
+      },
+      {
+       "from": "co",
+       "to": "s1",
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: What happens when you create an AI Search index (course 5857).",
+     "zh": "我们来逐步讲解这张图：创建 AI Search 索引时发生了什么（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "1. Read the source Delta table (CDF on) → 2. Compute embeddings for embedding_source_column.",
+     "zh": "1. 读取源 Delta 表（已启用 CDF） → 2. 为 embedding_source_column 计算向量。"
+    },
+    {
+     "en": "2. Compute embeddings for embedding_source_column → 3. Build the ANN index.",
+     "zh": "2. 为 embedding_source_column 计算向量 → 3. 构建 ANN 索引。"
+    },
+    {
+     "en": "3. Build the ANN index → 4. Store columns_to_sync with the vectors.",
+     "zh": "3. 构建 ANN 索引 → 4. 把 columns_to_sync 与向量一起存储。"
+    },
+    {
+     "en": "TRIGGERED: index.sync() or UI → 1. Read the source Delta table (CDF on), later syncs: changed rows only.",
+     "zh": "TRIGGERED：index.sync() 或界面操作 → 1. 读取源 Delta 表（已启用 CDF），后续同步：只处理变化的行。"
+    },
+    {
+     "en": "CONTINUOUS: syncs as the table changes (more compute) → 1. Read the source Delta table (CDF on).",
+     "zh": "CONTINUOUS：表变化时自动同步（耗费更多计算） → 1. 读取源 Delta 表（已启用 CDF）。"
+    },
+    {
+     "en": "Key parameters: endpoint_name, source_table_name, index_name, pipeline_type, primary_key, embedding_source_column, embedding_model_endpoint_name, columns_to_sync.",
+     "zh": "关键参数：endpoint_name、source_table_name、index_name、pipeline_type、primary_key、embedding_source_column、embedding_model_endpoint_name、columns_to_sync。"
+    }
+   ]
+  },
+  {
+   "id": "s6l0",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search versus Lakebase Search (Academy)",
+    "zh": "AI Search 与 Lakebase Search 对比（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "lakebase_vector provides the lakebase_ann index.",
+      "zh": "lakebase_vector 提供 lakebase_ann 索引，兼容 pgv…"
+     },
+     {
+      "en": "lakebase_text provides the lakebase_bm25 index.",
+      "zh": "lakebase_text 提供 lakebase_bm25 索引，兼容 tsve…"
+     },
+     {
+      "en": "Hybrid search fuses both with RRF.",
+      "zh": "混合搜索用 RRF 融合两者"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Lakebase is Databricks' serverless Postgres. It separates compute from storage and supports autoscaling, scale-to-zero, instant branching and fast failover. Use cases: OLTP for apps, syncing UC Delta tables in for sub-millisecond reads, online features, and agent state and memory.",
+     "zh": "Lakebase 是 Databricks 的无服务器 Postgres，计算与存储分离，支持自动扩缩容、缩容到零、即时分支和快速故障转移。用途包括：应用的 OLTP、把 UC Delta 表同步进来实现亚毫秒级读取、在线特征，以及 智能体状态与记忆。",
+     "step": -1
+    },
+    {
+     "en": "Lakebase Search (GA) adds search *inside* Postgres through two extensions:",
+     "zh": "Lakebase Search（GA）通过两个扩展在 Postgres *内部* 提供搜索：",
+     "step": -1
+    },
+    {
+     "en": "lakebase_vector provides the lakebase_ann index. It is pgvector-compatible and uses IVF + RaBitQ quantization. It handles 1B+ vectors, builds 50 to 100 times faster than HNSW, and survives scale-to-zero.",
+     "zh": "lakebase_vector 提供 lakebase_ann 索引，兼容 pgvector，采用 IVF + RaBitQ 量化；支持 10 亿以上向量，构建速度比 HNSW 快 50 到 100 倍，缩容到零后索引仍保留。",
+     "step": 0
+    },
+    {
+     "en": "lakebase_text provides the lakebase_bm25 index. It uses tsvector-compatible BM25 with Block-Max WAND top-K pushdown.",
+     "zh": "lakebase_text 提供 lakebase_bm25 索引，兼容 tsvector 的 BM25，并用 Block-Max WAND 做 top-K 下推。",
+     "step": 1
+    },
+    {
+     "en": "Hybrid search fuses both with RRF.",
+     "zh": "混合搜索用 RRF 融合两者。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s6l1",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search versus Lakebase Search (Academy)",
+    "zh": "AI Search 与 Lakebase Search 对比（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Cosine <=> (vector_cosine_ops) is the default for text.",
+      "zh": "余弦 <=>（vector_cosine_ops）是文本的默认选择"
+     },
+     {
+      "en": "L2 <-> suits non-normalized vectors.",
+      "zh": "L2 <-> 适用于未归一化的向量"
+     },
+     {
+      "en": "Inner product <#> suits pre-normalized vectors: same ranking as cosine, but faster.",
+      "zh": "内积 <#> 适用于已归一化的向量：排名与余弦相同，但更快"
+     },
+     {
+      "en": "Session knobs: lakebase_ann.probes (more partitions gives more recall and more latency), lakeb…",
+      "zh": "会话级参数：lakebase_ann.probes（分区越多召回越高、延迟越大）、…"
+     },
+     {
+      "en": "Build the BM25 index after loading data.",
+      "zh": "BM25 索引要在 加载数据之后 再建"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Operators and tuning:",
+     "zh": "运算符与调优：",
+     "step": -1
+    },
+    {
+     "en": "Cosine <=> (vector_cosine_ops) is the default for text.",
+     "zh": "余弦 <=>（vector_cosine_ops）是文本的默认选择。",
+     "step": 0
+    },
+    {
+     "en": "L2 <-> suits non-normalized vectors.",
+     "zh": "L2 <-> 适用于未归一化的向量。",
+     "step": 1
+    },
+    {
+     "en": "Inner product <#> suits pre-normalized vectors: same ranking as cosine, but faster.",
+     "zh": "内积 <#> 适用于已归一化的向量：排名与余弦相同，但更快。",
+     "step": 2
+    },
+    {
+     "en": "Session knobs: lakebase_ann.probes (more partitions gives more recall and more latency), lakebase_ann.epsilon (how many candidates get a full-precision rerank) and lakebase_ann.prefilter (on when the filter is cheap and selective).",
+     "zh": "会话级参数：lakebase_ann.probes（分区越多召回越高、延迟越大）、lakebase_ann.epsilon（多少候选用全精度重排）和 lakebase_ann.prefilter（过滤代价低且选择性高时打开）。",
+     "step": 3
+    },
+    {
+     "en": "Build the BM25 index after loading data. <@> returns negative scores, so sort ascending.",
+     "zh": "BM25 索引要在 加载数据之后 再建；<@> 返回负分，因此按升序排序。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s6p",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search versus Lakebase Search (Academy)",
+    "zh": "AI Search 与 Lakebase Search 对比（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "| | AI Search | Lakebase Search |",
+      "zh": "| | AI Search | Lakebase Search |"
+     },
+     {
+      "en": "|---|---|---|",
+      "zh": "|---|---|---|"
+     },
+     {
+      "en": "| What | Fully managed search over UC tables and volumes | Postgres extensions in a Lakebase p…",
+      "zh": "| 定位 | 基于 UC 表和卷的全托管搜索 | Lakebase 项目中的 Po…"
+     },
+     {
+      "en": "| Modes | Vector, BM25, hybrid (RRF), hybrid + reranker | Vector, BM25, hybrid (RRF) |",
+      "zh": "| 模式 | 向量、BM25、混合（RRF）、混合 + 重排器 | 向量、BM25…"
+     },
+     {
+      "en": "| JOIN with operational data | No;",
+      "zh": "| 与业务数据 JOIN | 不能，需单独检索调用 | 能，在一个 SQL 事务中…"
+     },
+     {
+      "en": "| Permissions | UC ACLs on the index | Postgres GRANTs and row-level security |",
+      "zh": "| 权限 | 索引上的 UC ACL | Postgres GRANT 和行级安全…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "| | AI Search | Lakebase Search |",
+     "zh": "| | AI Search | Lakebase Search |",
+     "step": 0
+    },
+    {
+     "en": "|---|---|---|",
+     "zh": "|---|---|---|",
+     "step": 1
+    },
+    {
+     "en": "| What | Fully managed search over UC tables and volumes | Postgres extensions in a Lakebase project |",
+     "zh": "| 定位 | 基于 UC 表和卷的全托管搜索 | Lakebase 项目中的 Postgres 扩展 |",
+     "step": 2
+    },
+    {
+     "en": "| Modes | Vector, BM25, hybrid (RRF), hybrid + reranker | Vector, BM25, hybrid (RRF) |",
+     "zh": "| 模式 | 向量、BM25、混合（RRF）、混合 + 重排器 | 向量、BM25、混合（RRF） |",
+     "step": 3
+    },
+    {
+     "en": "| JOIN with operational data | No; a separate retrieval call | Yes; search, JOIN and filter in one SQL transaction |",
+     "zh": "| 与业务数据 JOIN | 不能，需单独检索调用 | 能，在一个 SQL 事务中完成搜索、JOIN 和过滤 |",
+     "step": 4
+    },
+    {
+     "en": "| Permissions | UC ACLs on the index | Postgres GRANTs and row-level security |",
+     "zh": "| 权限 | 索引上的 UC ACL | Postgres GRANT 和行级安全 |",
+     "step": 5
+    },
+    {
+     "en": "| Index management | Managed; Delta Sync from UC | You run CREATE INDEX ... USING lakebase_ann / lakebase_bm25 |",
+     "zh": "| 索引管理 | 托管，从 UC 进行 Delta Sync | 由你执行 CREATE INDEX ... USING lakebase_ann / lakebase_bm25 |",
+     "step": 5
+    },
+    {
+     "en": "Choose AI Search for document RAG, search bars and recommenders that need managed hybrid retrieval and reranking. Choose Lakebase Search when the data already lives in Postgres and you need low-latency search joined to operational rows. Lakebase CDF can also stream Postgres changes into Delta (about 15 seconds) to feed a Delta Sync index.",
+     "zh": "文档 RAG、搜索栏和推荐系统需要托管的混合检索和重排时，选 AI Search。数据已经在 Postgres 中、需要与业务行关联的低延迟搜索时，选 Lakebase Search。Lakebase CDF 还能把 Postgres 的变更流式写入 Delta（约 15 秒），再供 Delta Sync 索引使用。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "m6",
+   "kind": "map",
+   "title": {
+    "en": "Three ways to provide embeddings to an AI Search index (course 5857)",
+    "zh": "为 AI Search 索引提供向量的三种方式（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "src",
+       "label": {
+        "en": "Source Delta table (CDF on)",
+        "zh": "源 Delta 表（已启用 CDF）"
+       },
+       "x": 130,
+       "y": 180,
+       "kind": "data",
+       "service": "delta-lake"
+      },
+      {
+       "id": "man",
+       "label": {
+        "en": "Delta Sync, Databricks-managed embeddings: pick a text column + embedding model",
+        "zh": "Delta Sync，Databricks 托管向量：选择文本列 + 嵌入模型"
+       },
+       "x": 470,
+       "y": 90,
+       "kind": "service",
+       "service": "delta-sync-index",
+       "note": {
+        "en": "Simplest. The same model embeds the query at search time.",
+        "zh": "最简单。搜索时由同一模型嵌入查询。"
+       }
+      },
+      {
+       "id": "self",
+       "label": {
+        "en": "Delta Sync, self-managed: a precomputed vector column",
+        "zh": "Delta Sync，自管向量：预先计算的向量列"
+       },
+       "x": 470,
+       "y": 270,
+       "kind": "service",
+       "service": "delta-sync-index",
+       "note": {
+        "en": "Still auto-syncs. You cannot convert it to managed later; you must recreate it.",
+        "zh": "仍会自动同步。之后无法转换为托管方式，只能重建。"
+       }
+      },
+      {
+       "id": "da",
+       "label": {
+        "en": "Direct Access: write vectors via REST / SDK",
+        "zh": "Direct Access：通过 REST / SDK 写入向量"
+       },
+       "x": 470,
+       "y": 470,
+       "kind": "service",
+       "service": "direct-access-index",
+       "note": {
+        "en": "No source table and no automatic sync; for external embedding pipelines and real-time upserts.",
+        "zh": "没有源表，也不会自动同步；适用于外部嵌入管道和实时 upsert。"
+       }
+      },
+      {
+       "id": "ext",
+       "label": {
+        "en": "External pipeline / app",
+        "zh": "外部管道 / 应用"
+       },
+       "x": 130,
+       "y": 470,
+       "kind": "external"
+      },
+      {
+       "id": "idx",
+       "label": {
+        "en": "Vector index on an AI Search endpoint",
+        "zh": "AI Search 端点上的向量索引"
+       },
+       "x": 830,
+       "y": 270,
+       "kind": "data",
+       "service": "ai-search-endpoint"
+      },
+      {
+       "id": "fts",
+       "label": {
+        "en": "Full-text index (Beta): storage-optimized only, BM25, no embedding column",
+        "zh": "全文索引（Beta）：仅限存储优化端点，BM25，无需向量列"
+       },
+       "x": 830,
+       "y": 480,
+       "kind": "external"
+      }
+     ],
+     "edges": [
+      {
+       "from": "src",
+       "to": "man",
+       "label": {
+        "en": "auto-sync",
+        "zh": "自动同步"
+       }
+      },
+      {
+       "from": "src",
+       "to": "self",
+       "label": {
+        "en": "auto-sync",
+        "zh": "自动同步"
+       }
+      },
+      {
+       "from": "ext",
+       "to": "da",
+       "label": {
+        "en": "upsert",
+        "zh": "写入"
+       }
+      },
+      {
+       "from": "man",
+       "to": "idx"
+      },
+      {
+       "from": "self",
+       "to": "idx"
+      },
+      {
+       "from": "da",
+       "to": "idx"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Three ways to provide embeddings to an AI Search index (course 5857).",
+     "zh": "我们来逐步讲解这张图：为 AI Search 索引提供向量的三种方式（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Source Delta table (CDF on) → Delta Sync, Databricks-managed embeddings: pick a text column + embedding model, auto-sync.",
+     "zh": "源 Delta 表（已启用 CDF） → Delta Sync，Databricks 托管向量：选择文本列 + 嵌入模型，自动同步。"
+    },
+    {
+     "en": "Source Delta table (CDF on) → Delta Sync, self-managed: a precomputed vector column, auto-sync.",
+     "zh": "源 Delta 表（已启用 CDF） → Delta Sync，自管向量：预先计算的向量列，自动同步。"
+    },
+    {
+     "en": "External pipeline / app → Direct Access: write vectors via REST / SDK, upsert.",
+     "zh": "外部管道 / 应用 → Direct Access：通过 REST / SDK 写入向量，写入。"
+    },
+    {
+     "en": "Delta Sync, Databricks-managed embeddings: pick a text column + embedding model → Vector index on an AI Search endpoint.",
+     "zh": "Delta Sync，Databricks 托管向量：选择文本列 + 嵌入模型 → AI Search 端点上的向量索引。"
+    },
+    {
+     "en": "Delta Sync, self-managed: a precomputed vector column → Vector index on an AI Search endpoint.",
+     "zh": "Delta Sync，自管向量：预先计算的向量列 → AI Search 端点上的向量索引。"
+    },
+    {
+     "en": "Direct Access: write vectors via REST / SDK → Vector index on an AI Search endpoint.",
+     "zh": "Direct Access：通过 REST / SDK 写入向量 → AI Search 端点上的向量索引。"
+    },
+    {
+     "en": "Managed = least work; self-managed = your own vectors but still synced; Direct Access = you push vectors and own freshness.",
+     "zh": "托管方式最省事；自管方式用自己的向量但仍会同步；Direct Access 由你推送向量并负责数据新鲜度。"
+    }
+   ]
+  },
+  {
+   "id": "m7",
+   "kind": "map",
+   "title": {
+    "en": "Inside lakebase_ann: IVF partitions and the tuning knobs (course 5857 appendix)",
+    "zh": "lakebase_ann 内部：IVF 分区与调优参数（5857 课程附录）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "b",
+       "label": {
+        "en": "Build: cluster vectors into partitions around centroids",
+        "zh": "构建：把向量聚类到以质心为中心的分区"
+       },
+       "x": 150,
+       "y": 150,
+       "kind": "service",
+       "service": "lakebase-search"
+      },
+      {
+       "id": "q",
+       "label": {
+        "en": "Query vector",
+        "zh": "查询向量"
+       },
+       "x": 150,
+       "y": 420,
+       "kind": "user"
+      },
+      {
+       "id": "c",
+       "label": {
+        "en": "Compare to centroids, scan only the nearest partitions (probes)",
+        "zh": "与质心比较，只扫描最近的几个分区（probes）"
+       },
+       "x": 470,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "r",
+       "label": {
+        "en": "Rerank candidates at full precision (epsilon)",
+        "zh": "以全精度重排候选（epsilon）"
+       },
+       "x": 780,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "f",
+       "label": {
+        "en": "prefilter on: apply cheap, selective filters before reranking",
+        "zh": "prefilter 开启：在重排前应用廉价且选择性高的过滤"
+       },
+       "x": 780,
+       "y": 480,
+       "kind": "external"
+      },
+      {
+       "id": "m",
+       "label": {
+        "en": "Operator class: cosine <=> (default), L2 <->, inner product <#>",
+        "zh": "运算符类：余弦 <=>（默认）、L2 <->、内积 <#>"
+       },
+       "x": 470,
+       "y": 90,
+       "kind": "data",
+       "note": {
+        "en": "Cosine for most text embeddings; L2 when vectors are not normalised and absolute distance matters; inner product when vectors are unit length (faster, same ranking).",
+        "zh": "大多数文本向量用余弦；向量未归一化且绝对距离重要时用 L2；向量为单位长度时用内积（更快，排序相同）。"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "q",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "r"
+      },
+      {
+       "from": "f",
+       "to": "r",
+       "dashed": true
+      },
+      {
+       "from": "m",
+       "to": "b",
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Inside lakebase_ann: IVF partitions and the tuning knobs (course 5857 appendix).",
+     "zh": "我们来逐步讲解这张图：lakebase_ann 内部：IVF 分区与调优参数（5857 课程附录）。",
+     "step": -1
+    },
+    {
+     "en": "Build: cluster vectors into partitions around centroids → Compare to centroids, scan only the nearest partitions (probes).",
+     "zh": "构建：把向量聚类到以质心为中心的分区 → 与质心比较，只扫描最近的几个分区（probes）。"
+    },
+    {
+     "en": "Query vector → Compare to centroids, scan only the nearest partitions (probes).",
+     "zh": "查询向量 → 与质心比较，只扫描最近的几个分区（probes）。"
+    },
+    {
+     "en": "Compare to centroids, scan only the nearest partitions (probes) → Rerank candidates at full precision (epsilon).",
+     "zh": "与质心比较，只扫描最近的几个分区（probes） → 以全精度重排候选（epsilon）。"
+    },
+    {
+     "en": "prefilter on: apply cheap, selective filters before reranking → Rerank candidates at full precision (epsilon).",
+     "zh": "prefilter 开启：在重排前应用廉价且选择性高的过滤 → 以全精度重排候选（epsilon）。"
+    },
+    {
+     "en": "Operator class: cosine <=> (default), L2 <->, inner product <#> → Build: cluster vectors into partitions around centroids.",
+     "zh": "运算符类：余弦 <=>（默认）、L2 <->、内积 <#> → 构建：把向量聚类到以质心为中心的分区。"
+    },
+    {
+     "en": "More probes or a larger epsilon = higher recall, slower queries. Defaults are 'auto'; raise them for benchmarks, lower them for latency.",
+     "zh": "probes 越多或 epsilon 越大 = 召回率越高、查询越慢。默认值为 'auto'；做基准测试时调高，追求低延迟时调低。"
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "Endpoint types",
+    "zh": "端点类型"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Attribute",
+      "zh": "属性"
+     },
+     {
+      "en": "Standard",
+      "zh": "标准型"
+     },
+     {
+      "en": "Storage-optimized",
+      "zh": "存储优化型"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Latency",
+       "zh": "延迟"
+      },
+      {
+       "en": "About 20-50 ms",
+       "zh": "约 20-50 毫秒"
+      },
+      {
+       "en": "About 300-500 ms",
+       "zh": "约 300-500 毫秒"
+      }
+     ],
+     [
+      {
+       "en": "Capacity",
+       "zh": "容量"
+      },
+      {
+       "en": "Up to about 320M vectors",
+       "zh": "最多约 3.2 亿向量"
+      },
+      {
+       "en": "Up to about 1B vectors",
+       "zh": "最多约 10 亿向量"
+      }
+     ],
+     [
+      {
+       "en": "Cost per vector",
+       "zh": "每向量成本"
+      },
+      {
+       "en": "Higher",
+       "zh": "较高"
+      },
+      {
+       "en": "Up to 7x lower",
+       "zh": "最多低 7 倍"
+      }
+     ],
+     [
+      {
+       "en": "Sync modes",
+       "zh": "同步模式"
+      },
+      {
+       "en": "Triggered or continuous",
+       "zh": "触发式或连续"
+      },
+      {
+       "en": "Triggered only",
+       "zh": "仅触发式"
+      }
+     ],
+     [
+      {
+       "en": "Filter syntax",
+       "zh": "过滤语法"
+      },
+      {
+       "en": "Python dict",
+       "zh": "Python 字典"
+      },
+      {
+       "en": "SQL-like string (post-filter)",
+       "zh": "类 SQL 字符串（后过滤）"
+      }
+     ],
+     [
+      {
+       "en": "Pick when",
+       "zh": "适用场景"
+      },
+      {
+       "en": "Latency-critical, high QPS",
+       "zh": "延迟敏感、高 QPS"
+      },
+      {
+       "en": "Huge corpus, cost-sensitive, latency-tolerant",
+       "zh": "超大语料、成本敏感、可容忍延迟"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Endpoint types. Read it row by row.",
+     "zh": "这张表对比的是：端点类型。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Latency. Standard: About 20-50 ms; Storage-optimized: About 300-500 ms.",
+     "zh": "延迟。标准型：约 20-50 毫秒；存储优化型：约 300-500 毫秒。",
+     "step": 0
+    },
+    {
+     "en": "Capacity. Standard: Up to about 320M vectors; Storage-optimized: Up to about 1B vectors.",
+     "zh": "容量。标准型：最多约 3.2 亿向量；存储优化型：最多约 10 亿向量。",
+     "step": 1
+    },
+    {
+     "en": "Cost per vector. Standard: Higher; Storage-optimized: Up to 7x lower.",
+     "zh": "每向量成本。标准型：较高；存储优化型：最多低 7 倍。",
+     "step": 2
+    },
+    {
+     "en": "Sync modes. Standard: Triggered or continuous; Storage-optimized: Triggered only.",
+     "zh": "同步模式。标准型：触发式或连续；存储优化型：仅触发式。",
+     "step": 3
+    },
+    {
+     "en": "Filter syntax. Standard: Python dict; Storage-optimized: SQL-like string (post-filter).",
+     "zh": "过滤语法。标准型：Python 字典；存储优化型：类 SQL 字符串（后过滤）。",
+     "step": 4
+    },
+    {
+     "en": "Pick when. Standard: Latency-critical, high QPS; Storage-optimized: Huge corpus, cost-sensitive, latency-tolerant.",
+     "zh": "适用场景。标准型：延迟敏感、高 QPS；存储优化型：超大语料、成本敏感、可容忍延迟。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Index types",
+    "zh": "索引类型"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Attribute",
+      "zh": "属性"
+     },
+     {
+      "en": "Delta Sync",
+      "zh": "Delta Sync"
+     },
+     {
+      "en": "Direct Vector Access",
+      "zh": "Direct Vector Access"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Source",
+       "zh": "数据来源"
+      },
+      {
+       "en": "Delta table with Change Data Feed",
+       "zh": "启用 CDF 的 Delta 表"
+      },
+      {
+       "en": "Your application writes records",
+       "zh": "由你的应用写入记录"
+      }
+     ],
+     [
+      {
+       "en": "Embeddings",
+       "zh": "嵌入"
+      },
+      {
+       "en": "Managed or self-managed",
+       "zh": "托管或自管理"
+      },
+      {
+       "en": "Self-managed only",
+       "zh": "仅自管理"
+      }
+     ],
+     [
+      {
+       "en": "Updates",
+       "zh": "更新"
+      },
+      {
+       "en": "Automatic sync (triggered or continuous)",
+       "zh": "自动同步（触发式或连续）"
+      },
+      {
+       "en": "upsert() and delete by primary key",
+       "zh": "upsert() 及按主键删除"
+      }
+     ],
+     [
+      {
+       "en": "Created with",
+       "zh": "创建方式"
+      },
+      {
+       "en": "UI, SDK or REST",
+       "zh": "UI、SDK 或 REST"
+      },
+      {
+       "en": "SDK or REST only",
+       "zh": "仅 SDK 或 REST"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Index types. Read it row by row.",
+     "zh": "这张表对比的是：索引类型。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Source. Delta Sync: Delta table with Change Data Feed; Direct Vector Access: Your application writes records.",
+     "zh": "数据来源。Delta Sync：启用 CDF 的 Delta 表；Direct Vector Access：由你的应用写入记录。",
+     "step": 0
+    },
+    {
+     "en": "Embeddings. Delta Sync: Managed or self-managed; Direct Vector Access: Self-managed only.",
+     "zh": "嵌入。Delta Sync：托管或自管理；Direct Vector Access：仅自管理。",
+     "step": 1
+    },
+    {
+     "en": "Updates. Delta Sync: Automatic sync (triggered or continuous); Direct Vector Access: upsert() and delete by primary key.",
+     "zh": "更新。Delta Sync：自动同步（触发式或连续）；Direct Vector Access：upsert() 及按主键删除。",
+     "step": 2
+    },
+    {
+     "en": "Created with. Delta Sync: UI, SDK or REST; Direct Vector Access: SDK or REST only.",
+     "zh": "创建方式。Delta Sync：UI、SDK 或 REST；Direct Vector Access：仅 SDK 或 REST。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "kind": "table",
+   "title": {
+    "en": "Providing embeddings to AI Search (Academy 5857)",
+    "zh": "为 AI Search 提供嵌入（Academy 5857）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Index type",
+      "zh": "索引类型"
+     },
+     {
+      "en": "Who embeds",
+      "zh": "由谁嵌入"
+     },
+     {
+      "en": "Sync",
+      "zh": "同步"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Delta Sync, managed embeddings",
+       "zh": "Delta Sync，托管嵌入"
+      },
+      {
+       "en": "Databricks (choose model)",
+       "zh": "Databricks（选择模型）"
+      },
+      {
+       "en": "Auto from Delta (CDF)",
+       "zh": "从 Delta 自动同步（CDF）"
+      }
+     ],
+     [
+      {
+       "en": "Delta Sync, self-managed",
+       "zh": "Delta Sync，自管理"
+      },
+      {
+       "en": "You (precomputed column)",
+       "zh": "你（预计算列）"
+      },
+      {
+       "en": "Auto from Delta",
+       "zh": "从 Delta 自动同步"
+      }
+     ],
+     [
+      {
+       "en": "Direct Vector Access",
+       "zh": "Direct Vector Access"
+      },
+      {
+       "en": "You, via REST/SDK writes",
+       "zh": "你，通过 REST/SDK 写入"
+      },
+      {
+       "en": "None (manual upserts)",
+       "zh": "无（手动 upsert）"
+      }
+     ],
+     [
+      {
+       "en": "Full-text (Beta)",
+       "zh": "全文（Beta）"
+      },
+      {
+       "en": "No embeddings",
+       "zh": "无嵌入"
+      },
+      {
+       "en": "Triggered; storage-optimized only",
+       "zh": "触发式；仅存储优化型端点"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Providing embeddings to AI Search (Academy 5857). Read it row by row.",
+     "zh": "这张表对比的是：为 AI Search 提供嵌入（Academy 5857）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Delta Sync, managed embeddings. Who embeds: Databricks (choose model); Sync: Auto from Delta (CDF).",
+     "zh": "Delta Sync，托管嵌入。由谁嵌入：Databricks（选择模型）；同步：从 Delta 自动同步（CDF）。",
+     "step": 0
+    },
+    {
+     "en": "Delta Sync, self-managed. Who embeds: You (precomputed column); Sync: Auto from Delta.",
+     "zh": "Delta Sync，自管理。由谁嵌入：你（预计算列）；同步：从 Delta 自动同步。",
+     "step": 1
+    },
+    {
+     "en": "Direct Vector Access. Who embeds: You, via REST/SDK writes; Sync: None (manual upserts).",
+     "zh": "Direct Vector Access。由谁嵌入：你，通过 REST/SDK 写入；同步：无（手动 upsert）。",
+     "step": 2
+    },
+    {
+     "en": "Full-text (Beta). Who embeds: No embeddings; Sync: Triggered; storage-optimized only.",
+     "zh": "全文（Beta）。由谁嵌入：无嵌入；同步：触发式；仅存储优化型端点。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t3",
+   "kind": "table",
+   "title": {
+    "en": "AI Search vs Lakebase Search, full comparison (course 5857)",
+    "zh": "AI Search 与 Lakebase Search 全面对比（5857 课程）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "",
+      "zh": ""
+     },
+     {
+      "en": "AI Search",
+      "zh": "AI Search"
+     },
+     {
+      "en": "Lakebase Search",
+      "zh": "Lakebase Search"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "What it is",
+       "zh": "是什么"
+      },
+      {
+       "en": "Managed search service over UC tables and volumes",
+       "zh": "基于 UC 表和卷的托管搜索服务"
+      },
+      {
+       "en": "Postgres extensions inside a Lakebase project",
+       "zh": "Lakebase 项目中的 Postgres 扩展"
+      }
+     ],
+     [
+      {
+       "en": "ANN algorithm",
+       "zh": "ANN 算法"
+      },
+      {
+       "en": "HNSW",
+       "zh": "HNSW"
+      },
+      {
+       "en": "IVF + RaBitQ (lakebase_ann)",
+       "zh": "IVF + RaBitQ（lakebase_ann）"
+      }
+     ],
+     [
+      {
+       "en": "Search modes",
+       "zh": "搜索模式"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF), hybrid + reranker",
+       "zh": "向量、BM25、混合（RRF）、混合 + 重排"
+      },
+      {
+       "en": "Vector, BM25, hybrid (RRF); no built-in reranker",
+       "zh": "向量、BM25、混合（RRF）；无内置重排"
+      }
+     ],
+     [
+      {
+       "en": "JOIN with operational data",
+       "zh": "与运营数据 JOIN"
+      },
+      {
+       "en": "No: a separate retrieval call",
+       "zh": "不支持：需单独的检索调用"
+      },
+      {
+       "en": "Yes: search, JOIN, filter in one SQL transaction",
+       "zh": "支持：在一个 SQL 事务中搜索、JOIN、过滤"
+      }
+     ],
+     [
+      {
+       "en": "Permissions",
+       "zh": "权限"
+      },
+      {
+       "en": "UC ACLs on the index; endpoint ACLs",
+       "zh": "索引上的 UC ACL；端点 ACL"
+      },
+      {
+       "en": "Postgres GRANTs and row-level security",
+       "zh": "Postgres GRANT 与行级安全"
+      }
+     ],
+     [
+      {
+       "en": "Index management",
+       "zh": "索引管理"
+      },
+      {
+       "en": "Fully managed (Delta Sync from UC)",
+       "zh": "完全托管（从 UC 进行 Delta Sync）"
+      },
+      {
+       "en": "CREATE INDEX ... USING lakebase_ann / lakebase_bm25",
+       "zh": "CREATE INDEX ... USING lakebase_ann / lakebase_bm25"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares AI Search vs Lakebase Search, full comparison (course 5857). Read it row by row.",
+     "zh": "这张表对比的是：AI Search 与 Lakebase Search 全面对比（5857 课程）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "What it is. AI Search: Managed search service over UC tables and volumes; Lakebase Search: Postgres extensions inside a Lakebase project.",
+     "zh": "是什么。AI Search：基于 UC 表和卷的托管搜索服务；Lakebase Search：Lakebase 项目中的 Postgres 扩展。",
+     "step": 0
+    },
+    {
+     "en": "ANN algorithm. AI Search: HNSW; Lakebase Search: IVF + RaBitQ (lakebase_ann).",
+     "zh": "ANN 算法。AI Search：HNSW；Lakebase Search：IVF + RaBitQ（lakebase_ann）。",
+     "step": 1
+    },
+    {
+     "en": "Search modes. AI Search: Vector, BM25, hybrid (RRF), hybrid + reranker; Lakebase Search: Vector, BM25, hybrid (RRF); no built-in reranker.",
+     "zh": "搜索模式。AI Search：向量、BM25、混合（RRF）、混合 + 重排；Lakebase Search：向量、BM25、混合（RRF）；无内置重排。",
+     "step": 2
+    },
+    {
+     "en": "JOIN with operational data. AI Search: No: a separate retrieval call; Lakebase Search: Yes: search, JOIN, filter in one SQL transaction.",
+     "zh": "与运营数据 JOIN。AI Search：不支持：需单独的检索调用；Lakebase Search：支持：在一个 SQL 事务中搜索、JOIN、过滤。",
+     "step": 3
+    },
+    {
+     "en": "Permissions. AI Search: UC ACLs on the index; endpoint ACLs; Lakebase Search: Postgres GRANTs and row-level security.",
+     "zh": "权限。AI Search：索引上的 UC ACL；端点 ACL；Lakebase Search：Postgres GRANT 与行级安全。",
+     "step": 4
+    },
+    {
+     "en": "Index management. AI Search: Fully managed (Delta Sync from UC); Lakebase Search: CREATE INDEX ... USING lakebase_ann / lakebase_bm25.",
+     "zh": "索引管理。AI Search：完全托管（从 UC 进行 Delta Sync）；Lakebase Search：CREATE INDEX ... USING lakebase_ann / lakebase_bm25。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: Parts search for a national retailer",
+    "zh": "案例：全国零售商的零件搜索"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Read the constraints: 100M vectors, 80 QPS, latency is the top metric, nightly updates, up-front cost acceptable.",
+      "zh": "梳理约束：1 亿向量、80 QPS、延迟是首要指标、每晚更新、可接受前期成本。"
+     },
+     {
+      "en": "100M vectors fits a standard endpoint (up to about 320M), and standard gives tens of milliseconds. Choose standard and set a target QPS above 80.",
+      "zh": "1 亿向量在标准型端点容量内（约 3.2 亿），且标准型延迟为几十毫秒。选择标准型并将目标 QPS 设为 80 以上。"
+     },
+     {
+      "en": "Keep hybrid search and reranking off: both add latency and hybrid uses about 4x the resources.",
+      "zh": "关闭混合搜索和重排序：二者都会增加延迟，混合搜索的资源消耗约为 4 倍。"
+     },
+     {
+      "en": "Buy accuracy with the up-front budget instead: fine-tune or choose a stronger embedding model, and self-manage embeddings so queries skip the embedding endpoint call.",
+      "zh": "改用前期预算换取准确率：微调或选择更强的嵌入模型，并采用自管理嵌入，让查询省去调用嵌入端点的开销。"
+     },
+     {
+      "en": "Use a Delta Sync index on the inventory table with Change Data Feed and triggered sync from the nightly job.",
+      "zh": "在启用了 CDF 的库存表上建立 Delta Sync 索引，并由夜间作业触发同步。"
+     },
+     {
+      "en": "Sync category and region columns so shoppers' filters run inside the index, and query with a service principal OAuth token.",
+      "zh": "同步类别和地区列，使购物者的过滤在索引内完成，并使用服务主体 OAuth 令牌发起查询。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: Parts search for a national retailer. Northwind Parts sells 100 million items nationwide. Shoppers run up to 80 searches per second, results must appear instantly, and the team will pay up-front for better accuracy as long as latency does not suffer. Inventory descriptions are refreshed nightly into a Delta table.",
+     "zh": "案例：全国零售商的零件搜索。Northwind Parts 在全国销售 1 亿种商品。购物者每秒最多发起 80 次搜索，结果必须即时呈现；只要不影响延迟，团队愿意前期投入以提高准确率。库存描述每晚刷新写入一张 Delta 表。",
+     "step": -1
+    },
+    {
+     "en": "Read the constraints: 100M vectors, 80 QPS, latency is the top metric, nightly updates, up-front cost acceptable.",
+     "zh": "梳理约束：1 亿向量、80 QPS、延迟是首要指标、每晚更新、可接受前期成本。",
+     "step": 0
+    },
+    {
+     "en": "100M vectors fits a standard endpoint (up to about 320M), and standard gives tens of milliseconds. Choose standard and set a target QPS above 80.",
+     "zh": "1 亿向量在标准型端点容量内（约 3.2 亿），且标准型延迟为几十毫秒。选择标准型并将目标 QPS 设为 80 以上。",
+     "step": 1
+    },
+    {
+     "en": "Keep hybrid search and reranking off: both add latency and hybrid uses about 4x the resources.",
+     "zh": "关闭混合搜索和重排序：二者都会增加延迟，混合搜索的资源消耗约为 4 倍。",
+     "step": 2
+    },
+    {
+     "en": "Buy accuracy with the up-front budget instead: fine-tune or choose a stronger embedding model, and self-manage embeddings so queries skip the embedding endpoint call.",
+     "zh": "改用前期预算换取准确率：微调或选择更强的嵌入模型，并采用自管理嵌入，让查询省去调用嵌入端点的开销。",
+     "step": 3
+    },
+    {
+     "en": "Use a Delta Sync index on the inventory table with Change Data Feed and triggered sync from the nightly job.",
+     "zh": "在启用了 CDF 的库存表上建立 Delta Sync 索引，并由夜间作业触发同步。",
+     "step": 4
+    },
+    {
+     "en": "Sync category and region columns so shoppers' filters run inside the index, and query with a service principal OAuth token.",
+     "zh": "同步类别和地区列，使购物者的过滤在索引内完成，并使用服务主体 OAuth 令牌发起查询。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Choosing storage-optimized for a latency-critical app because the corpus is large. If latency is the top metric and the vector count fits a standard endpoint, standard wins.",
+      "zh": "因为语料大就为延迟敏感的应用选择存储优化型。如果延迟是首要指标且向量数量在标准型容量内，应选标准型。"
+     },
+     {
+      "en": "Turning on hybrid search and reranking when the stem says latency is the most critical metric. Both add latency.",
+      "zh": "题干说延迟最关键时却开启混合搜索和重排序。两者都会增加延迟。"
+     },
+     {
+      "en": "Forgetting to enable Change Data Feed before creating a Delta Sync index.",
+      "zh": "创建 Delta Sync 索引前忘记启用 Change Data Feed。"
+     },
+     {
+      "en": "Picking a Direct Vector Access index for documents that already land in Delta. Delta Sync removes the custom write path.",
+      "zh": "为已落地到 Delta 的文档选择 Direct Vector Access 索引。Delta Sync 可省去自定义写入路径。"
+     },
+     {
+      "en": "Assuming continuous sync works on storage-optimized endpoints. It supports triggered sync only.",
+      "zh": "以为存储优化型端点支持连续同步。它只支持触发式同步。"
+     },
+     {
+      "en": "Filtering on a column that was left out of columns_to_sync. Only synced columns can be filtered or returned.",
+      "zh": "在未包含于 columns_to_sync 的列上过滤。只有已同步的列才能过滤或返回。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Choosing storage-optimized for a latency-critical app because the corpus is large. If latency is the top metric and the vector count fits a standard endpoint, standard wins.",
+     "zh": "因为语料大就为延迟敏感的应用选择存储优化型。如果延迟是首要指标且向量数量在标准型容量内，应选标准型。",
+     "step": 0
+    },
+    {
+     "en": "Turning on hybrid search and reranking when the stem says latency is the most critical metric. Both add latency.",
+     "zh": "题干说延迟最关键时却开启混合搜索和重排序。两者都会增加延迟。",
+     "step": 1
+    },
+    {
+     "en": "Forgetting to enable Change Data Feed before creating a Delta Sync index.",
+     "zh": "创建 Delta Sync 索引前忘记启用 Change Data Feed。",
+     "step": 2
+    },
+    {
+     "en": "Picking a Direct Vector Access index for documents that already land in Delta. Delta Sync removes the custom write path.",
+     "zh": "为已落地到 Delta 的文档选择 Direct Vector Access 索引。Delta Sync 可省去自定义写入路径。",
+     "step": 3
+    },
+    {
+     "en": "Assuming continuous sync works on storage-optimized endpoints. It supports triggered sync only.",
+     "zh": "以为存储优化型端点支持连续同步。它只支持触发式同步。",
+     "step": 4
+    },
+    {
+     "en": "Filtering on a column that was left out of columns_to_sync. Only synced columns can be filtered or returned.",
+     "zh": "在未包含于 columns_to_sync 的列上过滤。只有已同步的列才能过滤或返回。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Mosaic AI Vector Search = Databricks AI Search. Same service, new name since the exam guide was written.",
+      "zh": "Mosaic AI Vector Search = Databricks AI Search。同一服务，考试指南发布后更名。"
+     },
+     {
+      "en": "Components: endpoint (compute), index (UC object), embedding model, source Delta table.",
+      "zh": "组成：端点（计算）、索引（UC 对象）、嵌入模型、源 Delta 表。"
+     },
+     {
+      "en": "Delta Sync index needs Change Data Feed on the source Delta table and processes only changed rows.",
+      "zh": "Delta Sync 索引要求源 Delta 表启用 Change Data Feed，并只处理变化的行。"
+     },
+     {
+      "en": "Direct Vector Access index: you upsert and delete vectors yourself; SDK or REST only.",
+      "zh": "Direct Vector Access 索引：由你自己 upsert 和删除向量；只能通过 SDK 或 REST 创建。"
+     },
+     {
+      "en": "Managed embeddings: Databricks embeds rows and queries. Self-managed: you supply vectors, fastest at query time.",
+      "zh": "托管嵌入：Databricks 为行和查询生成嵌入。自管理嵌入：由你提供向量，查询时最快。"
+     },
+     {
+      "en": "Standard endpoint: about 20-50 ms, up to about 320M vectors, triggered or continuous sync.",
+      "zh": "标准型端点：约 20-50 毫秒，最多约 3.2 亿向量，支持触发式或连续同步。"
+     },
+     {
+      "en": "Storage-optimized endpoint: about 300-500 ms, up to about 1B vectors, up to 7x cheaper per vector, triggered sync only.",
+      "zh": "存储优化型端点：约 300-500 毫秒，最多约 10 亿向量，每向量最多便宜 7 倍，只支持触发式同步。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "Mosaic AI Vector Search = Databricks AI Search. Same service, new name since the exam guide was written.",
+     "zh": "Mosaic AI Vector Search = Databricks AI Search。同一服务，考试指南发布后更名。",
+     "step": 0
+    },
+    {
+     "en": "Components: endpoint (compute), index (UC object), embedding model, source Delta table.",
+     "zh": "组成：端点（计算）、索引（UC 对象）、嵌入模型、源 Delta 表。",
+     "step": 1
+    },
+    {
+     "en": "Delta Sync index needs Change Data Feed on the source Delta table and processes only changed rows.",
+     "zh": "Delta Sync 索引要求源 Delta 表启用 Change Data Feed，并只处理变化的行。",
+     "step": 2
+    },
+    {
+     "en": "Direct Vector Access index: you upsert and delete vectors yourself; SDK or REST only.",
+     "zh": "Direct Vector Access 索引：由你自己 upsert 和删除向量；只能通过 SDK 或 REST 创建。",
+     "step": 3
+    },
+    {
+     "en": "Managed embeddings: Databricks embeds rows and queries. Self-managed: you supply vectors, fastest at query time.",
+     "zh": "托管嵌入：Databricks 为行和查询生成嵌入。自管理嵌入：由你提供向量，查询时最快。",
+     "step": 4
+    },
+    {
+     "en": "Standard endpoint: about 20-50 ms, up to about 320M vectors, triggered or continuous sync.",
+     "zh": "标准型端点：约 20-50 毫秒，最多约 3.2 亿向量，支持触发式或连续同步。",
+     "step": 5
+    },
+    {
+     "en": "Storage-optimized endpoint: about 300-500 ms, up to about 1B vectors, up to 7x cheaper per vector, triggered sync only.",
+     "zh": "存储优化型端点：约 300-500 毫秒，最多约 10 亿向量，每向量最多便宜 7 倍，只支持触发式同步。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A RAG app needs an index that reflects new support tickets within seconds and answers in under 100 ms. Which configuration fits?",
+     "zh": "某 RAG 应用需要索引在几秒内反映新的支持工单，并在 100 毫秒内响应。哪种配置合适？"
+    },
+    "options": [
+     {
+      "en": "Standard endpoint, Delta Sync index, continuous sync",
+      "zh": "标准型端点、Delta Sync 索引、连续同步"
+     },
+     {
+      "en": "Storage-optimized endpoint, Delta Sync index, continuous sync",
+      "zh": "存储优化型端点、Delta Sync 索引、连续同步"
+     },
+     {
+      "en": "Storage-optimized endpoint, triggered sync every hour",
+      "zh": "存储优化型端点、每小时触发同步"
+     },
+     {
+      "en": "Standard endpoint, triggered sync once a day",
+      "zh": "标准型端点、每天触发一次同步"
+     }
+    ],
+    "answer": 0
+   },
+   "lines": [
+    {
+     "en": "A RAG app needs an index that reflects new support tickets within seconds and answers in under 100 ms. Which configuration fits? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "某 RAG 应用需要索引在几秒内反映新的支持工单，并在 100 毫秒内响应。哪种配置合适？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is A: Standard endpoint, Delta Sync index, continuous sync. Seconds-level freshness needs continuous sync, which only standard endpoints support, and standard meets the latency target.",
+     "zh": "答案是 A：标准型端点、Delta Sync 索引、连续同步。秒级新鲜度需要连续同步，而只有标准型端点支持，同时标准型满足延迟目标。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "What must be enabled on a source Delta table before creating a Delta Sync index?",
+     "zh": "创建 Delta Sync 索引前，源 Delta 表必须启用什么？"
+    },
+    "options": [
+     {
+      "en": "Liquid clustering",
+      "zh": "液态聚簇"
+     },
+     {
+      "en": "Change Data Feed",
+      "zh": "Change Data Feed（变更数据馈送）"
+     },
+     {
+      "en": "Deletion vectors",
+      "zh": "删除向量"
+     },
+     {
+      "en": "Column masks",
+      "zh": "列掩码"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "What must be enabled on a source Delta table before creating a Delta Sync index? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "创建 Delta Sync 索引前，源 Delta 表必须启用什么？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: Change Data Feed. The sync pipeline reads the Change Data Feed to process only changed rows.",
+     "zh": "答案是 B：Change Data Feed（变更数据馈送）。同步管道读取 Change Data Feed，只处理变化的行。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Vector Search (AI Search): concepts, indexes and sizing",
+     "zh": "Vector Search（AI Search）：概念、索引与规格选择"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 4.2. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 4.2 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 24
+}

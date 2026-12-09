@@ -437,6 +437,366 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Common tool patterns (course 5856)",
+    "zh": "常见工具模式（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Tool pattern",
+     "zh": "工具模式"
+    },
+    {
+     "en": "What it does",
+     "zh": "作用"
+    },
+    {
+     "en": "Databricks example",
+     "zh": "Databricks 示例"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Structured data retrieval",
+       "zh": "结构化数据检索"
+      },
+      {
+       "en": "Query SQL tables and databases",
+       "zh": "查询 SQL 表和数据库"
+      },
+      {
+       "en": "Genie space, UC SQL function, Databricks SQL MCP",
+       "zh": "Genie 空间、UC SQL 函数、Databricks SQL MCP"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Unstructured data retrieval",
+       "zh": "非结构化数据检索"
+      },
+      {
+       "en": "Search documents and do RAG",
+       "zh": "搜索文档并执行 RAG"
+      },
+      {
+       "en": "AI Search (Vector Search) index via MCP",
+       "zh": "通过 MCP 使用 AI Search（Vector Search）索引"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Code interpreter",
+       "zh": "代码解释器"
+      },
+      {
+       "en": "Run Python for calculations and analysis",
+       "zh": "运行 Python 进行计算和分析"
+      },
+      {
+       "en": "system.ai.python_exec",
+       "zh": "system.ai.python_exec"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "External connection",
+       "zh": "外部连接"
+      },
+      {
+       "en": "Call external services and APIs",
+       "zh": "调用外部服务和 API"
+      },
+      {
+       "en": "UC connection to Slack, external MCP server",
+       "zh": "通往 Slack 的 UC 连接、外部 MCP 服务器"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Which Agent Brick? (course 5856)",
+    "zh": "选哪个 Agent Brick？（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Need",
+     "zh": "需求"
+    },
+    {
+     "en": "Brick",
+     "zh": "Brick"
+    },
+    {
+     "en": "Configured with",
+     "zh": "配置方式"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Q&A chatbot over documents",
+       "zh": "基于文档的问答机器人"
+      },
+      {
+       "en": "Knowledge Assistant (legacy)",
+       "zh": "Knowledge Assistant（旧版）"
+      },
+      {
+       "en": "UC volumes or an AI Search index, with a description per source",
+       "zh": "UC 卷或 AI Search 索引，并为每个来源写描述"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Coordinate several agents and tools",
+       "zh": "协调多个智能体和工具"
+      },
+      {
+       "en": "Supervisor Agent",
+       "zh": "Supervisor Agent"
+      },
+      {
+       "en": "Genie spaces, KA endpoints, UC functions, external MCP servers as subagents",
+       "zh": "Genie 空间、KA 端点、UC 函数、外部 MCP 服务器作为子智能体"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Label documents or records",
+       "zh": "为文档或记录打标签"
+      },
+      {
+       "en": "Classification",
+       "zh": "Classification（分类）"
+      },
+      {
+       "en": "A table or volume plus a label schema",
+       "zh": "表或卷 + 标签 schema"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Pull fields out of documents",
+       "zh": "从文档中抽取字段"
+      },
+      {
+       "en": "Information Extraction",
+       "zh": "Information Extraction（信息抽取）"
+      },
+      {
+       "en": "A table or volume plus an extraction schema",
+       "zh": "表或卷 + 抽取 schema"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Full control of orchestration",
+       "zh": "完全控制编排"
+      },
+      {
+       "en": "Code-first agent (not a brick)",
+       "zh": "代码优先智能体（非 brick）"
+      },
+      {
+       "en": "OpenAI Agents SDK / LangGraph on Databricks Apps",
+       "zh": "在 Databricks Apps 上使用 OpenAI Agents SDK / LangGraph"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Knowledge source types for a retrieval agent (course 5857)",
+    "zh": "检索智能体的知识来源类型（5857 课程）"
+   },
+   "columns": [
+    {
+     "en": "Source",
+     "zh": "来源"
+    },
+    {
+     "en": "What you provide",
+     "zh": "你需要提供"
+    },
+    {
+     "en": "Best for",
+     "zh": "最适合"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Files in a UC volume",
+       "zh": "UC 卷中的文件"
+      },
+      {
+       "en": "txt, pdf, md, ppt/pptx, doc/docx; parsed, chunked and indexed for you; files over 50 MB are skipped",
+       "zh": "txt、pdf、md、ppt/pptx、doc/docx；自动解析、分块和索引；超过 50 MB 的文件会被跳过"
+      },
+      {
+       "en": "Document sets that change over time (policies, manuals)",
+       "zh": "会随时间变化的文档集（政策、手册）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "AI Search index",
+       "zh": "AI Search 索引"
+      },
+      {
+       "en": "A pre-built index (e.g. databricks-gte-large-en); you own parsing and chunking",
+       "zh": "预先构建的索引（如 databricks-gte-large-en）；解析和分块由你负责"
+      },
+      {
+       "en": "Custom RAG pipelines you already manage",
+       "zh": "你已在管理的自定义 RAG 管道"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Files in a UC table",
+       "zh": "UC 表中的文件"
+      },
+      {
+       "en": "A streaming or CDF-enabled table with a content column plus file metadata",
+       "zh": "带 content 列和文件元数据的流式表或启用 CDF 的表"
+      },
+      {
+       "en": "Connector-ingested docs (SharePoint, Google Drive, Jira, Confluence)",
+       "zh": "通过连接器导入的文档（SharePoint、Google Drive、Jira、Confluence）"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Declarative (Genie Agent) vs code-first (custom agent) (course 5857)",
+    "zh": "声明式（Genie Agent）与代码优先（自定义智能体）（5857 课程）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Declarative",
+     "zh": "声明式"
+    },
+    {
+     "en": "Code-first",
+     "zh": "代码优先"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Approach",
+       "zh": "方式"
+      },
+      {
+       "en": "Declare what; the system optimises how",
+       "zh": "声明要什么；系统优化怎么做"
+      },
+      {
+       "en": "Write retrieval, prompts, tools, orchestration",
+       "zh": "自己编写检索、提示、工具和编排"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Setup time",
+       "zh": "搭建时间"
+      },
+      {
+       "en": "Minutes",
+       "zh": "几分钟"
+      },
+      {
+       "en": "Hours to days",
+       "zh": "数小时到数天"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Customisation",
+       "zh": "可定制性"
+      },
+      {
+       "en": "Configuration and feedback",
+       "zh": "配置与反馈"
+      },
+      {
+       "en": "Essentially unlimited",
+       "zh": "几乎不受限"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Optimisation",
+       "zh": "优化"
+      },
+      {
+       "en": "Automatic via feedback and platform upgrades",
+       "zh": "通过反馈和平台升级自动进行"
+      },
+      {
+       "en": "Manual tuning",
+       "zh": "手动调优"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Best for",
+       "zh": "最适合"
+      },
+      {
+       "en": "High-quality doc Q&A, fast prototypes",
+       "zh": "高质量文档问答、快速原型"
+      },
+      {
+       "en": "Novel architectures, tool-heavy multi-step flows",
+       "zh": "新颖架构、重度依赖工具的多步流程"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -504,7 +864,7 @@
      "zh": "Supervisor Agent 按描述路由"
     },
     "service": "supervisor-agent",
-    "x": 250,
+    "x": 260,
     "y": 300,
     "kind": "decision"
    },
@@ -515,7 +875,7 @@
      "zh": "1. 识别：UC 函数 lookup_customer"
     },
     "service": "uc-functions",
-    "x": 480,
+    "x": 502,
     "y": 90,
     "kind": "service"
    },
@@ -526,7 +886,7 @@
      "zh": "2. 收集：Knowledge Assistant（政策，带引用）"
     },
     "service": "knowledge-assistant",
-    "x": 480,
+    "x": 502,
     "y": 240,
     "kind": "service"
    },
@@ -537,7 +897,7 @@
      "zh": "2. 收集：Genie 空间（账户历史）"
     },
     "service": "genie",
-    "x": 480,
+    "x": 502,
     "y": 390,
     "kind": "service"
    },
@@ -548,7 +908,7 @@
      "zh": "3. 决定：LLM 将事实与政策对比"
     },
     "service": "model-serving",
-    "x": 700,
+    "x": 734,
     "y": 300,
     "kind": "decision"
    },
@@ -559,7 +919,7 @@
      "zh": "4. 确认后执行：create_refund"
     },
     "service": "uc-functions",
-    "x": 890,
+    "x": 934,
     "y": 200,
     "kind": "service"
    },
@@ -569,7 +929,7 @@
      "en": "5. Verify and reply with refund id",
      "zh": "5. 核实并回复退款 id"
     },
-    "x": 890,
+    "x": 934,
     "y": 420,
     "kind": "user"
    }
@@ -1433,6 +1793,619 @@
     {
      "from": "p",
      "to": "sp"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "What makes an agent: the agent framework (course 5856)",
+    "zh": "什么构成智能体：智能体框架（5856 课程）"
+   },
+   "source": "5856 L1",
+   "nodes": [
+    {
+     "id": "in",
+     "label": {
+      "en": "System prompt + user prompt",
+      "zh": "系统提示 + 用户提示"
+     },
+     "x": 182,
+     "y": 70,
+     "kind": "user",
+     "note": {
+      "en": "The agent receives its standing instructions (system prompt) and the user's request together.",
+      "zh": "智能体同时接收长期指令（系统提示）和用户请求。"
+     }
+    },
+    {
+     "id": "img",
+     "label": {
+      "en": "Image generation",
+      "zh": "图像生成"
+     },
+     "x": 150,
+     "y": 320,
+     "kind": "service",
+     "note": {
+      "en": "An example of a generative model the framework can call.",
+      "zh": "框架可调用的生成式模型示例之一。"
+     }
+    },
+    {
+     "id": "lm",
+     "label": {
+      "en": "Language model (LLM)",
+      "zh": "语言模型（LLM）"
+     },
+     "x": 350,
+     "y": 320,
+     "kind": "service",
+     "service": "fm-api-ppt",
+     "note": {
+      "en": "The reasoning engine: reads the context and decides the next action.",
+      "zh": "推理引擎：读取上下文并决定下一步行动。"
+     }
+    },
+    {
+     "id": "fx",
+     "label": {
+      "en": "fx: functions (UC functions)",
+      "zh": "fx：函数（UC 函数）"
+     },
+     "x": 592,
+     "y": 320,
+     "kind": "service",
+     "service": "uc-functions",
+     "note": {
+      "en": "Governed, permission-checked tools registered in Unity Catalog.",
+      "zh": "在 Unity Catalog 中注册、受治理并经过权限检查的工具。"
+     }
+    },
+    {
+     "id": "web",
+     "label": {
+      "en": "Web / API tools",
+      "zh": "Web / API 工具"
+     },
+     "x": 792,
+     "y": 320,
+     "kind": "external",
+     "note": {
+      "en": "External connections such as REST APIs, Slack or web search.",
+      "zh": "外部连接，例如 REST API、Slack 或网页搜索。"
+     }
+    },
+    {
+     "id": "seq",
+     "label": {
+      "en": "Sequence of decisions (reason → act → observe loop)",
+      "zh": "决策序列（推理 → 行动 → 观察 循环）"
+     },
+     "x": 771,
+     "y": 510,
+     "kind": "decision",
+     "note": {
+      "en": "The loop: pick a tool, read its result, decide again, until the goal is met.",
+      "zh": "循环：选择工具、读取结果、再次决策，直到达成目标。"
+     }
+    },
+    {
+     "id": "out",
+     "label": {
+      "en": "Response / output",
+      "zh": "回答 / 输出"
+     },
+     "x": 876,
+     "y": 70,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "in",
+     "to": "lm",
+     "label": {
+      "en": "prompts",
+      "zh": "提示"
+     }
+    },
+    {
+     "from": "lm",
+     "to": "fx"
+    },
+    {
+     "from": "fx",
+     "to": "seq",
+     "label": {
+      "en": "call",
+      "zh": "调用"
+     }
+    },
+    {
+     "from": "seq",
+     "to": "fx",
+     "label": {
+      "en": "result",
+      "zh": "结果"
+     },
+     "dashed": true
+    },
+    {
+     "from": "seq",
+     "to": "out",
+     "label": {
+      "en": "final answer",
+      "zh": "最终回答"
+     }
+    }
+   ],
+   "caption": {
+    "en": "A plain LLM maps one prompt to one response; an agent wraps the model in a loop of tool calls and decisions.",
+    "zh": "普通 LLM 把一个提示映射为一个回答；智能体则把模型包裹在“调用工具 + 做出决策”的循环中。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "in"
+     ],
+     "text": {
+      "en": "The system prompt and user prompt enter the agent framework together.",
+      "zh": "系统提示和用户提示一起进入智能体框架。"
+     }
+    },
+    {
+     "nodes": [
+      "lm"
+     ],
+     "text": {
+      "en": "The language model reasons about the goal and plans the next step.",
+      "zh": "语言模型对目标进行推理，并规划下一步。"
+     }
+    },
+    {
+     "nodes": [
+      "fx",
+      "web"
+     ],
+     "text": {
+      "en": "Instead of answering at once, it can call tools: governed UC functions or external APIs.",
+      "zh": "它不必立即回答，而可以调用工具：受治理的 UC 函数或外部 API。"
+     }
+    },
+    {
+     "nodes": [
+      "seq"
+     ],
+     "text": {
+      "en": "Each tool result feeds a sequence of decisions: observe, adapt, call again or stop.",
+      "zh": "每次工具结果都会进入决策序列：观察、调整、再次调用或停止。"
+     }
+    },
+    {
+     "nodes": [
+      "out"
+     ],
+     "text": {
+      "en": "When the goal is met, the framework returns the response. Reason, plan, use tools, observe and adapt, stay grounded.",
+      "zh": "目标达成后，框架返回回答。要点：推理、规划、使用工具、观察并调整、保持有据可依。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Agent Framework",
+      "zh": "智能体框架"
+     },
+     "x": 24,
+     "y": 175,
+     "w": 989,
+     "h": 420,
+     "tone": "brand"
+    },
+    {
+     "label": {
+      "en": "Generative AI (GenAI examples)",
+      "zh": "生成式 AI（GenAI 示例）"
+     },
+     "x": 45,
+     "y": 215,
+     "w": 442,
+     "h": 200
+    },
+    {
+     "label": {
+      "en": "Tools",
+      "zh": "工具"
+     },
+     "x": 55,
+     "y": 268,
+     "w": 842,
+     "h": 104,
+     "dashed": true,
+     "tone": "blue"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Agents on Databricks: managed to code-first (course 5856)",
+    "zh": "Databricks 上的智能体：从托管到代码优先（5856 课程）"
+   },
+   "source": "5856 L1",
+   "nodes": [
+    {
+     "id": "ka",
+     "label": {
+      "en": "Knowledge Assistant (LEGACY): BYO AI Search index, up to 10 sources",
+      "zh": "Knowledge Assistant（旧版）：自带 AI Search 索引，最多 10 个来源"
+     },
+     "x": 170,
+     "y": 200,
+     "kind": "service",
+     "service": "knowledge-assistant"
+    },
+    {
+     "id": "ga",
+     "label": {
+      "en": "Genie Agent (MANAGED): declare tables / volumes, platform orchestrates",
+      "zh": "Genie Agent（托管）：声明表/卷，由平台编排"
+     },
+     "x": 500,
+     "y": 200,
+     "kind": "service",
+     "service": "genie"
+    },
+    {
+     "id": "ca",
+     "label": {
+      "en": "Custom agent (CODE-FIRST): OpenAI Agents SDK, LangGraph, any Python",
+      "zh": "自定义智能体（代码优先）：OpenAI Agents SDK、LangGraph、任意 Python"
+     },
+     "x": 830,
+     "y": 200,
+     "kind": "service",
+     "service": "agent-framework"
+    },
+    {
+     "id": "app",
+     "label": {
+      "en": "Host on Databricks Apps (recommended)",
+      "zh": "托管在 Databricks Apps 上（推荐）"
+     },
+     "x": 830,
+     "y": 420,
+     "kind": "service",
+     "service": "databricks-apps"
+    },
+    {
+     "id": "cli",
+     "label": {
+      "en": "Frontier: agent CLI, managed memory, sandboxes (Beta)",
+      "zh": "前沿：智能体 CLI、托管记忆、沙箱（Beta）"
+     },
+     "x": 500,
+     "y": 420,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "ka",
+     "to": "ga",
+     "label": {
+      "en": "more control →",
+      "zh": "控制更多 →"
+     }
+    },
+    {
+     "from": "ga",
+     "to": "ca",
+     "label": {
+      "en": "more control →",
+      "zh": "控制更多 →"
+     }
+    },
+    {
+     "from": "ca",
+     "to": "app",
+     "label": {
+      "en": "deploy",
+      "zh": "部署"
+     }
+    },
+    {
+     "from": "cli",
+     "to": "ca",
+     "label": {
+      "en": "speeds up",
+      "zh": "加速"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Declarative where possible (Genie Agent), code-first when you need full control; Knowledge Assistant is now legacy but still on the exam.",
+    "zh": "能声明式就用声明式（Genie Agent），需要完全控制时再用代码优先；Knowledge Assistant 现为旧版，但仍在考试范围内。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "ka"
+     ],
+     "text": {
+      "en": "Knowledge Assistant: you bring the AI Search index and choose chunking; up to ten source types. Marked legacy.",
+      "zh": "Knowledge Assistant：自带 AI Search 索引并选择分块方式，最多十种来源。已标记为旧版。"
+     }
+    },
+    {
+     "nodes": [
+      "ga"
+     ],
+     "text": {
+      "en": "Genie Agent: declare what data it uses; Databricks handles tool orchestration and query generation.",
+      "zh": "Genie Agent：声明它使用哪些数据；由 Databricks 负责工具编排和查询生成。"
+     }
+    },
+    {
+     "nodes": [
+      "ca",
+      "app"
+     ],
+     "text": {
+      "en": "Custom agents are code-first and are hosted on Databricks Apps, the recommended host.",
+      "zh": "自定义智能体采用代码优先，托管在推荐的 Databricks Apps 上。"
+     }
+    },
+    {
+     "nodes": [
+      "cli"
+     ],
+     "text": {
+      "en": "New Beta platform features (developer CLI, memory and sessions, sandboxes) make custom agents faster to build.",
+      "zh": "新的 Beta 平台能力（开发者 CLI、记忆与会话、沙箱）让自定义智能体构建得更快。"
+     }
+    }
+   ]
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Building agent tools: UC functions, MCP and AI Playground",
+    "zh": "构建智能体工具：UC 函数、MCP 与 AI Playground"
+   },
+   "source": "5856 demo 02 (14:37)",
+   "goal": {
+    "en": "Register a SQL tool and a Python tool in Unity Catalog, call them through the managed MCP server, then let an AI Playground agent use both.",
+    "zh": "在 Unity Catalog 中注册一个 SQL 工具和一个 Python 工具，通过托管 MCP 服务器调用它们，再让 AI Playground 中的智能体同时使用二者。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Install the UC AI tooling",
+      "zh": "安装 UC AI 工具库"
+     },
+     "see": {
+      "en": "pip install unitycatalog-ai[databricks], then restart Python. Compute is serverless (environment version 5).",
+      "zh": "pip install unitycatalog-ai[databricks]，然后重启 Python。计算资源为 serverless（环境版本 5）。"
+     },
+     "code": "!pip install unitycatalog-ai[databricks]==0.3.2\n%restart_python"
+    },
+    {
+     "title": {
+      "en": "Create the SQL tool with rich COMMENTs",
+      "zh": "创建带详细 COMMENT 的 SQL 工具"
+     },
+     "see": {
+      "en": "CREATE OR REPLACE FUNCTION avg_neigh_price(neighborhood_name STRING COMMENT '...') RETURNS DOUBLE ... COMMENT 'Calculates the average listing price...'. SELECT avg_neigh_price('Mission') returns 188.625.",
+      "zh": "CREATE OR REPLACE FUNCTION avg_neigh_price(neighborhood_name STRING COMMENT '...') RETURNS DOUBLE ... COMMENT '计算平均挂牌价格……'。SELECT avg_neigh_price('Mission') 返回 188.625。"
+     },
+     "why": {
+      "en": "The function and parameter COMMENTs become the tool description the LLM reads when deciding which tool to call.",
+      "zh": "函数和参数的 COMMENT 会成为 LLM 选择工具时读取的工具描述。"
+     }
+    },
+    {
+     "title": {
+      "en": "Write the Python tool the right way",
+      "zh": "按正确方式编写 Python 工具"
+     },
+     "see": {
+      "en": "airbnb_posting_info(id: int) -> str: explicit type hints, named parameters, Spark-compatible types, a Google-style docstring, and imports inside the function body.",
+      "zh": "airbnb_posting_info(id: int) -> str：显式类型注解、具名参数、兼容 Spark 的类型、Google 风格 docstring，以及在函数体内导入库。"
+     },
+     "why": {
+      "en": "These five rules are exactly what create_python_function() needs to infer the tool interface.",
+      "zh": "这五条规则正是 create_python_function() 推断工具接口所需要的。"
+     }
+    },
+    {
+     "title": {
+      "en": "Register and test the Python tool",
+      "zh": "注册并测试 Python 工具"
+     },
+     "see": {
+      "en": "DatabricksFunctionClient().create_python_function(func=..., catalog=..., schema=..., replace=True); then execute_function(function_name='cat.schema.airbnb_posting_info', parameters={'id': 958}).value returns 534 reviews, 4.89 stars.",
+      "zh": "DatabricksFunctionClient().create_python_function(func=..., catalog=..., schema=..., replace=True)；再用 execute_function(function_name='cat.schema.airbnb_posting_info', parameters={'id': 958}).value 返回 534 条评论、4.89 星。"
+     },
+     "code": "client = DatabricksFunctionClient()\nclient.create_python_function(func=airbnb_posting_info,\n    catalog=catalog_name, schema=schema_name, replace=True)\nclient.execute_function(function_name=f'{catalog_name}.{schema_name}.airbnb_posting_info',\n    parameters={'id': 958}).value"
+    },
+    {
+     "title": {
+      "en": "Discover the tools over MCP",
+      "zh": "通过 MCP 发现工具"
+     },
+     "see": {
+      "en": "DatabricksMCPClient(server_url=host + '/api/2.0/mcp/functions/{catalog}/{schema}', workspace_client=ws).list_tools() lists every function in the schema, named catalog__schema__function with double underscores.",
+      "zh": "DatabricksMCPClient(server_url=host + '/api/2.0/mcp/functions/{catalog}/{schema}', workspace_client=ws).list_tools() 会列出该 schema 中的所有函数，名称为 catalog__schema__function（双下划线）。"
+     },
+     "why": {
+      "en": "nest_asyncio.apply() is needed in a notebook because the MCP client is async under the hood.",
+      "zh": "在笔记本中需要 nest_asyncio.apply()，因为 MCP 客户端底层是异步的。"
+     }
+    },
+    {
+     "title": {
+      "en": "Call a tool over MCP",
+      "zh": "通过 MCP 调用工具"
+     },
+     "see": {
+      "en": "call_tool(name, {'neighborhood_name': 'Mission'}) returns a CallToolResult whose text holds {'columns':['output'],'rows':[[188.625]]}.",
+      "zh": "call_tool(name, {'neighborhood_name': 'Mission'}) 返回 CallToolResult，其文本包含 {'columns':['output'],'rows':[[188.625]]}。"
+     }
+    },
+    {
+     "title": {
+      "en": "Ask the Playground without tools",
+      "zh": "在不带工具的情况下询问 Playground"
+     },
+     "see": {
+      "en": "Pick a tools-enabled model (a model service such as system.ai.gpt-5-4). Asked to compare Mission's average price with listing 958, it can only ask for the data.",
+      "zh": "选择一个支持工具的模型（例如模型服务 system.ai.gpt-5-4）。当被要求比较 Mission 的平均价格与 958 号房源时，它只能索要数据。"
+     }
+    },
+    {
+     "title": {
+      "en": "Attach both tools and ask again",
+      "zh": "挂载两个工具后再问一次"
+     },
+     "see": {
+      "en": "Tools → + Add tool (up to 20) → MCP Servers → Unity Catalog Function → pick avg_neigh_price and airbnb_posting_info → Save; 'Tools (2)'. The agent calls both and answers: Mission average $188.63; listing 958 is good value at or below that.",
+      "zh": "Tools → + Add tool（最多 20 个）→ MCP Servers → Unity Catalog Function → 选择 avg_neigh_price 和 airbnb_posting_info → Save；显示“Tools (2)”。智能体调用两个工具后回答：Mission 平均 188.63 美元；958 号房源若不高于此价则性价比高。"
+     },
+     "why": {
+      "en": "Add-tool tabs: UC Function, Function Definition, Vector Search, MCP Servers (UC MCP Service via the gateway, UC Function, AI Search, Genie Space).",
+      "zh": "添加工具的标签页：UC Function、Function Definition、Vector Search、MCP Servers（经网关的 UC MCP Service、UC Function、AI Search、Genie Space）。"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "SQL tools for data analysis; Python tools for external calls and complex logic.",
+     "zh": "SQL 工具用于数据分析；Python 工具用于外部调用和复杂逻辑。"
+    },
+    {
+     "en": "Register once in UC, reuse from any framework through MCP, with UC permissions enforced.",
+     "zh": "在 UC 中注册一次，通过 MCP 在任何框架中复用，并执行 UC 权限。"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Exploring a Knowledge Assistant: UI, Playground, endpoint and trace",
+    "zh": "探索 Knowledge Assistant：界面、Playground、端点与追踪"
+   },
+   "source": "5857 demo 02 (11:31)",
+   "goal": {
+    "en": "Inspect a pre-built Knowledge Assistant, query it in the Playground, call its endpoint from a notebook, and read the traces.",
+    "zh": "查看一个预先构建的 Knowledge Assistant，在 Playground 中查询，从笔记本调用其端点，并阅读追踪。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Open the agent",
+      "zh": "打开智能体"
+     },
+     "see": {
+      "en": "Left sidebar → Agents (tabs Agents | MCPs; buttons Create MCP, Create Agent) → Airbnb Knowledge Assistant.",
+      "zh": "左侧栏 → Agents（标签页 Agents | MCPs；按钮 Create MCP、Create Agent）→ Airbnb Knowledge Assistant。"
+     }
+    },
+    {
+     "title": {
+      "en": "Read the Build tab",
+      "zh": "查看 Build 标签页"
+     },
+     "see": {
+      "en": "Sources: 'Select up to 10 different knowledge sources'; one source, the AI Search index airbnb_listings_index, with a description. Settings: optional Instructions (format, tone) and a Description of what the agent can do.",
+      "zh": "Sources：“最多选择 10 个不同的知识来源”；这里只有一个来源，即 AI Search 索引 airbnb_listings_index，并附有描述。Settings：可选的 Instructions（格式、语气）和描述智能体能力的 Description。"
+     },
+     "why": {
+      "en": "Source descriptions and instructions are the main quality levers you control in a managed agent.",
+      "zh": "来源描述和指令是托管智能体中你能掌控的主要质量手段。"
+     }
+    },
+    {
+     "title": {
+      "en": "Note the Examples tab",
+      "zh": "留意 Examples 标签页"
+     },
+     "see": {
+      "en": "Add labelled questions and guidelines to improve answers (Agent Learning on Human Feedback, ALHF).",
+      "zh": "添加带标签的问题和准则来改进回答（Agent Learning on Human Feedback，ALHF）。"
+     }
+    },
+    {
+     "title": {
+      "en": "Query in the Playground",
+      "zh": "在 Playground 中查询"
+     },
+     "see": {
+      "en": "'What are some Airbnb listings near Golden Gate Park?' A Thoughts panel shows reasoning ('Filtering to the highest-value documents…'); the answer has inline citations and 'View Sources (6)' links back to the PDF.",
+      "zh": "“金门公园附近有哪些 Airbnb 房源？”Thoughts 面板展示推理过程（“正在筛选价值最高的文档……”）；回答带有行内引用，“View Sources (6)”可链接回 PDF。"
+     }
+    },
+    {
+     "title": {
+      "en": "Find the endpoint",
+      "zh": "找到端点"
+     },
+     "see": {
+      "en": "In the endpoint picker, filter Model type = Agent Brick: the KA is served at an endpoint named ka-<id>-endpoint.",
+      "zh": "在端点选择器中筛选 Model type = Agent Brick：该 KA 由名为 ka-<id>-endpoint 的端点提供服务。"
+     }
+    },
+    {
+     "title": {
+      "en": "List KAs with the SDK",
+      "zh": "用 SDK 列出 KA"
+     },
+     "see": {
+      "en": "WorkspaceClient().knowledge_assistants.list_knowledge_assistants() gives display_name, name (knowledge-assistants/<uuid>) and endpoint_name.",
+      "zh": "WorkspaceClient().knowledge_assistants.list_knowledge_assistants() 返回 display_name、name（knowledge-assistants/<uuid>）和 endpoint_name。"
+     }
+    },
+    {
+     "title": {
+      "en": "Call it with the OpenAI client",
+      "zh": "用 OpenAI 客户端调用"
+     },
+     "see": {
+      "en": "OpenAI(api_key=token, base_url=f'{host}/serving-endpoints'); client.responses.create(model=endpoint_name, input=[{'role':'user','content':...}]). Note: the Responses API, not chat.completions.",
+      "zh": "OpenAI(api_key=token, base_url=f'{host}/serving-endpoints')；client.responses.create(model=endpoint_name, input=[{'role':'user','content':...}])。注意：使用的是 Responses API，而不是 chat.completions。"
+     },
+     "code": "mlflow.openai.autolog()\nclient = OpenAI(api_key=token, base_url=f\"{host}/serving-endpoints\")\nresp = client.responses.create(model=endpoint_name,\n    input=[{\"role\": \"user\", \"content\": question}])"
+    },
+    {
+     "title": {
+      "en": "Read both traces",
+      "zh": "阅读两种追踪"
+     },
+     "see": {
+      "en": "Client side (autolog): one 'Responses' span. Server side (Playground → View Trace): Knowledge Assistant → examples → Final_response → docs (retriever span, 10 docs with doc_uri) → answer with citation markers.",
+      "zh": "客户端（autolog）：一个“Responses” span。服务端（Playground → View Trace）：Knowledge Assistant → examples → Final_response → docs（检索 span，10 篇文档带 doc_uri）→ 带引用标记的回答。"
+     }
+    },
+    {
+     "title": {
+      "en": "Test its limits",
+      "zh": "测试其局限"
+     },
+     "see": {
+      "en": "'What neighborhoods have the most listings?' gets an approximate count from retrieved chunks.",
+      "zh": "“哪些街区的房源最多？”只能根据检索到的文本块给出近似计数。"
+     },
+     "why": {
+      "en": "Counting and aggregation belong to Genie / SQL, not to document RAG. A classic exam distinction.",
+      "zh": "计数和聚合属于 Genie / SQL，而不是文档 RAG。这是考试中的经典区分点。"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "A managed KA = sources + instructions + examples; endpoint ka-<id>-endpoint; Responses API.",
+     "zh": "托管 KA = 来源 + 指令 + 示例；端点 ka-<id>-endpoint；Responses API。"
     }
    ]
   }

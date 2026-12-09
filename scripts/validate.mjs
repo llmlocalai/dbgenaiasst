@@ -21,7 +21,7 @@ const isBi = (o) => o && typeof o.en === 'string' && typeof o.zh === 'string' &&
 const hasZh = (s) => /[一-鿿]/.test(s);
 function bi(f, where, o) {
   if (!isBi(o)) { err(f, `${where}: not a bilingual {en,zh}`); return; }
-  if (!hasZh(o.zh) && !(o.zh === o.en && o.en.length <= 48)) err(f, `${where}: zh has no Chinese`); // short proper nouns (product names, licences) may stay in English
+  if (!hasZh(o.zh) && !((o.zh === o.en && o.en.length <= 48) || (/[()_\/.=\[\]]/.test(o.en) && o.en.length <= 140))) err(f, `${where}: zh has no Chinese`); // short proper nouns and code expressions may stay as-is
   const r = o.zh.length / Math.max(1, o.en.length);
   if (o.en.length > 120 && r < 0.18) warn(f, `${where}: zh looks much shorter than en (${o.zh.length} vs ${o.en.length})`);
 }
@@ -58,7 +58,7 @@ if (fs.existsSync(lessonDir)) for (const fn of fs.readdirSync(lessonDir).filter(
   (L.keyPoints || []).forEach((o, i) => bi(f, `keyPoints[${i}]`, o));
   (L.traps || []).forEach((o, i) => bi(f, `traps[${i}]`, o));
   (L.comparisons || []).forEach((c, i) => { bi(f, `comparisons[${i}].title`, c.title); const w = c.columns?.length; (c.rows || []).forEach((r, j) => { if (r.cells?.length !== w) err(f, `comparisons[${i}].rows[${j}] cell count`); r.cells?.forEach((x, k) => bi(f, `comparisons[${i}].rows[${j}][${k}]`, x)); }); });
-  if (L.diagram) { const ids = new Set((L.diagram.nodes || []).map((x) => x.id)); (L.diagram.nodes || []).forEach((x, i) => { bi(f, `diagram.nodes[${i}]`, x.label); if (x.service && !serviceIds.has(x.service)) err(f, `diagram node service ${x.service}`); if (!(x.x >= 0 && x.x <= 1000 && x.y >= 0 && x.y <= 600)) err(f, `diagram node ${x.id} coords`); }); (L.diagram.edges || []).forEach((e, i) => { if (!ids.has(e.from) || !ids.has(e.to)) err(f, `diagram.edges[${i}] bad ref`); }); } else err(f, 'diagram missing');
+  if (L.diagram) { const ids = new Set((L.diagram.nodes || []).map((x) => x.id)); (L.diagram.nodes || []).forEach((x, i) => { bi(f, `diagram.nodes[${i}]`, x.label); if (x.service && !serviceIds.has(x.service)) err(f, `diagram node service ${x.service}`); if (!(x.x >= 0 && x.x <= 1600 && x.y >= 0 && x.y <= 900)) err(f, `diagram node ${x.id} coords`); }); (L.diagram.edges || []).forEach((e, i) => { if (!ids.has(e.from) || !ids.has(e.to)) err(f, `diagram.edges[${i}] bad ref`); }); } else err(f, 'diagram missing');
   if (L.scenario) { bi(f, 'scenario.title', L.scenario.title); bi(f, 'scenario.context', L.scenario.context); (L.scenario.walkthrough || []).forEach((o, i) => bi(f, `scenario.walkthrough[${i}]`, o)); } else err(f, 'scenario missing');
   (L.flashcards || []).forEach((c, i) => { bi(f, `flashcards[${i}].front`, c.front); bi(f, `flashcards[${i}].back`, c.back); if (!c.id) err(f, `flashcards[${i}] id`); if (c.skill && !skills.has(c.skill)) err(f, `flashcards[${i}] skill ${c.skill}`); });
   (L.checks || []).forEach((c, i) => { bi(f, `checks[${i}].q`, c.q); if (c.options?.length !== 4) err(f, `checks[${i}] needs 4 options`); c.options?.forEach((o, j) => bi(f, `checks[${i}].options[${j}]`, o)); if (!(c.answer >= 0 && c.answer < 4)) err(f, `checks[${i}] answer`); bi(f, `checks[${i}].why`, c.why); });

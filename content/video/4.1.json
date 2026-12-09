@@ -1,0 +1,1809 @@
+{
+ "id": "4.1",
+ "title": {
+  "en": "Chains, pyfunc models and Unity Catalog registration",
+  "zh": "链、pyfunc 模型与 Unity Catalog 注册"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 4.1: Chains, pyfunc models and Unity Catalog registration",
+    "zh": "第 4.1 课：链、pyfunc 模型与 Unity Catalog 注册"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 4 · narrated deep dive",
+     "zh": "第 4 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Write a simple chain and a pyfunc model whose predict() adds pre- and post-processing.",
+      "zh": "编写简单的链，以及在 predict() 中加入前处理和后处理的 pyfunc 模型。"
+     },
+     {
+      "en": "List the elements needed to log a RAG application and explain why each matters.",
+      "zh": "列出记录 RAG 应用所需的要素，并解释每一项的作用。"
+     },
+     {
+      "en": "Log with models-from-code and register to Unity Catalog using a three-level name and ali…",
+      "zh": "使用“代码即模型”方式记录，并用三段式名称和别名注册到 Unity Catalog。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 4.1: Chains, pyfunc models and Unity Catalog registration. Between a working notebook and a served endpoint sits packaging. This lesson covers how to code a simple chain and a pyfunc model with pre- and post-processing, which elements every RAG application needs (flavor, embedding model, retriever, dependencies, input example, signature), and how to log the result with MLflow and register it in Unity Catalog with aliases.",
+     "zh": "欢迎来到第 4.1 课：链、pyfunc 模型与 Unity Catalog 注册。从可运行的笔记本到对外服务的端点，中间隔着打包这一步。本课讲解如何编写简单的链以及带前处理和后处理的 pyfunc 模型、每个 RAG 应用都需要哪些要素（flavor、嵌入模型、检索器、依赖、输入示例、签名），以及如何用 MLflow 记录结果并以别名注册到 Unity Catalog。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Write a simple chain and a pyfunc model whose predict() adds pre- and post-processing.",
+     "zh": "编写简单的链，以及在 predict() 中加入前处理和后处理的 pyfunc 模型。",
+     "step": 0
+    },
+    {
+     "en": "List the elements needed to log a RAG application and explain why each matters.",
+     "zh": "列出记录 RAG 应用所需的要素，并解释每一项的作用。",
+     "step": 1
+    },
+    {
+     "en": "Log with models-from-code and register to Unity Catalog using a three-level name and aliases.",
+     "zh": "使用“代码即模型”方式记录，并用三段式名称和别名注册到 Unity Catalog。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0c0",
+   "kind": "code",
+   "title": {
+    "en": "Coding a simple chain",
+    "zh": "编写简单的链"
+   },
+   "visual": {
+    "code": "chain = (\n    {\"context\": retriever | format_docs, \"question\": RunnablePassthrough()}\n    | prompt\n    | ChatDatabricks(endpoint=\"databricks-meta-llama-3-3-70b-instruct\")\n    | StrOutputParser()\n)",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "A chain is a fixed sequence of steps where each step's output feeds the next. The classic RAG chain is: take the question, retrieve chunks, format a prompt with the chunks, call the LLM, parse the output.",
+     "zh": "链（chain） 是一组固定顺序的步骤，每一步的输出作为下一步的输入。经典的 RAG 链是：接收问题、检索分块、用分块格式化提示词、调用 LLM、解析输出。"
+    },
+    {
+     "en": "In LangChain's expression language that reads almost like the diagram:",
+     "zh": "用 LangChain 表达式语言写出来几乎和流程图一样："
+    }
+   ]
+  },
+  {
+   "id": "s0l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Coding a simple chain",
+    "zh": "编写简单的链"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Retriever: on Databricks, a Vector Search retriever (for example DatabricksVectorSearch(...).a…",
+      "zh": "检索器（Retriever）：在 Databricks 上即 Vector Sea…"
+     },
+     {
+      "en": "Prompt template: system instructions plus placeholders for context and question",
+      "zh": "提示词模板：系统指令加上上下文和问题的占位符"
+     },
+     {
+      "en": "LLM: a chat model wrapper pointed at a Model Serving endpoint, such as ChatDatabricks",
+      "zh": "LLM：指向 Model Serving 端点的聊天模型封装，如 ChatData…"
+     },
+     {
+      "en": "Output parser: turns the model message into a string or structured object",
+      "zh": "输出解析器：把模型消息转换为字符串或结构化对象"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The components map to the exam's vocabulary:",
+     "zh": "这些组件与考试用语对应：",
+     "step": -1
+    },
+    {
+     "en": "Retriever: on Databricks, a Vector Search retriever (for example DatabricksVectorSearch(...).as_retriever() or VectorSearchRetrieverTool).",
+     "zh": "检索器（Retriever）：在 Databricks 上即 Vector Search 检索器（例如 DatabricksVectorSearch(...).as_retriever() 或 VectorSearchRetrieverTool）。",
+     "step": 0
+    },
+    {
+     "en": "Prompt template: system instructions plus placeholders for context and question.",
+     "zh": "提示词模板：系统指令加上上下文和问题的占位符。",
+     "step": 1
+    },
+    {
+     "en": "LLM: a chat model wrapper pointed at a Model Serving endpoint, such as ChatDatabricks.",
+     "zh": "LLM：指向 Model Serving 端点的聊天模型封装，如 ChatDatabricks。",
+     "step": 2
+    },
+    {
+     "en": "Output parser: turns the model message into a string or structured object.",
+     "zh": "输出解析器：把模型消息转换为字符串或结构化对象。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "Coding a simple chain",
+    "zh": "编写简单的链"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "When requirements say \"answer from documents, cite sources, no tool use\", a chain is enough an…",
+      "zh": "当需求是“根据文档回答、注明来源、不使用工具”时，链就足够了，而且比智能体更易测试"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "When requirements say \"answer from documents, cite sources, no tool use\", a chain is enough and is easier to test than an agent. When the steps depend on the question (sometimes look up an order, sometimes search policies), you need an agent that chooses tools.",
+     "zh": "当需求是“根据文档回答、注明来源、不使用工具”时，链就足够了，而且比智能体更易测试。当步骤取决于问题（有时查询订单，有时搜索政策）时，就需要能选择工具的智能体。",
+     "step": 0
+    },
+    {
+     "en": "Code a chain to the stated requirements only: if the requirement says return citations, keep the source column in the retriever output and include it in the parser; if it says keep the last few turns, add chat history to the prompt.",
+     "zh": "严格按需求编写链：如果要求返回引用，就在检索器输出中保留来源列并在解析器中包含它；如果要求保留最近几轮对话，就把聊天历史加入提示词。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "From chain code to a registered, servable model",
+    "zh": "从链代码到可部署的已注册模型"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "agent.py: chain / ResponsesAgent",
+        "zh": "agent.py：链 / ResponsesAgent"
+       },
+       "service": "responses-agent",
+       "x": 70,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "predict(): pre-process, chain, post-process",
+        "zh": "predict()：前处理、链、后处理"
+       },
+       "service": "pyfunc",
+       "x": 250,
+       "y": 160,
+       "kind": "service"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "Retriever + same embedding model",
+        "zh": "检索器 + 同一嵌入模型"
+       },
+       "service": "ai-search",
+       "x": 250,
+       "y": 440,
+       "kind": "service"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "log_model: input_example, resources, pip_requirements",
+        "zh": "log_model：输入示例、资源、依赖"
+       },
+       "service": "mlflow",
+       "x": 470,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "Signature inferred",
+        "zh": "推断出签名"
+       },
+       "x": 470,
+       "y": 480,
+       "kind": "data"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "mlflow.models.predict() validation",
+        "zh": "mlflow.models.predict() 验证"
+       },
+       "service": "mlflow",
+       "x": 660,
+       "y": 160,
+       "kind": "decision"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "UC model catalog.schema.model (versions)",
+        "zh": "UC 模型 catalog.schema.model（版本）"
+       },
+       "service": "model-registry-uc",
+       "x": 690,
+       "y": 400,
+       "kind": "data"
+      },
+      {
+       "id": "n8",
+       "label": {
+        "en": "Alias @champion -> serving endpoint",
+        "zh": "别名 @champion -> 服务端点"
+       },
+       "service": "model-serving",
+       "x": 900,
+       "y": 300,
+       "kind": "service"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2"
+      },
+      {
+       "from": "n3",
+       "to": "n2",
+       "label": {
+        "en": "context",
+        "zh": "上下文"
+       }
+      },
+      {
+       "from": "n1",
+       "to": "n4",
+       "label": {
+        "en": "models from code",
+        "zh": "代码即模型"
+       }
+      },
+      {
+       "from": "n4",
+       "to": "n5"
+      },
+      {
+       "from": "n4",
+       "to": "n6"
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": {
+        "en": "register",
+        "zh": "注册"
+       }
+      },
+      {
+       "from": "n7",
+       "to": "n8",
+       "label": {
+        "en": "promote alias",
+        "zh": "推广别名"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: From chain code to a registered, servable model.",
+     "zh": "我们来逐步讲解这张图：从链代码到可部署的已注册模型。",
+     "step": -1
+    },
+    {
+     "en": "agent.py: chain / ResponsesAgent → predict(): pre-process, chain, post-process.",
+     "zh": "agent.py：链 / ResponsesAgent → predict()：前处理、链、后处理。"
+    },
+    {
+     "en": "Retriever + same embedding model → predict(): pre-process, chain, post-process, context.",
+     "zh": "检索器 + 同一嵌入模型 → predict()：前处理、链、后处理，上下文。"
+    },
+    {
+     "en": "agent.py: chain / ResponsesAgent → log_model: input_example, resources, pip_requirements, models from code.",
+     "zh": "agent.py：链 / ResponsesAgent → log_model：输入示例、资源、依赖，代码即模型。"
+    },
+    {
+     "en": "log_model: input_example, resources, pip_requirements → Signature inferred.",
+     "zh": "log_model：输入示例、资源、依赖 → 推断出签名。"
+    },
+    {
+     "en": "log_model: input_example, resources, pip_requirements → mlflow.models.predict() validation.",
+     "zh": "log_model：输入示例、资源、依赖 → mlflow.models.predict() 验证。"
+    },
+    {
+     "en": "mlflow.models.predict() validation → UC model catalog.schema.model (versions), register.",
+     "zh": "mlflow.models.predict() 验证 → UC 模型 catalog.schema.model（版本），注册。"
+    },
+    {
+     "en": "UC model catalog.schema.model (versions) → Alias @champion -> serving endpoint, promote alias.",
+     "zh": "UC 模型 catalog.schema.model（版本） → 别名 @champion -> 服务端点，推广别名。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "A pyfunc model with pre- and post-processing",
+    "zh": "带前处理和后处理的 pyfunc 模型"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "load_context(self, context): runs once when the model loads.",
+      "zh": "load_context(self, context)：模型加载时运行一次"
+     },
+     {
+      "en": "predict(self, context, model_input, params=None): runs per request.",
+      "zh": "predict(self, context, model_input, param…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "mlflow.pyfunc is MLflow's generic Python model flavor. You subclass mlflow.pyfunc.PythonModel and implement:",
+     "zh": "mlflow.pyfunc 是 MLflow 的通用 Python 模型 flavor。你继承 mlflow.pyfunc.PythonModel 并实现：",
+     "step": -1
+    },
+    {
+     "en": "load_context(self, context): runs once when the model loads. Create clients, load config or artifacts here, not on every request.",
+     "zh": "load_context(self, context)：模型加载时运行一次。在这里创建客户端、加载配置或工件，而不是在每次请求时。",
+     "step": 0
+    },
+    {
+     "en": "predict(self, context, model_input, params=None): runs per request.",
+     "zh": "predict(self, context, model_input, params=None)：每次请求时运行。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s1c1",
+   "kind": "code",
+   "title": {
+    "en": "A pyfunc model with pre- and post-processing",
+    "zh": "带前处理和后处理的 pyfunc 模型"
+   },
+   "visual": {
+    "code": "class SupportChain(mlflow.pyfunc.PythonModel):\n    def load_context(self, context):\n        self.chain = build_chain()\n    def predict(self, context, model_input, params=None):\n        q = model_input[\"question\"][0].strip()\n        q = redact_account_numbers(q)          # pre-processing\n        answer = self.chain.invoke(q)\n        return {\"answer\": answer[:1200],      # post-processing\n                \"sources\": extract_sources(answer)}",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Pre- and post-processing are just code around the chain call inside predict:",
+     "zh": "前处理和后处理就是 predict 中围绕链调用的代码："
+    }
+   ]
+  },
+  {
+   "id": "s1p",
+   "kind": "bullets",
+   "title": {
+    "en": "A pyfunc model with pre- and post-processing",
+    "zh": "带前处理和后处理的 pyfunc 模型"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Typical pre-processing: input validation, normalisation, PII masking, adding user or session m…",
+      "zh": "典型的前处理：输入校验、规范化、PII 掩码、添加用户或会话元数据、按意图路由"
+     },
+     {
+      "en": "For agents, Databricks now recommends the ResponsesAgent interface (a pyfunc subclass that fol…",
+      "zh": "对于智能体，Databricks 现在推荐 ResponsesAgent 接口（遵…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Typical pre-processing: input validation, normalisation, PII masking, adding user or session metadata, routing by intent. Typical post-processing: parsing JSON, adding citations, truncation, safety filtering, mapping to the response schema the front end expects.",
+     "zh": "典型的前处理：输入校验、规范化、PII 掩码、添加用户或会话元数据、按意图路由。典型的后处理：解析 JSON、添加引用、截断、安全过滤、映射为前端期望的响应结构。",
+     "step": 0
+    },
+    {
+     "en": "For agents, Databricks now recommends the ResponsesAgent interface (a pyfunc subclass that follows the OpenAI Responses schema with predict and predict_stream); older material shows ChatAgent and ChatModel. These interfaces give you a known signature automatically, streaming, tool-call messages, and compatibility with the Review App, evaluation and AI Playground.",
+     "zh": "对于智能体，Databricks 现在推荐 ResponsesAgent 接口（遵循 OpenAI Responses 结构、提供 predict 和 predict_stream 的 pyfunc 子类）；较早的资料展示的是 ChatAgent 和 ChatModel。",
+     "step": 1
+    },
+    {
+     "en": "Exam answers that say \"wrap the chain in a custom pyfunc and put the extra logic in predict()\" are describing exactly this pattern.",
+     "zh": "这些接口自动提供已知签名、流式输出、工具调用消息，并兼容 Review App、评估和 AI Playground。考试中“把链封装进自定义 pyfunc 并把额外逻辑放在 predict() 中”的答案描述的正是这种模式。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "An agent as a model vs an agent as an application (course 5855)",
+    "zh": "把智能体当作模型 vs 当作应用（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "c1",
+       "label": {
+        "en": "Agent code (any framework, in a model interface)",
+        "zh": "智能体代码（任意框架，封装为模型接口）"
+       },
+       "x": 160,
+       "y": 150,
+       "kind": "user"
+      },
+      {
+       "id": "m",
+       "label": {
+        "en": "MLflow model: logged, registered, versioned in UC",
+        "zh": "MLflow 模型：记录、注册、在 UC 中做版本管理"
+       },
+       "x": 500,
+       "y": 150,
+       "kind": "service",
+       "service": "model-registry-uc"
+      },
+      {
+       "id": "ep",
+       "label": {
+        "en": "Serving endpoint: Databricks owns the server",
+        "zh": "服务端点：服务器由 Databricks 掌控"
+       },
+       "x": 840,
+       "y": 150,
+       "kind": "service",
+       "service": "model-serving"
+      },
+      {
+       "id": "c2",
+       "label": {
+        "en": "Agent code (any framework, versioned in Git)",
+        "zh": "智能体代码（任意框架，在 Git 中做版本管理）"
+       },
+       "x": 160,
+       "y": 450,
+       "kind": "user"
+      },
+      {
+       "id": "ws",
+       "label": {
+        "en": "Web service: your routes, async, streaming, optional UI",
+        "zh": "Web 服务：你的路由、异步、流式、可选界面"
+       },
+       "x": 500,
+       "y": 450,
+       "kind": "service"
+      },
+      {
+       "id": "app",
+       "label": {
+        "en": "Databricks App: Databricks hosts your server code",
+        "zh": "Databricks App：由 Databricks 托管你的服务器代码"
+       },
+       "x": 840,
+       "y": 450,
+       "kind": "service",
+       "service": "databricks-apps",
+       "note": {
+        "en": "Recommended for NEW custom agents. Identity: the app's service principal, the user's identity, or both.",
+        "zh": "推荐用于新的自定义智能体。身份：应用的服务主体、用户身份，或两者兼有。"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "from": "c1",
+       "to": "m",
+       "label": {
+        "en": "log + register",
+        "zh": "记录 + 注册"
+       }
+      },
+      {
+       "from": "m",
+       "to": "ep",
+       "label": {
+        "en": "deploy",
+        "zh": "部署"
+       }
+      },
+      {
+       "from": "c2",
+       "to": "ws"
+      },
+      {
+       "from": "ws",
+       "to": "app",
+       "label": {
+        "en": "bundle deploy + apps deploy",
+        "zh": "bundle deploy + apps deploy"
+       }
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "Model Serving: an agent as a model",
+        "zh": "Model Serving：把智能体当作模型"
+       },
+       "x": 40,
+       "y": 90,
+       "w": 940,
+       "h": 130,
+       "dashed": true
+      },
+      {
+       "label": {
+        "en": "Databricks Apps: an agent as an application",
+        "zh": "Databricks Apps：把智能体当作应用"
+       },
+       "x": 40,
+       "y": 385,
+       "w": 940,
+       "h": 130,
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: An agent as a model vs an agent as an application (course 5855).",
+     "zh": "我们来逐步讲解这张图：把智能体当作模型 vs 当作应用（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Agent code (any framework, in a model interface) → MLflow model: logged, registered, versioned in UC, log + register.",
+     "zh": "智能体代码（任意框架，封装为模型接口） → MLflow 模型：记录、注册、在 UC 中做版本管理，记录 + 注册。"
+    },
+    {
+     "en": "MLflow model: logged, registered, versioned in UC → Serving endpoint: Databricks owns the server, deploy.",
+     "zh": "MLflow 模型：记录、注册、在 UC 中做版本管理 → 服务端点：服务器由 Databricks 掌控，部署。"
+    },
+    {
+     "en": "Agent code (any framework, versioned in Git) → Web service: your routes, async, streaming, optional UI.",
+     "zh": "智能体代码（任意框架，在 Git 中做版本管理） → Web 服务：你的路由、异步、流式、可选界面。"
+    },
+    {
+     "en": "Web service: your routes, async, streaming, optional UI → Databricks App: Databricks hosts your server code, bundle deploy + apps deploy.",
+     "zh": "Web 服务：你的路由、异步、流式、可选界面 → Databricks App：由 Databricks 托管你的服务器代码，bundle deploy + apps deploy。"
+    },
+    {
+     "en": "Model Serving asks 'How do I host this artifact?'; Apps asks 'How do I run this software?'. Apps host the agent; serving endpoints still host the models behind it.",
+     "zh": "Model Serving 问“如何托管这个制品？”；Apps 问“如何运行这个软件？”。Apps 托管智能体，服务端点仍托管其背后的模型。"
+    }
+   ]
+  },
+  {
+   "id": "s2l0",
+   "kind": "bullets",
+   "title": {
+    "en": "The basic elements of a RAG application",
+    "zh": "RAG 应用的基本要素"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Model flavor: how MLflow saves and loads the model",
+      "zh": "模型 flavor：MLflow 保存和加载模型的方式"
+     },
+     {
+      "en": "Embedding model: must be the same model at query time as at indexing time, or similarity score…",
+      "zh": "嵌入模型：查询时必须与建索引时使用同一个模型，否则相似度分数毫无意义"
+     },
+     {
+      "en": "Retriever: the component that queries the Vector Search index, with num_results, filters and t…",
+      "zh": "检索器：查询 Vector Search 索引的组件，包括 num_results…"
+     },
+     {
+      "en": "Dependencies: pip_requirements or conda_env pinning library versions (for example databricks-l…",
+      "zh": "依赖：用 pip_requirements 或 conda_env 固定库版本（例…"
+     },
+     {
+      "en": "Input example: a sample request saved with the model",
+      "zh": "输入示例：与模型一起保存的样例请求"
+     },
+     {
+      "en": "Model signature: the input and output schema",
+      "zh": "模型签名：输入和输出的结构"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The exam lists six elements you choose when packaging a RAG application. Know what each one does and what breaks without it.",
+     "zh": "考试列出了打包 RAG 应用时需要选择的六个要素。要知道每一项的作用，以及缺了它会出什么问题。",
+     "step": -1
+    },
+    {
+     "en": "Model flavor: how MLflow saves and loads the model. langchain or openai flavors for framework chains, pyfunc for custom logic or ResponsesAgent agents. Pick the flavor that matches your code; pyfunc is the universal fallback.",
+     "zh": "模型 flavor：MLflow 保存和加载模型的方式。框架链使用 langchain 或 openai flavor，自定义逻辑或 ResponsesAgent 智能体使用 pyfunc。选择与代码匹配的 flavor；pyfunc 是通用的后备方案。",
+     "step": 0
+    },
+    {
+     "en": "Embedding model: must be the same model at query time as at indexing time, or similarity scores are meaningless. With managed embeddings Vector Search handles this; with self-managed embeddings your code must call the same endpoint.",
+     "zh": "嵌入模型：查询时必须与建索引时使用同一个模型，否则相似度分数毫无意义。使用托管嵌入时由 Vector Search 处理；使用自管理嵌入时，你的代码必须调用同一个端点。",
+     "step": 1
+    },
+    {
+     "en": "Retriever: the component that queries the Vector Search index, with num_results, filters and the columns to return (for example text and source URL).",
+     "zh": "检索器：查询 Vector Search 索引的组件，包括 num_results、过滤条件和要返回的列（例如文本和来源 URL）。",
+     "step": 2
+    },
+    {
+     "en": "Dependencies: pip_requirements or conda_env pinning library versions (for example databricks-langchain, databricks-vectorsearch/databricks-ai-search, mlflow), plus declared Databricks resources (LLM endpoint, index) for authentication passthrough. Missing or unpinned dependencies are the most common reason a model works in a notebook but fails to serve.",
+     "zh": "依赖：用 pip_requirements 或 conda_env 固定库版本（例如 databricks-langchain、databricks-vectorsearch/databricks-ai-search、mlflow），并声明用于认证透传的 Databricks 资源（LLM 端点、索引）。依赖缺失或未固定版本，是模型在笔记本中能跑、部署后却失败的最常见原因。",
+     "step": 3
+    },
+    {
+     "en": "Input example: a sample request saved with the model. MLflow uses it to infer the signature and to validate the model before deployment (mlflow.models.predict).",
+     "zh": "输入示例：与模型一起保存的样例请求。MLflow 用它推断签名，并在部署前验证模型（mlflow.models.predict）。",
+     "step": 4
+    },
+    {
+     "en": "Model signature: the input and output schema. Serving uses it to validate requests and the front end relies on it. It can be inferred from the input example, defined with infer_signature, or provided automatically by ResponsesAgent.",
+     "zh": "模型签名：输入和输出的结构。服务端用它验证请求，前端也依赖它。可以从输入示例推断、用 infer_signature 定义，或由 ResponsesAgent 自动提供。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "From chain code to a governed UC model",
+    "zh": "从链代码到受治理的 UC 模型"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "code",
+       "label": {
+        "en": "agent.py (chain or ResponsesAgent)",
+        "zh": "agent.py（链或 ResponsesAgent）"
+       },
+       "x": 60,
+       "y": 100,
+       "kind": "data",
+       "service": "responses-agent",
+       "note": {
+        "en": "Models from code: file ends with mlflow.models.set_model(agent). No pickling of clients.",
+        "zh": "代码即模型：文件以 mlflow.models.set_model(agent) 结尾。无需序列化客户端。"
+       }
+      },
+      {
+       "id": "pre",
+       "label": {
+        "en": "Pre/post-processing in predict()",
+        "zh": "predict() 中的前/后处理"
+       },
+       "x": 60,
+       "y": 280,
+       "kind": "service",
+       "service": "pyfunc",
+       "note": {
+        "en": "load_context once; predict per request: validate, mask, route → call chain → parse, cite, truncate.",
+        "zh": "load_context 只运行一次；predict 每次请求：校验、脱敏、路由 → 调用链 → 解析、引用、截断。"
+       }
+      },
+      {
+       "id": "log",
+       "label": {
+        "en": "mlflow.pyfunc.log_model",
+        "zh": "mlflow.pyfunc.log_model"
+       },
+       "x": 330,
+       "y": 190,
+       "kind": "service",
+       "service": "mlflow",
+       "note": {
+        "en": "python_model=\"agent.py\", input_example, resources=[endpoint, index], pip_requirements.",
+        "zh": "python_model=\"agent.py\"、input_example、resources=[端点, 索引]、pip_requirements。"
+       }
+      },
+      {
+       "id": "sig",
+       "label": {
+        "en": "Signature from input example",
+        "zh": "由输入示例推断签名"
+       },
+       "x": 330,
+       "y": 380,
+       "kind": "data"
+      },
+      {
+       "id": "res",
+       "label": {
+        "en": "Declared resources",
+        "zh": "声明的资源"
+       },
+       "x": 330,
+       "y": 20,
+       "kind": "data",
+       "note": {
+        "en": "Serving endpoint + vector index → automatic auth passthrough at serving.",
+        "zh": "服务端点 + 向量索引 → 服务时自动认证透传。"
+       }
+      },
+      {
+       "id": "reg",
+       "label": {
+        "en": "Register catalog.schema.model",
+        "zh": "注册 catalog.schema.model"
+       },
+       "x": 600,
+       "y": 190,
+       "kind": "service",
+       "service": "model-registry-uc",
+       "note": {
+        "en": "set_registry_uri(\"databricks-uc\"); needs CREATE MODEL on the schema; each registration = new version.",
+        "zh": "set_registry_uri(\"databricks-uc\")；需对 schema 有 CREATE MODEL 权限；每次注册 = 新版本。"
+       }
+      },
+      {
+       "id": "alias",
+       "label": {
+        "en": "Aliases @champion / @challenger",
+        "zh": "别名 @champion / @challenger"
+       },
+       "x": 600,
+       "y": 380,
+       "kind": "decision",
+       "note": {
+        "en": "Replace old stages. Promote = move alias; rollback = move it back.",
+        "zh": "取代旧的阶段。推广 = 移动别名；回滚 = 移回去。"
+       }
+      },
+      {
+       "id": "srv",
+       "label": {
+        "en": "Model Serving / agents.deploy",
+        "zh": "模型服务 / agents.deploy"
+       },
+       "x": 860,
+       "y": 190,
+       "kind": "service",
+       "service": "model-serving"
+      }
+     ],
+     "edges": [
+      {
+       "from": "pre",
+       "to": "code"
+      },
+      {
+       "from": "code",
+       "to": "log"
+      },
+      {
+       "from": "res",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "sig",
+       "dashed": true
+      },
+      {
+       "from": "log",
+       "to": "reg",
+       "label": {
+        "en": "model_uri",
+        "zh": "model_uri"
+       }
+      },
+      {
+       "from": "reg",
+       "to": "alias"
+      },
+      {
+       "from": "alias",
+       "to": "srv",
+       "label": {
+        "en": "deploy by alias",
+        "zh": "按别名部署"
+       }
+      }
+     ]
+    },
+    "steps": [
+     [
+      "pre",
+      "code"
+     ],
+     [
+      "res",
+      "log",
+      "sig"
+     ],
+     [
+      "reg"
+     ],
+     [
+      "alias",
+      "srv"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: From chain code to a governed UC model.",
+     "zh": "我们来逐步讲解这张图：从链代码到受治理的 UC 模型。",
+     "step": -1
+    },
+    {
+     "en": "Write the chain or agent in a file; processing lives in predict().",
+     "zh": "把链或智能体写在文件中；处理逻辑放在 predict() 里。",
+     "step": 0
+    },
+    {
+     "en": "Log from code with resources, pinned requirements and an input example (signature inferred).",
+     "zh": "从代码记录模型，带资源、固定依赖和输入示例（自动推断签名）。",
+     "step": 1
+    },
+    {
+     "en": "Register to Unity Catalog with a three-level name.",
+     "zh": "用三级名称注册到 Unity Catalog。",
+     "step": 2
+    },
+    {
+     "en": "Serve the alias; promotion and rollback just move the alias.",
+     "zh": "服务别名；推广和回滚只是移动别名。",
+     "step": 3
+    },
+    {
+     "en": "Most \"works in notebook, fails in serving\" questions trace to a missing dependency, missing resources, or no input example/signature.",
+     "zh": "大多数“笔记本里能跑、服务时失败”的问题，原因是缺依赖、缺资源声明，或缺输入示例/签名。"
+    }
+   ]
+  },
+  {
+   "id": "s3c0",
+   "kind": "code",
+   "title": {
+    "en": "Logging with MLflow and registering to Unity Catalog",
+    "zh": "用 MLflow 记录并注册到 Unity Catalog"
+   },
+   "visual": {
+    "code": "mlflow.set_registry_uri(\"databricks-uc\")\nwith mlflow.start_run():\n    info = mlflow.pyfunc.log_model(\n        python_model=\"agent.py\",\n        artifact_path=\"agent\",\n        input_example={\"input\": [{\"role\": \"user\", \"content\": \"What is the refund policy?\"}]},\n        resources=[DatabricksServingEndpoint(\"databricks-meta-llama-3-3-70b-instruct\"),\n                   DatabricksVectorSearchIndex(\"main.support.docs_idx\")],\n        pip_requirements=[\"mlflow\", \"databricks-langchain\"],\n    )\nmlflow.register_model(info.model_uri, \"main.support.support_agent\")",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Databricks recommends models from code: the agent lives in a Python file that ends with mlflow.models.set_model(agent), and you log the file path rather than pickling an object. That avoids serialisation errors with clients and connections.",
+     "zh": "Databricks 推荐 代码即模型（models from code）：智能体写在一个以 mlflow.models.set_model(agent) 结尾的 Python 文件中，你记录的是文件路径而不是序列化的对象。这样可以避免客户端和连接对象的序列化错误。"
+    }
+   ]
+  },
+  {
+   "id": "s3l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Logging with MLflow and registering to Unity Catalog",
+    "zh": "用 MLflow 记录并注册到 Unity Catalog"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "mlflow.set_registry_uri(\"databricks-uc\") points the registry at Unity Catalog (the default in…",
+      "zh": "mlflow.set_registry_uri(\"databricks-uc\")…"
+     },
+     {
+      "en": "You can also pass registered_model_name= to log_model to log and register in one step.",
+      "zh": "也可以在 log_model 中传入 registered_model_name=…"
+     },
+     {
+      "en": "Each registration creates a new version.",
+      "zh": "每次注册都会生成一个新版本"
+     },
+     {
+      "en": "Unity Catalog gives the model the same governance as tables: permissions (EXECUTE to use it),…",
+      "zh": "Unity Catalog 为模型提供与表相同的治理：权限（使用模型需 EXECU…"
+     },
+     {
+      "en": "Validate before deploying with mlflow.models.predict(model_uri, input_data, env_manager=\"uv\"),…",
+      "zh": "部署前用 mlflow.models.predict(model_uri, inp…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Key facts:",
+     "zh": "关键事实：",
+     "step": -1
+    },
+    {
+     "en": "mlflow.set_registry_uri(\"databricks-uc\") points the registry at Unity Catalog (the default in newer workspaces). The model name is three-level: catalog.schema.model. You need CREATE MODEL on the schema.",
+     "zh": "mlflow.set_registry_uri(\"databricks-uc\") 把注册表指向 Unity Catalog（新工作区默认如此）。模型名称是三段式：catalog.schema.model。你需要对该 schema 拥有 CREATE MODEL 权限。",
+     "step": 0
+    },
+    {
+     "en": "You can also pass registered_model_name= to log_model to log and register in one step.",
+     "zh": "也可以在 log_model 中传入 registered_model_name=，一步完成记录和注册。",
+     "step": 1
+    },
+    {
+     "en": "Each registration creates a new version. Unity Catalog uses aliases (for example @champion, @challenger) instead of the old workspace registry stages (Staging, Production). Deployment and CI/CD point at an alias, so promotion is moving the alias and rollback is moving it back.",
+     "zh": "每次注册都会生成一个新版本。Unity Catalog 使用别名（例如 @champion、@challenger）取代旧工作区注册表的阶段（Staging、Production）。部署和 CI/CD 指向别名，因此推广就是移动别名，回滚就是把别名移回去。",
+     "step": 2
+    },
+    {
+     "en": "Unity Catalog gives the model the same governance as tables: permissions (EXECUTE to use it), lineage back to the training or index tables, and cross-workspace access.",
+     "zh": "Unity Catalog 为模型提供与表相同的治理：权限（使用模型需 EXECUTE）、回溯到训练表或索引表的血缘，以及跨工作区访问。",
+     "step": 3
+    },
+    {
+     "en": "Validate before deploying with mlflow.models.predict(model_uri, input_data, env_manager=\"uv\"), which rebuilds the environment and catches missing dependencies.",
+     "zh": "部署前用 mlflow.models.predict(model_uri, input_data, env_manager=\"uv\") 验证，它会重建环境并发现缺失的依赖。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s4l0",
+   "kind": "bullets",
+   "title": {
+    "en": "From any framework to a deployable agent (Academy)",
+    "zh": "从任意框架到可部署的智能体（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "a UC volume with the source files;",
+      "zh": "存放源文件的 UC 卷"
+     },
+     {
+      "en": "a chunk table with Change Data Feed enabled;",
+      "zh": "启用了变更数据馈送的 块表"
+     },
+     {
+      "en": "an AI Search endpoint and index with an embedding model;",
+      "zh": "配有嵌入模型的 AI Search 端点和索引"
+     },
+     {
+      "en": "an LLM on Model Serving or behind a model service;",
+      "zh": "位于 Model Serving 上或模型服务之后的 LLM"
+     },
+     {
+      "en": "the retriever tool, either an index exposed through managed MCP (/api/2.0/mcp/vector-search/{c…",
+      "zh": "检索工具：通过托管 MCP 暴露的索引（/api/2.0/mcp/vector-s…"
+     },
+     {
+      "en": "MLflow tracing: , so RETRIEVER spans exist for the groundedness judges",
+      "zh": "MLflow 追踪：，确保有 RETRIEVER 跨度供依据性评审器使用"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The agentic-apps course gives one rule for every framework: wrap the agent in MLflow's ResponsesAgent interface to deploy it. That holds for the OpenAI Agents SDK, LangChain or LangGraph (create_agent, which replaced 0.x AgentExecutor) and DSPy (databricks-dspy).",
+     "zh": "智能体应用课程对所有框架给出同一条规则：要部署，就把智能体封装进 MLflow 的 ResponsesAgent 接口。这适用于 OpenAI Agents SDK、LangChain 或 LangGraph（create_agent，取代了 0.x 的 AgentExecutor）以及 DSPy（databricks-dspy）。",
+     "step": -1
+    },
+    {
+     "en": "Turn on the matching autolog: mlflow.openai.autolog(), mlflow.langchain.autolog(), mlflow.dspy.autolog(), mlflow.llama_index.autolog() or mlflow.anthropic.autolog(). Use @mlflow.trace for custom code.",
+     "zh": "打开对应的 autolog：mlflow.openai.autolog()、mlflow.langchain.autolog()、mlflow.dspy.autolog()、mlflow.llama_index.autolog() 或 mlflow.anthropic.autolog()。自定义代码用 @mlflow.trace。",
+     "step": -1
+    },
+    {
+     "en": "Why agents need traces when classic ML does not: a classic model is one call, observed by its input and output. An agent is multi-step, so you need a span per step with per-step inputs and outputs, tokens and tool arguments. A trace is a tree: one root span, then child spans typed AGENT, CHAT_MODEL, TOOL and RETRIEVER.",
+     "zh": "为什么智能体需要追踪而传统 ML 不需要：传统模型是一次调用，看输入和输出即可。智能体是多步骤的，需要 每一步一个跨度，记录每步的输入输出、token 和工具参数。",
+     "step": -1
+    },
+    {
+     "en": "Extra data such as token counts is stored as span attributes, following the OpenTelemetry spec.",
+     "zh": "追踪是一棵树：一个根跨度，下面是类型为 AGENT、CHAT_MODEL、TOOL、RETRIEVER 的子跨度。token 数等额外信息作为跨度 属性（attribute） 存储，遵循 OpenTelemetry 规范。",
+     "step": -1
+    },
+    {
+     "en": "A RAG application's basic elements in the course demos:",
+     "zh": "课程演示中 RAG 应用的基本组成：",
+     "step": -1
+    },
+    {
+     "en": "a UC volume with the source files;",
+     "zh": "存放源文件的 UC 卷；",
+     "step": 0
+    },
+    {
+     "en": "a chunk table with Change Data Feed enabled;",
+     "zh": "启用了变更数据馈送的 块表；",
+     "step": 1
+    },
+    {
+     "en": "an AI Search endpoint and index with an embedding model;",
+     "zh": "配有嵌入模型的 AI Search 端点和索引；",
+     "step": 2
+    },
+    {
+     "en": "an LLM on Model Serving or behind a model service;",
+     "zh": "位于 Model Serving 上或模型服务之后的 LLM；",
+     "step": 3
+    },
+    {
+     "en": "the retriever tool, either an index exposed through managed MCP (/api/2.0/mcp/vector-search/{catalog}/{schema}) or McpServer.from_vector_search;",
+     "zh": "检索工具：通过托管 MCP 暴露的索引（/api/2.0/mcp/vector-search/{catalog}/{schema}）或 McpServer.from_vector_search；",
+     "step": 4
+    },
+    {
+     "en": "MLflow tracing, so RETRIEVER spans exist for the groundedness judges.",
+     "zh": "MLflow 追踪，确保有 RETRIEVER 跨度供依据性评审器使用。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "RAG elements and what breaks without them",
+    "zh": "RAG 要素及缺失后果"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Element",
+      "zh": "要素"
+     },
+     {
+      "en": "Purpose",
+      "zh": "作用"
+     },
+     {
+      "en": "Symptom if wrong",
+      "zh": "出错时的症状"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Flavor",
+       "zh": "Flavor"
+      },
+      {
+       "en": "How MLflow saves and loads the model",
+       "zh": "MLflow 保存和加载模型的方式"
+      },
+      {
+       "en": "Model cannot load or loses custom logic",
+       "zh": "模型无法加载或丢失自定义逻辑"
+      }
+     ],
+     [
+      {
+       "en": "Embedding model",
+       "zh": "嵌入模型"
+      },
+      {
+       "en": "Turns queries into vectors",
+       "zh": "把查询转换为向量"
+      },
+      {
+       "en": "Irrelevant results if it differs from index time",
+       "zh": "若与建索引时不同则结果不相关"
+      }
+     ],
+     [
+      {
+       "en": "Retriever",
+       "zh": "检索器"
+      },
+      {
+       "en": "Queries the index with k and filters",
+       "zh": "用 k 和过滤条件查询索引"
+      },
+      {
+       "en": "Missing citations or wrong chunks",
+       "zh": "缺少引用或分块错误"
+      }
+     ],
+     [
+      {
+       "en": "Dependencies + resources",
+       "zh": "依赖 + 资源"
+      },
+      {
+       "en": "Rebuild environment and grant access",
+       "zh": "重建环境并授予访问权限"
+      },
+      {
+       "en": "Works in notebook, fails on the endpoint",
+       "zh": "笔记本能跑，端点失败"
+      }
+     ],
+     [
+      {
+       "en": "Input example",
+       "zh": "输入示例"
+      },
+      {
+       "en": "Infer signature, validate",
+       "zh": "推断签名、验证"
+      },
+      {
+       "en": "No signature, untested deployment",
+       "zh": "没有签名，部署未经测试"
+      }
+     ],
+     [
+      {
+       "en": "Signature",
+       "zh": "签名"
+      },
+      {
+       "en": "Request/response schema",
+       "zh": "请求/响应结构"
+      },
+      {
+       "en": "Requests rejected or front end breaks",
+       "zh": "请求被拒绝或前端出错"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares RAG elements and what breaks without them. Read it row by row.",
+     "zh": "这张表对比的是：RAG 要素及缺失后果。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Flavor. Purpose: How MLflow saves and loads the model; Symptom if wrong: Model cannot load or loses custom logic.",
+     "zh": "Flavor。作用：MLflow 保存和加载模型的方式；出错时的症状：模型无法加载或丢失自定义逻辑。",
+     "step": 0
+    },
+    {
+     "en": "Embedding model. Purpose: Turns queries into vectors; Symptom if wrong: Irrelevant results if it differs from index time.",
+     "zh": "嵌入模型。作用：把查询转换为向量；出错时的症状：若与建索引时不同则结果不相关。",
+     "step": 1
+    },
+    {
+     "en": "Retriever. Purpose: Queries the index with k and filters; Symptom if wrong: Missing citations or wrong chunks.",
+     "zh": "检索器。作用：用 k 和过滤条件查询索引；出错时的症状：缺少引用或分块错误。",
+     "step": 2
+    },
+    {
+     "en": "Dependencies + resources. Purpose: Rebuild environment and grant access; Symptom if wrong: Works in notebook, fails on the endpoint.",
+     "zh": "依赖 + 资源。作用：重建环境并授予访问权限；出错时的症状：笔记本能跑，端点失败。",
+     "step": 3
+    },
+    {
+     "en": "Input example. Purpose: Infer signature, validate; Symptom if wrong: No signature, untested deployment.",
+     "zh": "输入示例。作用：推断签名、验证；出错时的症状：没有签名，部署未经测试。",
+     "step": 4
+    },
+    {
+     "en": "Signature. Purpose: Request/response schema; Symptom if wrong: Requests rejected or front end breaks.",
+     "zh": "签名。作用：请求/响应结构；出错时的症状：请求被拒绝或前端出错。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Workspace registry vs Unity Catalog",
+    "zh": "工作区注册表与 Unity Catalog"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Aspect",
+      "zh": "方面"
+     },
+     {
+      "en": "Workspace registry (legacy)",
+      "zh": "工作区注册表（旧版）"
+     },
+     {
+      "en": "Unity Catalog",
+      "zh": "Unity Catalog"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Name",
+       "zh": "名称"
+      },
+      {
+       "en": "model_name",
+       "zh": "model_name"
+      },
+      {
+       "en": "catalog.schema.model",
+       "zh": "catalog.schema.model"
+      }
+     ],
+     [
+      {
+       "en": "Promotion",
+       "zh": "推广"
+      },
+      {
+       "en": "Stages: Staging, Production",
+       "zh": "阶段：Staging、Production"
+      },
+      {
+       "en": "Aliases: @champion, @challenger",
+       "zh": "别名：@champion、@challenger"
+      }
+     ],
+     [
+      {
+       "en": "Governance",
+       "zh": "治理"
+      },
+      {
+       "en": "Workspace-only",
+       "zh": "仅限工作区"
+      },
+      {
+       "en": "UC permissions, lineage, cross-workspace",
+       "zh": "UC 权限、血缘、跨工作区"
+      }
+     ],
+     [
+      {
+       "en": "Setup",
+       "zh": "设置"
+      },
+      {
+       "en": "Default in old workspaces",
+       "zh": "旧工作区默认"
+      },
+      {
+       "en": "set_registry_uri(\"databricks-uc\")",
+       "zh": "set_registry_uri(\"databricks-uc\")"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Workspace registry vs Unity Catalog. Read it row by row.",
+     "zh": "这张表对比的是：工作区注册表与 Unity Catalog。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Name. Workspace registry (legacy): model_name; Unity Catalog: catalog.schema.model.",
+     "zh": "名称。工作区注册表（旧版）：model_name；Unity Catalog：catalog.schema.model。",
+     "step": 0
+    },
+    {
+     "en": "Promotion. Workspace registry (legacy): Stages: Staging, Production; Unity Catalog: Aliases: @champion, @challenger.",
+     "zh": "推广。工作区注册表（旧版）：阶段：Staging、Production；Unity Catalog：别名：@champion、@challenger。",
+     "step": 1
+    },
+    {
+     "en": "Governance. Workspace registry (legacy): Workspace-only; Unity Catalog: UC permissions, lineage, cross-workspace.",
+     "zh": "治理。工作区注册表（旧版）：仅限工作区；Unity Catalog：UC 权限、血缘、跨工作区。",
+     "step": 2
+    },
+    {
+     "en": "Setup. Workspace registry (legacy): Default in old workspaces; Unity Catalog: set_registry_uri(\"databricks-uc\").",
+     "zh": "设置。工作区注册表（旧版）：旧工作区默认；Unity Catalog：set_registry_uri(\"databricks-uc\")。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "kind": "table",
+   "title": {
+    "en": "Model Serving vs Databricks Apps for agents (course 5855)",
+    "zh": "智能体部署：Model Serving 与 Databricks Apps（5855 课程）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Concept",
+      "zh": "概念"
+     },
+     {
+      "en": "Model Serving",
+      "zh": "Model Serving"
+     },
+     {
+      "en": "Databricks Apps",
+      "zh": "Databricks Apps"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Unit of deployment",
+       "zh": "部署单位"
+      },
+      {
+       "en": "A versioned model artifact",
+       "zh": "带版本的模型制品"
+      },
+      {
+       "en": "A codebase / application",
+       "zh": "代码库 / 应用"
+      }
+     ],
+     [
+      {
+       "en": "Lifecycle",
+       "zh": "生命周期"
+      },
+      {
+       "en": "Log, register, deploy an endpoint",
+       "zh": "记录、注册、部署端点"
+      },
+      {
+       "en": "Edit code, deploy the app (Git CI/CD)",
+       "zh": "修改代码、部署应用（Git CI/CD）"
+      }
+     ],
+     [
+      {
+       "en": "Versioning",
+       "zh": "版本管理"
+      },
+      {
+       "en": "Model versions in the registry",
+       "zh": "注册表中的模型版本"
+      },
+      {
+       "en": "Git commits and branches",
+       "zh": "Git 提交和分支"
+      }
+     ],
+     [
+      {
+       "en": "Server code",
+       "zh": "服务器代码"
+      },
+      {
+       "en": "Databricks owns it; you fit its interface",
+       "zh": "由 Databricks 掌控；你适配其接口"
+      },
+      {
+       "en": "You own routes and middleware; Databricks hosts",
+       "zh": "你掌控路由和中间件；由 Databricks 托管"
+      }
+     ],
+     [
+      {
+       "en": "Iteration speed",
+       "zh": "迭代速度"
+      },
+      {
+       "en": "Slower: repackage and redeploy",
+       "zh": "较慢：需重新打包和部署"
+      },
+      {
+       "en": "Fast: change code, redeploy in seconds",
+       "zh": "较快：改代码，秒级重新部署"
+      }
+     ],
+     [
+      {
+       "en": "Interaction shape",
+       "zh": "交互形态"
+      },
+      {
+       "en": "Request and response",
+       "zh": "请求与响应"
+      },
+      {
+       "en": "Long-running, async or streaming",
+       "zh": "长时间运行、异步或流式"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Model Serving vs Databricks Apps for agents (course 5855). Read it row by row.",
+     "zh": "这张表对比的是：智能体部署：Model Serving 与 Databricks Apps（5855 课程）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Unit of deployment. Model Serving: A versioned model artifact; Databricks Apps: A codebase / application.",
+     "zh": "部署单位。Model Serving：带版本的模型制品；Databricks Apps：代码库 / 应用。",
+     "step": 0
+    },
+    {
+     "en": "Lifecycle. Model Serving: Log, register, deploy an endpoint; Databricks Apps: Edit code, deploy the app (Git CI/CD).",
+     "zh": "生命周期。Model Serving：记录、注册、部署端点；Databricks Apps：修改代码、部署应用（Git CI/CD）。",
+     "step": 1
+    },
+    {
+     "en": "Versioning. Model Serving: Model versions in the registry; Databricks Apps: Git commits and branches.",
+     "zh": "版本管理。Model Serving：注册表中的模型版本；Databricks Apps：Git 提交和分支。",
+     "step": 2
+    },
+    {
+     "en": "Server code. Model Serving: Databricks owns it; you fit its interface; Databricks Apps: You own routes and middleware; Databricks hosts.",
+     "zh": "服务器代码。Model Serving：由 Databricks 掌控；你适配其接口；Databricks Apps：你掌控路由和中间件；由 Databricks 托管。",
+     "step": 3
+    },
+    {
+     "en": "Iteration speed. Model Serving: Slower: repackage and redeploy; Databricks Apps: Fast: change code, redeploy in seconds.",
+     "zh": "迭代速度。Model Serving：较慢：需重新打包和部署；Databricks Apps：较快：改代码，秒级重新部署。",
+     "step": 4
+    },
+    {
+     "en": "Interaction shape. Model Serving: Request and response; Databricks Apps: Long-running, async or streaming.",
+     "zh": "交互形态。Model Serving：请求与响应；Databricks Apps：长时间运行、异步或流式。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: Packaging a warranty-claims assistant",
+    "zh": "案例：打包保修索赔助手"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Keep it a chain: retrieve manual chunks, prompt, LLM, parse. No tools are needed.",
+      "zh": "保持为链：检索说明书分块、提示词、LLM、解析。不需要工具。"
+     },
+     {
+      "en": "Wrap it in a pyfunc (or ResponsesAgent): predict() masks serial numbers before the chain and returns {answer, sources} after it.",
+      "zh": "将其封装为 pyfunc（或 ResponsesAgent）：predict() 在调用链前掩码序列号，调用后返回 {answer, sources}。"
+     },
+     {
+      "en": "Create the retriever and LLM client in load_context() so they are built once per container.",
+      "zh": "在 load_context() 中创建检索器和 LLM 客户端，使其在每个容器中只构建一次。"
+     },
+     {
+      "en": "Log from code with an input example, pinned pip requirements and resources for the LLM endpoint and index.",
+      "zh": "以代码即模型方式记录，并提供输入示例、固定版本的 pip 依赖，以及 LLM 端点和索引的资源声明。"
+     },
+     {
+      "en": "Validate with mlflow.models.predict(), then register as main.support.warranty_assistant.",
+      "zh": "用 mlflow.models.predict() 验证，然后注册为 main.support.warranty_assistant。"
+     },
+     {
+      "en": "Point the prod endpoint at the @champion alias; promotion and rollback are alias moves.",
+      "zh": "让生产端点指向 @champion 别名；推广和回滚都是移动别名。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: Packaging a warranty-claims assistant. Cobalt Appliances built a RAG chain in a notebook that answers warranty questions from manuals. The front-end team needs a stable JSON response with answer and sources, legal wants serial numbers removed from prompts, and the platform team wants governed promotion between dev and prod.",
+     "zh": "案例：打包保修索赔助手。Cobalt Appliances 在笔记本中构建了一个 RAG 链，根据说明书回答保修问题。前端团队需要包含回答和来源的稳定 JSON 响应，法务要求从提示词中删除序列号，平台团队希望在开发和生产之间进行受治理的推广。",
+     "step": -1
+    },
+    {
+     "en": "Keep it a chain: retrieve manual chunks, prompt, LLM, parse. No tools are needed.",
+     "zh": "保持为链：检索说明书分块、提示词、LLM、解析。不需要工具。",
+     "step": 0
+    },
+    {
+     "en": "Wrap it in a pyfunc (or ResponsesAgent): predict() masks serial numbers before the chain and returns {answer, sources} after it.",
+     "zh": "将其封装为 pyfunc（或 ResponsesAgent）：predict() 在调用链前掩码序列号，调用后返回 {answer, sources}。",
+     "step": 1
+    },
+    {
+     "en": "Create the retriever and LLM client in load_context() so they are built once per container.",
+     "zh": "在 load_context() 中创建检索器和 LLM 客户端，使其在每个容器中只构建一次。",
+     "step": 2
+    },
+    {
+     "en": "Log from code with an input example, pinned pip requirements and resources for the LLM endpoint and index.",
+     "zh": "以代码即模型方式记录，并提供输入示例、固定版本的 pip 依赖，以及 LLM 端点和索引的资源声明。",
+     "step": 3
+    },
+    {
+     "en": "Validate with mlflow.models.predict(), then register as main.support.warranty_assistant.",
+     "zh": "用 mlflow.models.predict() 验证，然后注册为 main.support.warranty_assistant。",
+     "step": 4
+    },
+    {
+     "en": "Point the prod endpoint at the @champion alias; promotion and rollback are alias moves.",
+     "zh": "让生产端点指向 @champion 别名；推广和回滚都是移动别名。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Creating the Vector Search client or LLM client inside predict() on every request instead of load_context().",
+      "zh": "在 predict() 中每次请求都创建 Vector Search 客户端或 LLM 客户端，而不是在 load_context() 中创建。"
+     },
+     {
+      "en": "Embedding queries with a different model from the one used to build the index.",
+      "zh": "用与建索引时不同的模型对查询做嵌入。"
+     },
+     {
+      "en": "Registering with a two-level name or forgetting set_registry_uri(\"databricks-uc\").",
+      "zh": "用两段式名称注册，或忘记 set_registry_uri(\"databricks-uc\")。"
+     },
+     {
+      "en": "Looking for Staging/Production stages in Unity Catalog. UC uses aliases.",
+      "zh": "在 Unity Catalog 中寻找 Staging/Production 阶段。UC 使用别名。"
+     },
+     {
+      "en": "Omitting the input example, so there is no inferred signature and no pre-deployment validation.",
+      "zh": "省略输入示例，导致没有推断的签名，也无法在部署前验证。"
+     },
+     {
+      "en": "Leaving dependencies unpinned so the serving environment installs a different library version.",
+      "zh": "不固定依赖版本，导致服务环境安装了不同的库版本。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Creating the Vector Search client or LLM client inside predict() on every request instead of load_context().",
+     "zh": "在 predict() 中每次请求都创建 Vector Search 客户端或 LLM 客户端，而不是在 load_context() 中创建。",
+     "step": 0
+    },
+    {
+     "en": "Embedding queries with a different model from the one used to build the index.",
+     "zh": "用与建索引时不同的模型对查询做嵌入。",
+     "step": 1
+    },
+    {
+     "en": "Registering with a two-level name or forgetting set_registry_uri(\"databricks-uc\").",
+     "zh": "用两段式名称注册，或忘记 set_registry_uri(\"databricks-uc\")。",
+     "step": 2
+    },
+    {
+     "en": "Looking for Staging/Production stages in Unity Catalog. UC uses aliases.",
+     "zh": "在 Unity Catalog 中寻找 Staging/Production 阶段。UC 使用别名。",
+     "step": 3
+    },
+    {
+     "en": "Omitting the input example, so there is no inferred signature and no pre-deployment validation.",
+     "zh": "省略输入示例，导致没有推断的签名，也无法在部署前验证。",
+     "step": 4
+    },
+    {
+     "en": "Leaving dependencies unpinned so the serving environment installs a different library version.",
+     "zh": "不固定依赖版本，导致服务环境安装了不同的库版本。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "A chain is a fixed sequence: retriever, prompt, LLM, output parser. Use an agent only when steps depend on the question.",
+      "zh": "链是固定顺序：检索器、提示词、LLM、输出解析器。只有当步骤取决于问题时才使用智能体。"
+     },
+     {
+      "en": "pyfunc: subclass PythonModel; load_context() runs once, predict() runs per request.",
+      "zh": "pyfunc：继承 PythonModel；load_context() 只运行一次，predict() 每次请求都运行。"
+     },
+     {
+      "en": "Pre-processing (validate, mask, route) and post-processing (parse, cite, truncate, filter) go inside predict().",
+      "zh": "前处理（校验、掩码、路由）和后处理（解析、引用、截断、过滤）放在 predict() 中。"
+     },
+     {
+      "en": "ResponsesAgent is the recommended agent interface; it provides the signature and streaming automatically.",
+      "zh": "ResponsesAgent 是推荐的智能体接口；它自动提供签名和流式输出。"
+     },
+     {
+      "en": "Six RAG elements: flavor, embedding model, retriever, dependencies, input example, signature.",
+      "zh": "RAG 六要素：flavor、嵌入模型、检索器、依赖、输入示例、签名。"
+     },
+     {
+      "en": "Use the same embedding model at query time as at index time.",
+      "zh": "查询时使用与建索引时相同的嵌入模型。"
+     },
+     {
+      "en": "Input example lets MLflow infer the signature and validate the model before deployment.",
+      "zh": "输入示例让 MLflow 能推断签名并在部署前验证模型。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "A chain is a fixed sequence: retriever, prompt, LLM, output parser. Use an agent only when steps depend on the question.",
+     "zh": "链是固定顺序：检索器、提示词、LLM、输出解析器。只有当步骤取决于问题时才使用智能体。",
+     "step": 0
+    },
+    {
+     "en": "pyfunc: subclass PythonModel; load_context() runs once, predict() runs per request.",
+     "zh": "pyfunc：继承 PythonModel；load_context() 只运行一次，predict() 每次请求都运行。",
+     "step": 1
+    },
+    {
+     "en": "Pre-processing (validate, mask, route) and post-processing (parse, cite, truncate, filter) go inside predict().",
+     "zh": "前处理（校验、掩码、路由）和后处理（解析、引用、截断、过滤）放在 predict() 中。",
+     "step": 2
+    },
+    {
+     "en": "ResponsesAgent is the recommended agent interface; it provides the signature and streaming automatically.",
+     "zh": "ResponsesAgent 是推荐的智能体接口；它自动提供签名和流式输出。",
+     "step": 3
+    },
+    {
+     "en": "Six RAG elements: flavor, embedding model, retriever, dependencies, input example, signature.",
+     "zh": "RAG 六要素：flavor、嵌入模型、检索器、依赖、输入示例、签名。",
+     "step": 4
+    },
+    {
+     "en": "Use the same embedding model at query time as at index time.",
+     "zh": "查询时使用与建索引时相同的嵌入模型。",
+     "step": 5
+    },
+    {
+     "en": "Input example lets MLflow infer the signature and validate the model before deployment.",
+     "zh": "输入示例让 MLflow 能推断签名并在部署前验证模型。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A front end needs every answer as {answer, sources} and inputs must have account numbers removed. Where should this logic live?",
+     "zh": "前端要求每个回答都是 {answer, sources}，且输入必须删除账号。这些逻辑应放在哪里？"
+    },
+    "options": [
+     {
+      "en": "In the system prompt",
+      "zh": "在系统提示词中"
+     },
+     {
+      "en": "In predict() of a pyfunc wrapping the chain",
+      "zh": "在封装链的 pyfunc 的 predict() 中"
+     },
+     {
+      "en": "In the Vector Search index",
+      "zh": "在 Vector Search 索引中"
+     },
+     {
+      "en": "In the model signature only",
+      "zh": "只在模型签名中"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "A front end needs every answer as {answer, sources} and inputs must have account numbers removed. Where should this logic live? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "前端要求每个回答都是 {answer, sources}，且输入必须删除账号。这些逻辑应放在哪里？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: In predict() of a pyfunc wrapping the chain. Pre- and post-processing are code around the chain call in predict(); a prompt cannot guarantee either.",
+     "zh": "答案是 B：在封装链的 pyfunc 的 predict() 中。前处理和后处理是 predict() 中围绕链调用的代码；提示词无法保证这两者。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "After deployment, retrieval returns unrelated chunks although the index looks fine. What is the most likely cause?",
+     "zh": "部署后检索返回不相关的分块，而索引看起来正常。最可能的原因是？"
+    },
+    "options": [
+     {
+      "en": "The signature is missing",
+      "zh": "缺少签名"
+     },
+     {
+      "en": "Queries are embedded with a different model than the index",
+      "zh": "查询使用了与索引不同的嵌入模型"
+     },
+     {
+      "en": "The model is registered in UC",
+      "zh": "模型注册在 UC 中"
+     },
+     {
+      "en": "num_results is 5",
+      "zh": "num_results 为 5"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "After deployment, retrieval returns unrelated chunks although the index looks fine. What is the most likely cause? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "部署后检索返回不相关的分块，而索引看起来正常。最可能的原因是？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: Queries are embedded with a different model than the index. Mismatched embedding models put queries and documents in different vector spaces.",
+     "zh": "答案是 B：查询使用了与索引不同的嵌入模型。嵌入模型不一致会使查询和文档处于不同的向量空间。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Chains, pyfunc models and Unity Catalog registration",
+     "zh": "链、pyfunc 模型与 Unity Catalog 注册"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 4.1. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 4.1 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 14
+}

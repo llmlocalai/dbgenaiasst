@@ -14,8 +14,12 @@ export interface Blueprint {
 
 export interface Section { id: string; skills: string[]; heading: Bi; body: Bi; supplementary?: boolean; course?: string }
 export interface Comparison { title: Bi; columns: Bi[]; rows: { cells: Bi[] }[] }
-export interface DiagramNode { id: string; label: Bi; service?: string; x: number; y: number; kind?: string }
-export interface Diagram { title: Bi; nodes: DiagramNode[]; edges: { from: string; to: string; label?: Bi }[] }
+export interface DiagramNode { id: string; label: Bi; service?: string; x: number; y: number; kind?: string; note?: Bi }
+export interface DiagramStep { nodes: string[]; text: Bi }
+export interface Diagram { title: Bi; nodes: DiagramNode[]; edges: { from: string; to: string; label?: Bi; dashed?: boolean }[]; caption?: Bi; source?: string; steps?: DiagramStep[]; groups?: DiagramGroup[] }
+export interface DiagramGroup { label: Bi; x: number; y: number; w: number; h: number; dashed?: boolean; tone?: string }
+export interface WalkStep { title: Bi; see: Bi; why?: Bi; code?: string }
+export interface Walkthrough { title: Bi; source: string; goal: Bi; steps: WalkStep[]; takeaways?: Bi[] }
 export interface Flashcard { id: string; skill?: string; front: Bi; back: Bi }
 export interface Check { q: Bi; options: Bi[]; answer: number; why: Bi }
 export interface PodLine { speaker: 'A' | 'B'; en: string; zh: string }
@@ -26,6 +30,7 @@ export interface Lesson {
   flashcards: Flashcard[]; checks: Check[]; match: { term: Bi; def: Bi }[];
   podcast: PodLine[]; services: string[]; sources: Source[];
   courseMaps?: Diagram[];
+  walkthroughs?: Walkthrough[];
 }
 
 export interface Option { text: Bi; correct: boolean; why: Bi }
@@ -46,3 +51,9 @@ export interface Term { id: string; term: Bi; def: Bi; services: string[]; tasks
 
 // Light lesson descriptor for lists and maps (no bodies).
 export interface LessonMeta { id: string; domain: DomainId; title: Bi; summary: Bi; sections: number; cards: number; podcast: number; services: string[] }
+
+// Narrated video lessons (content/video/<id>.json), rendered to MP4 by scripts/build_video.py.
+export interface VideoLine { en: string; zh: string; step?: number }
+export interface VideoScene { id: string; kind: 'title' | 'bullets' | 'callout' | 'table' | 'code' | 'map' | 'quiz'; title: Bi; visual: Record<string, unknown>; lines: VideoLine[] }
+export interface VideoLesson { id: string; title: Bi; minutes: number; scenes: VideoScene[] }
+export interface VideoMedia { youtube?: { en?: string; zh?: string; both?: string }; chapters?: { en?: { seconds: number; chapters: [number, string][] }; zh?: { seconds: number; chapters: [number, string][] } } }

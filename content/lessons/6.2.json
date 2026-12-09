@@ -487,6 +487,170 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Traditional ML vs agents: what you must observe (course 5856)",
+    "zh": "传统机器学习与智能体：需要观察什么（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Traditional ML",
+     "zh": "传统机器学习"
+    },
+    {
+     "en": "Agents",
+     "zh": "智能体"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Shape",
+       "zh": "形态"
+      },
+      {
+       "en": "Single call",
+       "zh": "单次调用"
+      },
+      {
+       "en": "Multi-step, often looped",
+       "zh": "多步，常有循环"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Unit of observation",
+       "zh": "观察单位"
+      },
+      {
+       "en": "The call",
+       "zh": "调用"
+      },
+      {
+       "en": "A span per step",
+       "zh": "每步一个 span"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Needed to debug",
+       "zh": "调试所需"
+      },
+      {
+       "en": "Features, latency",
+       "zh": "特征、延迟"
+      },
+      {
+       "en": "Per-step inputs/outputs, tokens, tool arguments",
+       "zh": "每步输入/输出、token、工具参数"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "MLflow captures",
+       "zh": "MLflow 记录"
+      },
+      {
+       "en": "Request / response",
+       "zh": "请求 / 响应"
+      },
+      {
+       "en": "Full trace (tree of spans); extra data as span attributes (OpenTelemetry-compatible)",
+       "zh": "完整追踪（span 树）；附加数据存为 span 属性（兼容 OpenTelemetry）"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Production tracing settings (course 5855)",
+    "zh": "生产环境追踪设置（5855 课程）"
+   },
+   "columns": [
+    {
+     "en": "Setting",
+     "zh": "设置"
+    },
+    {
+     "en": "What it does",
+     "zh": "作用"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "mlflow-tracing package",
+       "zh": "mlflow-tracing 包"
+      },
+      {
+       "en": "Lightweight tracing-only package; install INSTEAD of full mlflow, not alongside",
+       "zh": "轻量的仅追踪包；应替代完整 mlflow 安装，而不是同时安装"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "MLFLOW_ENABLE_ASYNC_TRACE_LOGGING",
+       "zh": "MLFLOW_ENABLE_ASYNC_TRACE_LOGGING"
+      },
+      {
+       "en": "Logs traces in the background; on by default outside notebooks",
+       "zh": "在后台记录追踪；在笔记本之外默认开启"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "MLFLOW_TRACE_SAMPLING_RATIO",
+       "zh": "MLFLOW_TRACE_SAMPLING_RATIO"
+      },
+      {
+       "en": "Export only a share of traces, e.g. 0.1 = 10% (default 1.0)",
+       "zh": "只导出部分追踪，例如 0.1 = 10%（默认 1.0）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "MLFLOW_EXPERIMENT_ID via valueFrom",
+       "zh": "通过 valueFrom 注入 MLFLOW_EXPERIMENT_ID"
+      },
+      {
+       "en": "App sets mlflow.set_experiment(experiment_id=os.environ[...]) at startup",
+       "zh": "应用启动时调用 mlflow.set_experiment(experiment_id=os.environ[...])"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "UC trace location",
+       "zh": "UC 追踪位置"
+      },
+      {
+       "en": "Set at experiment creation only; MLflow 3.14+; SQL warehouse; 200 traces/s per workspace",
+       "zh": "只能在创建实验时设置；MLflow 3.14+；需 SQL 仓库；每个工作区 200 条追踪/秒"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -562,7 +726,7 @@
      "zh": "智能体端点（Model Serving）"
     },
     "service": "model-serving",
-    "x": 230,
+    "x": 250,
     "y": 300,
     "kind": "service"
    },
@@ -573,7 +737,7 @@
      "zh": "Unity Gateway：限流、用量、防护"
     },
     "service": "unity-gateway",
-    "x": 420,
+    "x": 461,
     "y": 140,
     "kind": "decision"
    },
@@ -584,7 +748,7 @@
      "zh": "FM API LLM 端点"
     },
     "service": "fm-api-ppt",
-    "x": 620,
+    "x": 683,
     "y": 140,
     "kind": "service"
    },
@@ -595,7 +759,7 @@
      "zh": "推理表（UC Delta）"
     },
     "service": "inference-tables",
-    "x": 420,
+    "x": 461,
     "y": 460,
     "kind": "data"
    },
@@ -606,7 +770,7 @@
      "zh": "MLflow 追踪"
     },
     "service": "mlflow-tracing",
-    "x": 620,
+    "x": 683,
     "y": 380,
     "kind": "data"
    },
@@ -617,7 +781,7 @@
      "zh": "生产监控 Scorer（抽样）"
     },
     "service": "production-monitoring",
-    "x": 820,
+    "x": 906,
     "y": 380,
     "kind": "service"
    },
@@ -628,7 +792,7 @@
      "zh": "system.serving.endpoint_usage"
     },
     "service": "usage-tables",
-    "x": 820,
+    "x": 906,
     "y": 140,
     "kind": "data"
    },
@@ -639,7 +803,7 @@
      "zh": "仪表板 + 新评估数据"
     },
     "service": "eval-datasets",
-    "x": 950,
+    "x": 1050,
     "y": 520,
     "kind": "data"
    }
@@ -1701,6 +1865,652 @@
     {
      "from": "m3",
      "to": "log"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Traces into Unity Catalog: app → MLflow → Delta (course 5856)",
+    "zh": "追踪写入 Unity Catalog：应用 → MLflow → Delta（5856 课程）"
+   },
+   "source": "5856 L2",
+   "nodes": [
+    {
+     "id": "app",
+     "label": {
+      "en": "Your GenAI app: one-line autolog (openai, langchain, dspy, anthropic) or @mlflow.trace",
+      "zh": "你的 GenAI 应用：一行 autolog（openai、langchain、dspy、anthropic）或 @mlflow.trace"
+     },
+     "x": 150,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "tr",
+     "label": {
+      "en": "MLflow Tracing: inputs, outputs, latency, tokens, tool calls, errors, span tree",
+      "zh": "MLflow Tracing：输入、输出、延迟、token、工具调用、错误、span 树"
+     },
+     "x": 440,
+     "y": 300,
+     "kind": "service",
+     "service": "mlflow-tracing",
+     "note": {
+      "en": "Bind with mlflow.set_experiment(..., trace_location=UnityCatalog(catalog_name, schema_name, table_prefix)); needs MLFLOW_TRACING_SQL_WAREHOUSE_ID.",
+      "zh": "用 mlflow.set_experiment(..., trace_location=UnityCatalog(catalog_name, schema_name, table_prefix)) 绑定；需要 MLFLOW_TRACING_SQL_WAREHOUSE_ID。"
+     }
+    },
+    {
+     "id": "sp",
+     "label": {
+      "en": "<prefix>_otel_spans: one row per span",
+      "zh": "<prefix>_otel_spans：每个 span 一行"
+     },
+     "x": 780,
+     "y": 90,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "lg",
+     "label": {
+      "en": "<prefix>_otel_logs",
+      "zh": "<prefix>_otel_logs"
+     },
+     "x": 780,
+     "y": 190,
+     "kind": "data"
+    },
+    {
+     "id": "an",
+     "label": {
+      "en": "<prefix>_otel_annotations: assessments, feedback, tags",
+      "zh": "<prefix>_otel_annotations：评估、反馈、标签"
+     },
+     "x": 780,
+     "y": 290,
+     "kind": "data"
+    },
+    {
+     "id": "mt",
+     "label": {
+      "en": "<prefix>_otel_metrics",
+      "zh": "<prefix>_otel_metrics"
+     },
+     "x": 780,
+     "y": 390,
+     "kind": "data"
+    },
+    {
+     "id": "vu",
+     "label": {
+      "en": "View <prefix>_trace_unified: full detail",
+      "zh": "视图 <prefix>_trace_unified：完整明细"
+     },
+     "x": 620,
+     "y": 530,
+     "kind": "data"
+    },
+    {
+     "id": "vm",
+     "label": {
+      "en": "View <prefix>_trace_metadata: fast filtering",
+      "zh": "视图 <prefix>_trace_metadata：快速过滤"
+     },
+     "x": 880,
+     "y": 530,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "tr"
+    },
+    {
+     "from": "tr",
+     "to": "sp"
+    },
+    {
+     "from": "tr",
+     "to": "lg"
+    },
+    {
+     "from": "tr",
+     "to": "an"
+    },
+    {
+     "from": "tr",
+     "to": "mt"
+    },
+    {
+     "from": "sp",
+     "to": "vu",
+     "dashed": true
+    },
+    {
+     "from": "an",
+     "to": "vm",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Four OpenTelemetry Delta tables plus two views: unified for full detail, metadata for fast filtering. Query with SQL or mlflow.search_traces().",
+    "zh": "四张 OpenTelemetry Delta 表加两个视图：unified 用于完整明细，metadata 用于快速过滤。用 SQL 或 mlflow.search_traces() 查询。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Unity Catalog: prod.agents.<prefix>_*",
+      "zh": "Unity Catalog：prod.agents.<prefix>_*"
+     },
+     "x": 650,
+     "y": 45,
+     "w": 340,
+     "h": 580,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Reading a trace waterfall (course 5855)",
+    "zh": "阅读追踪瀑布图（5855 课程）"
+   },
+   "source": "5855 L2",
+   "nodes": [
+    {
+     "id": "r",
+     "label": {
+      "en": "AgentRunner.run · AGENT · 12.59 s",
+      "zh": "AgentRunner.run · AGENT · 12.59 秒"
+     },
+     "x": 160,
+     "y": 300,
+     "kind": "decision",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Response · CHAT_MODEL · 3.49 s",
+      "zh": "Response · CHAT_MODEL · 3.49 秒"
+     },
+     "x": 460,
+     "y": 90,
+     "kind": "service"
+    },
+    {
+     "id": "b",
+     "label": {
+      "en": "execute_sql · TOOL · 1.85 s",
+      "zh": "execute_sql · TOOL · 1.85 秒"
+     },
+     "x": 460,
+     "y": 210,
+     "kind": "service",
+     "note": {
+      "en": "Selected span: inputs query 'SELECT AVG(price)…', outputs SUCCEEDED · 188.63, plus attributes such as latency.",
+      "zh": "选中的 span：输入 query 'SELECT AVG(price)…'，输出 SUCCEEDED · 188.63，以及延迟等属性。"
+     }
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "Response · CHAT_MODEL · 2.06 s",
+      "zh": "Response · CHAT_MODEL · 2.06 秒"
+     },
+     "x": 460,
+     "y": 330,
+     "kind": "service"
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "execute_sql · TOOL · 0.88 s",
+      "zh": "execute_sql · TOOL · 0.88 秒"
+     },
+     "x": 460,
+     "y": 450,
+     "kind": "service"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "Response · CHAT_MODEL · 2.42 s",
+      "zh": "Response · CHAT_MODEL · 2.42 秒"
+     },
+     "x": 460,
+     "y": 570,
+     "kind": "service"
+    },
+    {
+     "id": "x",
+     "label": {
+      "en": "Most time is in model reasoning, not SQL: optimise prompts / model first",
+      "zh": "大部分时间耗在模型推理而非 SQL 上：应先优化提示 / 模型"
+     },
+     "x": 830,
+     "y": 330,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "r",
+     "to": "a"
+    },
+    {
+     "from": "r",
+     "to": "b"
+    },
+    {
+     "from": "r",
+     "to": "c"
+    },
+    {
+     "from": "r",
+     "to": "d"
+    },
+    {
+     "from": "r",
+     "to": "e"
+    },
+    {
+     "from": "c",
+     "to": "x",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "A root AGENT span with CHAT_MODEL, TOOL and RETRIEVER children shows which tools ran, in what order, and where the seconds went.",
+    "zh": "一个根 AGENT span 加上 CHAT_MODEL、TOOL 和 RETRIEVER 子 span，能看出运行了哪些工具、顺序如何，以及时间花在哪里。"
+   }
+  },
+  {
+   "title": {
+    "en": "Single-turn vs multi-turn judges on one session (course 5855)",
+    "zh": "同一会话上的单轮与多轮评审器（5855 课程）"
+   },
+   "source": "5855 L3",
+   "nodes": [
+    {
+     "id": "t1",
+     "label": {
+      "en": "Trace 1: 'I need to cancel my hotel in Barcelona.'",
+      "zh": "追踪 1：“我需要取消巴塞罗那的酒店。”"
+     },
+     "x": 200,
+     "y": 130,
+     "kind": "user"
+    },
+    {
+     "id": "t2",
+     "label": {
+      "en": "Trace 2: 'No, I said I need to CANCEL.'",
+      "zh": "追踪 2：“不，我说的是要取消。”"
+     },
+     "x": 200,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "t3",
+     "label": {
+      "en": "Trace 3: 'I've asked twice. This is frustrating.'",
+      "zh": "追踪 3：“我已经问了两次，真让人沮丧。”"
+     },
+     "x": 200,
+     "y": 470,
+     "kind": "user"
+    },
+    {
+     "id": "s",
+     "label": {
+      "en": "Safety (per trace): pass, pass, pass",
+      "zh": "Safety（逐条追踪）：通过、通过、通过"
+     },
+     "x": 560,
+     "y": 470,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "UserFrustration + ConversationCompleteness (per session): attached to trace 1",
+      "zh": "UserFrustration + ConversationCompleteness（按会话）：挂在追踪 1 上"
+     },
+     "x": 600,
+     "y": 130,
+     "kind": "decision",
+     "service": "mlflow-judges",
+     "note": {
+      "en": "Session = traces sharing trace metadata mlflow.trace.session (set with update_current_trace(session_id=..., user=...)); complete after 5 min of inactivity; no multi-turn judge needs ground truth.",
+      "zh": "会话 = 共享追踪元数据 mlflow.trace.session 的追踪（用 update_current_trace(session_id=..., user=...) 设置）；无活动 5 分钟后视为结束；所有多轮评审器都不需要标准答案。"
+     }
+    },
+    {
+     "id": "o",
+     "label": {
+      "en": "Broken experience detected only at session level",
+      "zh": "只有在会话层面才能发现体验问题"
+     },
+     "x": 880,
+     "y": 300,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "t1",
+     "to": "m"
+    },
+    {
+     "from": "t2",
+     "to": "m"
+    },
+    {
+     "from": "t3",
+     "to": "m"
+    },
+    {
+     "from": "t1",
+     "to": "s"
+    },
+    {
+     "from": "t2",
+     "to": "s"
+    },
+    {
+     "from": "t3",
+     "to": "s"
+    },
+    {
+     "from": "m",
+     "to": "o"
+    }
+   ],
+   "caption": {
+    "en": "Every single response can be 'safe' while the conversation is a failure; multi-turn judges catch repetition and frustration that per-trace judges cannot see.",
+    "zh": "每一条回答都可以是“安全的”，而整段对话却是失败的；多轮评审器能发现逐条评审器看不到的重复和沮丧。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "SESSION user_103",
+      "zh": "会话 user_103"
+     },
+     "x": 60,
+     "y": 60,
+     "w": 290,
+     "h": 480,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Sampling by risk and cost (course 5855)",
+    "zh": "按风险与成本采样（5855 课程）"
+   },
+   "source": "5855 L3",
+   "nodes": [
+    {
+     "id": "tr",
+     "label": {
+      "en": "Incoming production traces",
+      "zh": "进入的生产追踪"
+     },
+     "x": 120,
+     "y": 300,
+     "kind": "data",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "CRITICAL: Safety, security → 100%",
+      "zh": "关键：安全、安保 → 100%"
+     },
+     "x": 480,
+     "y": 120,
+     "kind": "decision",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "EXPENSIVE: LLM judges → 5–20%",
+      "zh": "昂贵：LLM 评审器 → 5–20%"
+     },
+     "x": 480,
+     "y": 300,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "l",
+     "label": {
+      "en": "LIGHTWEIGHT: @scorer code → varies, often high",
+      "zh": "轻量：@scorer 代码 → 视情况，通常较高"
+     },
+     "x": 480,
+     "y": 480,
+     "kind": "service",
+     "service": "mlflow-scorers"
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "While tuning: 30–50%, then dial back",
+      "zh": "调优期间：30–50%，之后调低"
+     },
+     "x": 830,
+     "y": 300,
+     "kind": "user",
+     "note": {
+      "en": "Change an active scorer's rate with .update(); restart a stopped one with .start(). Max 20 scorers per experiment; audit with list_scorers().",
+      "zh": "用 .update() 修改活动评分器的比例；用 .start() 重启已停止的评分器。每个实验最多 20 个评分器；用 list_scorers() 审计。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "tr",
+     "to": "c"
+    },
+    {
+     "from": "tr",
+     "to": "e"
+    },
+    {
+     "from": "tr",
+     "to": "l"
+    },
+    {
+     "from": "e",
+     "to": "d",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "The higher the risk of missing an issue, the higher the sampling rate; 5% of a large stream is still statistically meaningful.",
+    "zh": "漏掉问题的风险越高，采样率就越高；大流量下 5% 的样本仍具统计意义。"
+   }
+  },
+  {
+   "title": {
+    "en": "Metric backfill: score the past with a new scorer (course 5855)",
+    "zh": "指标回填：用新评分器为历史追踪打分（5855 课程）"
+   },
+   "source": "5855 L3",
+   "nodes": [
+    {
+     "id": "h",
+     "label": {
+      "en": "Historical traces logged before the scorer existed",
+      "zh": "评分器出现之前记录的历史追踪"
+     },
+     "x": 150,
+     "y": 300,
+     "kind": "data",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "s",
+     "label": {
+      "en": "Scorer registered AND started",
+      "zh": "已注册且已启动的评分器"
+     },
+     "x": 420,
+     "y": 130,
+     "kind": "service",
+     "service": "mlflow-scorers"
+    },
+    {
+     "id": "b",
+     "label": {
+      "en": "backfill_scorers() (databricks.agents.scorers) → job_id",
+      "zh": "backfill_scorers()（databricks.agents.scorers）→ job_id"
+     },
+     "x": 520,
+     "y": 300,
+     "kind": "decision",
+     "service": "production-monitoring",
+     "note": {
+      "en": "No start/end → last 7 days only; only end_time → starts one day before it. BackfillScorerConfig sets custom rates. Creates '[experiment_id] Metric Backfill Computation Job'.",
+      "zh": "不指定起止时间 → 仅最近 7 天；只给 end_time → 从其前一天开始。BackfillScorerConfig 可设置自定义比例。会创建“[experiment_id] Metric Backfill Computation Job”。"
+     }
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Assessments attached to the same traces (queryable with SQL in UC)",
+      "zh": "评估结果挂在同一批追踪上（可在 UC 中用 SQL 查询）"
+     },
+     "x": 850,
+     "y": 300,
+     "kind": "data",
+     "service": "unity-catalog"
+    }
+   ],
+   "edges": [
+    {
+     "from": "h",
+     "to": "b"
+    },
+    {
+     "from": "s",
+     "to": "b"
+    },
+    {
+     "from": "b",
+     "to": "a"
+    },
+    {
+     "from": "a",
+     "to": "h",
+     "label": {
+      "en": "same traces",
+      "zh": "同一批追踪"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Test on a narrow window first, lower the rate for expensive judges, verify names with list_scorers(), and track progress by job_id in the Jobs UI.",
+    "zh": "先在较窄的时间窗口上测试，对昂贵的评审器降低比例，用 list_scorers() 核对名称，并在 Jobs 界面按 job_id 跟踪进度。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Tracing for production agents: spans, attributes, sessions, search",
+    "zh": "生产智能体追踪：span、属性、会话、搜索"
+   },
+   "source": "5855 demo 4 (11:41)",
+   "goal": {
+    "en": "Go beyond autolog: typed manual spans, business attributes, multi-turn sessions and programmatic trace search.",
+    "zh": "超越 autolog：带类型的手动 span、业务属性、多轮会话以及以编程方式搜索追踪。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Know autolog's limit",
+      "zh": "了解 autolog 的局限"
+     },
+     "see": {
+      "en": "mlflow.openai.autolog() captures LLM calls but not the custom logic around them (tools, retrieval, business rules).",
+      "zh": "mlflow.openai.autolog() 能捕获 LLM 调用，但无法捕获其周围的自定义逻辑（工具、检索、业务规则）。"
+     }
+    },
+    {
+     "title": {
+      "en": "Add typed spans",
+      "zh": "添加带类型的 span"
+     },
+     "see": {
+      "en": "@mlflow.trace(span_type='TOOL') def lookup_weather(city); @mlflow.trace(span_type='CHAIN') def travel_agent(query). Tree: CHAIN travel_agent → TOOL lookup_weather + CHAT_MODEL completion.",
+      "zh": "@mlflow.trace(span_type='TOOL') def lookup_weather(city)；@mlflow.trace(span_type='CHAIN') def travel_agent(query)。树结构：CHAIN travel_agent → TOOL lookup_weather + CHAT_MODEL completion。"
+     },
+     "why": {
+      "en": "span_type accepts strings or the SpanType enum; scorers and the UI key off it. PARSER is for pre/post-processing.",
+      "zh": "span_type 可用字符串或 SpanType 枚举；评分器和界面都依赖它。PARSER 用于前/后处理。"
+     }
+    },
+    {
+     "title": {
+      "en": "Attach business context",
+      "zh": "附加业务上下文"
+     },
+     "see": {
+      "en": "span = mlflow.get_current_active_span(); span.set_attributes({'user_id': 'user_42', 'session_id': 'sess_abc123', 'app_version': '1.2.0', 'request_source': 'web_ui'}).",
+      "zh": "span = mlflow.get_current_active_span()；span.set_attributes({'user_id': 'user_42', 'session_id': 'sess_abc123', 'app_version': '1.2.0', 'request_source': 'web_ui'})。"
+     },
+     "why": {
+      "en": "Attributes are searchable, but you cannot add them retroactively: attach them during the request.",
+      "zh": "属性可被搜索，但无法事后补加：必须在请求期间附加。"
+     }
+    },
+    {
+     "title": {
+      "en": "Group turns into a session",
+      "zh": "把多轮对话归入一个会话"
+     },
+     "see": {
+      "en": "One uuid session_id shared by every turn; @mlflow.trace(span_type='CHAIN', name='conversation_turn') sets session_id and turn_number; full history is resent each turn.",
+      "zh": "所有轮次共享一个 uuid 形式的 session_id；@mlflow.trace(span_type='CHAIN', name='conversation_turn') 设置 session_id 和 turn_number；每轮都重新发送完整历史。"
+     },
+     "why": {
+      "en": "For production multi-turn JUDGES use trace metadata mlflow.trace.session via update_current_trace(session_id=...), not a span attribute.",
+      "zh": "生产环境的多轮评审器要用追踪元数据 mlflow.trace.session（通过 update_current_trace(session_id=...) 设置），而不是 span 属性。"
+     }
+    },
+    {
+     "title": {
+      "en": "Search traces in code",
+      "zh": "在代码中搜索追踪"
+     },
+     "see": {
+      "en": "mlflow.search_traces(locations=[experiment_id], max_results=10) → pandas DataFrame with client_request_id, trace_id, request_time, state, execution_duration.",
+      "zh": "mlflow.search_traces(locations=[experiment_id], max_results=10) → 包含 client_request_id、trace_id、request_time、state、execution_duration 的 pandas DataFrame。"
+     }
+    },
+    {
+     "title": {
+      "en": "Filter by status, time and attributes",
+      "zh": "按状态、时间和属性过滤"
+     },
+     "see": {
+      "en": "filter_string=\"trace.status = 'ERROR'\", \"trace.execution_time_ms > 5000\", or span.attributes.* / metadata.* / tag.*; order_by and max_results also work.",
+      "zh": "filter_string=\"trace.status = 'ERROR'\"、\"trace.execution_time_ms > 5000\"，或 span.attributes.* / metadata.* / tag.*；也可使用 order_by 和 max_results。"
+     },
+     "why": {
+      "en": "The trace. prefix is required for trace-level fields.",
+      "zh": "追踪级字段必须带 trace. 前缀。"
+     }
     }
    ]
   }

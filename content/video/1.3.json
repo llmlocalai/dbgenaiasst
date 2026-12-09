@@ -1,0 +1,2401 @@
+{
+ "id": "1.3",
+ "title": {
+  "en": "Agent tools and Agent Bricks",
+  "zh": "智能体工具与 Agent Bricks"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 1.3: Agent tools and Agent Bricks",
+    "zh": "第 1.3 课：智能体工具与 Agent Bricks"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 1 · narrated deep dive",
+     "zh": "第 1 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Define tools with names, descriptions and typed parameters that an LLM can select reliab…",
+      "zh": "定义带有名称、描述和类型化参数的工具，使 LLM 能可靠地选择。"
+     },
+     {
+      "en": "Order knowledge and action tools so an agent gathers facts before it acts.",
+      "zh": "安排知识类与操作类工具的顺序，使智能体先收集事实再执行操作。"
+     },
+     {
+      "en": "Choose the right Agent Bricks agent, or decide that a code-based agent is needed.",
+      "zh": "选择合适的 Agent Bricks 智能体，或判断需要基于代码的智能体。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 1.3: Agent tools and Agent Bricks. Agents reason in stages: they gather knowledge, decide, then act. This lesson covers how to define tools so an LLM picks the right one, how to order knowledge-gathering and action tools for multi-stage reasoning, and when a no-code Agent Bricks agent (Knowledge Assistant, Supervisor Agent, formerly Multi-Agent Supervisor, and Information Extraction) solves the problem faster than writing an agent in code.",
+     "zh": "欢迎来到第 1.3 课：智能体工具与 Agent Bricks。智能体分阶段推理：先收集知识，再做决定，最后执行操作。本课讲解如何定义工具以便 LLM 选对工具、如何为多阶段推理安排知识收集类工具和操作类工具的顺序，以及何时用无代码的 Agent Bricks 智能体（Knowledge Assistant、Supervisor Agent（原 Multi-Agent Supervisor）和 Information Extraction）比用代码编写智能体更快地解决问题。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Define tools with names, descriptions and typed parameters that an LLM can select reliably.",
+     "zh": "定义带有名称、描述和类型化参数的工具，使 LLM 能可靠地选择。",
+     "step": 0
+    },
+    {
+     "en": "Order knowledge and action tools so an agent gathers facts before it acts.",
+     "zh": "安排知识类与操作类工具的顺序，使智能体先收集事实再执行操作。",
+     "step": 1
+    },
+    {
+     "en": "Choose the right Agent Bricks agent, or decide that a code-based agent is needed.",
+     "zh": "选择合适的 Agent Bricks 智能体，或判断需要基于代码的智能体。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Defining tools an LLM can choose",
+    "zh": "定义 LLM 能够选择的工具"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Name: clearly and specifically",
+      "zh": "命名：要清晰具体"
+     },
+     {
+      "en": "Describe: what it does, when to use it and when not to, and what it returns",
+      "zh": "描述：它做什么、何时使用、何时不该使用，以及返回什么"
+     },
+     {
+      "en": "Type the parameters: with a JSON schema and describe each one, including formats and allowed v…",
+      "zh": "为参数定义类型：，使用 JSON schema 并描述每个参数，包括格式和允许的取…"
+     },
+     {
+      "en": "Return compact, structured results: (JSON with the fields the next step needs) rather than raw…",
+      "zh": "返回紧凑的结构化结果：（包含下一步所需字段的 JSON），而不是浪费上下文的大段原…"
+     },
+     {
+      "en": "Keep the toolset small and non-overlapping.: Two tools with similar descriptions cause wrong c…",
+      "zh": "保持工具集小而不重叠。：两个描述相似的工具会导致选错"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "A tool is a function the agent's LLM may call: a retriever, a SQL query, a Genie space, a Unity Catalog function, an external API, or another agent. The LLM never sees your code; it sees only the tool's name, description and parameter schema, and it picks a tool by matching the user's request against those descriptions.",
+     "zh": "工具 是智能体的 LLM 可以调用的函数：检索器、SQL 查询、Genie 空间、Unity Catalog 函数、外部 API 或另一个智能体。LLM 看不到你的代码，它只看到工具的 名称、描述和参数模式，并通过把用户请求与这些描述进行匹配来选择工具。",
+     "step": -1
+    },
+    {
+     "en": "So tool definition is prompt engineering.",
+     "zh": "因此，定义工具本身就是提示工程。",
+     "step": -1
+    },
+    {
+     "en": "Name clearly and specifically: get_order_status, not tool2 or query.",
+     "zh": "命名 要清晰具体：用 get_order_status，而不是 tool2 或 query。",
+     "step": 0
+    },
+    {
+     "en": "Describe what it does, when to use it and when not to, and what it returns: \"Returns shipping status for one order id. Use after you have an order id. Does not return refunds.\"",
+     "zh": "描述 它做什么、何时使用、何时不该使用，以及返回什么：“返回单个订单 id 的发货状态。在拿到订单 id 后使用。不返回退款信息。”",
+     "step": 1
+    },
+    {
+     "en": "Type the parameters with a JSON schema and describe each one, including formats and allowed values (order_id: string, 10 digits). Required versus optional must be explicit.",
+     "zh": "为参数定义类型，使用 JSON schema 并描述每个参数，包括格式和允许的取值（order_id: string，10 位数字）。必填与可选必须明确。",
+     "step": 2
+    },
+    {
+     "en": "Return compact, structured results (JSON with the fields the next step needs) rather than raw pages of text that waste context.",
+     "zh": "返回紧凑的结构化结果（包含下一步所需字段的 JSON），而不是浪费上下文的大段原始文本。",
+     "step": 3
+    },
+    {
+     "en": "Keep the toolset small and non-overlapping. Two tools with similar descriptions cause wrong choices; dozens of tools dilute attention. Group related tools into a sub-agent if needed.",
+     "zh": "保持工具集小而不重叠。 两个描述相似的工具会导致选错；几十个工具会分散注意力。必要时把相关工具归入一个子智能体。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s0l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Defining tools an LLM can choose",
+    "zh": "定义 LLM 能够选择的工具"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Knowledge-gathering tools: read",
+      "zh": "知识收集类工具：负责读取"
+     },
+     {
+      "en": "Action tools: change the world",
+      "zh": "操作类工具：会改变外部世界"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Two families of tools matter for the exam:",
+     "zh": "考试关注两类工具：",
+     "step": -1
+    },
+    {
+     "en": "Knowledge-gathering tools read: a Vector Search / AI Search retriever over documents, a Genie space or SQL warehouse over tables, a feature lookup, web search. They are safe to call repeatedly.",
+     "zh": "知识收集类工具 负责读取：基于文档的 Vector Search / AI Search 检索器、基于表的 Genie 空间或 SQL 仓库、特征查询、网页搜索。可以安全地重复调用。",
+     "step": 0
+    },
+    {
+     "en": "Action tools change the world: create a ticket, issue a refund, send an email, update a record. They need confirmation, permission checks, idempotency and logging.",
+     "zh": "操作类工具 会改变外部世界：创建工单、发放退款、发送邮件、更新记录。它们需要确认、权限检查、幂等性和日志记录。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "Defining tools an LLM can choose",
+    "zh": "定义 LLM 能够选择的工具"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "On Databricks, Unity Catalog functions are the governed way to register tools: a SQL or Python…",
+      "zh": "在 Databricks 上，Unity Catalog 函数 是注册工具的受治理…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "On Databricks, Unity Catalog functions are the governed way to register tools: a SQL or Python function in catalog.schema with a comment that becomes its description, permissioned with EXECUTE, and usable from the Agent Framework, managed MCP servers and the AI Playground.",
+     "zh": "在 Databricks 上，Unity Catalog 函数 是注册工具的受治理方式：在 catalog.schema 中定义的 SQL 或 Python 函数，其注释成为工具描述，通过 EXECUTE 授权，可在 Agent Framework、托管 MCP 服务器和 AI Playground 中使用。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "Multi-stage reasoning with a supervisor and tools",
+    "zh": "监督者与工具协同的多阶段推理"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "User request",
+        "zh": "用户请求"
+       },
+       "x": 60,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "Supervisor Agent routes by description",
+        "zh": "Supervisor Agent 按描述路由"
+       },
+       "service": "supervisor-agent",
+       "x": 260,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "1. Identify: UC function lookup_customer",
+        "zh": "1. 识别：UC 函数 lookup_customer"
+       },
+       "service": "uc-functions",
+       "x": 502,
+       "y": 90,
+       "kind": "service"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "2. Gather: Knowledge Assistant (policies, cited)",
+        "zh": "2. 收集：Knowledge Assistant（政策，带引用）"
+       },
+       "service": "knowledge-assistant",
+       "x": 502,
+       "y": 240,
+       "kind": "service"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "2. Gather: Genie space (account history)",
+        "zh": "2. 收集：Genie 空间（账户历史）"
+       },
+       "service": "genie",
+       "x": 502,
+       "y": 390,
+       "kind": "service"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "3. Decide: LLM compares facts with policy",
+        "zh": "3. 决定：LLM 将事实与政策对比"
+       },
+       "service": "model-serving",
+       "x": 734,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "4. Act after confirmation: create_refund",
+        "zh": "4. 确认后执行：create_refund"
+       },
+       "service": "uc-functions",
+       "x": 934,
+       "y": 200,
+       "kind": "service"
+      },
+      {
+       "id": "n8",
+       "label": {
+        "en": "5. Verify and reply with refund id",
+        "zh": "5. 核实并回复退款 id"
+       },
+       "x": 934,
+       "y": 420,
+       "kind": "user"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2"
+      },
+      {
+       "from": "n2",
+       "to": "n3"
+      },
+      {
+       "from": "n3",
+       "to": "n4",
+       "label": {
+        "en": "customer id",
+        "zh": "客户 id"
+       }
+      },
+      {
+       "from": "n3",
+       "to": "n5",
+       "label": {
+        "en": "customer id",
+        "zh": "客户 id"
+       }
+      },
+      {
+       "from": "n4",
+       "to": "n6"
+      },
+      {
+       "from": "n5",
+       "to": "n6"
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": {
+        "en": "eligible",
+        "zh": "符合条件"
+       }
+      },
+      {
+       "from": "n7",
+       "to": "n8"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Multi-stage reasoning with a supervisor and tools.",
+     "zh": "我们来逐步讲解这张图：监督者与工具协同的多阶段推理。",
+     "step": -1
+    },
+    {
+     "en": "User request → Supervisor Agent routes by description.",
+     "zh": "用户请求 → Supervisor Agent 按描述路由。"
+    },
+    {
+     "en": "Supervisor Agent routes by description → 1. Identify: UC function lookup_customer.",
+     "zh": "Supervisor Agent 按描述路由 → 1. 识别：UC 函数 lookup_customer。"
+    },
+    {
+     "en": "1. Identify: UC function lookup_customer → 2. Gather: Knowledge Assistant (policies, cited), customer id.",
+     "zh": "1. 识别：UC 函数 lookup_customer → 2. 收集：Knowledge Assistant（政策，带引用），客户 id。"
+    },
+    {
+     "en": "1. Identify: UC function lookup_customer → 2. Gather: Genie space (account history), customer id.",
+     "zh": "1. 识别：UC 函数 lookup_customer → 2. 收集：Genie 空间（账户历史），客户 id。"
+    },
+    {
+     "en": "2. Gather: Knowledge Assistant (policies, cited) → 3. Decide: LLM compares facts with policy.",
+     "zh": "2. 收集：Knowledge Assistant（政策，带引用） → 3. 决定：LLM 将事实与政策对比。"
+    },
+    {
+     "en": "2. Gather: Genie space (account history) → 3. Decide: LLM compares facts with policy.",
+     "zh": "2. 收集：Genie 空间（账户历史） → 3. 决定：LLM 将事实与政策对比。"
+    },
+    {
+     "en": "3. Decide: LLM compares facts with policy → 4. Act after confirmation: create_refund, eligible.",
+     "zh": "3. 决定：LLM 将事实与政策对比 → 4. 确认后执行：create_refund，符合条件。"
+    },
+    {
+     "en": "4. Act after confirmation: create_refund → 5. Verify and reply with refund id.",
+     "zh": "4. 确认后执行：create_refund → 5. 核实并回复退款 id。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Ordering tools for multi-stage reasoning",
+    "zh": "为多阶段推理安排工具顺序"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Identify the entity: resolve who or what the request is about (look up the customer id from an…",
+      "zh": "识别实体：弄清请求涉及的对象（根据邮箱查出客户 id，根据描述查出订单 id）"
+     },
+     {
+      "en": "Gather knowledge: retrieve the policy documents, query the account's history, check inventory",
+      "zh": "收集知识：检索政策文档、查询账户历史、检查库存"
+     },
+     {
+      "en": "Reason and decide: the LLM compares the facts with the policy and plans the action, possibly a…",
+      "zh": "推理与决定：LLM 把事实与政策进行比较并规划操作，必要时向用户询问缺失的信息"
+     },
+     {
+      "en": "Act: call the action tool with validated parameters, ideally after the user or a human reviewe…",
+      "zh": "执行：用经过校验的参数调用操作类工具，对于不可逆或代价高的操作，最好先经用户或人工…"
+     },
+     {
+      "en": "Verify and respond: read back the result (ticket number, refund id) and tell the user, citing…",
+      "zh": "核实并回复：读回结果（工单号、退款 id）并告知用户，同时引用来源"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Most real requests need several tools in a sequence, where each step's output is the next step's input. The exam gives a scenario and asks for the correct order.",
+     "zh": "大多数真实请求需要按顺序使用多个工具，每一步的输出就是下一步的输入。考试会给出场景，要求选出正确顺序。",
+     "step": -1
+    },
+    {
+     "en": "The general rule is gather, then decide, then act, then confirm:",
+     "zh": "通用规则是 先收集，再决定，再执行，最后确认：",
+     "step": -1
+    },
+    {
+     "en": "Identify the entity: resolve who or what the request is about (look up the customer id from an email, the order id from a description).",
+     "zh": "识别实体：弄清请求涉及的对象（根据邮箱查出客户 id，根据描述查出订单 id）。",
+     "step": 0
+    },
+    {
+     "en": "Gather knowledge: retrieve the policy documents, query the account's history, check inventory. Run independent lookups in parallel if the framework allows.",
+     "zh": "收集知识：检索政策文档、查询账户历史、检查库存。框架允许时，可并行执行相互独立的查询。",
+     "step": 1
+    },
+    {
+     "en": "Reason and decide: the LLM compares the facts with the policy and plans the action, possibly asking the user for missing information.",
+     "zh": "推理与决定：LLM 把事实与政策进行比较并规划操作，必要时向用户询问缺失的信息。",
+     "step": 2
+    },
+    {
+     "en": "Act: call the action tool with validated parameters, ideally after the user or a human reviewer confirms anything irreversible or costly.",
+     "zh": "执行：用经过校验的参数调用操作类工具，对于不可逆或代价高的操作，最好先经用户或人工审核员确认。",
+     "step": 3
+    },
+    {
+     "en": "Verify and respond: read back the result (ticket number, refund id) and tell the user, citing sources.",
+     "zh": "核实并回复：读回结果（工单号、退款 id）并告知用户，同时引用来源。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s1p",
+   "kind": "bullets",
+   "title": {
+    "en": "Ordering tools for multi-stage reasoning",
+    "zh": "为多阶段推理安排工具顺序"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Common ordering errors in distractors: acting before checking eligibility (issuing a refund be…",
+      "zh": "干扰项中常见的顺序错误：在核实资格之前就执行操作（在阅读退款政策前就发放退款）、在…"
+     },
+     {
+      "en": "The ReAct pattern (reason, act, observe, repeat) lets the LLM choose the next tool after seein…",
+      "zh": "ReAct 模式（推理、行动、观察、重复）让 LLM 在看到每个结果后再选择下一个…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Common ordering errors in distractors: acting before checking eligibility (issuing a refund before reading the refund policy), calling a tool that needs an id before the id has been looked up, sending a notification before the record is updated, or retrieving documents after the answer has been generated.",
+     "zh": "干扰项中常见的顺序错误：在核实资格之前就执行操作（在阅读退款政策前就发放退款）、在查出 id 之前就调用需要该 id 的工具、在记录更新之前就发送通知，或在生成答案之后才检索文档。",
+     "step": 0
+    },
+    {
+     "en": "The ReAct pattern (reason, act, observe, repeat) lets the LLM choose the next tool after seeing each result, which suits open-ended tasks. A fixed chain (always retrieve, then generate) is cheaper and more predictable when the steps never change.",
+     "zh": "ReAct 模式（推理、行动、观察、重复）让 LLM 在看到每个结果后再选择下一个工具，适合开放式任务。当步骤永远不变时，固定的 链（总是先检索再生成）更便宜、更可预测。规划器 智能体先写出完整计划再执行，有助于长任务，但某一步失败时必须重新规划。",
+     "step": 1
+    },
+    {
+     "en": "A planner agent writes the whole plan first, then executes it; it helps with long tasks but must re-plan when a step fails. Limit the number of iterations and add a stop condition so a confused agent cannot loop forever.",
+     "zh": "要限制迭代次数并设置停止条件，以免困惑的智能体陷入无限循环。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "Agent Bricks development cycle (course 5856)",
+    "zh": "Agent Bricks 开发循环（5856 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "s1",
+       "label": {
+        "en": "1. Specify: task, users, brick, UC resources, metrics",
+        "zh": "1. 定义：任务、用户、组件、UC 资源、指标"
+       },
+       "x": 120,
+       "y": 150,
+       "kind": "decision"
+      },
+      {
+       "id": "s2",
+       "label": {
+        "en": "2. Configure + evaluate: sources/subagents, Playground, MLflow Tracing, judges",
+        "zh": "2. 配置 + 评估：知识源/子智能体、Playground、MLflow 追踪、评审器"
+       },
+       "x": 480,
+       "y": 150,
+       "kind": "service",
+       "service": "agent-bricks"
+      },
+      {
+       "id": "s3",
+       "label": {
+        "en": "3. Improve: endpoint, production monitoring, SME feedback, judge alignment",
+        "zh": "3. 改进：端点、生产监控、专家反馈、评审器校准"
+       },
+       "x": 840,
+       "y": 150,
+       "kind": "service",
+       "service": "model-serving"
+      },
+      {
+       "id": "ka",
+       "label": {
+        "en": "KA · Supervisor · Classification · Info Extraction",
+        "zh": "KA · Supervisor · Classification · Info Extraction"
+       },
+       "x": 480,
+       "y": 400,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s1",
+       "to": "s2"
+      },
+      {
+       "from": "s2",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "s1",
+       "label": {
+        "en": "iterate",
+        "zh": "迭代"
+       }
+      },
+      {
+       "from": "ka",
+       "to": "s2",
+       "label": {
+        "en": "pick a brick",
+        "zh": "选择组件"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Agent Bricks development cycle (course 5856).",
+     "zh": "我们来逐步讲解这张图：Agent Bricks 开发循环（5856 课程）。",
+     "step": -1
+    },
+    {
+     "en": "1. Specify: task, users, brick, UC resources, metrics → 2. Configure + evaluate: sources/subagents, Playground, MLflow Tracing, judges.",
+     "zh": "1. 定义：任务、用户、组件、UC 资源、指标 → 2. 配置 + 评估：知识源/子智能体、Playground、MLflow 追踪、评审器。"
+    },
+    {
+     "en": "2. Configure + evaluate: sources/subagents, Playground, MLflow Tracing, judges → 3. Improve: endpoint, production monitoring, SME feedback, judge alignment.",
+     "zh": "2. 配置 + 评估：知识源/子智能体、Playground、MLflow 追踪、评审器 → 3. 改进：端点、生产监控、专家反馈、评审器校准。"
+    },
+    {
+     "en": "3. Improve: endpoint, production monitoring, SME feedback, judge alignment → 1. Specify: task, users, brick, UC resources, metrics, iterate.",
+     "zh": "3. 改进：端点、生产监控、专家反馈、评审器校准 → 1. 定义：任务、用户、组件、UC 资源、指标，迭代。"
+    },
+    {
+     "en": "KA · Supervisor · Classification · Info Extraction → 2. Configure + evaluate: sources/subagents, Playground, MLflow Tracing, judges, pick a brick.",
+     "zh": "KA · Supervisor · Classification · Info Extraction → 2. 配置 + 评估：知识源/子智能体、Playground、MLflow 追踪、评审器，选择组件。"
+    }
+   ]
+  },
+  {
+   "id": "s2l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Agent Bricks: when no-code agents fit",
+    "zh": "Agent Bricks：何时适合无代码智能体"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Knowledge Assistant: a question-answering chatbot over documents that answers with citations",
+      "zh": "Knowledge Assistant：基于文档、带引用 作答的问答聊天机器人"
+     },
+     {
+      "en": "Information Extraction: turns unstructured documents or a text column into structured JSON tha…",
+      "zh": "Information Extraction：把非结构化文档或文本列转换为符合你所…"
+     },
+     {
+      "en": "Supervisor Agent: (exam name",
+      "zh": "Supervisor Agent：（考试名称"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Agent Bricks builds task-specific agents from a declarative description: you describe the task and point at your data, and Databricks builds, evaluates and optimizes the agent and creates a serving endpoint. The exam names three Agent Bricks agents.",
+     "zh": "Agent Bricks 根据声明式描述构建面向特定任务的智能体：你描述任务并指向数据，Databricks 负责构建、评估和优化智能体，并创建服务端点。考试点名了三种 Agent Bricks 智能体。",
+     "step": -1
+    },
+    {
+     "en": "Knowledge Assistant: a question-answering chatbot over documents that answers with citations. Sources are files in a Unity Catalog volume (PDF, Word, PowerPoint, text, Markdown), a UC table of files, or an existing AI Search index (up to 10 sources, each with a description). You add instructions, and experts improve it in the Examples tab by labeling questions with natural-language guidelines. Use it for policy, HR, product documentation or support knowledge bases when you want results fast without writing retrieval code. Files over 100 MB or 500 pages are skipped.",
+     "zh": "Knowledge Assistant：基于文档、带引用 作答的问答聊天机器人。来源可以是 Unity Catalog 卷中的文件（PDF、Word、PowerPoint、文本、Markdown）、存放文件的 UC 表，或现有的 AI Search 索引（最多 10 个来源，每个都需要描述）。你可以添加指令，专家在 Examples 选项卡中用自然语言 准则 标注问题来改进它。当你想快速得到结果而不写检索代码时，可用于政策、人事、产品文档或支持知识库。超过 100 MB 或 500 页的文件会被跳过。",
+     "step": 0
+    },
+    {
+     "en": "Information Extraction: turns unstructured documents or a text column into structured JSON that matches a schema you define (or generate from a description). It can add citations and confidence scores and is evaluated against a labeled ground-truth table with per-field precision, recall and F1. Run it at scale with the ai_extract SQL function in a Lakeflow job.",
+     "zh": "Information Extraction：把非结构化文档或文本列转换为符合你所定义（或根据描述生成）的 schema 的 结构化 JSON。它可以附加引用和置信度分数，并对照带标注的真实值表进行评估，给出逐字段的精确率、召回率和 F1。",
+     "step": 1
+    },
+    {
+     "en": "Use it for invoices, contracts, claims or emails where you need fields, not chat.",
+     "zh": "在 Lakeflow 作业中使用 ai_extract SQL 函数可大规模运行。适用于需要字段而不是聊天的发票、合同、理赔或邮件。",
+     "step": 1
+    },
+    {
+     "en": "Supervisor Agent (exam name: Multi-Agent Supervisor): coordinates up to 50 subagents and tools (Genie spaces, Knowledge Assistant endpoints, agent endpoints, Unity Catalog functions, MCP servers) and routes each request by the descriptions you write. Each user can reach only the subagents they have access to. Use it when one entry point must answer across documents and structured data.",
+     "zh": "Supervisor Agent（考试名称：Multi-Agent Supervisor）：协调最多 50 个子智能体和工具（Genie 空间、Knowledge Assistant 端点、智能体端点、Unity Catalog 函数、MCP 服务器），并依据你编写的 描述 来路由每个请求。每个用户只能访问其有权限的子智能体。当一个入口必须同时回答文档和结构化数据问题时使用它。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s2p",
+   "kind": "bullets",
+   "title": {
+    "en": "Agent Bricks: when no-code agents fit",
+    "zh": "Agent Bricks：何时适合无代码智能体"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "When to write code instead (Agent Framework with LangGraph, OpenAI Agents SDK or custom Python…",
+      "zh": "何时改用代码编写（使用 LangGraph、OpenAI Agents SDK 或…"
+     },
+     {
+      "en": "Product status (December 2026): Databricks now marks Knowledge Assistant and Supervisor Agent…",
+      "zh": "产品现状（2026 年 12 月）：Databricks 现已把 Knowledg…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "When to write code instead (Agent Framework with LangGraph, OpenAI Agents SDK or custom Python): custom control flow, unusual tools, strict latency or cost tuning, or integration logic that the declarative options cannot express.",
+     "zh": "何时改用代码编写（使用 LangGraph、OpenAI Agents SDK 或自定义 Python 的 Agent Framework）：需要自定义控制流、特殊工具、严格的延迟或成本调优，或声明式方案无法表达的集成逻辑。",
+     "step": 0
+    },
+    {
+     "en": "Product status (December 2026): Databricks now marks Knowledge Assistant and Supervisor Agent as legacy and recommends Genie Agents for new low-code agents and the Agent Bricks CLI for code-based ones. The exam guide (March 2026) still tests the three agents above, so learn both the exam names and the current names.",
+     "zh": "产品现状（2026 年 12 月）：Databricks 现已把 Knowledge Assistant 和 Supervisor Agent 标记为 旧版（legacy），新的低代码智能体推荐使用 Genie Agents，基于代码的智能体推荐使用 Agent Bricks CLI。考试指南（2026 年 3 月）仍考查上述三种智能体，因此考试名称和当前名称都要掌握。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "Agent Bricks CLI and agent.toml (course 5855 appendix)",
+    "zh": "Agent Bricks CLI 与 agent.toml（5855 课程附录）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "i",
+       "label": {
+        "en": "agentbricks init (langgraph | openai)",
+        "zh": "agentbricks init（langgraph | openai）"
+       },
+       "x": 100,
+       "y": 150,
+       "kind": "user"
+      },
+      {
+       "id": "t",
+       "label": {
+        "en": "agent.toml: memory, sessions, tracing, tools",
+        "zh": "agent.toml：记忆、会话、追踪、工具"
+       },
+       "x": 400,
+       "y": 150,
+       "kind": "data"
+      },
+      {
+       "id": "d",
+       "label": {
+        "en": "agentbricks dev → localhost:8000",
+        "zh": "agentbricks dev → localhost:8000"
+       },
+       "x": 400,
+       "y": 380,
+       "kind": "service"
+      },
+      {
+       "id": "p",
+       "label": {
+        "en": "agentbricks deploy → agent-bricks-<name>",
+        "zh": "agentbricks deploy → agent-bricks-<name>"
+       },
+       "x": 720,
+       "y": 150,
+       "kind": "service"
+      },
+      {
+       "id": "sp",
+       "label": {
+        "en": "Service principal granted access to bound stores",
+        "zh": "服务主体获授权访问已绑定的存储"
+       },
+       "x": 720,
+       "y": 380,
+       "kind": "decision"
+      }
+     ],
+     "edges": [
+      {
+       "from": "i",
+       "to": "t",
+       "label": {
+        "en": "writes",
+        "zh": "写入"
+       }
+      },
+      {
+       "from": "t",
+       "to": "d"
+      },
+      {
+       "from": "t",
+       "to": "p",
+       "label": {
+        "en": "read to provision",
+        "zh": "读取并配置"
+       }
+      },
+      {
+       "from": "p",
+       "to": "sp"
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Agent Bricks CLI and agent.toml (course 5855 appendix).",
+     "zh": "我们来逐步讲解这张图：Agent Bricks CLI 与 agent.toml（5855 课程附录）。",
+     "step": -1
+    },
+    {
+     "en": "agentbricks init (langgraph | openai) → agent.toml: memory, sessions, tracing, tools, writes.",
+     "zh": "agentbricks init（langgraph | openai） → agent.toml：记忆、会话、追踪、工具，写入。"
+    },
+    {
+     "en": "agent.toml: memory, sessions, tracing, tools → agentbricks dev → localhost:8000.",
+     "zh": "agent.toml：记忆、会话、追踪、工具 → agentbricks dev → localhost:8000。"
+    },
+    {
+     "en": "agent.toml: memory, sessions, tracing, tools → agentbricks deploy → agent-bricks-<name>, read to provision.",
+     "zh": "agent.toml：记忆、会话、追踪、工具 → agentbricks deploy → agent-bricks-<name>，读取并配置。"
+    },
+    {
+     "en": "agentbricks deploy → agent-bricks-<name> → Service principal granted access to bound stores.",
+     "zh": "agentbricks deploy → agent-bricks-<name> → 服务主体获授权访问已绑定的存储。"
+    }
+   ]
+  },
+  {
+   "id": "s3l0",
+   "kind": "bullets",
+   "title": {
+    "en": "What makes it an agent, and when to split into many (Academy)",
+    "zh": "什么才算智能体，以及何时拆分为多个（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "structured data retrieval: SQL tables and databases",
+      "zh": "结构化数据检索：SQL 表和数据库"
+     },
+     {
+      "en": "unstructured data retrieval: document search and RAG",
+      "zh": "非结构化数据检索：文档搜索和 RAG"
+     },
+     {
+      "en": "code interpreter: run Python for calculations and dynamic analysis",
+      "zh": "代码解释器：运行 Python 做计算和动态分析"
+     },
+     {
+      "en": "external connections: APIs and services such as Slack",
+      "zh": "外部连接：API 和 Slack 等服务"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "A plain LLM call maps one prompt to one response. An agent wraps the model in a loop. It reasons and plans (it breaks a goal into steps). It uses tools (it calls functions, queries data and reaches external systems). It observes and adapts: it reads each tool result, decides the next action, and loops until the goal is met.",
+     "zh": "普通的 LLM 调用是一个提示对应一个回复。智能体 则把模型包在循环里：它 推理和规划（把目标拆成步骤），使用工具（调用函数、查询数据、访问外部系统），观察并调整（读取每次工具结果，决定下一步，循环直到达成目标），并 基于检索到的受治理数据作答。",
+     "step": -1
+    },
+    {
+     "en": "It stays grounded in retrieved, governed data. On Databricks those tools are Unity Catalog functions, so they are governed, discoverable, permission-checked and auditable.",
+     "zh": "在 Databricks 上，这些工具就是 Unity Catalog 函数，因此受治理、可发现、有权限检查且可审计。",
+     "step": -1
+    },
+    {
+     "en": "The four common tool patterns:",
+     "zh": "四种常见工具模式：",
+     "step": -1
+    },
+    {
+     "en": "structured data retrieval: SQL tables and databases;",
+     "zh": "结构化数据检索：SQL 表和数据库；",
+     "step": 0
+    },
+    {
+     "en": "unstructured data retrieval: document search and RAG;",
+     "zh": "非结构化数据检索：文档搜索和 RAG；",
+     "step": 1
+    },
+    {
+     "en": "code interpreter: run Python for calculations and dynamic analysis;",
+     "zh": "代码解释器：运行 Python 做计算和动态分析；",
+     "step": 2
+    },
+    {
+     "en": "external connections: APIs and services such as Slack.",
+     "zh": "外部连接：API 和 Slack 等服务。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s3l1",
+   "kind": "bullets",
+   "title": {
+    "en": "What makes it an agent, and when to split into many (Academy)",
+    "zh": "什么才算智能体，以及何时拆分为多个（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "tool-selection errors;",
+      "zh": "工具选择出错"
+     },
+     {
+      "en": "long or conflicting instructions;",
+      "zh": "指令冗长或相互冲突"
+     },
+     {
+      "en": "several domains;",
+      "zh": "涉及多个领域"
+     },
+     {
+      "en": "a need to isolate failures;",
+      "zh": "需要隔离故障"
+     },
+     {
+      "en": "separate teams owning capabilities.",
+      "zh": "不同团队各自负责不同能力"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Single versus multi-agent. The course's rule is to start with a single agent. A single agent works while the tool count stays modest (about 8 to 10, a heuristic), the domain is focused, the prompt is coherent and one team owns it. It also has the lowest latency. Decompose into a supervisor-worker (router-delegate) system when you see:",
+     "zh": "单智能体还是多智能体。 课程的原则是 先从单智能体开始。只要工具数量适中（约 8 到 10 个，属经验值）、领域集中、提示词连贯且由一个团队负责，单智能体就够用，延迟也最低。出现以下情况时，再拆分为 监督者-工作者（路由-委派） 系统：",
+     "step": -1
+    },
+    {
+     "en": "tool-selection errors;",
+     "zh": "工具选择出错；",
+     "step": 0
+    },
+    {
+     "en": "long or conflicting instructions;",
+     "zh": "指令冗长或相互冲突；",
+     "step": 1
+    },
+    {
+     "en": "several domains;",
+     "zh": "涉及多个领域；",
+     "step": 2
+    },
+    {
+     "en": "a need to isolate failures;",
+     "zh": "需要隔离故障；",
+     "step": 3
+    },
+    {
+     "en": "separate teams owning capabilities.",
+     "zh": "不同团队各自负责不同能力。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s3p",
+   "kind": "bullets",
+   "title": {
+    "en": "What makes it an agent, and when to split into many (Academy)",
+    "zh": "什么才算智能体，以及何时拆分为多个（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "The cost is extra routing calls, so latency and tokens go up.",
+      "zh": "代价是额外的路由调用，延迟和 token 都会增加"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The cost is extra routing calls, so latency and tokens go up. The flow: the supervisor analyzes intent, delegates to a worker (or handles a simple request itself), the worker runs its specialized tools, and the supervisor synthesizes the reply.",
+     "zh": "代价是额外的路由调用，延迟和 token 都会增加。流程：监督者分析意图，委派给某个工作者（简单请求也可自行处理），工作者运行其专用工具，监督者综合后回复。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "kind": "map",
+   "title": {
+    "en": "What makes an agent: the agent framework (course 5856)",
+    "zh": "什么构成智能体：智能体框架（5856 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "in",
+       "label": {
+        "en": "System prompt + user prompt",
+        "zh": "系统提示 + 用户提示"
+       },
+       "x": 182,
+       "y": 70,
+       "kind": "user",
+       "note": {
+        "en": "The agent receives its standing instructions (system prompt) and the user's request together.",
+        "zh": "智能体同时接收长期指令（系统提示）和用户请求。"
+       }
+      },
+      {
+       "id": "img",
+       "label": {
+        "en": "Image generation",
+        "zh": "图像生成"
+       },
+       "x": 150,
+       "y": 320,
+       "kind": "service",
+       "note": {
+        "en": "An example of a generative model the framework can call.",
+        "zh": "框架可调用的生成式模型示例之一。"
+       }
+      },
+      {
+       "id": "lm",
+       "label": {
+        "en": "Language model (LLM)",
+        "zh": "语言模型（LLM）"
+       },
+       "x": 350,
+       "y": 320,
+       "kind": "service",
+       "service": "fm-api-ppt",
+       "note": {
+        "en": "The reasoning engine: reads the context and decides the next action.",
+        "zh": "推理引擎：读取上下文并决定下一步行动。"
+       }
+      },
+      {
+       "id": "fx",
+       "label": {
+        "en": "fx: functions (UC functions)",
+        "zh": "fx：函数（UC 函数）"
+       },
+       "x": 592,
+       "y": 320,
+       "kind": "service",
+       "service": "uc-functions",
+       "note": {
+        "en": "Governed, permission-checked tools registered in Unity Catalog.",
+        "zh": "在 Unity Catalog 中注册、受治理并经过权限检查的工具。"
+       }
+      },
+      {
+       "id": "web",
+       "label": {
+        "en": "Web / API tools",
+        "zh": "Web / API 工具"
+       },
+       "x": 792,
+       "y": 320,
+       "kind": "external",
+       "note": {
+        "en": "External connections such as REST APIs, Slack or web search.",
+        "zh": "外部连接，例如 REST API、Slack 或网页搜索。"
+       }
+      },
+      {
+       "id": "seq",
+       "label": {
+        "en": "Sequence of decisions (reason → act → observe loop)",
+        "zh": "决策序列（推理 → 行动 → 观察 循环）"
+       },
+       "x": 771,
+       "y": 510,
+       "kind": "decision",
+       "note": {
+        "en": "The loop: pick a tool, read its result, decide again, until the goal is met.",
+        "zh": "循环：选择工具、读取结果、再次决策，直到达成目标。"
+       }
+      },
+      {
+       "id": "out",
+       "label": {
+        "en": "Response / output",
+        "zh": "回答 / 输出"
+       },
+       "x": 876,
+       "y": 70,
+       "kind": "user"
+      }
+     ],
+     "edges": [
+      {
+       "from": "in",
+       "to": "lm",
+       "label": {
+        "en": "prompts",
+        "zh": "提示"
+       }
+      },
+      {
+       "from": "lm",
+       "to": "fx"
+      },
+      {
+       "from": "fx",
+       "to": "seq",
+       "label": {
+        "en": "call",
+        "zh": "调用"
+       }
+      },
+      {
+       "from": "seq",
+       "to": "fx",
+       "label": {
+        "en": "result",
+        "zh": "结果"
+       },
+       "dashed": true
+      },
+      {
+       "from": "seq",
+       "to": "out",
+       "label": {
+        "en": "final answer",
+        "zh": "最终回答"
+       }
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "Agent Framework",
+        "zh": "智能体框架"
+       },
+       "x": 24,
+       "y": 175,
+       "w": 989,
+       "h": 420,
+       "tone": "brand"
+      },
+      {
+       "label": {
+        "en": "Generative AI (GenAI examples)",
+        "zh": "生成式 AI（GenAI 示例）"
+       },
+       "x": 45,
+       "y": 215,
+       "w": 442,
+       "h": 200
+      },
+      {
+       "label": {
+        "en": "Tools",
+        "zh": "工具"
+       },
+       "x": 55,
+       "y": 268,
+       "w": 842,
+       "h": 104,
+       "dashed": true,
+       "tone": "blue"
+      }
+     ]
+    },
+    "steps": [
+     [
+      "in"
+     ],
+     [
+      "lm"
+     ],
+     [
+      "fx",
+      "web"
+     ],
+     [
+      "seq"
+     ],
+     [
+      "out"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: What makes an agent: the agent framework (course 5856).",
+     "zh": "我们来逐步讲解这张图：什么构成智能体：智能体框架（5856 课程）。",
+     "step": -1
+    },
+    {
+     "en": "The system prompt and user prompt enter the agent framework together.",
+     "zh": "系统提示和用户提示一起进入智能体框架。",
+     "step": 0
+    },
+    {
+     "en": "The language model reasons about the goal and plans the next step.",
+     "zh": "语言模型对目标进行推理，并规划下一步。",
+     "step": 1
+    },
+    {
+     "en": "Instead of answering at once, it can call tools: governed UC functions or external APIs.",
+     "zh": "它不必立即回答，而可以调用工具：受治理的 UC 函数或外部 API。",
+     "step": 2
+    },
+    {
+     "en": "Each tool result feeds a sequence of decisions: observe, adapt, call again or stop.",
+     "zh": "每次工具结果都会进入决策序列：观察、调整、再次调用或停止。",
+     "step": 3
+    },
+    {
+     "en": "When the goal is met, the framework returns the response. Reason, plan, use tools, observe and adapt, stay grounded.",
+     "zh": "目标达成后，框架返回回答。要点：推理、规划、使用工具、观察并调整、保持有据可依。",
+     "step": 4
+    },
+    {
+     "en": "A plain LLM maps one prompt to one response; an agent wraps the model in a loop of tool calls and decisions.",
+     "zh": "普通 LLM 把一个提示映射为一个回答；智能体则把模型包裹在“调用工具 + 做出决策”的循环中。"
+    }
+   ]
+  },
+  {
+   "id": "s4l0",
+   "kind": "bullets",
+   "title": {
+    "en": "The agent spectrum on Databricks today (Academy)",
+    "zh": "Databricks 当前的智能体谱系（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Knowledge Assistant: (now marked legacy)",
+      "zh": "Knowledge Assistant：（现已标为 旧版）"
+     },
+     {
+      "en": "Genie Agent: (the recommended managed option)",
+      "zh": "Genie Agent：（推荐的托管 选项）"
+     },
+     {
+      "en": "Supervisor Agent: UI-first multi-agent orchestration over Genie spaces, Knowledge Assistants,…",
+      "zh": "Supervisor Agent：以 UI 为主的多智能体编排，覆盖 Genie…"
+     },
+     {
+      "en": "Classification: and Information Extraction bricks",
+      "zh": "Classification：与 Information Extraction 组件"
+     },
+     {
+      "en": "Custom agents: (code-first)",
+      "zh": "自定义智能体：（代码优先）"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The 2026 courses place agents on a spectrum from managed to code-first:",
+     "zh": "2026 年的课程把智能体放在一个从托管到代码优先的谱系上：",
+     "step": -1
+    },
+    {
+     "en": "Knowledge Assistant (now marked legacy). You bring an AI Search index or UC files, pick chunking, and attach up to 10 knowledge sources. Its Build tab has Sources plus Settings (Instructions, Description). Its Examples tab adds labeled questions and guidelines (Agent Learning from Human Feedback). You call it through its serving endpoint with the OpenAI client: OpenAI(api_key=token, base_url=f\"{host}/serving-endpoints\") and then client.responses.create(model=ka.endpoint_name, input=...). List assistants with w.knowledge_assistants.list_knowledge_assistants().",
+     "zh": "Knowledge Assistant（现已标为 旧版）。你自带 AI Search 索引或 UC 文件，选择切块方式，最多挂接 10 个知识源。它的 Build 页签包含 Sources 和 Settings（Instructions、Description）；Examples 页签用于添加带标注的问题和指南（基于人类反馈的智能体学习）。可以用 OpenAI 客户端调用它的服务端点：OpenAI(api_key=token, base_url=f\"{host}/serving-endpoints\")，再执行 client.responses.create(model=ka.endpoint_name, input=...)。用 w.knowledge_assistants.list_knowledge_assistants() 列出全部助手。",
+     "step": 0
+    },
+    {
+     "en": "Genie Agent (the recommended managed option). It is a single managed agent whose main tool is text-to-SQL, optionally with trusted UC functions. You attach tables, or UC volumes for document search, and Databricks handles orchestration and query generation.",
+     "zh": "Genie Agent（推荐的托管 选项）。它是一个托管的单智能体，主要工具是 文本转 SQL，可选附加可信 UC 函数。你挂接表，或挂接 UC 卷用于文档搜索，由 Databricks 负责编排和查询生成。",
+     "step": 1
+    },
+    {
+     "en": "Supervisor Agent: UI-first multi-agent orchestration over Genie spaces, Knowledge Assistants, agent endpoints, UC functions and MCP servers. It routes by the descriptions you write.",
+     "zh": "Supervisor Agent：以 UI 为主的多智能体编排，覆盖 Genie 空间、Knowledge Assistant、智能体端点、UC 函数和 MCP 服务器，并根据你编写的 描述 进行路由。",
+     "step": 2
+    },
+    {
+     "en": "Classification and Information Extraction bricks: label documents into categories, or pull structured fields from documents.",
+     "zh": "Classification 与 Information Extraction 组件：把文档分类到预设类别，或从文档中抽取结构化字段。",
+     "step": 3
+    },
+    {
+     "en": "Custom agents (code-first): OpenAI Agents SDK, LangGraph or any Python, hosted on Databricks Apps (the recommended host). The Agent Bricks CLI (Beta, databricks-agentbricks) scaffolds and deploys them in three commands: agentbricks init → agentbricks dev (localhost:8000) → agentbricks deploy (named agent-bricks-<name>). Resources are declared in agent.toml: memory store, session store, tracing experiment, and tools such as tools add mcp system.ai.web_search. Tools run on behalf of the requesting user by default; add --auth app to run them as the agent's service principal.",
+     "zh": "自定义智能体（代码优先）：使用 OpenAI Agents SDK、LangGraph 或任意 Python，托管在 Databricks Apps 上（推荐的托管方式）。Agent Bricks CLI（Beta，databricks-agentbricks）只需三条命令即可脚手架和部署：agentbricks init → agentbricks dev（localhost:8000）→ agentbricks deploy（部署后名为 agent-bricks-<name>）。资源在 agent.toml 中声明：记忆存储、会话存储、追踪实验，以及工具（如 tools add mcp system.ai.web_search）。工具默认 代表发起请求的用户 运行；加 --auth app 则以智能体的服务主体运行。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s4p",
+   "kind": "bullets",
+   "title": {
+    "en": "The agent spectrum on Databricks today (Academy)",
+    "zh": "Databricks 当前的智能体谱系（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "The Agent Bricks lifecycle is specify → configure and evaluate → continuously improve.",
+      "zh": "Agent Bricks 的生命周期是 定义问题 → 配置并评估 → 持续改进"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The Agent Bricks lifecycle is specify → configure and evaluate → continuously improve. Pick the brick, prepare UC resources and define success metrics. Configure sources and subagents, then test in Playground with MLflow Tracing and evaluation. Deploy the auto-created endpoint, monitor production traces, collect SME feedback, align the judges, and iterate.",
+     "zh": "Agent Bricks 的生命周期是 定义问题 → 配置并评估 → 持续改进。选择组件，准备 UC 资源，定义成功指标；配置知识源和子智能体，在 Playground 中结合 MLflow 追踪和评估进行测试；部署自动创建的端点，监控生产追踪，收集领域专家反馈，校准评审器，然后迭代。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m4",
+   "kind": "map",
+   "title": {
+    "en": "Agents on Databricks: managed to code-first (course 5856)",
+    "zh": "Databricks 上的智能体：从托管到代码优先（5856 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "ka",
+       "label": {
+        "en": "Knowledge Assistant (LEGACY): BYO AI Search index, up to 10 sources",
+        "zh": "Knowledge Assistant（旧版）：自带 AI Search 索引，最多 10 个来源"
+       },
+       "x": 170,
+       "y": 200,
+       "kind": "service",
+       "service": "knowledge-assistant"
+      },
+      {
+       "id": "ga",
+       "label": {
+        "en": "Genie Agent (MANAGED): declare tables / volumes, platform orchestrates",
+        "zh": "Genie Agent（托管）：声明表/卷，由平台编排"
+       },
+       "x": 500,
+       "y": 200,
+       "kind": "service",
+       "service": "genie"
+      },
+      {
+       "id": "ca",
+       "label": {
+        "en": "Custom agent (CODE-FIRST): OpenAI Agents SDK, LangGraph, any Python",
+        "zh": "自定义智能体（代码优先）：OpenAI Agents SDK、LangGraph、任意 Python"
+       },
+       "x": 830,
+       "y": 200,
+       "kind": "service",
+       "service": "agent-framework"
+      },
+      {
+       "id": "app",
+       "label": {
+        "en": "Host on Databricks Apps (recommended)",
+        "zh": "托管在 Databricks Apps 上（推荐）"
+       },
+       "x": 830,
+       "y": 420,
+       "kind": "service",
+       "service": "databricks-apps"
+      },
+      {
+       "id": "cli",
+       "label": {
+        "en": "Frontier: agent CLI, managed memory, sandboxes (Beta)",
+        "zh": "前沿：智能体 CLI、托管记忆、沙箱（Beta）"
+       },
+       "x": 500,
+       "y": 420,
+       "kind": "external"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ka",
+       "to": "ga",
+       "label": {
+        "en": "more control →",
+        "zh": "控制更多 →"
+       }
+      },
+      {
+       "from": "ga",
+       "to": "ca",
+       "label": {
+        "en": "more control →",
+        "zh": "控制更多 →"
+       }
+      },
+      {
+       "from": "ca",
+       "to": "app",
+       "label": {
+        "en": "deploy",
+        "zh": "部署"
+       }
+      },
+      {
+       "from": "cli",
+       "to": "ca",
+       "label": {
+        "en": "speeds up",
+        "zh": "加速"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "ka"
+     ],
+     [
+      "ga"
+     ],
+     [
+      "ca",
+      "app"
+     ],
+     [
+      "cli"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Agents on Databricks: managed to code-first (course 5856).",
+     "zh": "我们来逐步讲解这张图：Databricks 上的智能体：从托管到代码优先（5856 课程）。",
+     "step": -1
+    },
+    {
+     "en": "Knowledge Assistant: you bring the AI Search index and choose chunking; up to ten source types. Marked legacy.",
+     "zh": "Knowledge Assistant：自带 AI Search 索引并选择分块方式，最多十种来源。已标记为旧版。",
+     "step": 0
+    },
+    {
+     "en": "Genie Agent: declare what data it uses; Databricks handles tool orchestration and query generation.",
+     "zh": "Genie Agent：声明它使用哪些数据；由 Databricks 负责工具编排和查询生成。",
+     "step": 1
+    },
+    {
+     "en": "Custom agents are code-first and are hosted on Databricks Apps, the recommended host.",
+     "zh": "自定义智能体采用代码优先，托管在推荐的 Databricks Apps 上。",
+     "step": 2
+    },
+    {
+     "en": "New Beta platform features (developer CLI, memory and sessions, sandboxes) make custom agents faster to build.",
+     "zh": "新的 Beta 平台能力（开发者 CLI、记忆与会话、沙箱）让自定义智能体构建得更快。",
+     "step": 3
+    },
+    {
+     "en": "Declarative where possible (Genie Agent), code-first when you need full control; Knowledge Assistant is now legacy but still on the exam.",
+     "zh": "能声明式就用声明式（Genie Agent），需要完全控制时再用代码优先；Knowledge Assistant 现为旧版，但仍在考试范围内。"
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "Which Agent Bricks agent?",
+    "zh": "选择哪种 Agent Bricks 智能体？"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Agent",
+      "zh": "智能体"
+     },
+     {
+      "en": "Input",
+      "zh": "输入"
+     },
+     {
+      "en": "Output",
+      "zh": "输出"
+     },
+     {
+      "en": "Typical use",
+      "zh": "典型用途"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Knowledge Assistant",
+       "zh": "Knowledge Assistant"
+      },
+      {
+       "en": "Documents in UC volume / table / AI Search index",
+       "zh": "UC 卷 / 表 / AI Search 索引中的文档"
+      },
+      {
+       "en": "Chat answers with citations",
+       "zh": "带引用的聊天回答"
+      },
+      {
+       "en": "HR policy or product-doc Q&A",
+       "zh": "人事政策或产品文档问答"
+      }
+     ],
+     [
+      {
+       "en": "Information Extraction",
+       "zh": "Information Extraction"
+      },
+      {
+       "en": "Unstructured files or a text column",
+       "zh": "非结构化文件或文本列"
+      },
+      {
+       "en": "JSON matching a schema",
+       "zh": "符合 schema 的 JSON"
+      },
+      {
+       "en": "Invoice, contract or claim fields",
+       "zh": "发票、合同或理赔字段"
+      }
+     ],
+     [
+      {
+       "en": "Supervisor Agent",
+       "zh": "Supervisor Agent"
+      },
+      {
+       "en": "Requests spanning many sources",
+       "zh": "跨多个来源的请求"
+      },
+      {
+       "en": "Routed answer from subagents",
+       "zh": "由子智能体给出的路由后回答"
+      },
+      {
+       "en": "One assistant over Genie spaces + documents",
+       "zh": "覆盖 Genie 空间 + 文档的统一助手"
+      }
+     ],
+     [
+      {
+       "en": "Code (Agent Framework)",
+       "zh": "代码（Agent Framework）"
+      },
+      {
+       "en": "Anything",
+       "zh": "任意输入"
+      },
+      {
+       "en": "Anything you program",
+       "zh": "你编程实现的任意输出"
+      },
+      {
+       "en": "Custom control flow or tools",
+       "zh": "自定义控制流或工具"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Which Agent Bricks agent?. Read it row by row.",
+     "zh": "这张表对比的是：选择哪种 Agent Bricks 智能体？。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Knowledge Assistant. Input: Documents in UC volume / table / AI Search index; Output: Chat answers with citations; Typical use: HR policy or product-doc Q&A.",
+     "zh": "Knowledge Assistant。输入：UC 卷 / 表 / AI Search 索引中的文档；输出：带引用的聊天回答；典型用途：人事政策或产品文档问答。",
+     "step": 0
+    },
+    {
+     "en": "Information Extraction. Input: Unstructured files or a text column; Output: JSON matching a schema; Typical use: Invoice, contract or claim fields.",
+     "zh": "Information Extraction。输入：非结构化文件或文本列；输出：符合 schema 的 JSON；典型用途：发票、合同或理赔字段。",
+     "step": 1
+    },
+    {
+     "en": "Supervisor Agent. Input: Requests spanning many sources; Output: Routed answer from subagents; Typical use: One assistant over Genie spaces + documents.",
+     "zh": "Supervisor Agent。输入：跨多个来源的请求；输出：由子智能体给出的路由后回答；典型用途：覆盖 Genie 空间 + 文档的统一助手。",
+     "step": 2
+    },
+    {
+     "en": "Code (Agent Framework). Input: Anything; Output: Anything you program; Typical use: Custom control flow or tools.",
+     "zh": "代码（Agent Framework）。输入：任意输入；输出：你编程实现的任意输出；典型用途：自定义控制流或工具。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Knowledge tools vs action tools",
+    "zh": "知识类工具与操作类工具"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Aspect",
+      "zh": "方面"
+     },
+     {
+      "en": "Knowledge tool",
+      "zh": "知识类工具"
+     },
+     {
+      "en": "Action tool",
+      "zh": "操作类工具"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Examples",
+       "zh": "示例"
+      },
+      {
+       "en": "Retriever, Genie, SQL lookup",
+       "zh": "检索器、Genie、SQL 查询"
+      },
+      {
+       "en": "Create ticket, refund, send email",
+       "zh": "创建工单、退款、发送邮件"
+      }
+     ],
+     [
+      {
+       "en": "Side effects",
+       "zh": "副作用"
+      },
+      {
+       "en": "None; safe to retry",
+       "zh": "无；可安全重试"
+      },
+      {
+       "en": "Changes state; must be idempotent",
+       "zh": "改变状态；必须幂等"
+      }
+     ],
+     [
+      {
+       "en": "Position in plan",
+       "zh": "在计划中的位置"
+      },
+      {
+       "en": "Early: gather facts",
+       "zh": "靠前：收集事实"
+      },
+      {
+       "en": "Late: after decision and confirmation",
+       "zh": "靠后：在决定和确认之后"
+      }
+     ],
+     [
+      {
+       "en": "Controls",
+       "zh": "控制措施"
+      },
+      {
+       "en": "Read permissions",
+       "zh": "读取权限"
+      },
+      {
+       "en": "Confirmation, EXECUTE grants, audit log",
+       "zh": "确认、EXECUTE 授权、审计日志"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Knowledge tools vs action tools. Read it row by row.",
+     "zh": "这张表对比的是：知识类工具与操作类工具。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Examples. Knowledge tool: Retriever, Genie, SQL lookup; Action tool: Create ticket, refund, send email.",
+     "zh": "示例。知识类工具：检索器、Genie、SQL 查询；操作类工具：创建工单、退款、发送邮件。",
+     "step": 0
+    },
+    {
+     "en": "Side effects. Knowledge tool: None; safe to retry; Action tool: Changes state; must be idempotent.",
+     "zh": "副作用。知识类工具：无；可安全重试；操作类工具：改变状态；必须幂等。",
+     "step": 1
+    },
+    {
+     "en": "Position in plan. Knowledge tool: Early: gather facts; Action tool: Late: after decision and confirmation.",
+     "zh": "在计划中的位置。知识类工具：靠前：收集事实；操作类工具：靠后：在决定和确认之后。",
+     "step": 2
+    },
+    {
+     "en": "Controls. Knowledge tool: Read permissions; Action tool: Confirmation, EXECUTE grants, audit log.",
+     "zh": "控制措施。知识类工具：读取权限；操作类工具：确认、EXECUTE 授权、审计日志。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "kind": "table",
+   "title": {
+    "en": "Which agent option? (Academy 5856/5855)",
+    "zh": "选择哪种智能体？（Academy 5856/5855）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Option",
+      "zh": "选项"
+     },
+     {
+      "en": "Status",
+      "zh": "状态"
+     },
+     {
+      "en": "Pick when",
+      "zh": "适用场景"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Knowledge Assistant",
+       "zh": "Knowledge Assistant"
+      },
+      {
+       "en": "Legacy",
+       "zh": "旧版"
+      },
+      {
+       "en": "Doc Q&A with BYO index, up to 10 sources",
+       "zh": "自带索引的文档问答，最多 10 个知识源"
+      }
+     ],
+     [
+      {
+       "en": "Genie Agent",
+       "zh": "Genie Agent"
+      },
+      {
+       "en": "Recommended managed",
+       "zh": "推荐的托管选项"
+      },
+      {
+       "en": "Text-to-SQL over governed tables, per-user permissions",
+       "zh": "基于受治理表的文本转 SQL，按用户权限"
+      }
+     ],
+     [
+      {
+       "en": "Supervisor Agent",
+       "zh": "Supervisor Agent"
+      },
+      {
+       "en": "Agent Bricks (UI)",
+       "zh": "Agent Bricks（界面）"
+      },
+      {
+       "en": "Route across Genie, KA, UC functions, MCP",
+       "zh": "在 Genie、KA、UC 函数和 MCP 之间路由"
+      }
+     ],
+     [
+      {
+       "en": "Custom agent + Agent Bricks CLI",
+       "zh": "自定义智能体 + Agent Bricks CLI"
+      },
+      {
+       "en": "Code-first (CLI Beta)",
+       "zh": "代码优先（CLI 为 Beta）"
+      },
+      {
+       "en": "Full control; LangGraph or OpenAI templates",
+       "zh": "完全控制；LangGraph 或 OpenAI 模板"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Which agent option? (Academy 5856/5855). Read it row by row.",
+     "zh": "这张表对比的是：选择哪种智能体？（Academy 5856/5855）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Knowledge Assistant. Status: Legacy; Pick when: Doc Q&A with BYO index, up to 10 sources.",
+     "zh": "Knowledge Assistant。状态：旧版；适用场景：自带索引的文档问答，最多 10 个知识源。",
+     "step": 0
+    },
+    {
+     "en": "Genie Agent. Status: Recommended managed; Pick when: Text-to-SQL over governed tables, per-user permissions.",
+     "zh": "Genie Agent。状态：推荐的托管选项；适用场景：基于受治理表的文本转 SQL，按用户权限。",
+     "step": 1
+    },
+    {
+     "en": "Supervisor Agent. Status: Agent Bricks (UI); Pick when: Route across Genie, KA, UC functions, MCP.",
+     "zh": "Supervisor Agent。状态：Agent Bricks（界面）；适用场景：在 Genie、KA、UC 函数和 MCP 之间路由。",
+     "step": 2
+    },
+    {
+     "en": "Custom agent + Agent Bricks CLI. Status: Code-first (CLI Beta); Pick when: Full control; LangGraph or OpenAI templates.",
+     "zh": "自定义智能体 + Agent Bricks CLI。状态：代码优先（CLI 为 Beta）；适用场景：完全控制；LangGraph 或 OpenAI 模板。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t3",
+   "kind": "table",
+   "title": {
+    "en": "Common tool patterns (course 5856)",
+    "zh": "常见工具模式（5856 课程）"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Tool pattern",
+      "zh": "工具模式"
+     },
+     {
+      "en": "What it does",
+      "zh": "作用"
+     },
+     {
+      "en": "Databricks example",
+      "zh": "Databricks 示例"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Structured data retrieval",
+       "zh": "结构化数据检索"
+      },
+      {
+       "en": "Query SQL tables and databases",
+       "zh": "查询 SQL 表和数据库"
+      },
+      {
+       "en": "Genie space, UC SQL function, Databricks SQL MCP",
+       "zh": "Genie 空间、UC SQL 函数、Databricks SQL MCP"
+      }
+     ],
+     [
+      {
+       "en": "Unstructured data retrieval",
+       "zh": "非结构化数据检索"
+      },
+      {
+       "en": "Search documents and do RAG",
+       "zh": "搜索文档并执行 RAG"
+      },
+      {
+       "en": "AI Search (Vector Search) index via MCP",
+       "zh": "通过 MCP 使用 AI Search（Vector Search）索引"
+      }
+     ],
+     [
+      {
+       "en": "Code interpreter",
+       "zh": "代码解释器"
+      },
+      {
+       "en": "Run Python for calculations and analysis",
+       "zh": "运行 Python 进行计算和分析"
+      },
+      {
+       "en": "system.ai.python_exec",
+       "zh": "system.ai.python_exec"
+      }
+     ],
+     [
+      {
+       "en": "External connection",
+       "zh": "外部连接"
+      },
+      {
+       "en": "Call external services and APIs",
+       "zh": "调用外部服务和 API"
+      },
+      {
+       "en": "UC connection to Slack, external MCP server",
+       "zh": "通往 Slack 的 UC 连接、外部 MCP 服务器"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Common tool patterns (course 5856). Read it row by row.",
+     "zh": "这张表对比的是：常见工具模式（5856 课程）。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Structured data retrieval. What it does: Query SQL tables and databases; Databricks example: Genie space, UC SQL function, Databricks SQL MCP.",
+     "zh": "结构化数据检索。作用：查询 SQL 表和数据库；Databricks 示例：Genie 空间、UC SQL 函数、Databricks SQL MCP。",
+     "step": 0
+    },
+    {
+     "en": "Unstructured data retrieval. What it does: Search documents and do RAG; Databricks example: AI Search (Vector Search) index via MCP.",
+     "zh": "非结构化数据检索。作用：搜索文档并执行 RAG；Databricks 示例：通过 MCP 使用 AI Search（Vector Search）索引。",
+     "step": 1
+    },
+    {
+     "en": "Code interpreter. What it does: Run Python for calculations and analysis; Databricks example: system.ai.python_exec.",
+     "zh": "代码解释器。作用：运行 Python 进行计算和分析；Databricks 示例：system.ai.python_exec。",
+     "step": 2
+    },
+    {
+     "en": "External connection. What it does: Call external services and APIs; Databricks example: UC connection to Slack, external MCP server.",
+     "zh": "外部连接。作用：调用外部服务和 API；Databricks 示例：通往 Slack 的 UC 连接、外部 MCP 服务器。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "w0",
+   "kind": "bullets",
+   "title": {
+    "en": "Building agent tools: UC functions, MCP and AI Playground",
+    "zh": "构建智能体工具：UC 函数、MCP 与 AI Playground"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Install the UC AI tooling",
+      "zh": "安装 UC AI 工具库"
+     },
+     {
+      "en": "Create the SQL tool with rich COMMENTs",
+      "zh": "创建带详细 COMMENT 的 SQL 工具"
+     },
+     {
+      "en": "Write the Python tool the right way",
+      "zh": "按正确方式编写 Python 工具"
+     },
+     {
+      "en": "Register and test the Python tool",
+      "zh": "注册并测试 Python 工具"
+     },
+     {
+      "en": "Discover the tools over MCP",
+      "zh": "通过 MCP 发现工具"
+     },
+     {
+      "en": "Call a tool over MCP",
+      "zh": "通过 MCP 调用工具"
+     },
+     {
+      "en": "Ask the Playground without tools",
+      "zh": "在不带工具的情况下询问 Playground"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now a demo walkthrough from the course: Building agent tools: UC functions, MCP and AI Playground. Goal: Register a SQL tool and a Python tool in Unity Catalog, call them through the managed MCP server, then let an AI Playground agent use both.",
+     "zh": "接下来是课程中的演示讲解：构建智能体工具：UC 函数、MCP 与 AI Playground。目标：在 Unity Catalog 中注册一个 SQL 工具和一个 Python 工具，通过托管 MCP 服务器调用它们，再让 AI Playground 中的智能体同时使用二者。",
+     "step": -1
+    },
+    {
+     "en": "pip install unitycatalog-ai[databricks], then restart Python. Compute is serverless (environment version 5).",
+     "zh": "pip install unitycatalog-ai[databricks]，然后重启 Python。计算资源为 serverless（环境版本 5）。",
+     "step": 0
+    },
+    {
+     "en": "CREATE OR REPLACE FUNCTION avg_neigh_price(neighborhood_name STRING COMMENT '...') RETURNS DOUBLE ... COMMENT 'Calculates the average listing price...'. SELECT avg_neigh_price('Mission') returns 188.625. Why it matters: The function and parameter COMMENTs become the tool description the LLM reads when deciding which tool to call.",
+     "zh": "CREATE OR REPLACE FUNCTION avg_neigh_price(neighborhood_name STRING COMMENT '...') RETURNS DOUBLE ... COMMENT '计算平均挂牌价格……'。SELECT avg_neigh_price('Mission') 返回 188.625。为什么重要：函数和参数的 COMMENT 会成为 LLM 选择工具时读取的工具描述。",
+     "step": 1
+    },
+    {
+     "en": "airbnb_posting_info(id: int) -> str: explicit type hints, named parameters, Spark-compatible types, a Google-style docstring, and imports inside the function body. Why it matters: These five rules are exactly what create_python_function() needs to infer the tool interface.",
+     "zh": "airbnb_posting_info(id: int) -> str：显式类型注解、具名参数、兼容 Spark 的类型、Google 风格 docstring，以及在函数体内导入库。为什么重要：这五条规则正是 create_python_function() 推断工具接口所需要的。",
+     "step": 2
+    },
+    {
+     "en": "DatabricksFunctionClient().create_python_function(func=..., catalog=..., schema=..., replace=True); then execute_function(function_name='cat.schema.airbnb_posting_info', parameters={'id': 958}).value returns 534 reviews, 4.89 stars.",
+     "zh": "DatabricksFunctionClient().create_python_function(func=..., catalog=..., schema=..., replace=True)；再用 execute_function(function_name='cat.schema.airbnb_posting_info', parameters={'id': 958}).value 返回 534 条评论、4.89 星。",
+     "step": 3
+    },
+    {
+     "en": "DatabricksMCPClient(server_url=host + '/api/2.0/mcp/functions/{catalog}/{schema}', workspace_client=ws).list_tools() lists every function in the schema, named catalog__schema__function with double underscores. Why it matters: nest_asyncio.apply() is needed in a notebook because the MCP client is async under the hood.",
+     "zh": "DatabricksMCPClient(server_url=host + '/api/2.0/mcp/functions/{catalog}/{schema}', workspace_client=ws).list_tools() 会列出该 schema 中的所有函数，名称为 catalog__schema__function（双下划线）。为什么重要：在笔记本中需要 nest_asyncio.apply()，因为 MCP 客户端底层是异步的。",
+     "step": 4
+    },
+    {
+     "en": "call_tool(name, {'neighborhood_name': 'Mission'}) returns a CallToolResult whose text holds {'columns':['output'],'rows':[[188.625]]}.",
+     "zh": "call_tool(name, {'neighborhood_name': 'Mission'}) 返回 CallToolResult，其文本包含 {'columns':['output'],'rows':[[188.625]]}。",
+     "step": 5
+    },
+    {
+     "en": "Pick a tools-enabled model (a model service such as system.ai.gpt-5-4). Asked to compare Mission's average price with listing 958, it can only ask for the data.",
+     "zh": "选择一个支持工具的模型（例如模型服务 system.ai.gpt-5-4）。当被要求比较 Mission 的平均价格与 958 号房源时，它只能索要数据。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "w0c",
+   "kind": "code",
+   "title": {
+    "en": "Building agent tools: UC functions, MCP and AI Playground",
+    "zh": "构建智能体工具：UC 函数、MCP 与 AI Playground"
+   },
+   "visual": {
+    "code": "# Install the UC AI tooling\n!pip install unitycatalog-ai[databricks]==0.3.2\n%restart_python\n# Register and test the Python tool\nclient = DatabricksFunctionClient()\nclient.create_python_function(func=airbnb_posting_info,\n    catalog=catalog_name, schema=schema_name, replace=True)\nclient.execute_function(function_name=f'{catalog_name}.{schema_name}.airbnb_posting_info',\n    parameters={'id': 958}).value",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Here is the code from that demo, step by step as you just heard it.",
+     "zh": "这是该演示中的代码，与刚才讲解的步骤一一对应。"
+    }
+   ]
+  },
+  {
+   "id": "w1",
+   "kind": "bullets",
+   "title": {
+    "en": "Exploring a Knowledge Assistant: UI, Playground, endpoint and trace",
+    "zh": "探索 Knowledge Assistant：界面、Playground、端点与追踪"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Open the agent",
+      "zh": "打开智能体"
+     },
+     {
+      "en": "Read the Build tab",
+      "zh": "查看 Build 标签页"
+     },
+     {
+      "en": "Note the Examples tab",
+      "zh": "留意 Examples 标签页"
+     },
+     {
+      "en": "Query in the Playground",
+      "zh": "在 Playground 中查询"
+     },
+     {
+      "en": "Find the endpoint",
+      "zh": "找到端点"
+     },
+     {
+      "en": "List KAs with the SDK",
+      "zh": "用 SDK 列出 KA"
+     },
+     {
+      "en": "Call it with the OpenAI client",
+      "zh": "用 OpenAI 客户端调用"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now a demo walkthrough from the course: Exploring a Knowledge Assistant: UI, Playground, endpoint and trace. Goal: Inspect a pre-built Knowledge Assistant, query it in the Playground, call its endpoint from a notebook, and read the traces.",
+     "zh": "接下来是课程中的演示讲解：探索 Knowledge Assistant：界面、Playground、端点与追踪。目标：查看一个预先构建的 Knowledge Assistant，在 Playground 中查询，从笔记本调用其端点，并阅读追踪。",
+     "step": -1
+    },
+    {
+     "en": "Left sidebar → Agents (tabs Agents | MCPs; buttons Create MCP, Create Agent) → Airbnb Knowledge Assistant.",
+     "zh": "左侧栏 → Agents（标签页 Agents | MCPs；按钮 Create MCP、Create Agent）→ Airbnb Knowledge Assistant。",
+     "step": 0
+    },
+    {
+     "en": "Sources: 'Select up to 10 different knowledge sources'; one source, the AI Search index airbnb_listings_index, with a description. Settings: optional Instructions (format, tone) and a Description of what the agent can do. Why it matters: Source descriptions and instructions are the main quality levers you control in a managed agent.",
+     "zh": "Sources：“最多选择 10 个不同的知识来源”；这里只有一个来源，即 AI Search 索引 airbnb_listings_index，并附有描述。Settings：可选的 Instructions（格式、语气）和描述智能体能力的 Description。为什么重要：来源描述和指令是托管智能体中你能掌控的主要质量手段。",
+     "step": 1
+    },
+    {
+     "en": "Add labelled questions and guidelines to improve answers (Agent Learning on Human Feedback, ALHF).",
+     "zh": "添加带标签的问题和准则来改进回答（Agent Learning on Human Feedback，ALHF）。",
+     "step": 2
+    },
+    {
+     "en": "'What are some Airbnb listings near Golden Gate Park?' A Thoughts panel shows reasoning ('Filtering to the highest-value documents…'); the answer has inline citations and 'View Sources (6)' links back to the PDF.",
+     "zh": "“金门公园附近有哪些 Airbnb 房源？”Thoughts 面板展示推理过程（“正在筛选价值最高的文档……”）；回答带有行内引用，“View Sources (6)”可链接回 PDF。",
+     "step": 3
+    },
+    {
+     "en": "In the endpoint picker, filter Model type = Agent Brick: the KA is served at an endpoint named ka-<id>-endpoint.",
+     "zh": "在端点选择器中筛选 Model type = Agent Brick：该 KA 由名为 ka-<id>-endpoint 的端点提供服务。",
+     "step": 4
+    },
+    {
+     "en": "WorkspaceClient().knowledge_assistants.list_knowledge_assistants() gives display_name, name (knowledge-assistants/<uuid>) and endpoint_name.",
+     "zh": "WorkspaceClient().knowledge_assistants.list_knowledge_assistants() 返回 display_name、name（knowledge-assistants/<uuid>）和 endpoint_name。",
+     "step": 5
+    },
+    {
+     "en": "OpenAI(api_key=token, base_url=f'{host}/serving-endpoints'); client.responses.create(model=endpoint_name, input=[{'role':'user','content':...}]). Note: the Responses API, not chat.completions.",
+     "zh": "OpenAI(api_key=token, base_url=f'{host}/serving-endpoints')；client.responses.create(model=endpoint_name, input=[{'role':'user','content':...}])。注意：使用的是 Responses API，而不是 chat.completions。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "w1c",
+   "kind": "code",
+   "title": {
+    "en": "Exploring a Knowledge Assistant: UI, Playground, endpoint and trace",
+    "zh": "探索 Knowledge Assistant：界面、Playground、端点与追踪"
+   },
+   "visual": {
+    "code": "# Call it with the OpenAI client\nmlflow.openai.autolog()\nclient = OpenAI(api_key=token, base_url=f\"{host}/serving-endpoints\")\nresp = client.responses.create(model=endpoint_name,\n    input=[{\"role\": \"user\", \"content\": question}])",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Here is the code from that demo, step by step as you just heard it.",
+     "zh": "这是该演示中的代码，与刚才讲解的步骤一一对应。"
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: A returns assistant for an online retailer",
+    "zh": "案例：面向在线零售商的退货助手"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Build a Knowledge Assistant over the policy PDFs in a UC volume so answers come with citations.",
+      "zh": "基于 UC 卷中的政策 PDF 构建 Knowledge Assistant，使回答带有引用。"
+     },
+     {
+      "en": "Create a Genie space over the orders tables for questions about a customer's history.",
+      "zh": "在订单表上创建 Genie 空间，用于回答客户历史相关问题。"
+     },
+     {
+      "en": "Register create_return_label as a Unity Catalog function with a clear description and EXECUTE granted to the agent's identity.",
+      "zh": "把 create_return_label 注册为 Unity Catalog 函数，写清描述，并授予智能体身份 EXECUTE 权限。"
+     },
+     {
+      "en": "Put a Supervisor Agent in front with precise descriptions so it looks up the order, checks policy, and only then offers the label after the customer confirms.",
+      "zh": "在前端放置 Supervisor Agent 并写好精确描述，使其先查订单、再核对政策，在客户确认后才提供标签。"
+     },
+     {
+      "en": "Use Information Extraction with an invoice schema and run ai_extract in a scheduled Lakeflow job to fill the payables table.",
+      "zh": "使用带发票 schema 的 Information Extraction，并在定时 Lakeflow 作业中运行 ai_extract 填充应付账款表。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: A returns assistant for an online retailer. Harbor Outfitters wants an assistant that answers questions about the returns policy (40 PDF pages), checks a customer's order history in Delta tables, and can open a return label. Leadership also wants every incoming supplier invoice turned into rows in a payables table. The team has two weeks and little Python experience.",
+     "zh": "案例：面向在线零售商的退货助手。Harbor Outfitters 希望有一个助手：回答关于退货政策（40 页 PDF）的问题、在 Delta 表中查询客户的订单历史，并能生成退货标签。管理层还希望把每张收到的供应商发票都转成应付账款表中的行。团队只有两周时间，Python 经验也不多。",
+     "step": -1
+    },
+    {
+     "en": "Build a Knowledge Assistant over the policy PDFs in a UC volume so answers come with citations.",
+     "zh": "基于 UC 卷中的政策 PDF 构建 Knowledge Assistant，使回答带有引用。",
+     "step": 0
+    },
+    {
+     "en": "Create a Genie space over the orders tables for questions about a customer's history.",
+     "zh": "在订单表上创建 Genie 空间，用于回答客户历史相关问题。",
+     "step": 1
+    },
+    {
+     "en": "Register create_return_label as a Unity Catalog function with a clear description and EXECUTE granted to the agent's identity.",
+     "zh": "把 create_return_label 注册为 Unity Catalog 函数，写清描述，并授予智能体身份 EXECUTE 权限。",
+     "step": 2
+    },
+    {
+     "en": "Put a Supervisor Agent in front with precise descriptions so it looks up the order, checks policy, and only then offers the label after the customer confirms.",
+     "zh": "在前端放置 Supervisor Agent 并写好精确描述，使其先查订单、再核对政策，在客户确认后才提供标签。",
+     "step": 3
+    },
+    {
+     "en": "Use Information Extraction with an invoice schema and run ai_extract in a scheduled Lakeflow job to fill the payables table.",
+     "zh": "使用带发票 schema 的 Information Extraction，并在定时 Lakeflow 作业中运行 ai_extract 填充应付账款表。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Vague tool names or missing descriptions, so the LLM cannot tell tools apart.",
+      "zh": "工具名称含糊或缺少描述，导致 LLM 无法区分工具。"
+     },
+     {
+      "en": "Calling the action tool before the knowledge tool that checks eligibility or policy.",
+      "zh": "在用于检查资格或政策的知识类工具之前就调用操作类工具。"
+     },
+     {
+      "en": "Calling a tool that needs an id before a lookup tool has produced the id.",
+      "zh": "在查询工具产生 id 之前就调用需要该 id 的工具。"
+     },
+     {
+      "en": "Choosing Knowledge Assistant when the requirement is structured fields for a table; that is Information Extraction.",
+      "zh": "需求是写入表的结构化字段时却选择 Knowledge Assistant；这应该用 Information Extraction。"
+     },
+     {
+      "en": "Writing a custom LangGraph agent when a Knowledge Assistant meets a 'fastest, least code' requirement.",
+      "zh": "在“最快、代码最少”的需求下，Knowledge Assistant 就能满足，却去写自定义 LangGraph 智能体。"
+     },
+     {
+      "en": "Expecting the supervisor to route well with blank or overlapping subagent descriptions.",
+      "zh": "子智能体描述为空或重叠时，却期望监督者能正确路由。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Vague tool names or missing descriptions, so the LLM cannot tell tools apart.",
+     "zh": "工具名称含糊或缺少描述，导致 LLM 无法区分工具。",
+     "step": 0
+    },
+    {
+     "en": "Calling the action tool before the knowledge tool that checks eligibility or policy.",
+     "zh": "在用于检查资格或政策的知识类工具之前就调用操作类工具。",
+     "step": 1
+    },
+    {
+     "en": "Calling a tool that needs an id before a lookup tool has produced the id.",
+     "zh": "在查询工具产生 id 之前就调用需要该 id 的工具。",
+     "step": 2
+    },
+    {
+     "en": "Choosing Knowledge Assistant when the requirement is structured fields for a table; that is Information Extraction.",
+     "zh": "需求是写入表的结构化字段时却选择 Knowledge Assistant；这应该用 Information Extraction。",
+     "step": 3
+    },
+    {
+     "en": "Writing a custom LangGraph agent when a Knowledge Assistant meets a 'fastest, least code' requirement.",
+     "zh": "在“最快、代码最少”的需求下，Knowledge Assistant 就能满足，却去写自定义 LangGraph 智能体。",
+     "step": 4
+    },
+    {
+     "en": "Expecting the supervisor to route well with blank or overlapping subagent descriptions.",
+     "zh": "子智能体描述为空或重叠时，却期望监督者能正确路由。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "The LLM chooses tools only from their name, description and parameter schema, so write them like prompts.",
+      "zh": "LLM 只根据名称、描述和参数模式选择工具，所以要像写提示词一样编写它们。"
+     },
+     {
+      "en": "Keep tools few, specific and non-overlapping; return compact structured results.",
+      "zh": "工具要少、具体且不重叠；返回紧凑的结构化结果。"
+     },
+     {
+      "en": "Knowledge tools read (retriever, Genie, SQL); action tools change things and need confirmation and permissions.",
+      "zh": "知识类工具负责读取（检索器、Genie、SQL）；操作类工具会改变状态，需要确认和权限。"
+     },
+     {
+      "en": "Unity Catalog functions are the governed way to register tools; the comment becomes the description.",
+      "zh": "Unity Catalog 函数是注册工具的受治理方式；注释会成为工具描述。"
+     },
+     {
+      "en": "Order: identify the entity, gather knowledge, decide, act, verify and respond.",
+      "zh": "顺序：识别实体、收集知识、做出决定、执行操作、核实并回复。"
+     },
+     {
+      "en": "ReAct suits open-ended tasks; a fixed chain is cheaper when steps never change; cap iterations.",
+      "zh": "ReAct 适合开放式任务；步骤固定时，固定链更便宜；要限制迭代次数。"
+     },
+     {
+      "en": "Knowledge Assistant: cited Q&A over UC volume files, tables or an AI Search index; improved with expert guidelines.",
+      "zh": "Knowledge Assistant：基于 UC 卷文件、表或 AI Search 索引的带引用问答；通过专家准则改进。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "The LLM chooses tools only from their name, description and parameter schema, so write them like prompts.",
+     "zh": "LLM 只根据名称、描述和参数模式选择工具，所以要像写提示词一样编写它们。",
+     "step": 0
+    },
+    {
+     "en": "Keep tools few, specific and non-overlapping; return compact structured results.",
+     "zh": "工具要少、具体且不重叠；返回紧凑的结构化结果。",
+     "step": 1
+    },
+    {
+     "en": "Knowledge tools read (retriever, Genie, SQL); action tools change things and need confirmation and permissions.",
+     "zh": "知识类工具负责读取（检索器、Genie、SQL）；操作类工具会改变状态，需要确认和权限。",
+     "step": 2
+    },
+    {
+     "en": "Unity Catalog functions are the governed way to register tools; the comment becomes the description.",
+     "zh": "Unity Catalog 函数是注册工具的受治理方式；注释会成为工具描述。",
+     "step": 3
+    },
+    {
+     "en": "Order: identify the entity, gather knowledge, decide, act, verify and respond.",
+     "zh": "顺序：识别实体、收集知识、做出决定、执行操作、核实并回复。",
+     "step": 4
+    },
+    {
+     "en": "ReAct suits open-ended tasks; a fixed chain is cheaper when steps never change; cap iterations.",
+     "zh": "ReAct 适合开放式任务；步骤固定时，固定链更便宜；要限制迭代次数。",
+     "step": 5
+    },
+    {
+     "en": "Knowledge Assistant: cited Q&A over UC volume files, tables or an AI Search index; improved with expert guidelines.",
+     "zh": "Knowledge Assistant：基于 UC 卷文件、表或 AI Search 索引的带引用问答；通过专家准则改进。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "An agent must refund a customer who emails about a damaged item. Which tool order is correct?",
+     "zh": "客户发邮件说商品损坏，智能体需要为其退款。哪种工具顺序正确？"
+    },
+    "options": [
+     {
+      "en": "create_refund, lookup_customer, read_policy",
+      "zh": "依次：create_refund、lookup_customer、read_policy"
+     },
+     {
+      "en": "lookup_customer, read_policy, create_refund after confirmation",
+      "zh": "依次：lookup_customer、read_policy，确认后 create_refund"
+     },
+     {
+      "en": "read_policy, create_refund, lookup_customer",
+      "zh": "依次：read_policy、create_refund、lookup_customer"
+     },
+     {
+      "en": "send_email, create_refund, lookup_customer",
+      "zh": "依次：send_email、create_refund、lookup_customer"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "An agent must refund a customer who emails about a damaged item. Which tool order is correct? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "客户发邮件说商品损坏，智能体需要为其退款。哪种工具顺序正确？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: lookup_customer, read_policy, create_refund after confirmation. Identify the customer, check eligibility, then act once confirmed.",
+     "zh": "答案是 B：依次：lookup_customer、read_policy，确认后 create_refund。先识别客户，再核查资格，确认后再执行。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Finance needs vendor name, total and due date from 30,000 PDF invoices loaded into a table weekly, with minimal code. What fits?",
+     "zh": "财务需要每周从 30,000 张 PDF 发票中提取供应商名称、总额和到期日并写入表，且代码量最少。哪种方案合适？"
+    },
+    "options": [
+     {
+      "en": "Knowledge Assistant",
+      "zh": "Knowledge Assistant"
+     },
+     {
+      "en": "Supervisor Agent",
+      "zh": "Supervisor Agent"
+     },
+     {
+      "en": "Information Extraction run with ai_extract in a scheduled job",
+      "zh": "在定时作业中用 ai_extract 运行 Information Extraction"
+     },
+     {
+      "en": "A custom ReAct agent",
+      "zh": "自定义 ReAct 智能体"
+     }
+    ],
+    "answer": 2
+   },
+   "lines": [
+    {
+     "en": "Finance needs vendor name, total and due date from 30,000 PDF invoices loaded into a table weekly, with minimal code. What fits? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "财务需要每周从 30,000 张 PDF 发票中提取供应商名称、总额和到期日并写入表，且代码量最少。哪种方案合适？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is C: Information Extraction run with ai_extract in a scheduled job. Information Extraction produces schema-conformant fields and scales in batch.",
+     "zh": "答案是 C：在定时作业中用 ai_extract 运行 Information Extraction。Information Extraction 生成符合 schema 的字段并可批量扩展。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Agent tools and Agent Bricks",
+     "zh": "智能体工具与 Agent Bricks"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 1.3. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 1.3 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 22
+}

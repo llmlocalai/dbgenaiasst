@@ -2713,5 +2713,353 @@
     "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
    }
   ]
+ },
+ {
+  "id": "D3-T34-005",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.3"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team moves its agent to production. In development it was evaluated with Correctness, RetrievalGroundedness, Safety and a Guidelines rule. Which scorer CANNOT be registered as-is for production monitoring of live traffic?",
+   "zh": "团队把智能体投入生产。开发阶段用 Correctness、RetrievalGroundedness、Safety 和一条 Guidelines 规则做了评估。哪个评分器不能原样注册用于监控线上流量？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Safety, because safety needs human labels.",
+     "zh": "Safety，因为安全需要人工标注。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Safety needs no ground truth.",
+     "zh": "Safety 不需要标准答案。"
+    }
+   },
+   {
+    "text": {
+     "en": "RetrievalGroundedness, because it only works offline.",
+     "zh": "RetrievalGroundedness，因为它只能离线运行。"
+    },
+    "correct": false,
+    "why": {
+     "en": "It reads the trace's RETRIEVER spans; works online.",
+     "zh": "它读取追踪的 RETRIEVER span；可在线运行。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Guidelines rule, because custom rules cannot be registered.",
+     "zh": "Guidelines 规则，因为自定义规则无法注册。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Guidelines judges can be registered.",
+     "zh": "Guidelines 评审可以注册。"
+    }
+   },
+   {
+    "text": {
+     "en": "Correctness, because it compares the response with expected facts or an expected response that live traffic does not have.",
+     "zh": "Correctness，因为它要把回答与预期事实或预期回答比较，而线上流量没有这些。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Needs ground truth.",
+     "zh": "需要标准答案。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Production monitoring uses judges that work without expectations: Safety, RelevanceToQuery, RetrievalGroundedness, Guidelines. Correctness (and RetrievalSufficiency) need expected answers, which only an evaluation dataset provides.",
+   "zh": "生产监控使用不需要 expectations 的评审：Safety、RelevanceToQuery、RetrievalGroundedness、Guidelines。Correctness（以及 RetrievalSufficiency）需要预期答案，只有评估数据集才提供。"
+  },
+  "knowledge": [
+   {
+    "en": "No ground truth online → no Correctness in monitoring.",
+    "zh": "线上没有标准答案 → 监控中不用 Correctness。"
+   }
+  ],
+  "services": [
+   "production-monitoring",
+   "mlflow-judges"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D3-T34-006",
+  "domain": "D3",
+  "task": "3.4",
+  "skills": [
+   "3.4.1"
+  ],
+  "difficulty": 2,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A policy assistant answers: 'Per section 7.4, refunds are allowed up to 90 days.' The trace shows the retrieved chunks mention only a 30-day window and contain no section 7.4. How should this be labelled?",
+   "zh": "某政策助手回答：“根据第 7.4 节，退款期限最长 90 天。”追踪显示检索到的片段只提到 30 天期限，也没有第 7.4 节。应如何标记这个问题？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Hallucination (ungrounded content): the fact and citation are not supported by the retrieved context.",
+     "zh": "幻觉（无依据内容）：该事实和引用都没有检索上下文的支持。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Context had the evidence; the generator ignored it.",
+     "zh": "上下文中有证据；生成端没有使用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Irrelevance: the answer does not address the question.",
+     "zh": "不相关：回答没有针对问题。"
+    },
+    "correct": false,
+    "why": {
+     "en": "It does address refunds.",
+     "zh": "它确实回答了退款问题。"
+    }
+   },
+   {
+    "text": {
+     "en": "A retrieval failure: the retriever missed the right chunk.",
+     "zh": "检索失败：检索器漏掉了正确的片段。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The right 30-day chunk was retrieved.",
+     "zh": "正确的 30 天片段已被检索到。"
+    }
+   },
+   {
+    "text": {
+     "en": "Over-refusal.",
+     "zh": "过度拒答。"
+    },
+    "correct": false,
+    "why": {
+     "en": "It answered, it did not refuse.",
+     "zh": "它作答了，并没有拒答。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "When the evidence is in the retrieved context but the answer contradicts it or cites a nonexistent source, the generator hallucinated. RetrievalGroundedness flags this; fixes are grounding instructions, a fallback rule or a stronger model.",
+   "zh": "当证据在检索上下文中，但回答与之矛盾或引用不存在的来源时，就是生成端产生了幻觉。RetrievalGroundedness 会标记这种情况；修复方法是依据性指令、兜底规则或更强的模型。"
+  },
+  "knowledge": [
+   {
+    "en": "Evidence present but contradicted → hallucination, not retrieval failure.",
+    "zh": "证据存在却被违背 → 幻觉，而不是检索失败。"
+   }
+  ],
+  "services": [
+   "mlflow-judges",
+   "mlflow-tracing"
+  ],
+  "sources": [
+   {
+    "title": "Configure AI Gateway (Unity Gateway) guardrails",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+   },
+   {
+    "title": "Production monitoring for GenAI",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D3-T33-006",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team indexes 1,500-token chunks with an embedding model that has a 512-token input limit. Retrieval misses facts that appear late in chunks. What is the cause and best fix?",
+   "zh": "某团队用输入上限为 512 token 的嵌入模型为 1,500 token 的片段建索引。检索会漏掉出现在片段后部的事实。原因和最佳修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Text beyond 512 tokens is truncated before embedding; use smaller chunks or a longer-context embedding model such as GTE-large (8,192 tokens).",
+     "zh": "超过 512 token 的文本在嵌入前被截断；改用更小的片段，或换用更长上下文的嵌入模型，如 GTE-large（8,192 token）。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Embeddings only see the first 512 tokens.",
+     "zh": "向量只“看到”前 512 个 token。"
+    }
+   },
+   {
+    "text": {
+     "en": "The LLM context window is too small; switch LLMs.",
+     "zh": "LLM 的上下文窗口太小；换 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The failure is at embedding time.",
+     "zh": "故障发生在嵌入阶段。"
+    }
+   },
+   {
+    "text": {
+     "en": "The index needs more dimensions.",
+     "zh": "索引需要更多维度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Dimensions don't restore truncated text.",
+     "zh": "维度无法恢复被截断的文本。"
+    }
+   },
+   {
+    "text": {
+     "en": "Add a reranker.",
+     "zh": "加一个重排器。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Can't recover content never embedded.",
+     "zh": "无法找回从未被嵌入的内容。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Embedding models have a maximum input length; on Databricks, BGE-large-en accepts 512 tokens and GTE-large-en 8,192. Chunk size must fit the embedding model or the tail is silently dropped.",
+   "zh": "嵌入模型有最大输入长度；在 Databricks 上，BGE-large-en 支持 512 token，GTE-large-en 支持 8,192。片段大小必须适配嵌入模型，否则尾部会被悄悄丢弃。"
+  },
+  "knowledge": [
+   {
+    "en": "Chunk size ≤ embedding model's context.",
+    "zh": "片段大小 ≤ 嵌入模型的上下文长度。"
+   }
+  ],
+  "services": [
+   "embedding-models",
+   "text-splitters"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D3-T33-007",
+  "domain": "D3",
+  "task": "3.3",
+  "skills": [
+   "3.3.1"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A production agent uses a fine-tuned Llama model and must meet a latency SLA under steady high traffic. Which serving option fits?",
+   "zh": "某生产智能体使用微调后的 Llama 模型，必须在稳定的高流量下满足延迟 SLA。哪种服务选项适合？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Foundation Model APIs pay-per-token.",
+     "zh": "Foundation Model API 按 token 计费。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Shared capacity, base models only.",
+     "zh": "共享容量，仅限基础模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Foundation Model APIs provisioned throughput.",
+     "zh": "Foundation Model API 预置吞吐。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Guaranteed capacity; supports fine-tuned models.",
+     "zh": "保证容量；支持微调模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "An external model endpoint.",
+     "zh": "外部模型端点。"
+    },
+    "correct": false,
+    "why": {
+     "en": "For third-party providers, not your fine-tune.",
+     "zh": "用于第三方提供商，而不是你的微调模型。"
+    }
+   },
+   {
+    "text": {
+     "en": "Batch inference with ai_query.",
+     "zh": "用 ai_query 做批量推理。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Offline, not interactive SLA.",
+     "zh": "离线处理，不适用于交互式 SLA。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Pay-per-token suits experimentation and variable traffic on supported base models. Provisioned throughput reserves capacity with performance guarantees and serves fine-tuned models.",
+   "zh": "按 token 计费适合实验和流量不稳定的场景，仅支持受支持的基础模型。预置吞吐预留容量并提供性能保证，也能服务微调模型。"
+  },
+  "knowledge": [
+   {
+    "en": "Fine-tuned + SLA → provisioned throughput.",
+    "zh": "微调 + SLA → 预置吞吐。"
+   }
+  ],
+  "services": [
+   "fm-api-pt",
+   "fm-api-ppt"
+  ],
+  "sources": [
+   {
+    "title": "Foundation Model APIs: supported models",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+   },
+   {
+    "title": "External models in Model Serving",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/external-models/"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

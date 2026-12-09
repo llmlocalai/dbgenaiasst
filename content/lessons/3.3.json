@@ -336,7 +336,7 @@
      "zh": "模型卡：许可、语言、上下文"
     },
     "service": "marketplace",
-    "x": 250,
+    "x": 260,
     "y": 150,
     "kind": "data"
    },
@@ -347,7 +347,7 @@
      "zh": "Hugging Face Hub / MTEB 排行榜"
     },
     "service": "hf-hub",
-    "x": 250,
+    "x": 260,
     "y": 450,
     "kind": "data"
    },
@@ -357,7 +357,7 @@
      "en": "Hard constraints filter",
      "zh": "硬性约束筛选"
     },
-    "x": 450,
+    "x": 471,
     "y": 300,
     "kind": "decision"
    },
@@ -368,7 +368,7 @@
      "zh": "FM API / 外部 / 自定义上的候选"
     },
     "service": "model-serving",
-    "x": 640,
+    "x": 671,
     "y": 300,
     "kind": "service"
    },
@@ -379,7 +379,7 @@
      "zh": "MLflow 运行：质量、延迟、成本"
     },
     "service": "mlflow-evaluate",
-    "x": 830,
+    "x": 871,
     "y": 160,
     "kind": "decision"
    },
@@ -390,7 +390,7 @@
      "zh": "在 UC 中注册最优模型"
     },
     "service": "model-registry-uc",
-    "x": 850,
+    "x": 892,
     "y": 450,
     "kind": "data"
    }
@@ -940,6 +940,322 @@
   {
    "title": "Databricks Academy: RAG Agents with Agent Bricks (5857)",
    "url": "https://customer-academy.databricks.com/learn/courses/5857"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Embeddings and similarity search, step by step (course 5857)",
+    "zh": "嵌入与相似度搜索逐步讲解（5857 课程）"
+   },
+   "source": "5857 L3",
+   "nodes": [
+    {
+     "id": "w",
+     "label": {
+      "en": "'cozy apartment near the park' ≈ 'comfortable flat close to green space'",
+      "zh": "“公园附近的温馨公寓”≈“绿地旁的舒适住所”"
+     },
+     "x": 150,
+     "y": 120,
+     "kind": "user"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "Embedding model: databricks-gte-large-en, bge-large-en, qwen3-embedding, or external",
+      "zh": "嵌入模型：databricks-gte-large-en、bge-large-en、qwen3-embedding 或外部模型"
+     },
+     "x": 460,
+     "y": 120,
+     "kind": "service",
+     "service": "embedding-models",
+     "note": {
+      "en": "Use the SAME model for indexing and querying, respect its context window (often 512 tokens), and weigh dimensions: more nuance vs more storage and search cost.",
+      "zh": "索引和查询必须使用同一个模型，注意其上下文窗口（通常 512 token），并权衡维度：更细腻还是更高的存储和搜索成本。"
+     }
+    },
+    {
+     "id": "v",
+     "label": {
+      "en": "Fixed-length vector (often 1024 dims): similar meaning lands nearby",
+      "zh": "定长向量（通常 1024 维）：语义相近的落在附近"
+     },
+     "x": 780,
+     "y": 120,
+     "kind": "data"
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "Query 'pet-friendly?' → embed with the same model",
+      "zh": "查询“可带宠物吗？”→ 用同一模型嵌入"
+     },
+     "x": 150,
+     "y": 400,
+     "kind": "user"
+    },
+    {
+     "id": "ann",
+     "label": {
+      "en": "Find nearest vectors: ANN (HNSW in AI Search), cosine / L2",
+      "zh": "查找最近向量：ANN（AI Search 用 HNSW），余弦 / L2"
+     },
+     "x": 460,
+     "y": 400,
+     "kind": "service",
+     "service": "ai-search",
+     "note": {
+      "en": "AI Search scores L2 distance as 1 / (1 + distance²), rank-equivalent to cosine for normalised vectors.",
+      "zh": "AI Search 把 L2 距离打分为 1 / (1 + distance²)，对归一化向量而言与余弦的排序等价。"
+     }
+    },
+    {
+     "id": "top",
+     "label": {
+      "en": "Top results: chunk 1 0.94, chunk 2 0.87",
+      "zh": "前几名结果：块 1 得分 0.94，块 2 得分 0.87"
+     },
+     "x": 780,
+     "y": 400,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "w",
+     "to": "m"
+    },
+    {
+     "from": "m",
+     "to": "v"
+    },
+    {
+     "from": "q",
+     "to": "ann"
+    },
+    {
+     "from": "v",
+     "to": "ann",
+     "label": {
+      "en": "index",
+      "zh": "索引"
+     },
+     "dashed": true
+    },
+    {
+     "from": "ann",
+     "to": "top"
+    }
+   ],
+   "caption": {
+    "en": "Meaning becomes position. Mixing two embedding models puts queries and documents in different spaces, so nothing matches well.",
+    "zh": "语义变成了位置。混用两个嵌入模型会让查询和文档处于不同空间，结果就都匹配不好。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "w",
+      "m"
+     ],
+     "text": {
+      "en": "An embedding model turns text into a vector based on context; similar sentences get similar vectors.",
+      "zh": "嵌入模型根据上下文把文本转成向量；相似的句子得到相似的向量。"
+     }
+    },
+    {
+     "nodes": [
+      "v"
+     ],
+     "text": {
+      "en": "Every input becomes a fixed-length list of numbers; cat and dog sit close, car sits far away.",
+      "zh": "每个输入都变成定长数字列表；猫和狗靠得近，汽车离得远。"
+     }
+    },
+    {
+     "nodes": [
+      "q",
+      "ann"
+     ],
+     "text": {
+      "en": "At query time the question is embedded with the same model and the index finds the nearest vectors approximately.",
+      "zh": "查询时用同一模型嵌入问题，由索引近似查找最近的向量。"
+     }
+    },
+    {
+     "nodes": [
+      "top"
+     ],
+     "text": {
+      "en": "Chunks come back ranked by similarity score.",
+      "zh": "文本块按相似度分数排序返回。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Choosing an LLM: requirement filters",
+    "zh": "选择 LLM：需求筛选"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "need",
+     "label": {
+      "en": "App requirements",
+      "zh": "应用需求"
+     },
+     "x": 60,
+     "y": 260,
+     "kind": "user"
+    },
+    {
+     "id": "ctx",
+     "label": {
+      "en": "Context length",
+      "zh": "上下文长度"
+     },
+     "x": 300,
+     "y": 60,
+     "kind": "decision",
+     "note": {
+      "en": "Fits prompt + retrieved chunks + history + output?",
+      "zh": "能容纳提示词 + 检索片段 + 历史 + 输出吗？"
+     }
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "Quality on your eval set",
+      "zh": "在你的评估集上的质量"
+     },
+     "x": 300,
+     "y": 170,
+     "kind": "decision"
+    },
+    {
+     "id": "lat",
+     "label": {
+      "en": "Latency / throughput",
+      "zh": "延迟 / 吞吐"
+     },
+     "x": 300,
+     "y": 280,
+     "kind": "decision"
+    },
+    {
+     "id": "cost",
+     "label": {
+      "en": "Cost / tokens",
+      "zh": "成本 / token"
+     },
+     "x": 300,
+     "y": 390,
+     "kind": "decision"
+    },
+    {
+     "id": "lic",
+     "label": {
+      "en": "Licence & data residency",
+      "zh": "许可与数据驻留"
+     },
+     "x": 300,
+     "y": 500,
+     "kind": "decision"
+    },
+    {
+     "id": "ppt",
+     "label": {
+      "en": "Pay-per-token FM API",
+      "zh": "按 token 计费的 FM API"
+     },
+     "x": 650,
+     "y": 120,
+     "kind": "service",
+     "service": "fm-api-ppt",
+     "note": {
+      "en": "Fast start, variable traffic.",
+      "zh": "快速上手，流量不稳定时适用。"
+     }
+    },
+    {
+     "id": "pt",
+     "label": {
+      "en": "Provisioned throughput",
+      "zh": "预置吞吐"
+     },
+     "x": 650,
+     "y": 260,
+     "kind": "service",
+     "service": "fm-api-pt",
+     "note": {
+      "en": "Guaranteed performance, fine-tuned models, production SLAs.",
+      "zh": "保证性能、微调模型、生产 SLA。"
+     }
+    },
+    {
+     "id": "ext",
+     "label": {
+      "en": "External model via gateway",
+      "zh": "通过网关的外部模型"
+     },
+     "x": 650,
+     "y": 400,
+     "kind": "service",
+     "service": "external-models",
+     "note": {
+      "en": "Use a third-party provider with central governance.",
+      "zh": "在集中治理下使用第三方提供商。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "need",
+     "to": "ctx"
+    },
+    {
+     "from": "need",
+     "to": "q"
+    },
+    {
+     "from": "need",
+     "to": "lat"
+    },
+    {
+     "from": "need",
+     "to": "cost"
+    },
+    {
+     "from": "need",
+     "to": "lic"
+    },
+    {
+     "from": "q",
+     "to": "ppt",
+     "dashed": true
+    },
+    {
+     "from": "lat",
+     "to": "pt",
+     "dashed": true
+    },
+    {
+     "from": "cost",
+     "to": "ppt",
+     "dashed": true
+    },
+    {
+     "from": "lic",
+     "to": "ext",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Pick the SMALLEST model that meets the quality bar on your own evaluation set; bigger is not the exam's default answer.",
+    "zh": "选择在你自己的评估集上达到质量要求的最小模型；考试默认答案不是“越大越好”。"
+   }
   }
  ]
 }

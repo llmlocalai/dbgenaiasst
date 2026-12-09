@@ -1394,5 +1394,364 @@
     "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
    }
   ]
+ },
+ {
+  "id": "D6-T61-009",
+  "domain": "D6",
+  "task": "6.1",
+  "skills": [
+   "6.1.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "multiple",
+  "pick": 2,
+  "stem": {
+   "en": "An eval dataset has only inputs and no expected answers. Which two judges would FAIL or be skipped for lack of expectations? (Choose two.)",
+   "zh": "某评估数据集只有输入，没有预期答案。哪两个评审会因缺少 expectations 而失败或被跳过？（选择两项）"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "RelevanceToQuery",
+     "zh": "RelevanceToQuery"
+    },
+    "correct": false,
+    "why": {
+     "en": "Compares response with input only.",
+     "zh": "只比较回答与输入。"
+    }
+   },
+   {
+    "text": {
+     "en": "Correctness",
+     "zh": "Correctness"
+    },
+    "correct": true,
+    "why": {
+     "en": "Needs expected_facts or expected_response.",
+     "zh": "需要 expected_facts 或 expected_response。"
+    }
+   },
+   {
+    "text": {
+     "en": "Safety",
+     "zh": "Safety"
+    },
+    "correct": false,
+    "why": {
+     "en": "Response only.",
+     "zh": "只看回答。"
+    }
+   },
+   {
+    "text": {
+     "en": "RetrievalSufficiency",
+     "zh": "RetrievalSufficiency"
+    },
+    "correct": true,
+    "why": {
+     "en": "Needs expectations to judge sufficiency.",
+     "zh": "需要 expectations 才能判断充分性。"
+    }
+   },
+   {
+    "text": {
+     "en": "RetrievalGroundedness",
+     "zh": "RetrievalGroundedness"
+    },
+    "correct": false,
+    "why": {
+     "en": "Compares response with retrieved context.",
+     "zh": "比较回答与检索上下文。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Ground-truth judges: Correctness and RetrievalSufficiency. Reference-free judges: Safety, RelevanceToQuery, RetrievalRelevance, RetrievalGroundedness, Guidelines.",
+   "zh": "需要标准答案的评审：Correctness 和 RetrievalSufficiency。无需参考的评审：Safety、RelevanceToQuery、RetrievalRelevance、RetrievalGroundedness、Guidelines。"
+  },
+  "knowledge": [
+   {
+    "en": "Correctness + Sufficiency need expectations.",
+    "zh": "Correctness 和 Sufficiency 需要 expectations。"
+   }
+  ],
+  "services": [
+   "mlflow-judges",
+   "eval-datasets"
+  ],
+  "sources": [
+   {
+    "title": "Built-in LLM judges",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   },
+   {
+    "title": "Create a custom judge using make_judge()",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-judge/create-custom-judge"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D6-T61-010",
+  "domain": "D6",
+  "task": "6.1",
+  "skills": [
+   "6.1.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Every response must be valid JSON containing a 'ticket_id' field. The team wants this checked on thousands of rows cheaply and deterministically. What should they use?",
+   "zh": "每条回答都必须是包含 'ticket_id' 字段的有效 JSON。团队希望在数千行数据上低成本、确定性地检查这一点。应该用什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "A Guidelines judge: 'The response must be JSON with ticket_id'.",
+     "zh": "Guidelines 评审：“回答必须是包含 ticket_id 的 JSON”。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Works, but costs LLM calls and is non-deterministic.",
+     "zh": "可行，但需调用 LLM 且非确定性。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Correctness judge.",
+     "zh": "Correctness 评审。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Needs expectations; checks facts, not format.",
+     "zh": "需要 expectations；检查事实而非格式。"
+    }
+   },
+   {
+    "text": {
+     "en": "A code-based custom scorer with @scorer that parses the output and returns True/False.",
+     "zh": "用 @scorer 编写基于代码的自定义评分器，解析输出并返回 True/False。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Deterministic, no LLM calls.",
+     "zh": "确定性，无需调用 LLM。"
+    }
+   },
+   {
+    "text": {
+     "en": "Human review in the Review App.",
+     "zh": "在 Review App 中人工评审。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Slow and costly at this scale.",
+     "zh": "在这种规模下慢且成本高。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Use code scorers for rules a program can check exactly (format, length, regex, tool-call presence) and LLM judges for meaning. @scorer receives inputs, outputs, expectations and trace.",
+   "zh": "能由程序精确检查的规则（格式、长度、正则、是否调用工具）用代码评分器；语义判断用 LLM 评审。@scorer 可接收 inputs、outputs、expectations 和 trace。"
+  },
+  "knowledge": [
+   {
+    "en": "Exact rule → code @scorer; meaning → LLM judge.",
+    "zh": "精确规则 → 代码 @scorer；语义 → LLM 评审。"
+   }
+  ],
+  "services": [
+   "mlflow-scorers",
+   "guidelines-judge"
+  ],
+  "sources": [
+   {
+    "title": "Built-in LLM judges",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   },
+   {
+    "title": "Create a custom judge using make_judge()",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-judge/create-custom-judge"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D6-T62-009",
+  "domain": "D6",
+  "task": "6.2",
+  "skills": [
+   "6.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A team has a registered Safety scorer for its agent's experiment but no production traces are being scored. What step is missing?",
+   "zh": "某团队已为智能体实验注册了 Safety 评分器，但没有任何生产追踪被评分。缺少哪一步？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Call mlflow.genai.evaluate() on production traffic each hour.",
+     "zh": "每小时对生产流量调用 mlflow.genai.evaluate()。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Offline eval, not monitoring.",
+     "zh": "这是离线评估，不是监控。"
+    }
+   },
+   {
+    "text": {
+     "en": "Enable inference tables only.",
+     "zh": "只启用推理表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Logs payloads; does not score.",
+     "zh": "记录负载；不打分。"
+    }
+   },
+   {
+    "text": {
+     "en": "Set the sample rate to 0 for safety.",
+     "zh": "为安全起见把采样率设为 0。"
+    },
+    "correct": false,
+    "why": {
+     "en": "0 means nothing is scored.",
+     "zh": "0 表示什么都不评分。"
+    }
+   },
+   {
+    "text": {
+     "en": "Start the scorer with a sampling configuration, e.g. .start(sampling_config=ScorerSamplingConfig(sample_rate=1.0)).",
+     "zh": "用采样配置启动评分器，例如 .start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Register, then start.",
+     "zh": "先注册，再启动。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Production monitoring: scorer.register(name=...) then .start(sampling_config=...). Safety-critical scorers sample 100%; expensive quality judges can sample less.",
+   "zh": "生产监控：scorer.register(name=...) 之后再 .start(sampling_config=...)。安全关键评分器 100% 采样；昂贵的质量评审可降低采样率。"
+  },
+  "knowledge": [
+   {
+    "en": "register() + start(sampling).",
+    "zh": "register() + start(采样)。"
+   }
+  ],
+  "services": [
+   "production-monitoring",
+   "mlflow-scorers"
+  ],
+  "sources": [
+   {
+    "title": "Production monitoring (MLflow 3)",
+    "url": "https://learn.microsoft.com/en-us/azure/databricks/mlflow3/genai/eval-monitor/production-monitoring"
+   },
+   {
+    "title": "Configure AI Gateway on model serving endpoints",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D6-T62-010",
+  "domain": "D6",
+  "task": "6.2",
+  "skills": [
+   "6.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "action",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Finance asks which serving endpoints drove last month's token spend, broken down by requester. Where should the team query?",
+   "zh": "财务想知道上个月的 token 花费由哪些服务端点产生，并按请求者细分。团队应查询哪里？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "The system.serving.endpoint_usage system table joined with system.serving.served_entities.",
+     "zh": "查询 system.serving.endpoint_usage 系统表，并关联 system.serving.served_entities。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Token counts per request and requester.",
+     "zh": "每次请求和请求者的 token 数。"
+    }
+   },
+   {
+    "text": {
+     "en": "The MLflow experiment's evaluation runs.",
+     "zh": "MLflow 实验的评估运行记录。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Offline runs, not production usage.",
+     "zh": "离线运行，不是生产用量。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Vector Search index sync history.",
+     "zh": "向量检索索引的同步历史。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Index jobs, not LLM tokens.",
+     "zh": "索引作业，不是 LLM token。"
+    }
+   },
+   {
+    "text": {
+     "en": "The Review App feedback table.",
+     "zh": "Review App 的反馈表。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Human labels, not usage.",
+     "zh": "人工标注，不是用量。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Usage tracking writes per-request token counts and requester to system.serving.endpoint_usage; served_entities describes endpoints and models. Together they attribute cost.",
+   "zh": "用量跟踪把每次请求的 token 数和请求者写入 system.serving.endpoint_usage；served_entities 描述端点和模型。两者结合即可归因成本。"
+  },
+  "knowledge": [
+   {
+    "en": "Token cost → system.serving.endpoint_usage.",
+    "zh": "token 成本 → system.serving.endpoint_usage。"
+   }
+  ],
+  "services": [
+   "usage-tables",
+   "model-serving"
+  ],
+  "sources": [
+   {
+    "title": "Production monitoring (MLflow 3)",
+    "url": "https://learn.microsoft.com/en-us/azure/databricks/mlflow3/genai/eval-monitor/production-monitoring"
+   },
+   {
+    "title": "Configure AI Gateway on model serving endpoints",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

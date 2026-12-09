@@ -870,5 +870,92 @@
     "url": "https://www.databricks.com/blog/how-safeguard-ai-workloads-unity-ai-gateway-guardrails"
    }
   ]
+ },
+ {
+  "id": "D5-T51-011",
+  "domain": "D5",
+  "task": "5.1",
+  "skills": [
+   "5.1.1"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A Genie Agent is shared with the sales team. The orders table has a row filter limiting each rep to their region. A rep in EMEA asks for 'total orders by region'. What will they see?",
+   "zh": "某 Genie Agent 共享给销售团队。订单表有行过滤，每位销售只能看到自己区域。EMEA 的销售问“按区域统计订单总数”。他们会看到什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "All regions, because the agent author's permissions are used.",
+     "zh": "所有区域，因为使用的是智能体作者的权限。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Author delegates compute, not data access.",
+     "zh": "作者委托的是计算，而不是数据访问。"
+    }
+   },
+   {
+    "text": {
+     "en": "Only EMEA totals, because Genie runs the query on behalf of the user and the row filter applies.",
+     "zh": "只有 EMEA 的总数，因为 Genie 以用户身份执行查询，行过滤生效。"
+    },
+    "correct": true,
+    "why": {
+     "en": "OBO data access.",
+     "zh": "代表用户的数据访问。"
+    }
+   },
+   {
+    "text": {
+     "en": "An error, because row filters block Genie.",
+     "zh": "报错，因为行过滤会阻止 Genie。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Filters apply silently, no error.",
+     "zh": "过滤静默生效，不报错。"
+    }
+   },
+   {
+    "text": {
+     "en": "All regions with other regions masked as NULL.",
+     "zh": "所有区域，但其他区域被掩码为 NULL。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Row filters remove rows; column masks alter values.",
+     "zh": "行过滤删除行；列掩码改变值。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Genie Agents check data access against the end user's own Unity Catalog permissions, so row filters and column masks apply per user and every query is audited to them.",
+   "zh": "Genie Agent 按终端用户自己的 Unity Catalog 权限检查数据访问，因此行过滤和列掩码按用户生效，每条查询都审计到该用户。"
+  },
+  "knowledge": [
+   {
+    "en": "Genie = on-behalf-of user; row filters apply.",
+    "zh": "Genie = 代表用户；行过滤生效。"
+   }
+  ],
+  "services": [
+   "genie",
+   "column-masks"
+  ],
+  "sources": [
+   {
+    "title": "AI Gateway for serving endpoints (overview)",
+    "url": "https://docs.databricks.com/aws/en/ai-gateway/overview-serving-endpoints"
+   },
+   {
+    "title": "How to safeguard AI workloads with Unity AI Gateway guardrails",
+    "url": "https://www.databricks.com/blog/how-safeguard-ai-workloads-unity-ai-gateway-guardrails"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

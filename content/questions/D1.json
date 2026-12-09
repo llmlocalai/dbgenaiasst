@@ -1686,5 +1686,265 @@
     "url": "https://docs.databricks.com/aws/en/agents/agent-bricks/multi-agent-supervisor"
    }
   ]
+ },
+ {
+  "id": "D1-T13-007",
+  "domain": "D1",
+  "task": "1.3",
+  "skills": [
+   "1.3.2"
+  ],
+  "difficulty": 3,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Finance users ask open-ended questions about revenue tables, but one metric, 'net retention', must always be computed with an exact approved formula. How should the agent's tools be designed?",
+   "zh": "财务用户会对收入表提开放式问题，但有一个指标“净留存率”必须始终用经批准的精确公式计算。智能体的工具应如何设计？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Only a Genie Agent with the formula described in its instructions.",
+     "zh": "只用 Genie Agent，并在其说明中描述公式。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Generated SQL may vary; not guaranteed.",
+     "zh": "生成的 SQL 可能变化；无法保证。"
+    }
+   },
+   {
+    "text": {
+     "en": "A Genie Agent for open-ended table questions plus a Unity Catalog function that encodes the approved net-retention formula.",
+     "zh": "用 Genie Agent 处理开放式表问题，再用一个 Unity Catalog 函数封装经批准的净留存率公式。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Ad hoc → Genie; fixed logic → UC function.",
+     "zh": "临时问题 → Genie；固定逻辑 → UC 函数。"
+    }
+   },
+   {
+    "text": {
+     "en": "Only UC functions, one per possible question.",
+     "zh": "只用 UC 函数，每个可能的问题一个。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Can't cover open-ended questions.",
+     "zh": "无法覆盖开放式问题。"
+    }
+   },
+   {
+    "text": {
+     "en": "A RAG index over exported revenue CSVs.",
+     "zh": "基于导出的收入 CSV 建 RAG 索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "RAG over table dumps is unreliable for aggregates.",
+     "zh": "对表导出做 RAG，聚合计算不可靠。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Genie writes SQL for unanticipated questions; a governed UC function guarantees deterministic business logic and can be exposed as an agent tool (including through managed MCP).",
+   "zh": "Genie 为意料之外的问题编写 SQL；受治理的 UC 函数保证确定性的业务逻辑，并可作为智能体工具暴露（包括通过托管 MCP）。"
+  },
+  "knowledge": [
+   {
+    "en": "Exact repeatable logic → UC function tool; exploration → Genie.",
+    "zh": "精确可复用逻辑 → UC 函数工具；探索 → Genie。"
+   }
+  ],
+  "services": [
+   "genie",
+   "uc-functions"
+  ],
+  "sources": [
+   {
+    "title": "Knowledge Assistant (Agent Bricks)",
+    "url": "https://learn.microsoft.com/azure/databricks/generative-ai/agent-bricks/knowledge-assistant"
+   },
+   {
+    "title": "Supervisor Agent / Multi-Agent Supervisor",
+    "url": "https://docs.databricks.com/aws/en/agents/agent-bricks/multi-agent-supervisor"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D1-T11-008",
+  "domain": "D1",
+  "task": "1.1",
+  "skills": [
+   "1.1.1"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A classifier prompt returns valid labels in testing, but in production about 5% of outputs include an explanation sentence before the label, breaking the parser. The endpoint supports structured outputs. What is the MOST robust fix?",
+   "zh": "某分类提示词在测试中返回有效标签，但在生产中约 5% 的输出会在标签前加一句解释，导致解析失败。端点支持结构化输出。最稳健的修复是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Add 'no explanation' in capital letters.",
+     "zh": "用大写字母加上“不要解释”。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Helps, but instructions can still drift.",
+     "zh": "有帮助，但指令仍可能漂移。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use response_format with a JSON schema whose label field is an enum of the allowed classes.",
+     "zh": "使用 response_format 并提供 JSON schema，其中 label 字段为允许类别的枚举。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Constrains decoding to the schema.",
+     "zh": "将解码约束在 schema 内。"
+    }
+   },
+   {
+    "text": {
+     "en": "Raise temperature to 1.0.",
+     "zh": "把温度提高到 1.0。"
+    },
+    "correct": false,
+    "why": {
+     "en": "More randomness, more drift.",
+     "zh": "随机性更强，漂移更多。"
+    }
+   },
+   {
+    "text": {
+     "en": "Retry until the output parses.",
+     "zh": "重试直到输出可解析。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Wastes tokens; doesn't fix the cause.",
+     "zh": "浪费 token；没有解决根因。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Prompt instructions and few-shot examples reduce format drift; structured outputs (JSON schema in response_format) enforce it. Use the enforced option when the endpoint supports it.",
+   "zh": "提示词指令和少样本示例能减少格式漂移；结构化输出（response_format 中的 JSON schema）能强制格式。端点支持时选择强制方式。"
+  },
+  "knowledge": [
+   {
+    "en": "Enforce format with structured outputs.",
+    "zh": "用结构化输出强制格式。"
+   }
+  ],
+  "services": [
+   "fm-api-ppt"
+  ],
+  "sources": [
+   {
+    "title": "Prompt engineering guidance (Databricks)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/prompt-engineering"
+   },
+   {
+    "title": "Structured outputs on Databricks",
+    "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/structured-outputs"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D1-T12-007",
+  "domain": "D1",
+  "task": "1.2",
+  "skills": [
+   "1.2.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "An internal helper needs to look up an order and check one return-policy document. A team proposes a supervisor with three specialist sub-agents. What is the BEST response?",
+   "zh": "某内部助手需要查询订单并检查一份退货政策文档。团队提议用一个监督者加三个专业子智能体。最佳回应是什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Use the supervisor; multi-agent is always more accurate.",
+     "zh": "用监督者；多智能体总是更准确。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Adds latency, cost and failure points.",
+     "zh": "增加延迟、成本和故障点。"
+    }
+   },
+   {
+    "text": {
+     "en": "Use a deterministic chain with no tools.",
+     "zh": "用不带工具的确定性链。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Order lookup needs a tool call.",
+     "zh": "订单查询需要调用工具。"
+    }
+   },
+   {
+    "text": {
+     "en": "Start with a single agent with two tools (order lookup, policy retrieval); add multi-agent only if tool count or domains grow.",
+     "zh": "先用一个带两个工具（订单查询、政策检索）的单一智能体；只有当工具数量或领域增长时才引入多智能体。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Simplest design that meets the need.",
+     "zh": "满足需求的最简设计。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune a model on orders.",
+     "zh": "用订单数据微调模型。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Orders change; need live lookup.",
+     "zh": "订单会变化；需要实时查询。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Prefer the least complex pattern: chain → single tool-calling agent → multi-agent. Multi-agent pays off when many tools or separate domains confuse one agent.",
+   "zh": "优先选择最简单的模式：链 → 单一调用工具的智能体 → 多智能体。当工具太多或领域分散导致单一智能体混乱时，多智能体才划算。"
+  },
+  "knowledge": [
+   {
+    "en": "Fewest moving parts that meet the requirement.",
+    "zh": "满足需求的最少组件。"
+   }
+  ],
+  "services": [
+   "agent-framework",
+   "supervisor-agent"
+  ],
+  "sources": [
+   {
+    "title": "Agent system design patterns",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns"
+   },
+   {
+    "title": "RAG on Databricks",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

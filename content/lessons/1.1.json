@@ -287,6 +287,108 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Prompt failure → fix",
+    "zh": "提示词问题 → 修复"
+   },
+   "columns": [
+    {
+     "en": "Symptom",
+     "zh": "症状"
+    },
+    {
+     "en": "Missing part",
+     "zh": "缺失部分"
+    },
+    {
+     "en": "Fix",
+     "zh": "修复"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Output sometimes prose, sometimes JSON",
+       "zh": "输出时而散文时而 JSON"
+      },
+      {
+       "en": "Output spec / examples",
+       "zh": "输出规范 / 示例"
+      },
+      {
+       "en": "Explicit schema + few-shot; JSON mode via response_format",
+       "zh": "明确 schema + 少样本；通过 response_format 用 JSON 模式"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Model follows instructions hidden in a document",
+       "zh": "模型执行了文档中隐藏的指令"
+      },
+      {
+       "en": "Delimiters + rule that context is data",
+       "zh": "分隔符 + “上下文是数据”规则"
+      },
+      {
+       "en": "Fence context; add input guardrail for injection",
+       "zh": "隔离上下文；添加注入防护"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Invents answers when docs lack them",
+       "zh": "文档没有答案时编造"
+      },
+      {
+       "en": "Fallback",
+       "zh": "兜底行为"
+      },
+      {
+       "en": "Tell it to return null / \"I don't know\"",
+       "zh": "要求返回 null / “我不知道”"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Answers off-topic questions",
+       "zh": "回答超出范围的问题"
+      },
+      {
+       "en": "Role / scope rule",
+       "zh": "角色 / 范围规则"
+      },
+      {
+       "en": "State scope; add topic guardrail at the gateway",
+       "zh": "声明范围；在网关加主题防护"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Tone wrong for audience",
+       "zh": "语气不适合受众"
+      },
+      {
+       "en": "Task / role detail",
+       "zh": "任务 / 角色细节"
+      },
+      {
+       "en": "Name the audience and tone; show an example",
+       "zh": "指明受众和语气；给出示例"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -959,6 +1061,462 @@
   {
    "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
    "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Anatomy of a production prompt",
+    "zh": "生产级提示词的结构"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "role",
+     "label": {
+      "en": "Role / system rules",
+      "zh": "角色 / 系统规则"
+     },
+     "x": 80,
+     "y": 60,
+     "kind": "service",
+     "note": {
+      "en": "Who the model is and the hard rules, e.g. answer only from context.",
+      "zh": "模型是谁以及硬性规则，例如只根据上下文作答。"
+     }
+    },
+    {
+     "id": "task",
+     "label": {
+      "en": "Task instruction",
+      "zh": "任务指令"
+     },
+     "x": 300,
+     "y": 60,
+     "kind": "service",
+     "note": {
+      "en": "One positive, concrete action: \"Classify into exactly one of…\"",
+      "zh": "一个正面、具体的动作：“分类为以下之一……”"
+     }
+    },
+    {
+     "id": "ctx",
+     "label": {
+      "en": "Context in delimiters",
+      "zh": "用分隔符包裹的上下文"
+     },
+     "x": 520,
+     "y": 60,
+     "kind": "data",
+     "note": {
+      "en": "Retrieved chunks, tool results, user profile, fenced with tags so data is not read as instructions.",
+      "zh": "检索片段、工具结果、用户资料，用标签隔开，避免数据被当作指令。"
+     }
+    },
+    {
+     "id": "fmt",
+     "label": {
+      "en": "Output spec",
+      "zh": "输出规范"
+     },
+     "x": 740,
+     "y": 60,
+     "kind": "service",
+     "note": {
+      "en": "Exact fields, types, allowed values, length, language. JSON schema via response_format where supported.",
+      "zh": "精确的字段、类型、允许值、长度、语言。支持时用 response_format 的 JSON schema。"
+     }
+    },
+    {
+     "id": "shots",
+     "label": {
+      "en": "Few-shot examples",
+      "zh": "少样本示例"
+     },
+     "x": 300,
+     "y": 260,
+     "kind": "data",
+     "note": {
+      "en": "1–5 input/output pairs; the strongest lever when format or style drifts.",
+      "zh": "1–5 组输入/输出示例；格式或风格漂移时最有效的手段。"
+     }
+    },
+    {
+     "id": "fb",
+     "label": {
+      "en": "Fallback behaviour",
+      "zh": "兜底行为"
+     },
+     "x": 520,
+     "y": 260,
+     "kind": "decision",
+     "note": {
+      "en": "What to return when the answer is not in context or input is out of scope, e.g. {\"answer\": null}.",
+      "zh": "上下文中没有答案或超出范围时返回什么，例如 {\"answer\": null}。"
+     }
+    },
+    {
+     "id": "llm",
+     "label": {
+      "en": "LLM endpoint",
+      "zh": "LLM 端点"
+     },
+     "x": 740,
+     "y": 260,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "out",
+     "label": {
+      "en": "Parsable, grounded output",
+      "zh": "可解析、有依据的输出"
+     },
+     "x": 740,
+     "y": 440,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "role",
+     "to": "task"
+    },
+    {
+     "from": "task",
+     "to": "ctx"
+    },
+    {
+     "from": "ctx",
+     "to": "fmt"
+    },
+    {
+     "from": "fmt",
+     "to": "llm",
+     "label": {
+      "en": "assembled prompt",
+      "zh": "组装后的提示词"
+     }
+    },
+    {
+     "from": "shots",
+     "to": "llm"
+    },
+    {
+     "from": "fb",
+     "to": "llm"
+    },
+    {
+     "from": "llm",
+     "to": "out",
+     "label": {
+      "en": "validate / parse",
+      "zh": "校验 / 解析"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Exam options often differ by the ONE missing part: no delimiters → injection risk; no output spec → unparsable; no fallback → hallucination when context lacks the answer.",
+    "zh": "考试选项常常只差一个部分：没有分隔符 → 注入风险；没有输出规范 → 无法解析；没有兜底 → 上下文缺答案时会幻觉。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "role",
+      "task"
+     ],
+     "text": {
+      "en": "Start with who the model is and the single concrete job.",
+      "zh": "先写模型身份和唯一具体任务。"
+     }
+    },
+    {
+     "nodes": [
+      "ctx"
+     ],
+     "text": {
+      "en": "Fence data (retrieved chunks, user text) with delimiters so it is treated as data.",
+      "zh": "用分隔符隔开数据（检索片段、用户文本），使其被视为数据。"
+     }
+    },
+    {
+     "nodes": [
+      "fmt",
+      "shots"
+     ],
+     "text": {
+      "en": "Pin the format: explicit spec plus examples; use JSON schema mode if the endpoint supports it.",
+      "zh": "锁定格式：明确规范加示例；端点支持时使用 JSON schema 模式。"
+     }
+    },
+    {
+     "nodes": [
+      "fb"
+     ],
+     "text": {
+      "en": "Say what to do when the answer is unknown.",
+      "zh": "说明答案未知时该怎么做。"
+     }
+    },
+    {
+     "nodes": [
+      "llm",
+      "out"
+     ],
+     "text": {
+      "en": "Call the endpoint and validate the output before using it downstream.",
+      "zh": "调用端点，并在下游使用前校验输出。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Instructions",
+      "zh": "指令"
+     },
+     "x": 40,
+     "y": 20,
+     "w": 900,
+     "h": 110,
+     "tone": "brand"
+    },
+    {
+     "label": {
+      "en": "Steering",
+      "zh": "引导"
+     },
+     "x": 260,
+     "y": 220,
+     "w": 420,
+     "h": 110,
+     "dashed": true,
+     "tone": "blue"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "From requirement verb to model task",
+    "zh": "从需求动词到模型任务"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "req",
+     "label": {
+      "en": "Business requirement",
+      "zh": "业务需求"
+     },
+     "x": 60,
+     "y": 280,
+     "kind": "user"
+    },
+    {
+     "id": "cls",
+     "label": {
+      "en": "Classification",
+      "zh": "分类"
+     },
+     "x": 360,
+     "y": 40,
+     "kind": "service",
+     "service": "ai-functions",
+     "note": {
+      "en": "route, tag, triage, flag, detect sentiment → fixed label set (ai_classify).",
+      "zh": "路由、打标签、分诊、标记、情感 → 固定标签集（ai_classify）。"
+     }
+    },
+    {
+     "id": "ext",
+     "label": {
+      "en": "Extraction / NER",
+      "zh": "抽取 / 命名实体识别"
+     },
+     "x": 360,
+     "y": 130,
+     "kind": "service",
+     "service": "info-extraction",
+     "note": {
+      "en": "pull out fields, populate a table → structured output (ai_extract, Information Extraction).",
+      "zh": "提取字段、填表 → 结构化输出（ai_extract、信息抽取）。"
+     }
+    },
+    {
+     "id": "sum",
+     "label": {
+      "en": "Summarisation",
+      "zh": "摘要"
+     },
+     "x": 360,
+     "y": 220,
+     "kind": "service",
+     "service": "ai-functions",
+     "note": {
+      "en": "condense, brief, digest → ai_summarize; specify length and audience.",
+      "zh": "浓缩、简报、摘要 → ai_summarize；指定长度与受众。"
+     }
+    },
+    {
+     "id": "qa",
+     "label": {
+      "en": "Q&A over private docs",
+      "zh": "私有文档问答"
+     },
+     "x": 360,
+     "y": 310,
+     "kind": "service",
+     "service": "ai-search",
+     "note": {
+      "en": "\"answer from our manuals\" → RAG, not fine-tuning, when knowledge changes or must be cited.",
+      "zh": "“根据我们的手册回答” → RAG，而非微调，适用于知识常变或需引用的情况。"
+     }
+    },
+    {
+     "id": "gen",
+     "label": {
+      "en": "Generation / translation",
+      "zh": "生成 / 翻译"
+     },
+     "x": 360,
+     "y": 400,
+     "kind": "service",
+     "service": "fm-api-ppt",
+     "note": {
+      "en": "draft, compose, rephrase → open generation; ai_translate in SQL.",
+      "zh": "起草、撰写、改写 → 开放式生成；SQL 中用 ai_translate。"
+     }
+    },
+    {
+     "id": "sim",
+     "label": {
+      "en": "Embedding similarity",
+      "zh": "向量相似度"
+     },
+     "x": 650,
+     "y": 130,
+     "kind": "service",
+     "service": "embedding-models",
+     "note": {
+      "en": "find similar, dedupe, recommend → embeddings + vector search, no generator.",
+      "zh": "找相似、去重、推荐 → 向量 + 向量检索，无需生成模型。"
+     }
+    },
+    {
+     "id": "sql",
+     "label": {
+      "en": "Text-to-SQL",
+      "zh": "文本转 SQL"
+     },
+     "x": 650,
+     "y": 310,
+     "kind": "service",
+     "service": "genie",
+     "note": {
+      "en": "ask questions of sales tables → Genie, not RAG over table dumps.",
+      "zh": "对销售表提问 → Genie，而不是对表导出做 RAG。"
+     }
+    },
+    {
+     "id": "agent",
+     "label": {
+      "en": "Tool use / agent",
+      "zh": "工具调用 / 智能体"
+     },
+     "x": 650,
+     "y": 490,
+     "kind": "service",
+     "service": "agent-framework",
+     "note": {
+      "en": "look up and then act, book, update record → LLM that calls tools.",
+      "zh": "先查再执行、预订、更新记录 → 调用工具的 LLM。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "req",
+     "to": "cls"
+    },
+    {
+     "from": "req",
+     "to": "ext"
+    },
+    {
+     "from": "req",
+     "to": "sum"
+    },
+    {
+     "from": "req",
+     "to": "qa"
+    },
+    {
+     "from": "req",
+     "to": "gen"
+    },
+    {
+     "from": "req",
+     "to": "sim",
+     "dashed": true
+    },
+    {
+     "from": "req",
+     "to": "sql",
+     "dashed": true
+    },
+    {
+     "from": "req",
+     "to": "agent",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Read the verb in the scenario. Multi-step requirements chain tasks: classify the email → extract fields → draft a reply.",
+    "zh": "读场景中的动词。多步需求会串联任务：邮件分类 → 字段抽取 → 起草回复。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "req"
+     ],
+     "text": {
+      "en": "Underline the verb in the requirement.",
+      "zh": "在需求中划出动词。"
+     }
+    },
+    {
+     "nodes": [
+      "cls",
+      "ext",
+      "sum"
+     ],
+     "text": {
+      "en": "Fixed labels, fields or shorter text → classification, extraction or summarisation (SQL AI Functions work in batch).",
+      "zh": "固定标签、字段或更短文本 → 分类、抽取或摘要（SQL AI 函数可批量运行）。"
+     }
+    },
+    {
+     "nodes": [
+      "qa",
+      "sql"
+     ],
+     "text": {
+      "en": "Questions over documents → RAG; questions over tables → Genie.",
+      "zh": "针对文档的问题 → RAG；针对表的问题 → Genie。"
+     }
+    },
+    {
+     "nodes": [
+      "sim",
+      "agent",
+      "gen"
+     ],
+     "text": {
+      "en": "Similarity needs only embeddings; \"then do something\" needs an agent with tools.",
+      "zh": "相似度只需向量；“然后执行某事”需要带工具的智能体。"
+     }
+    }
+   ]
   }
  ]
 }

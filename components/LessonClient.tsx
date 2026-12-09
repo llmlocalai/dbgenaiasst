@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { Lesson, Task } from '@/lib/types';
+import type { Lesson, Task, VideoLesson as VL, VideoMedia } from '@/lib/types';
 import { useGame } from '@/lib/store';
 import { useHydrated } from '@/lib/useHydrated';
 import { T, useLang, pick } from '@/lib/i18n';
@@ -12,11 +12,15 @@ import Diagram from './Diagram';
 import AudioLesson from './AudioLesson';
 import Flashcards from './Flashcards';
 import MatchGame from './MatchGame';
+import VideoLesson from './VideoLesson';
+import Walkthroughs from './Walkthroughs';
 
-type Tab = 'learn' | 'visual' | 'compare' | 'scenario' | 'audio' | 'cards' | 'check' | 'match';
+type Tab = 'video' | 'learn' | 'visual' | 'demos' | 'compare' | 'scenario' | 'audio' | 'cards' | 'check' | 'match';
 const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
+  { id: 'video', ico: '🎬', label: { en: 'Video & deep dive', zh: '视频与深度讲解' } },
   { id: 'learn', ico: '📖', label: { en: 'Lesson', zh: '课程' } },
   { id: 'visual', ico: '🏗️', label: { en: 'Architecture', zh: '架构图' } },
+  { id: 'demos', ico: '🖥️', label: { en: 'Demo walkthroughs', zh: '演示逐步讲解' } },
   { id: 'compare', ico: '⚖️', label: { en: 'Key points & traps', zh: '要点与陷阱' } },
   { id: 'scenario', ico: '🧭', label: { en: 'Worked scenario', zh: '实战场景' } },
   { id: 'audio', ico: '🎧', label: { en: 'Audio lesson', zh: '音频课' } },
@@ -25,11 +29,11 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
   { id: 'match', ico: '🧩', label: { en: 'Match game', zh: '配对游戏' } },
 ];
 
-export default function LessonClient({ lesson, task, names, qCount, prev, next }: { lesson: Lesson; task: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string }) {
+export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media }: { lesson: Lesson; task: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia }) {
   const h = useHydrated();
   const lang = useLang();
   const s = useGame();
-  const [tab, setTab] = useState<Tab>('learn');
+  const [tab, setTab] = useState<Tab>(video ? 'video' : 'learn');
   const prog = h ? s.lessons[lesson.id] : undefined;
   const read = prog?.read ?? [];
   const w = WORLDS[lesson.domain];
@@ -48,7 +52,7 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next }
       </header>
 
       <div className="tabs" role="tablist">
-        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.ico} <T v={t.label} /></button>)}
+        {TABS.filter((t) => (t.id !== 'video' || video) && (t.id !== 'demos' || (lesson.walkthroughs ?? []).length)).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.ico} <T v={t.label} /></button>)}
         <Link className="tab" href={`/practice/?task=${lesson.id}`}>🎯 <T v={{ en: `Practice (${qCount})`, zh: `练习（${qCount}）` }} /></Link>
       </div>
 
@@ -116,6 +120,8 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next }
             </ol>
           </div>}
 
+          {tab === 'demos' && <Walkthroughs items={lesson.walkthroughs ?? []} />}
+          {tab === 'video' && video && <VideoLesson video={video} media={media ?? {}} />}
           {tab === 'audio' && <AudioLesson id={lesson.id} lines={lesson.podcast} onComplete={() => s.setLesson(lesson.id, { podcast: true })} />}
           {tab === 'cards' && <div className="card pad-lg"><Flashcards cards={lesson.flashcards} color={w.color} /></div>}
           {tab === 'check' && <Checks lesson={lesson} />}

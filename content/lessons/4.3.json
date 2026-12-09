@@ -513,7 +513,7 @@
      "zh": "智能体端点（Model Serving）"
     },
     "service": "model-serving",
-    "x": 260,
+    "x": 271,
     "y": 300,
     "kind": "service"
    },
@@ -524,7 +524,7 @@
      "zh": "认证：透传 / OBO / 密钥？"
     },
     "service": "secrets",
-    "x": 450,
+    "x": 471,
     "y": 300,
     "kind": "decision"
    },
@@ -535,7 +535,7 @@
      "zh": "FM API LLM（按 token 或预置）"
     },
     "service": "fm-api-ppt",
-    "x": 680,
+    "x": 713,
     "y": 90,
     "kind": "service"
    },
@@ -546,7 +546,7 @@
      "zh": "Vector Search 索引"
     },
     "service": "ai-search",
-    "x": 680,
+    "x": 713,
     "y": 220,
     "kind": "service"
    },
@@ -557,7 +557,7 @@
      "zh": "UC 函数工具"
     },
     "service": "uc-functions",
-    "x": 680,
+    "x": 713,
     "y": 350,
     "kind": "service"
    },
@@ -568,7 +568,7 @@
      "zh": "Genie 空间 / SQL 仓库"
     },
     "service": "genie",
-    "x": 680,
+    "x": 713,
     "y": 480,
     "kind": "service"
    },
@@ -579,7 +579,7 @@
      "zh": "夜间作业：对 Delta 表执行 ai_query()"
     },
     "service": "ai-query",
-    "x": 900,
+    "x": 944,
     "y": 300,
     "kind": "data"
    }
@@ -1339,6 +1339,338 @@
     {
      "from": "g",
      "to": "m"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "From workspace endpoints to UC model services (course 5856)",
+    "zh": "从工作区端点到 UC 模型服务（5856 课程）"
+   },
+   "source": "5856 L1",
+   "nodes": [
+    {
+     "id": "a",
+     "label": {
+      "en": "Endpoint in workspace A",
+      "zh": "工作区 A 中的端点"
+     },
+     "x": 150,
+     "y": 170,
+     "kind": "external"
+    },
+    {
+     "id": "b",
+     "label": {
+      "en": "Duplicate endpoint in workspace B",
+      "zh": "工作区 B 中的重复端点"
+     },
+     "x": 150,
+     "y": 330,
+     "kind": "external"
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "Per-workspace permissions",
+      "zh": "按工作区设置的权限"
+     },
+     "x": 150,
+     "y": 490,
+     "kind": "external"
+    },
+    {
+     "id": "ms",
+     "label": {
+      "en": "Model service: a UC securable in catalog.schema",
+      "zh": "模型服务：catalog.schema 中的 UC 安全对象"
+     },
+     "x": 560,
+     "y": 330,
+     "kind": "service",
+     "service": "unity-gateway",
+     "note": {
+      "en": "Defined once, shared across the metastore, discoverable in Catalog Explorer; apps get EXECUTE on it as a MODEL_SERVICE resource.",
+      "zh": "定义一次，在整个 metastore 共享，可在 Catalog Explorer 中发现；应用以 MODEL_SERVICE 资源获得 EXECUTE 权限。"
+     }
+    },
+    {
+     "id": "ctl",
+     "label": {
+      "en": "Unity Gateway controls + central UC privileges",
+      "zh": "Unity Gateway 控制 + 集中的 UC 权限"
+     },
+     "x": 860,
+     "y": 330,
+     "kind": "decision",
+     "service": "unity-gateway"
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "ms",
+     "label": {
+      "en": "define once, govern centrally",
+      "zh": "定义一次，集中治理"
+     }
+    },
+    {
+     "from": "b",
+     "to": "ms"
+    },
+    {
+     "from": "p",
+     "to": "ms"
+    },
+    {
+     "from": "ms",
+     "to": "ctl"
+    }
+   ],
+   "caption": {
+    "en": "Serving endpoints are not legacy for every workload, but for governed LLM access Databricks now recommends model services.",
+    "zh": "服务端点并非对所有工作负载都是旧方案，但对于受治理的 LLM 访问，Databricks 现在推荐使用模型服务。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Legacy: workspace-scoped AI Gateway",
+      "zh": "旧版：工作区范围的 AI Gateway"
+     },
+     "x": 40,
+     "y": 100,
+     "w": 240,
+     "h": 460,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Anatomy of a Databricks App and what its service principal is granted (course 5855)",
+    "zh": "Databricks App 的构成及其服务主体获得的权限（5855 课程）"
+   },
+   "source": "5855 L1",
+   "nodes": [
+    {
+     "id": "app",
+     "label": {
+      "en": "my-agent-app: agent.py + server.py, managed compute, <app>.databricksapps.com",
+      "zh": "my-agent-app：agent.py + server.py，托管计算，<app>.databricksapps.com"
+     },
+     "x": 170,
+     "y": 300,
+     "kind": "service",
+     "service": "databricks-apps"
+    },
+    {
+     "id": "sp",
+     "label": {
+      "en": "Service principal: the app's identity",
+      "zh": "服务主体：应用的身份"
+     },
+     "x": 440,
+     "y": 300,
+     "kind": "decision",
+     "service": "secrets"
+    },
+    {
+     "id": "r1",
+     "label": {
+      "en": "agent-model (model service) → EXECUTE",
+      "zh": "agent-model（模型服务）→ EXECUTE"
+     },
+     "x": 780,
+     "y": 90,
+     "kind": "service",
+     "service": "unity-gateway"
+    },
+    {
+     "id": "r2",
+     "label": {
+      "en": "my-agent-experiment (MLflow) → CAN_EDIT",
+      "zh": "my-agent-experiment（MLflow）→ CAN_EDIT"
+     },
+     "x": 780,
+     "y": 230,
+     "kind": "data",
+     "service": "mlflow"
+    },
+    {
+     "id": "r3",
+     "label": {
+      "en": "listings (table) → SELECT",
+      "zh": "listings（表）→ SELECT"
+     },
+     "x": 780,
+     "y": 370,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "r4",
+     "label": {
+      "en": "my_warehouse (SQL warehouse) → CAN_USE",
+      "zh": "my_warehouse（SQL 仓库）→ CAN_USE"
+     },
+     "x": 780,
+     "y": 510,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "sp",
+     "label": {
+      "en": "runs as",
+      "zh": "以其身份运行"
+     }
+    },
+    {
+     "from": "sp",
+     "to": "r1"
+    },
+    {
+     "from": "sp",
+     "to": "r2"
+    },
+    {
+     "from": "sp",
+     "to": "r3"
+    },
+    {
+     "from": "sp",
+     "to": "r4"
+    }
+   ],
+   "caption": {
+    "en": "Every resource the app touches is declared in databricks.yml and granted to the app's service principal, so least privilege is visible in one file.",
+    "zh": "应用用到的每个资源都在 databricks.yml 中声明并授予应用的服务主体，因此最小权限在一个文件中一目了然。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Bundle resources granted to the service principal",
+      "zh": "授予服务主体的 bundle 资源"
+     },
+     "x": 640,
+     "y": 40,
+     "w": 290,
+     "h": 530,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Unity Gateway between the app, its judges and the models (course 5855)",
+    "zh": "Unity Gateway 位于应用、评审器与模型之间（5855 课程）"
+   },
+   "source": "5855 L1",
+   "nodes": [
+    {
+     "id": "app",
+     "label": {
+      "en": "Your app: my-agent-app",
+      "zh": "你的应用：my-agent-app"
+     },
+     "x": 120,
+     "y": 170,
+     "kind": "user",
+     "service": "databricks-apps"
+    },
+    {
+     "id": "jd",
+     "label": {
+      "en": "Judges: production scorers",
+      "zh": "评审器：生产评分器"
+     },
+     "x": 120,
+     "y": 430,
+     "kind": "user",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "ms1",
+     "label": {
+      "en": "Model service dbacademy.agent_deployment.agent-model",
+      "zh": "模型服务 dbacademy.agent_deployment.agent-model"
+     },
+     "x": 470,
+     "y": 170,
+     "kind": "decision",
+     "service": "unity-gateway"
+    },
+    {
+     "id": "ms2",
+     "label": {
+      "en": "Model service …judge-model",
+      "zh": "模型服务 …judge-model"
+     },
+     "x": 470,
+     "y": 430,
+     "kind": "decision",
+     "service": "unity-gateway"
+    },
+    {
+     "id": "m1",
+     "label": {
+      "en": "system.ai foundation model (agent)",
+      "zh": "system.ai 基础模型（智能体）"
+     },
+     "x": 830,
+     "y": 170,
+     "kind": "service",
+     "service": "fm-api-ppt"
+    },
+    {
+     "id": "m2",
+     "label": {
+      "en": "system.ai foundation model (judge)",
+      "zh": "system.ai 基础模型（评审）"
+     },
+     "x": 830,
+     "y": 430,
+     "kind": "service",
+     "service": "fm-api-ppt"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "ms1"
+    },
+    {
+     "from": "ms1",
+     "to": "m1"
+    },
+    {
+     "from": "jd",
+     "to": "ms2"
+    },
+    {
+     "from": "ms2",
+     "to": "m2"
+    }
+   ],
+   "caption": {
+    "en": "Code names only the model service (DatabricksOpenAI(use_ai_gateway=True), model='catalog.schema.agent-model'); rate limits, guardrails, usage tracking, traffic splitting and fallbacks change with no code change.",
+    "zh": "代码中只写模型服务名称（DatabricksOpenAI(use_ai_gateway=True)，model='catalog.schema.agent-model'）；速率限制、护栏、用量跟踪、流量拆分和回退的调整都无需改代码。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Unity Gateway: rate limits · guardrails · usage · fallbacks",
+      "zh": "Unity Gateway：速率限制 · 护栏 · 用量 · 回退"
+     },
+     "x": 330,
+     "y": 90,
+     "w": 280,
+     "h": 430,
+     "dashed": true,
+     "tone": "blue"
     }
    ]
   }

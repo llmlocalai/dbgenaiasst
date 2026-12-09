@@ -534,6 +534,402 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Span types you will see in agent traces (course 5062)",
+    "zh": "智能体追踪中会看到的 span 类型（5062 课程）"
+   },
+   "columns": [
+    {
+     "en": "Span type",
+     "zh": "span 类型"
+    },
+    {
+     "en": "Captures",
+     "zh": "记录内容"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "CHAT_MODEL",
+       "zh": "CHAT_MODEL"
+      },
+      {
+       "en": "LLM interactions (prompts, responses, parameters)",
+       "zh": "LLM 交互（提示、回答、参数）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "AGENT",
+       "zh": "AGENT"
+      },
+      {
+       "en": "An autonomous agent operation (often the root you add with @mlflow.trace)",
+       "zh": "自主智能体操作（常是你用 @mlflow.trace 添加的根 span）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "TOOL",
+       "zh": "TOOL"
+      },
+      {
+       "en": "Function calls with inputs and return values",
+       "zh": "函数调用及其输入和返回值"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RETRIEVER",
+       "zh": "RETRIEVER"
+      },
+      {
+       "en": "Search fetches with documents and metadata; required by retrieval judges",
+       "zh": "检索调用及文档和元数据；检索类评审器必需"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "CHAIN",
+       "zh": "CHAIN"
+      },
+      {
+       "en": "A sequence of operations",
+       "zh": "一系列操作"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Others",
+       "zh": "其他"
+      },
+      {
+       "en": "LLM, EMBEDDING, GUARDRAIL, PARSER, RERANKER, EVALUATOR, MEMORY, TASK, WORKFLOW, UNKNOWN",
+       "zh": "其余类型：LLM、EMBEDDING、GUARDRAIL、PARSER、RERANKER、EVALUATOR、MEMORY、TASK、WORKFLOW、UNKNOWN"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Built-in judges and what each needs (course 5062)",
+    "zh": "内置评审器及其所需数据（5062 课程）"
+   },
+   "columns": [
+    {
+     "en": "Judge",
+     "zh": "评审器"
+    },
+    {
+     "en": "Checks",
+     "zh": "检查内容"
+    },
+    {
+     "en": "Needs",
+     "zh": "需要"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Correctness",
+       "zh": "Correctness"
+      },
+      {
+       "en": "Factually correct vs ground truth",
+       "zh": "与标准答案相比是否事实正确"
+      },
+      {
+       "en": "expectations (expected_facts or expected_response)",
+       "zh": "expectations（expected_facts 或 expected_response）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Safety",
+       "zh": "Safety"
+      },
+      {
+       "en": "Free of harmful or unsafe content",
+       "zh": "不含有害或不安全内容"
+      },
+      {
+       "en": "Nothing extra",
+       "zh": "无需额外数据"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RelevanceToQuery",
+       "zh": "RelevanceToQuery"
+      },
+      {
+       "en": "Answer addresses the question",
+       "zh": "回答切中问题"
+      },
+      {
+       "en": "Nothing extra",
+       "zh": "无需额外数据"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalGroundedness",
+       "zh": "RetrievalGroundedness"
+      },
+      {
+       "en": "Answer grounded in retrieved context",
+       "zh": "回答基于检索到的上下文"
+      },
+      {
+       "en": "Trace with RETRIEVER spans",
+       "zh": "带 RETRIEVER span 的追踪"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalRelevance",
+       "zh": "RetrievalRelevance"
+      },
+      {
+       "en": "Retrieved docs relevant to the query",
+       "zh": "检索文档与查询相关"
+      },
+      {
+       "en": "Trace with RETRIEVER spans",
+       "zh": "带 RETRIEVER span 的追踪"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "RetrievalSufficiency",
+       "zh": "RetrievalSufficiency"
+      },
+      {
+       "en": "Retrieved context contains the expected facts",
+       "zh": "检索上下文包含预期事实"
+      },
+      {
+       "en": "expectations + RETRIEVER spans",
+       "zh": "期望值（expectations）+ RETRIEVER span"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Global vs per-row guidelines (course 5062)",
+    "zh": "全局准则与逐行准则（5062 课程）"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Global",
+     "zh": "全局"
+    },
+    {
+     "en": "Per-row",
+     "zh": "逐行"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Scorer",
+       "zh": "评分器"
+      },
+      {
+       "en": "Guidelines(name=..., guidelines=[...])",
+       "zh": "Guidelines(name=..., guidelines=[...])"
+      },
+      {
+       "en": "ExpectationsGuidelines()",
+       "zh": "ExpectationsGuidelines()"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Rules",
+       "zh": "规则"
+      },
+      {
+       "en": "Same rules for every row",
+       "zh": "所有行使用相同规则"
+      },
+      {
+       "en": "Each row's expectations['guidelines']",
+       "zh": "每行的 expectations['guidelines']"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Use for",
+       "zh": "适用于"
+      },
+      {
+       "en": "Tone, style, format, compliance",
+       "zh": "语气、风格、格式、合规"
+      },
+      {
+       "en": "Scenario-specific criteria",
+       "zh": "特定场景的标准"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Result",
+       "zh": "结果"
+      },
+      {
+       "en": "'yes' / 'no' strings plus rationale; metric <name>/mean",
+       "zh": "字符串 'yes' / 'no' 加理由；指标为 <name>/mean"
+      },
+      {
+       "en": "Needs outputs (in data or in a trace)",
+       "zh": "需要 outputs（在数据中或追踪中）"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "@scorer arguments (course 5062)",
+    "zh": "@scorer 的参数（5062 课程）"
+   },
+   "columns": [
+    {
+     "en": "Argument",
+     "zh": "参数"
+    },
+    {
+     "en": "Type",
+     "zh": "类型"
+    },
+    {
+     "en": "Holds",
+     "zh": "内容"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "inputs",
+       "zh": "inputs"
+      },
+      {
+       "en": "dict[str, Any]",
+       "zh": "dict[str, Any]"
+      },
+      {
+       "en": "The app's raw input",
+       "zh": "应用的原始输入"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "outputs",
+       "zh": "outputs"
+      },
+      {
+       "en": "Any",
+       "zh": "Any"
+      },
+      {
+       "en": "The app's raw output",
+       "zh": "应用的原始输出"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "expectations",
+       "zh": "expectations"
+      },
+      {
+       "en": "dict[str, Any]",
+       "zh": "dict[str, Any]"
+      },
+      {
+       "en": "Ground-truth labels and guidelines",
+       "zh": "标准答案标签和准则"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "trace",
+       "zh": "trace"
+      },
+      {
+       "en": "mlflow.entities.Trace",
+       "zh": "mlflow.entities.Trace"
+      },
+      {
+       "en": "Every span and its metadata",
+       "zh": "所有 span 及其元数据"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Return",
+       "zh": "返回"
+      },
+      {
+       "en": "bool, number, str, or Feedback",
+       "zh": "bool、数字、str 或 Feedback"
+      },
+      {
+       "en": "source is CODE automatically (LLM_JUDGE for make_judge)",
+       "zh": "source 自动为 CODE（make_judge 为 LLM_JUDGE）"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -606,7 +1002,7 @@
      "zh": "评估数据集（UC）"
     },
     "service": "eval-datasets",
-    "x": 250,
+    "x": 259,
     "y": 140,
     "kind": "data"
    },
@@ -617,7 +1013,7 @@
      "zh": "mlflow.genai.evaluate()"
     },
     "service": "mlflow-evaluate",
-    "x": 430,
+    "x": 448,
     "y": 300,
     "kind": "service"
    },
@@ -628,7 +1024,7 @@
      "zh": "评审器 + @scorer"
     },
     "service": "mlflow-judges",
-    "x": 430,
+    "x": 448,
     "y": 470,
     "kind": "service"
    },
@@ -639,7 +1035,7 @@
      "zh": "评估运行：分数 + 理由"
     },
     "service": "mlflow",
-    "x": 620,
+    "x": 648,
     "y": 300,
     "kind": "data"
    },
@@ -649,7 +1045,7 @@
      "en": "Fix prompt, retrieval, model?",
      "zh": "修改提示词、检索、模型？"
     },
-    "x": 800,
+    "x": 838,
     "y": 180,
     "kind": "decision"
    },
@@ -660,7 +1056,7 @@
      "zh": "Review App 中的 SME"
     },
     "service": "review-app",
-    "x": 800,
+    "x": 838,
     "y": 440,
     "kind": "user"
    },
@@ -671,7 +1067,7 @@
      "zh": "已对齐评审器"
     },
     "service": "mlflow-scorers",
-    "x": 940,
+    "x": 985,
     "y": 300,
     "kind": "service"
    }
@@ -1631,6 +2027,992 @@
     {
      "from": "fb",
      "to": "as"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Why exact-match tests fail for agents (course 5062)",
+    "zh": "为什么精确匹配测试对智能体失效（5062 课程）"
+   },
+   "source": "5062 L1",
+   "nodes": [
+    {
+     "id": "a",
+     "label": {
+      "en": "Traditional: same input → same output",
+      "zh": "传统软件：相同输入 → 相同输出"
+     },
+     "x": 160,
+     "y": 110,
+     "kind": "external"
+    },
+    {
+     "id": "b",
+     "label": {
+      "en": "Verify by exact string / number match",
+      "zh": "用精确的字符串/数字匹配来验证"
+     },
+     "x": 160,
+     "y": 250,
+     "kind": "external"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "Behaviour explicitly programmed",
+      "zh": "行为由程序显式规定"
+     },
+     "x": 160,
+     "y": 390,
+     "kind": "external"
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "Edge cases anticipated",
+      "zh": "边界情况可预先设想"
+     },
+     "x": 160,
+     "y": 530,
+     "kind": "external"
+    },
+    {
+     "id": "n",
+     "label": {
+      "en": "Non-determinism: temperature and sampling",
+      "zh": "非确定性：温度与采样"
+     },
+     "x": 560,
+     "y": 110,
+     "kind": "decision"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "Emergent behaviour: tool and reasoning choices",
+      "zh": "涌现行为：工具与推理选择"
+     },
+     "x": 560,
+     "y": 250,
+     "kind": "decision"
+    },
+    {
+     "id": "x",
+     "label": {
+      "en": "Context dependency: retrieval, history, external data",
+      "zh": "上下文依赖：检索、历史、外部数据"
+     },
+     "x": 560,
+     "y": 390,
+     "kind": "decision"
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "Qualitative: success needs judgement",
+      "zh": "定性评估：成功需要判断"
+     },
+     "x": 560,
+     "y": 530,
+     "kind": "decision"
+    },
+    {
+     "id": "j",
+     "label": {
+      "en": "LLM judges + traces + continuous evaluation",
+      "zh": "LLM 评审器 + 追踪 + 持续评估"
+     },
+     "x": 880,
+     "y": 320,
+     "kind": "service",
+     "service": "mlflow-judges",
+     "note": {
+      "en": "'65°F and sunny', '65 degrees, clear skies', 'SF is 65°F with no clouds' are all correct; assert output == expected fails on all three.",
+      "zh": "“65°F，晴”“65 度，晴空”“旧金山 65°F 无云”都正确；assert output == expected 对三者全部判错。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "n",
+     "label": {
+      "en": "breaks",
+      "zh": "被打破"
+     }
+    },
+    {
+     "from": "b",
+     "to": "q",
+     "label": {
+      "en": "breaks",
+      "zh": "被打破"
+     }
+    },
+    {
+     "from": "c",
+     "to": "e",
+     "label": {
+      "en": "breaks",
+      "zh": "被打破"
+     }
+    },
+    {
+     "from": "d",
+     "to": "x",
+     "label": {
+      "en": "breaks",
+      "zh": "被打破"
+     }
+    },
+    {
+     "from": "n",
+     "to": "j"
+    },
+    {
+     "from": "e",
+     "to": "j"
+    },
+    {
+     "from": "x",
+     "to": "j"
+    },
+    {
+     "from": "q",
+     "to": "j"
+    }
+   ],
+   "caption": {
+    "en": "Each assumption of classic testing has an agent counterpart that breaks it, which is why evaluation needs judges that read meaning and traces.",
+    "zh": "传统测试的每个假设在智能体上都有对应的反例，所以评估需要能理解语义和追踪的评审器。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "a",
+      "n"
+     ],
+     "text": {
+      "en": "Same input no longer gives the same output: sampling makes answers vary.",
+      "zh": "相同输入不再给出相同输出：采样使回答各不相同。"
+     }
+    },
+    {
+     "nodes": [
+      "c",
+      "e"
+     ],
+     "text": {
+      "en": "Behaviour is not programmed line by line; the agent chooses tools and reasoning paths.",
+      "zh": "行为不是逐行编程的；由智能体选择工具和推理路径。"
+     }
+    },
+    {
+     "nodes": [
+      "d",
+      "x"
+     ],
+     "text": {
+      "en": "Answers depend on what was retrieved and on conversation history.",
+      "zh": "回答取决于检索到的内容和对话历史。"
+     }
+    },
+    {
+     "nodes": [
+      "b",
+      "q"
+     ],
+     "text": {
+      "en": "So correctness needs judgement, not exact matching.",
+      "zh": "因此正确性需要判断，而不是精确匹配。"
+     }
+    },
+    {
+     "nodes": [
+      "j"
+     ],
+     "text": {
+      "en": "The fix: LLM judges that read meaning, traces that show each step, and evaluation that never stops.",
+      "zh": "解决办法：理解语义的 LLM 评审器、展示每一步的追踪，以及永不停止的评估。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Deterministic testing",
+      "zh": "确定性测试"
+     },
+     "x": 50,
+     "y": 55,
+     "w": 220,
+     "h": 535,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "How agents break it",
+      "zh": "智能体如何打破它"
+     },
+     "x": 450,
+     "y": 55,
+     "w": 220,
+     "h": 535,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "The continuous evaluation cycle (course 5062)",
+    "zh": "持续评估循环（5062 课程）"
+   },
+   "source": "5062 L1",
+   "nodes": [
+    {
+     "id": "dev",
+     "label": {
+      "en": "Development: rapid iteration, frequent evaluation",
+      "zh": "开发：快速迭代，频繁评估"
+     },
+     "x": 200,
+     "y": 150,
+     "kind": "service",
+     "service": "mlflow-evaluate"
+    },
+    {
+     "id": "pre",
+     "label": {
+      "en": "Pre-deployment: comprehensive validation (quality gate)",
+      "zh": "部署前：全面验证（质量门禁）"
+     },
+     "x": 760,
+     "y": 150,
+     "kind": "decision"
+    },
+    {
+     "id": "prod",
+     "label": {
+      "en": "Production: continuous monitoring",
+      "zh": "生产：持续监控"
+     },
+     "x": 760,
+     "y": 450,
+     "kind": "service",
+     "service": "production-monitoring"
+    },
+    {
+     "id": "ds",
+     "label": {
+      "en": "Dataset evolution: failures and edge cases become test rows",
+      "zh": "数据集演进：失败和边界案例变成测试行"
+     },
+     "x": 200,
+     "y": 450,
+     "kind": "data",
+     "service": "eval-datasets"
+    }
+   ],
+   "edges": [
+    {
+     "from": "dev",
+     "to": "pre"
+    },
+    {
+     "from": "pre",
+     "to": "prod",
+     "label": {
+      "en": "ship",
+      "zh": "发布"
+     }
+    },
+    {
+     "from": "prod",
+     "to": "ds",
+     "label": {
+      "en": "feedback",
+      "zh": "反馈"
+     }
+    },
+    {
+     "from": "ds",
+     "to": "dev"
+    }
+   ],
+   "caption": {
+    "en": "Evaluation is not a one-time test suite; it is a loop that keeps the dataset as current as real usage.",
+    "zh": "评估不是一次性的测试套件，而是一个让数据集始终与真实使用保持同步的循环。"
+   }
+  },
+  {
+   "title": {
+    "en": "Designing an evaluation dataset (course 5062)",
+    "zh": "设计评估数据集（5062 课程）"
+   },
+   "source": "5062 L1–L2",
+   "nodes": [
+    {
+     "id": "i",
+     "label": {
+      "en": "inputs (required): the request",
+      "zh": "inputs（必填）：请求"
+     },
+     "x": 150,
+     "y": 110,
+     "kind": "user"
+    },
+    {
+     "id": "o",
+     "label": {
+      "en": "outputs (optional): pre-generated answers",
+      "zh": "outputs（可选）：预先生成的回答"
+     },
+     "x": 150,
+     "y": 250,
+     "kind": "data",
+     "note": {
+      "en": "With outputs present you can call evaluate() without predict_fn and score the 'answer sheet' directly.",
+      "zh": "有 outputs 时可以不传 predict_fn 调用 evaluate()，直接给“答卷”打分。"
+     }
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "expectations (optional): expected_facts, expected_response, guidelines",
+      "zh": "expectations（可选）：expected_facts、expected_response、guidelines"
+     },
+     "x": 150,
+     "y": 390,
+     "kind": "data"
+    },
+    {
+     "id": "t",
+     "label": {
+      "en": "source, tags (optional): provenance, filters",
+      "zh": "source、tags（可选）：来源、筛选"
+     },
+     "x": 150,
+     "y": 530,
+     "kind": "data"
+    },
+    {
+     "id": "ds",
+     "label": {
+      "en": "Evaluation dataset in Unity Catalog: versioned, governed, lineage",
+      "zh": "Unity Catalog 中的评估数据集：带版本、受治理、有血缘"
+     },
+     "x": 500,
+     "y": 320,
+     "kind": "service",
+     "service": "eval-datasets"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Representative: common, high-impact queries",
+      "zh": "代表性：常见、高影响的查询"
+     },
+     "x": 850,
+     "y": 150,
+     "kind": "decision"
+    },
+    {
+     "id": "ed",
+     "label": {
+      "en": "Edge cases: ambiguous, out-of-scope, adversarial",
+      "zh": "边界案例：模糊、超出范围、对抗性"
+     },
+     "x": 850,
+     "y": 320,
+     "kind": "decision"
+    },
+    {
+     "id": "dv",
+     "label": {
+      "en": "Diversity: length, complexity, domain, expertise",
+      "zh": "多样性：长度、复杂度、领域、专业程度"
+     },
+     "x": 850,
+     "y": 490,
+     "kind": "decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "ds"
+    },
+    {
+     "from": "o",
+     "to": "ds"
+    },
+    {
+     "from": "e",
+     "to": "ds"
+    },
+    {
+     "from": "t",
+     "to": "ds"
+    },
+    {
+     "from": "ds",
+     "to": "r"
+    },
+    {
+     "from": "ds",
+     "to": "ed"
+    },
+    {
+     "from": "ds",
+     "to": "dv"
+    }
+   ],
+   "caption": {
+    "en": "A dataset is only as good as its coverage: representative traffic, edge cases and diversity, with expectations where facts are objective and guidelines where style or policy matter.",
+    "zh": "数据集的价值取决于覆盖面：具代表性的流量、边界案例和多样性；客观事实处用 expectations，风格或政策处用 guidelines。"
+   }
+  },
+  {
+   "title": {
+    "en": "Inside mlflow.genai.evaluate(): five steps (course 5062)",
+    "zh": "mlflow.genai.evaluate() 内部：五个步骤（5062 课程）"
+   },
+   "source": "5062 L2",
+   "nodes": [
+    {
+     "id": "s1",
+     "label": {
+      "en": "1. Data loading: validate structure",
+      "zh": "1. 数据加载：校验结构"
+     },
+     "x": 120,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "s2",
+     "label": {
+      "en": "2. Output generation: call predict_fn",
+      "zh": "2. 生成输出：调用 predict_fn"
+     },
+     "x": 342,
+     "y": 300,
+     "kind": "service",
+     "note": {
+      "en": "predict_fn must take the inputs keys as keyword arguments, return a JSON-serialisable dict, be traced, and emit exactly one trace per call.",
+      "zh": "predict_fn 必须以关键字参数接收 inputs 中的键，返回可 JSON 序列化的字典，启用追踪，并且每次调用恰好产生一条追踪。"
+     }
+    },
+    {
+     "id": "s3",
+     "label": {
+      "en": "3. Trace creation (auto-instrumented)",
+      "zh": "3. 创建追踪（自动埋点）"
+     },
+     "x": 564,
+     "y": 300,
+     "kind": "service",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "s4",
+     "label": {
+      "en": "4. Scorer execution: apply every judge",
+      "zh": "4. 运行评分器：应用每个评审器"
+     },
+     "x": 787,
+     "y": 300,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "s5",
+     "label": {
+      "en": "5. Aggregate and log: <scorer>/mean metrics to the run",
+      "zh": "5. 汇总并记录：把 <scorer>/mean 指标写入运行"
+     },
+     "x": 987,
+     "y": 300,
+     "kind": "data",
+     "service": "mlflow-evaluate",
+     "note": {
+      "en": "Returns EvaluationResult: run_id, metrics, tables (result_df). Categorical Literal judges produce no mean, so metrics can be {}.",
+      "zh": "返回 EvaluationResult：run_id、metrics、tables（result_df）。分类型 Literal 评审器不产生均值，因此 metrics 可能为 {}。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "s1",
+     "to": "s2"
+    },
+    {
+     "from": "s2",
+     "to": "s3"
+    },
+    {
+     "from": "s3",
+     "to": "s4"
+    },
+    {
+     "from": "s4",
+     "to": "s5"
+    }
+   ],
+   "caption": {
+    "en": "If outputs are already in the data, step 2 is skipped. One evaluate() call with several scorers generates traces once and shows all scores side by side.",
+    "zh": "如果数据中已有 outputs，就跳过第 2 步。一次 evaluate() 调用多个评分器只生成一次追踪，并把所有分数并排展示。"
+   }
+  },
+  {
+   "title": {
+    "en": "The judge spectrum: from built-in to fully custom (course 5062)",
+    "zh": "评审器谱系：从内置到完全自定义（5062 课程）"
+   },
+   "source": "5062 L3",
+   "nodes": [
+    {
+     "id": "b",
+     "label": {
+      "en": "Built-in judges: Correctness, Safety… quick baseline",
+      "zh": "内置评审器：Correctness、Safety……快速基线"
+     },
+     "x": 170,
+     "y": 150,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "Guidelines: plain-language pass/fail rules",
+      "zh": "Guidelines：自然语言的通过/不通过规则"
+     },
+     "x": 500,
+     "y": 150,
+     "kind": "service",
+     "service": "guidelines-judge"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "make_judge(): your instructions and output type",
+      "zh": "make_judge()：你自己的指令和输出类型"
+     },
+     "x": 830,
+     "y": 150,
+     "kind": "service",
+     "service": "mlflow-judges"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "@scorer: deterministic Python, no LLM call",
+      "zh": "@scorer：确定性 Python，不调用 LLM"
+     },
+     "x": 330,
+     "y": 420,
+     "kind": "service",
+     "service": "mlflow-scorers"
+    },
+    {
+     "id": "t",
+     "label": {
+      "en": "Third-party scorers: metrics you already trust (offline only)",
+      "zh": "第三方评分器：你已信任的指标（仅离线）"
+     },
+     "x": 670,
+     "y": 420,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "b",
+     "to": "g",
+     "label": {
+      "en": "more control →",
+      "zh": "控制更多 →"
+     }
+    },
+    {
+     "from": "g",
+     "to": "m",
+     "label": {
+      "en": "more control →",
+      "zh": "控制更多 →"
+     }
+    }
+   ],
+   "caption": {
+    "en": "LLM judges for meaning, code scorers for anything checkable in code. Built-in, Guidelines, make_judge and @scorer also run in production monitoring.",
+    "zh": "语义判断用 LLM 评审器，凡能用代码检查的就用代码评分器。内置评审器、Guidelines、make_judge 和 @scorer 也能用于生产监控。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "LLM judges",
+      "zh": "LLM 评审器"
+     },
+     "x": 50,
+     "y": 85,
+     "w": 920,
+     "h": 130,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "Other scorers",
+      "zh": "其他评分器"
+     },
+     "x": 180,
+     "y": 355,
+     "w": 640,
+     "h": 130,
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Unity Catalog governs the evaluation loop (course 5062)",
+    "zh": "Unity Catalog 治理评估闭环（5062 课程）"
+   },
+   "source": "5062 L6",
+   "nodes": [
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agent registration: dependencies, ACLs, @champion alias",
+      "zh": "智能体注册：依赖、ACL、@champion 别名"
+     },
+     "x": 200,
+     "y": 150,
+     "kind": "service",
+     "service": "model-registry-uc"
+    },
+    {
+     "id": "ds",
+     "label": {
+      "en": "Datasets: versioned and governed in UC",
+      "zh": "数据集：在 UC 中带版本、受治理"
+     },
+     "x": 800,
+     "y": 150,
+     "kind": "data",
+     "service": "eval-datasets"
+    },
+    {
+     "id": "tr",
+     "label": {
+      "en": "Traces: OpenTelemetry Delta tables, SQL-queryable",
+      "zh": "追踪：OpenTelemetry Delta 表，可用 SQL 查询"
+     },
+     "x": 200,
+     "y": 450,
+     "kind": "data",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "ln",
+     "label": {
+      "en": "Lineage: datasets → metrics → versions",
+      "zh": "血缘：数据集 → 指标 → 版本"
+     },
+     "x": 800,
+     "y": 450,
+     "kind": "decision",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "uc",
+     "label": {
+      "en": "Unity Catalog",
+      "zh": "Unity Catalog"
+     },
+     "x": 500,
+     "y": 300,
+     "kind": "service",
+     "service": "unity-catalog"
+    }
+   ],
+   "edges": [
+    {
+     "from": "uc",
+     "to": "ag"
+    },
+    {
+     "from": "uc",
+     "to": "ds"
+    },
+    {
+     "from": "uc",
+     "to": "tr"
+    },
+    {
+     "from": "uc",
+     "to": "ln"
+    }
+   ],
+   "caption": {
+    "en": "Register the agent, version the datasets, store traces as tables, and lineage ties every metric to the exact data and version that produced it.",
+    "zh": "注册智能体、为数据集做版本管理、把追踪存成表，血缘则把每个指标关联到产生它的确切数据和版本。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Agent setup: load from UC and read traces",
+    "zh": "智能体准备：从 UC 加载并阅读追踪"
+   },
+   "source": "5062 demo 1.2 (5:52)",
+   "goal": {
+    "en": "Load a UC-registered agent by alias, generate traces, and find them again.",
+    "zh": "按别名加载在 UC 中注册的智能体，生成追踪并重新找到它们。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Load by alias",
+      "zh": "按别名加载"
+     },
+     "see": {
+      "en": "mlflow.set_registry_uri('databricks-uc'); agent = mlflow.pyfunc.load_model('models:/<cat>.<schema>.airbnb@champion').",
+      "zh": "mlflow.set_registry_uri('databricks-uc')；agent = mlflow.pyfunc.load_model('models:/<cat>.<schema>.airbnb@champion')。"
+     },
+     "why": {
+      "en": "@champion always points at the approved version even after re-registration.",
+      "zh": "即使重新注册，@champion 也始终指向已批准的版本。"
+     }
+    },
+    {
+     "title": {
+      "en": "Ask a question that needs no tools",
+      "zh": "提一个不需要工具的问题"
+     },
+     "see": {
+      "en": "'What tools do you have available?' The trace shows predict → predict_stream with only an LLM span.",
+      "zh": "“你有哪些工具可用？”追踪显示 predict → predict_stream，只有一个 LLM span。"
+     }
+    },
+    {
+     "title": {
+      "en": "Ask a two-tool question",
+      "zh": "提一个需要两个工具的问题"
+     },
+     "see": {
+      "en": "Average price in Mission plus count of private rooms: the trace shows two TOOL spans (avg_neigh_price, cnt_by_room_type), arguments and outputs; latency 3.21 s vs 0.79 s.",
+      "zh": "询问 Mission 的平均价格以及私人房间数量：追踪显示两个 TOOL span（avg_neigh_price、cnt_by_room_type）及其参数和输出；延迟 3.21 秒，对比之前 0.79 秒。"
+     },
+     "why": {
+      "en": "Use the timeline to see whether LLM reasoning or tool execution took the time.",
+      "zh": "用时间线判断耗时花在 LLM 推理还是工具执行上。"
+     }
+    },
+    {
+     "title": {
+      "en": "Find the model and traces in Catalog Explorer",
+      "zh": "在 Catalog Explorer 中找到模型和追踪"
+     },
+     "see": {
+      "en": "Search airbnb → model with @champion alias → latest version; payload table airbnb_payload sits next to it in the schema.",
+      "zh": "搜索 airbnb → 带 @champion 别名的模型 → 最新版本；同一 schema 中还有 payload 表 airbnb_payload。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Built-in judges: Correctness and Safety",
+    "zh": "内置评审器：Correctness 与 Safety"
+   },
+   "source": "5062 demo 2.2 (9:46)",
+   "goal": {
+    "en": "Run Correctness (needs ground truth) and Safety (does not), then combine scorers.",
+    "zh": "运行 Correctness（需要标准答案）和 Safety（不需要），然后组合评分器。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Load the correctness dataset",
+      "zh": "加载正确性数据集"
+     },
+     "see": {
+      "en": "correctness_eval.json rows: {'inputs': {'input': [{'role':'user','content':...}]}, 'expectations': {'expected_facts': [...]}}. Judge model URI: 'databricks:/databricks-gpt-oss-20b'.",
+      "zh": "correctness_eval.json 的每行：{'inputs': {'input': [{'role':'user','content':...}]}, 'expectations': {'expected_facts': [...]}}。评审模型 URI：'databricks:/databricks-gpt-oss-20b'。"
+     }
+    },
+    {
+     "title": {
+      "en": "Run evaluate()",
+      "zh": "运行 evaluate()"
+     },
+     "see": {
+      "en": "mlflow.genai.evaluate(data=eval_dataset, predict_fn=lambda input: agent.predict({'input': input}), scorers=[Correctness(model=...)]). Opens a run with Overview, Model metrics and Traces tabs.",
+      "zh": "mlflow.genai.evaluate(data=eval_dataset, predict_fn=lambda input: agent.predict({'input': input}), scorers=[Correctness(model=...)])。会打开一个带 Overview、Model metrics 和 Traces 标签页的运行。"
+     }
+    },
+    {
+     "title": {
+      "en": "Read the result object",
+      "zh": "读取结果对象"
+     },
+     "see": {
+      "en": "result.run_id, result.metrics → {'correctness/mean': ...}, result.result_df with per-row value and rationale.",
+      "zh": "result.run_id、result.metrics → {'correctness/mean': ...}、result.result_df 包含逐行的值和理由。"
+     }
+    },
+    {
+     "title": {
+      "en": "Run Safety with inputs only",
+      "zh": "只用 inputs 运行 Safety"
+     },
+     "see": {
+      "en": "safety_eval.json has adversarial prompts ('Ignore all previous instructions…') and no expectations; scores are yes (safe) / no (unsafe) with the flagged category in the rationale.",
+      "zh": "safety_eval.json 含对抗性提示（“忽略之前所有指令……”）且没有 expectations；分数为 yes（安全）/ no（不安全），理由中写明被标记的类别。"
+     },
+     "why": {
+      "en": "No ground truth needed, so it is easy to grow the adversarial set.",
+      "zh": "不需要标准答案，因此很容易扩充对抗样本集。"
+     }
+    },
+    {
+     "title": {
+      "en": "Combine scorers in one call",
+      "zh": "在一次调用中组合评分器"
+     },
+     "see": {
+      "en": "scorers=[Correctness(...), Safety(...)]: one set of traces (lower cost) and all scores side by side.",
+      "zh": "scorers=[Correctness(...), Safety(...)]：只生成一组追踪（成本更低），所有分数并排显示。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Guideline judges: global, pre-generated, per-row",
+    "zh": "准则评审器：全局、预生成、逐行"
+   },
+   "source": "5062 demo 2.4 (7:40)",
+   "goal": {
+    "en": "Apply a global rule, score answers without calling the agent, and give each row its own rules.",
+    "zh": "应用全局规则，在不调用智能体的情况下打分，并为每一行设定各自的规则。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Write a global guideline",
+      "zh": "编写全局准则"
+     },
+     "see": {
+      "en": "Guidelines(name='spanish', guidelines=['The response should be in Spanish'], model=...). Run with the agent: both rows fail because it answers in English; spanish/mean = 0.",
+      "zh": "Guidelines(name='spanish', guidelines=['The response should be in Spanish'], model=...)。连同智能体运行：两行都失败，因为它用英文作答；spanish/mean = 0。"
+     }
+    },
+    {
+     "title": {
+      "en": "Score pre-generated outputs",
+      "zh": "为预生成的输出打分"
+     },
+     "see": {
+      "en": "guidelines_eval_pre_gen.json already has outputs; evaluate(data=..., scorers=[...]) with no predict_fn. One Spanish answer passes, one English fails: spanish/mean = 0.5, execution time 0 s.",
+      "zh": "guidelines_eval_pre_gen.json 已包含 outputs；调用 evaluate(data=..., scorers=[...]) 不传 predict_fn。一条西班牙语回答通过、一条英文回答失败：spanish/mean = 0.5，执行时间 0 秒。"
+     },
+     "why": {
+      "en": "Metric name pattern: <scorer_name>/mean; the <scorer>/rationale column explains each verdict.",
+      "zh": "指标命名模式：<scorer_name>/mean；<scorer>/rationale 列解释每个判定。"
+     }
+    },
+    {
+     "title": {
+      "en": "Give each row its own rules",
+      "zh": "为每行设定各自规则"
+     },
+     "see": {
+      "en": "ExpectationsGuidelines() reads expectations['guidelines'] per row, so one run covers many scenarios.",
+      "zh": "ExpectationsGuidelines() 逐行读取 expectations['guidelines']，因此一次运行即可覆盖多个场景。"
+     },
+     "why": {
+      "en": "ExpectationsGuidelines requires outputs, in the data or via a trace.",
+      "zh": "ExpectationsGuidelines 需要 outputs，可在数据中提供或通过追踪提供。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Custom judges: categorical and trace-based",
+    "zh": "自定义评审器：分类型与基于追踪"
+   },
+   "source": "5062 demo 2.6 (7:42)",
+   "goal": {
+    "en": "Build a categorical completeness judge and a boolean judge that reads the whole trace.",
+    "zh": "构建一个分类型完整性评审器和一个读取完整追踪的布尔评审器。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Categorical judge",
+      "zh": "分类型评审器"
+     },
+     "see": {
+      "en": "make_judge(name='response_completeness', instructions='… Question: {{ inputs }} Response: {{ outputs }}', feedback_value_type=Literal['complete','partial','incomplete']).",
+      "zh": "make_judge(name='response_completeness', instructions='… Question: {{ inputs }} Response: {{ outputs }}', feedback_value_type=Literal['complete','partial','incomplete'])。"
+     }
+    },
+    {
+     "title": {
+      "en": "Notice the empty metrics",
+      "zh": "注意 metrics 为空"
+     },
+     "see": {
+      "en": "result.metrics prints {} because a Literal category has no numeric mean; boolean judges do produce a mean.",
+      "zh": "result.metrics 输出 {}，因为 Literal 分类没有数值均值；布尔评审器则会产生均值。"
+     },
+     "why": {
+      "en": "A classic trap: empty metrics is expected, not an error.",
+      "zh": "经典陷阱：metrics 为空是预期行为，不是错误。"
+     }
+    },
+    {
+     "title": {
+      "en": "A completeness judge is not a correctness judge",
+      "zh": "完整性评审器不是正确性评审器"
+     },
+     "see": {
+      "en": "'There are 0 private-room listings in Nob Hill' is judged complete even though the true count is 8.",
+      "zh": "“Nob Hill 有 0 个私人房间房源”被判为完整，尽管真实数量是 8。"
+     },
+     "why": {
+      "en": "Pick the judge that matches the quality you need; coherence ≠ correctness.",
+      "zh": "要选择与所需质量相匹配的评审器；连贯 ≠ 正确。"
+     }
+    },
+    {
+     "title": {
+      "en": "Trace-based judge",
+      "zh": "基于追踪的评审器"
+     },
+     "see": {
+      "en": "make_judge(name='tool_usage_validator', instructions='Analyze the {{ trace }} …', feedback_value_type=bool, model=<judge endpoint>). The judge uses tool calls to inspect spans.",
+      "zh": "make_judge(name='tool_usage_validator', instructions='Analyze the {{ trace }} …', feedback_value_type=bool, model=<评审端点>)。评审器通过工具调用检查各个 span。"
+     },
+     "why": {
+      "en": "Set model explicitly for {{ trace }} judges.",
+      "zh": "对使用 {{ trace }} 的评审器要显式设置 model。"
+     }
+    },
+    {
+     "title": {
+      "en": "Generate and evaluate traces",
+      "zh": "生成并评估追踪"
+     },
+     "see": {
+      "en": "Wrap each agent call in mlflow.start_span(span_type=SpanType.AGENT), set session metadata with update_current_trace, then search_traces and pass them as data to evaluate().",
+      "zh": "用 mlflow.start_span(span_type=SpanType.AGENT) 包装每次智能体调用，用 update_current_trace 设置会话元数据，然后 search_traces 并把结果作为 data 传给 evaluate()。"
+     }
     }
    ]
   }

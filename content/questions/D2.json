@@ -1787,5 +1787,353 @@
     "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
    }
   ]
+ },
+ {
+  "id": "D2-T23-007",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.2"
+  ],
+  "difficulty": 3,
+  "kind": "diagnostic",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Evaluation of a RAG retriever shows recall@50 of 0.42 and, among questions where evidence was found, MRR of 0.31. The team proposes adding a reranker. What should they expect?",
+   "zh": "某 RAG 检索器的评估显示 recall@50 为 0.42，而在找到证据的问题中 MRR 为 0.31。团队提议加一个重排器。他们应该预期什么？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Both recall@50 and MRR rise, because the reranker searches the full index more precisely.",
+     "zh": "recall@50 和 MRR 都会提高，因为重排器更精确地搜索整个索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Rerankers never search the full index; too slow.",
+     "zh": "重排器从不搜索整个索引，太慢。"
+    }
+   },
+   {
+    "text": {
+     "en": "Better ordering (MRR) for questions whose evidence is already in the top 50, but no fix for the 58% where it is missing; recall needs chunking, embedding or hybrid-search changes.",
+     "zh": "对证据已在前 50 的问题，排序（MRR）会改善；但对缺失证据的 58% 无效，召回需要通过分块、嵌入模型或混合检索来改进。"
+    },
+    "correct": true,
+    "why": {
+     "en": "A reranker only reorders candidates stage 1 returned.",
+     "zh": "重排器只能对第一阶段返回的候选重新排序。"
+    }
+   },
+   {
+    "text": {
+     "en": "No change, because rerankers only help keyword search.",
+     "zh": "没有变化，因为重排器只对关键词检索有用。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Rerankers help vector and hybrid results.",
+     "zh": "重排器对向量和混合检索结果都有用。"
+    }
+   },
+   {
+    "text": {
+     "en": "Recall rises but latency drops, since fewer chunks reach the LLM.",
+     "zh": "召回提高且延迟下降，因为进入 LLM 的片段更少。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Recall cannot rise, and reranking adds latency.",
+     "zh": "召回不会提高，而且重排会增加延迟。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Two-stage retrieval: stage 1 (vector or hybrid search) sets the ceiling on recall; the cross-encoder reranker reorders that candidate set, improving precision and MRR at the cost of extra latency. Missing evidence must be fixed upstream.",
+   "zh": "两阶段检索：第一阶段（向量或混合检索）决定召回上限；交叉编码器重排器对候选集重新排序，以额外延迟为代价提升精确率和 MRR。缺失的证据必须在上游修复。"
+  },
+  "knowledge": [
+   {
+    "en": "Reranker fixes order, not recall.",
+    "zh": "重排器修复排序，不修复召回。"
+   }
+  ],
+  "services": [
+   "reranker",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D2-T23-008",
+  "domain": "D2",
+  "task": "2.3",
+  "skills": [
+   "2.3.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Support agents search a knowledge base with queries such as 'error E-4471 on firmware 3.2.1'. Pure vector search often returns articles about similar but different error codes. What change BEST addresses this?",
+   "zh": "客服人员用诸如“固件 3.2.1 上的错误 E-4471”这样的查询搜索知识库。纯向量检索常返回关于相似但不同错误码的文章。哪项改动最能解决这个问题？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Increase the embedding dimension of the index.",
+     "zh": "增大索引的向量维度。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Still semantic; codes stay fuzzy.",
+     "zh": "仍是语义检索，编码依然模糊。"
+    }
+   },
+   {
+    "text": {
+     "en": "Lower num_results from 10 to 3.",
+     "zh": "把 num_results 从 10 降到 3。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Fewer results, same wrong ranking.",
+     "zh": "结果更少，排序依然错误。"
+    }
+   },
+   {
+    "text": {
+     "en": "Switch the AI Search query to hybrid, so BM25 exact-term matches are fused with vector results via RRF.",
+     "zh": "把 AI Search 查询切换为混合检索，使 BM25 精确词匹配结果通过 RRF 与向量结果融合。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Exact codes need keyword signal.",
+     "zh": "精确编码需要关键词信号。"
+    }
+   },
+   {
+    "text": {
+     "en": "Fine-tune the LLM on error codes.",
+     "zh": "用错误码微调 LLM。"
+    },
+    "correct": false,
+    "why": {
+     "en": "The problem is retrieval, not generation.",
+     "zh": "问题在检索，不在生成。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Embeddings capture meaning, so 'E-4471' and 'E-4417' look alike. BM25 ranks exact terms; hybrid search merges both lists with Reciprocal Rank Fusion so exact matches rise.",
+   "zh": "向量捕获语义，所以“E-4471”和“E-4417”看起来相似。BM25 对精确词排序；混合检索用倒数排名融合合并两个列表，使精确匹配排名上升。"
+  },
+  "knowledge": [
+   {
+    "en": "Codes, SKUs, error strings → hybrid (BM25 + vector, RRF).",
+    "zh": "编码、SKU、错误串 → 混合检索（BM25 + 向量，RRF）。"
+   }
+  ],
+  "services": [
+   "hybrid-search",
+   "ai-search"
+  ],
+  "sources": [
+   {
+    "title": "Vector Search reranker",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   },
+   {
+    "title": "Built-in LLM judges (RetrievalRelevance, RetrievalSufficiency)",
+    "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D2-T22-008",
+  "domain": "D2",
+  "task": "2.2",
+  "skills": [
+   "2.2.3"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "A document volume receives a few hundred new PDFs each night. The vector index must reflect them by morning at the lowest cost. Which setup fits?",
+   "zh": "某文档卷每晚新增几百个 PDF。向量索引必须在早上前反映这些变化，且成本最低。哪种设置适合？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "Incrementally parse new files into a chunk table with CDF, then sync a Delta Sync index in triggered mode from a nightly job.",
+     "zh": "将新文件增量解析到启用 CDF 的片段表中，再由夜间作业以触发模式同步 Delta Sync 索引。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Only changed rows re-embed; no always-on sync.",
+     "zh": "只重新嵌入变化的行；无需常驻同步。"
+    }
+   },
+   {
+    "text": {
+     "en": "Continuous-mode Delta Sync.",
+     "zh": "连续模式的 Delta Sync。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Always-on compute; overkill for nightly batches.",
+     "zh": "常驻计算；对夜间批处理来说过度。"
+    }
+   },
+   {
+    "text": {
+     "en": "Drop and recreate the index each night.",
+     "zh": "每晚删除并重建索引。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Re-embeds everything; costly.",
+     "zh": "全部重新嵌入；成本高。"
+    }
+   },
+   {
+    "text": {
+     "en": "Direct Vector Access with full re-upload.",
+     "zh": "Direct Vector Access 并全量重新上传。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Manual and re-embeds unchanged data.",
+     "zh": "手动操作且会重新嵌入未变化的数据。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "Triggered sync runs on demand and processes only rows changed since the last sync (via CDF). Continuous mode keeps a pipeline running for near-real-time freshness at higher cost.",
+   "zh": "触发同步按需运行，只处理上次同步以来变化的行（通过 CDF）。连续模式持续运行管道，以较高成本换取近实时的新鲜度。"
+  },
+  "knowledge": [
+   {
+    "en": "Nightly freshness → triggered sync; seconds → continuous.",
+    "zh": "夜间更新 → 触发同步；秒级 → 连续模式。"
+   }
+  ],
+  "services": [
+   "delta-sync-index",
+   "change-data-feed"
+  ],
+  "sources": [
+   {
+    "title": "Build an unstructured data pipeline for RAG (chunking)",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   },
+   {
+    "title": "Create and query a Vector Search index",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/create-query-vector-search"
+   }
+  ],
+  "origin": "audit2"
+ },
+ {
+  "id": "D2-T21-008",
+  "domain": "D2",
+  "task": "2.1",
+  "skills": [
+   "2.1.2"
+  ],
+  "difficulty": 2,
+  "kind": "design",
+  "type": "single",
+  "pick": 1,
+  "stem": {
+   "en": "Thousands of scanned PDFs contain tables and multi-column layouts. The team wants structured text with layout preserved, run in SQL across a UC volume. What fits?",
+   "zh": "数千份扫描 PDF 包含表格和多栏版式。团队希望得到保留版式的结构化文本，并在 SQL 中对 UC 卷批量运行。哪个合适？"
+  },
+  "options": [
+   {
+    "text": {
+     "en": "pytesseract in a Python UDF.",
+     "zh": "在 Python UDF 中使用 pytesseract。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Plain OCR; loses tables and layout.",
+     "zh": "纯 OCR；丢失表格和版式。"
+    }
+   },
+   {
+    "text": {
+     "en": "ai_summarize on the raw bytes.",
+     "zh": "对原始字节使用 ai_summarize。"
+    },
+    "correct": false,
+    "why": {
+     "en": "Summarizes text; doesn't parse PDFs.",
+     "zh": "摘要文本；不解析 PDF。"
+    }
+   },
+   {
+    "text": {
+     "en": "BeautifulSoup.",
+     "zh": "BeautifulSoup。"
+    },
+    "correct": false,
+    "why": {
+     "en": "HTML parser, not PDF.",
+     "zh": "HTML 解析器，不是 PDF。"
+    }
+   },
+   {
+    "text": {
+     "en": "ai_parse_document over the files read from the volume.",
+     "zh": "对从卷中读取的文件使用 ai_parse_document。"
+    },
+    "correct": true,
+    "why": {
+     "en": "Layout-aware parsing as a SQL AI Function.",
+     "zh": "作为 SQL AI 函数的版式感知解析。"
+    }
+   }
+  ],
+  "explanation": {
+   "en": "ai_parse_document extracts text, tables and figures with layout from PDFs and images, callable in SQL over a volume, producing output you can chunk downstream.",
+   "zh": "ai_parse_document 从 PDF 和图片中提取带版式的文本、表格和图片，可在 SQL 中对卷调用，输出可用于下游分块。"
+  },
+  "knowledge": [
+   {
+    "en": "Complex PDFs at scale in SQL → ai_parse_document.",
+    "zh": "SQL 中批量处理复杂 PDF → ai_parse_document。"
+   }
+  ],
+  "services": [
+   "ai-parse-document",
+   "uc-volumes"
+  ],
+  "sources": [
+   {
+    "title": "ai_parse_document function",
+    "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+   },
+   {
+    "title": "Build an unstructured data pipeline for RAG",
+    "url": "https://docs.databricks.com/aws/en/generative-ai/tutorials/ai-cookbook/quality-data-pipeline-rag"
+   }
+  ],
+  "origin": "audit2"
  }
 ]

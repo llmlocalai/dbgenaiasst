@@ -372,7 +372,7 @@
      "en": "Route by format",
      "zh": "按格式分流"
     },
-    "x": 250,
+    "x": 270,
     "y": 300,
     "kind": "decision"
    },
@@ -383,7 +383,7 @@
      "zh": "ai_parse_document / PyMuPDF 工具"
     },
     "service": "ai-parse-document",
-    "x": 450,
+    "x": 492,
     "y": 110,
     "kind": "service"
    },
@@ -394,7 +394,7 @@
      "zh": "光学识别：pytesseract"
     },
     "service": "pytesseract",
-    "x": 450,
+    "x": 492,
     "y": 250,
     "kind": "service"
    },
@@ -405,7 +405,7 @@
      "zh": "网页：BeautifulSoup"
     },
     "service": "beautifulsoup",
-    "x": 450,
+    "x": 492,
     "y": 390,
     "kind": "service"
    },
@@ -416,7 +416,7 @@
      "zh": "Office 文件：unstructured / python-docx 库"
     },
     "service": "unstructured",
-    "x": 450,
+    "x": 492,
     "y": 530,
     "kind": "service"
    },
@@ -426,7 +426,7 @@
      "en": "Filter: headers, footers, boilerplate, duplicates",
      "zh": "过滤：页眉、页脚、样板文字、重复"
     },
-    "x": 700,
+    "x": 770,
     "y": 300,
     "kind": "decision"
    },
@@ -437,7 +437,7 @@
      "zh": "Delta 表：文本 + 元数据"
     },
     "service": "delta-lake",
-    "x": 910,
+    "x": 1003,
     "y": 300,
     "kind": "data"
    }
@@ -1183,6 +1183,288 @@
     {
      "from": "e",
      "to": "vs"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "ai_parse_document: raw PDF to layout-aware VARIANT (course 5857)",
+    "zh": "ai_parse_document：从原始 PDF 到感知版面的 VARIANT（5857 课程）"
+   },
+   "source": "5857 L2",
+   "nodes": [
+    {
+     "id": "pdf",
+     "label": {
+      "en": "Raw PDF or image in a UC volume (text, tables, figures)",
+      "zh": "UC 卷中的原始 PDF 或图片（文本、表格、图）"
+     },
+     "x": 130,
+     "y": 300,
+     "kind": "data",
+     "service": "uc-volumes"
+    },
+    {
+     "id": "rf",
+     "label": {
+      "en": "READ_FILES(path, format => 'binaryFile')",
+      "zh": "READ_FILES(path, format => 'binaryFile')"
+     },
+     "x": 370,
+     "y": 300,
+     "kind": "service"
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "ai_parse_document(content, MAP('version','2.0')): OCR, layout, figure descriptions, bounding boxes",
+      "zh": "ai_parse_document(content, MAP('version','2.0'))：OCR、版面分析、图片描述、边界框"
+     },
+     "x": 630,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-parse-document",
+     "note": {
+      "en": "Version 2.0 is recommended: HTML tables and improved layout; it is what the v2 ai_classify / ai_extract examples expect.",
+      "zh": "推荐使用 2.0 版：HTML 表格和改进的版面；v2 版 ai_classify / ai_extract 示例正是基于它。"
+     }
+    },
+    {
+     "id": "j",
+     "label": {
+      "en": "VARIANT: document.elements[], document.pages[], error_status, metadata",
+      "zh": "VARIANT：document.elements[]、document.pages[]、error_status、metadata"
+     },
+     "x": 880,
+     "y": 170,
+     "kind": "data"
+    },
+    {
+     "id": "x",
+     "label": {
+      "en": "variant_explode(parsed:document:elements) → one row per element (pos, key, value)",
+      "zh": "variant_explode(parsed:document:elements) → 每个元素一行（pos、key、value）"
+     },
+     "x": 880,
+     "y": 440,
+     "kind": "decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "pdf",
+     "to": "rf"
+    },
+    {
+     "from": "rf",
+     "to": "p"
+    },
+    {
+     "from": "p",
+     "to": "j"
+    },
+    {
+     "from": "j",
+     "to": "x",
+     "label": {
+      "en": "un-nest",
+      "zh": "展开"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Parse once into VARIANT, then explode elements into rows. variant_explode yields no rows for NULL input; use variant_explode_outer to keep them.",
+    "zh": "先解析为 VARIANT，再把元素展开成行。variant_explode 遇到 NULL 输入不产生行；要保留这些行请用 variant_explode_outer。"
+   }
+  },
+  {
+   "title": {
+    "en": "ai_classify and ai_extract: labels and fields from parsed text (course 5857)",
+    "zh": "ai_classify 与 ai_extract：从解析文本中得到标签和字段（5857 课程）"
+   },
+   "source": "5857 L2",
+   "nodes": [
+    {
+     "id": "t",
+     "label": {
+      "en": "Parsed text: 'From: Apex Roofing… Total: $4,092.64… Net 30'",
+      "zh": "解析文本：“From: Apex Roofing… Total: $4,092.64… Net 30”"
+     },
+     "x": 140,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "ai_classify(content, '[\"invoice\",\"receipt\",\"contract\",\"report\"]')",
+      "zh": "ai_classify(content, '[\"invoice\",\"receipt\",\"contract\",\"report\"]')"
+     },
+     "x": 470,
+     "y": 150,
+     "kind": "service",
+     "service": "ai-functions"
+    },
+    {
+     "id": "e",
+     "label": {
+      "en": "ai_extract(content, '[\"invoice_id\",\"date\",\"total\"]')",
+      "zh": "ai_extract(content, '[\"invoice_id\",\"date\",\"total\"]')"
+     },
+     "x": 470,
+     "y": 450,
+     "kind": "service",
+     "service": "ai-functions"
+    },
+    {
+     "id": "co",
+     "label": {
+      "en": "cls:response[0] → 'invoice' (one label)",
+      "zh": "cls:response[0] → 'invoice'（单个标签）"
+     },
+     "x": 820,
+     "y": 150,
+     "kind": "data"
+    },
+    {
+     "id": "eo",
+     "label": {
+      "en": "ext:response.total → '$4,092.64'; error_message: null",
+      "zh": "ext:response.total → '$4,092.64'；error_message: null"
+     },
+     "x": 820,
+     "y": 450,
+     "kind": "data"
+    },
+    {
+     "id": "ch",
+     "label": {
+      "en": "Join onto chunks as metadata for filtering and ranking",
+      "zh": "作为元数据关联到文本块，用于过滤和排序"
+     },
+     "x": 820,
+     "y": 300,
+     "kind": "decision",
+     "service": "ai-search"
+    }
+   ],
+   "edges": [
+    {
+     "from": "t",
+     "to": "c"
+    },
+    {
+     "from": "t",
+     "to": "e"
+    },
+    {
+     "from": "c",
+     "to": "co"
+    },
+    {
+     "from": "e",
+     "to": "eo"
+    },
+    {
+     "from": "co",
+     "to": "ch",
+     "dashed": true
+    },
+    {
+     "from": "eo",
+     "to": "ch",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Both take a JSON-array string and return VARIANT with response, error_message and metadata; read results with path syntax such as cls:response[0] and ext:response.total.",
+    "zh": "二者都接收 JSON 数组字符串，返回包含 response、error_message 和 metadata 的 VARIANT；用 cls:response[0]、ext:response.total 这样的路径语法读取结果。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Transforming PDFs into a structured Delta table",
+    "zh": "把 PDF 转换为结构化 Delta 表"
+   },
+   "source": "5857 demo 04 (9:45)",
+   "goal": {
+    "en": "Parse a listings PDF, classify each element, extract fields, and store everything in a queryable table.",
+    "zh": "解析房源 PDF，对每个元素分类、抽取字段，并把结果存入可查询的表。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Parse with a pinned version",
+      "zh": "以固定版本解析"
+     },
+     "see": {
+      "en": "SELECT path, ai_parse_document(content, MAP('version','2.0')) AS parsed FROM READ_FILES('<pdf>', format => 'binaryFile'). Elements carry type, content, bbox.coord, page_id and confidence (e.g. 0.9914).",
+      "zh": "SELECT path, ai_parse_document(content, MAP('version','2.0')) AS parsed FROM READ_FILES('<pdf>', format => 'binaryFile')。每个元素包含 type、content、bbox.coord、page_id 和 confidence（例如 0.9914）。"
+     },
+     "why": {
+      "en": "Pinning the version keeps the output schema stable when the default changes.",
+      "zh": "固定版本能在默认版本变化时保持输出 schema 稳定。"
+     }
+    },
+    {
+     "title": {
+      "en": "Explode elements into rows",
+      "zh": "把元素展开成行"
+     },
+     "see": {
+      "en": "FROM parsed_docs, LATERAL variant_explode(parsed:document:elements) AS element; read element.value:type::STRING and element.value:content::STRING. Types seen: title, text, section_header.",
+      "zh": "FROM parsed_docs, LATERAL variant_explode(parsed:document:elements) AS element；读取 element.value:type::STRING 和 element.value:content::STRING。可见类型：title、text、section_header。"
+     },
+     "why": {
+      "en": ": navigates into VARIANT, :: casts, LATERAL lets the function reference parsed in the same FROM.",
+      "zh": "“:” 进入 VARIANT 内部，“::” 做类型转换，LATERAL 让函数能在同一 FROM 中引用 parsed。"
+     }
+    },
+    {
+     "title": {
+      "en": "Classify",
+      "zh": "分类"
+     },
+     "see": {
+      "en": "Keep elements with LENGTH > 50, then ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]') and read cls:response[0].",
+      "zh": "保留 LENGTH > 50 的元素，再执行 ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]')，读取 cls:response[0]。"
+     },
+     "why": {
+      "en": "Filtering short headers and page numbers first saves cost and noise.",
+      "zh": "先过滤掉短标题和页码，可节省成本并减少噪声。"
+     }
+    },
+    {
+     "title": {
+      "en": "Extract",
+      "zh": "抽取"
+     },
+     "see": {
+      "en": "Keep LENGTH > 100, then ai_extract(content, '[\"property_name\",\"neighborhood\",\"property_type\",\"key_amenities\"]'); fields come back as {\"value\": ...} or {\"value\": null}; metadata version 2.1.",
+      "zh": "保留 LENGTH > 100 的元素，再执行 ai_extract(content, '[\"property_name\",\"neighborhood\",\"property_type\",\"key_amenities\"]')；字段以 {\"value\": ...} 或 {\"value\": null} 返回；metadata 版本为 2.1。"
+     },
+     "why": {
+      "en": "Extraction needs more surrounding text than classification, hence the higher length threshold.",
+      "zh": "抽取比分类需要更多上下文，所以长度阈值更高。"
+     }
+    },
+    {
+     "title": {
+      "en": "Store as a Delta table",
+      "zh": "存为 Delta 表"
+     },
+     "see": {
+      "en": "CREATE OR REPLACE TABLE ... airbnb_structured_listings AS WITH elements …, classified_extracted (ai_classify and ai_extract in one SELECT, run in parallel per row) SELECT content, category, property_name, neighborhood, …",
+      "zh": "CREATE OR REPLACE TABLE ... airbnb_structured_listings AS WITH elements …, classified_extracted（在一个 SELECT 中同时执行 ai_classify 和 ai_extract，按行并行）SELECT content, category, property_name, neighborhood, …"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "Two pipelines to know: Parse → Classify → Extract (structured tables) and Parse → ai_prep_search → AI Search (retrieval).",
+     "zh": "要掌握两条管道：解析 → 分类 → 抽取（结构化表）以及 解析 → ai_prep_search → AI Search（检索）。"
     }
    ]
   }

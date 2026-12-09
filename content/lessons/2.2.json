@@ -324,6 +324,72 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Chunking principles (course 5857)",
+    "zh": "分块原则（5857 课程）"
+   },
+   "columns": [
+    {
+     "en": "Principle",
+     "zh": "原则"
+    },
+    {
+     "en": "Why",
+     "zh": "原因"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Fit the embedding model's limit (often 512 tokens)",
+       "zh": "适配嵌入模型上限（通常 512 token）"
+      },
+      {
+       "en": "Text past the limit is silently truncated",
+       "zh": "超出上限的文本会被静默截断"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Overlap 10–20%",
+       "zh": "重叠 10–20%"
+      },
+      {
+       "en": "Facts at chunk boundaries are not lost",
+       "zh": "避免丢失位于块边界的信息"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Small vs large chunks",
+       "zh": "小块与大块"
+      },
+      {
+       "en": "Small = precise but less context; large = more context but diluted signal",
+       "zh": "小块精确但上下文少；大块上下文多但信号被稀释"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Lost in the middle",
+       "zh": "中间遗忘"
+      },
+      {
+       "en": "LLMs overlook details buried in long contexts, so prefer focused chunks",
+       "zh": "LLM 容易忽略长上下文中间的细节，因此应使用聚焦的小块"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -388,7 +454,7 @@
      "zh": "2. 解析（ai_parse_document）"
     },
     "service": "ai-parse-document",
-    "x": 250,
+    "x": 270,
     "y": 150,
     "kind": "service"
    },
@@ -399,7 +465,7 @@
      "zh": "3. 分块 UDF + explode"
     },
     "service": "text-splitters",
-    "x": 440,
+    "x": 481,
     "y": 150,
     "kind": "service"
    },
@@ -409,7 +475,7 @@
      "en": "4. Add chunk_id + metadata",
      "zh": "4. 添加 chunk_id + 元数据"
     },
-    "x": 630,
+    "x": 692,
     "y": 150,
     "kind": "decision"
    },
@@ -420,7 +486,7 @@
      "zh": "5. MERGE 到 catalog.schema.chunks"
     },
     "service": "delta-lake",
-    "x": 820,
+    "x": 903,
     "y": 150,
     "kind": "data"
    },
@@ -431,7 +497,7 @@
      "zh": "6. 启用变更数据馈送"
     },
     "service": "change-data-feed",
-    "x": 820,
+    "x": 903,
     "y": 420,
     "kind": "data"
    },
@@ -442,7 +508,7 @@
      "zh": "7. Delta Sync 索引 + 嵌入端点"
     },
     "service": "delta-sync-index",
-    "x": 560,
+    "x": 614,
     "y": 420,
     "kind": "service"
    },
@@ -453,7 +519,7 @@
      "zh": "同步，然后带过滤查询"
     },
     "service": "ai-search",
-    "x": 300,
+    "x": 326,
     "y": 420,
     "kind": "service"
    }
@@ -1164,6 +1230,327 @@
      "label": {
       "en": "when",
       "zh": "何时"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Embed one text, retrieve another (course 5857)",
+    "zh": "嵌入一种文本，检索另一种文本（5857 课程）"
+   },
+   "source": "5857 L2",
+   "nodes": [
+    {
+     "id": "p",
+     "label": {
+      "en": "Parsed content",
+      "zh": "解析后的内容"
+     },
+     "x": 110,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "ps",
+     "label": {
+      "en": "ai_prep_search: semantic chunk boundaries",
+      "zh": "ai_prep_search：语义分块边界"
+     },
+     "x": 350,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-functions"
+    },
+    {
+     "id": "em",
+     "label": {
+      "en": "chunk_to_embed: 'Title: House Rules · Section: Pets > The fee…'",
+      "zh": "chunk_to_embed：“标题：房屋规则 · 章节：宠物 > 费用……”"
+     },
+     "x": 650,
+     "y": 150,
+     "kind": "data",
+     "note": {
+      "en": "Optimised for FINDABILITY: headers and section titles place the chunk in the right region of vector space.",
+      "zh": "为可查找性优化：标题和章节名帮助文本块落在向量空间的正确区域。"
+     }
+    },
+    {
+     "id": "rt",
+     "label": {
+      "en": "chunk_to_retrieve: 'The fee is $50 per pet per night. Max 2 pets.'",
+      "zh": "chunk_to_retrieve：“每只宠物每晚收费 50 美元，最多 2 只。”"
+     },
+     "x": 650,
+     "y": 450,
+     "kind": "data",
+     "note": {
+      "en": "Optimised for READABILITY: the LLM reads clean original text, no wasted tokens on headers.",
+      "zh": "为可读性优化：LLM 读取干净的原文，不在标题上浪费 token。"
+     }
+    },
+    {
+     "id": "vec",
+     "label": {
+      "en": "Embedding model → vector [0.23, −0.41, …]",
+      "zh": "嵌入模型 → 向量 [0.23, −0.41, …]"
+     },
+     "x": 900,
+     "y": 150,
+     "kind": "service",
+     "service": "embedding-models"
+    },
+    {
+     "id": "llm",
+     "label": {
+      "en": "LLM context → grounded answer",
+      "zh": "LLM 上下文 → 有据回答"
+     },
+     "x": 900,
+     "y": 450,
+     "kind": "service",
+     "service": "fm-api-ppt"
+    }
+   ],
+   "edges": [
+    {
+     "from": "p",
+     "to": "ps"
+    },
+    {
+     "from": "ps",
+     "to": "em"
+    },
+    {
+     "from": "ps",
+     "to": "rt"
+    },
+    {
+     "from": "em",
+     "to": "vec"
+    },
+    {
+     "from": "rt",
+     "to": "llm"
+    },
+    {
+     "from": "vec",
+     "to": "rt",
+     "label": {
+      "en": "search hit returns",
+      "zh": "命中后返回"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Optimise for findability when embedding and for readability when retrieving. ai_prep_search outputs chunk_to_embed, chunk_to_retrieve, chunk_id and chunk_position.",
+    "zh": "嵌入时为可查找性优化，检索时为可读性优化。ai_prep_search 输出 chunk_to_embed、chunk_to_retrieve、chunk_id 和 chunk_position。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "p",
+      "ps"
+     ],
+     "text": {
+      "en": "ai_prep_search splits parsed text at semantic boundaries instead of fixed character counts.",
+      "zh": "ai_prep_search 按语义边界而不是固定字符数切分解析文本。"
+     }
+    },
+    {
+     "nodes": [
+      "em",
+      "vec"
+     ],
+     "text": {
+      "en": "The embed column adds titles and section paths so the vector lands near related questions.",
+      "zh": "嵌入列加入标题和章节路径，使向量靠近相关问题。"
+     }
+    },
+    {
+     "nodes": [
+      "rt",
+      "llm"
+     ],
+     "text": {
+      "en": "When a vector matches, the clean retrieve column is what the LLM actually reads.",
+      "zh": "向量命中后，LLM 实际读取的是干净的检索列。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Incremental RAG with Change Data Feed, and why deletes matter (course 5857)",
+    "zh": "借助 Change Data Feed 的增量 RAG，以及为什么删除很重要（5857 课程）"
+   },
+   "source": "5857 L3",
+   "nodes": [
+    {
+     "id": "src",
+     "label": {
+      "en": "Source Delta table: delta.enableChangeDataFeed = true",
+      "zh": "源 Delta 表：delta.enableChangeDataFeed = true"
+     },
+     "x": 120,
+     "y": 250,
+     "kind": "data",
+     "service": "change-data-feed"
+    },
+    {
+     "id": "cdf",
+     "label": {
+      "en": "CDF: insert / update / delete rows only",
+      "zh": "CDF：仅插入 / 更新 / 删除的行"
+     },
+     "x": 395,
+     "y": 250,
+     "kind": "service",
+     "service": "change-data-feed"
+    },
+    {
+     "id": "pc",
+     "label": {
+      "en": "Parse + chunk changed docs only",
+      "zh": "只解析和分块变化的文档"
+     },
+     "x": 670,
+     "y": 250,
+     "kind": "service",
+     "service": "ai-functions"
+    },
+    {
+     "id": "em",
+     "label": {
+      "en": "Embedding model (GPU / API, $$$)",
+      "zh": "嵌入模型（GPU / API，成本高）"
+     },
+     "x": 920,
+     "y": 250,
+     "kind": "service",
+     "service": "embedding-models"
+    },
+    {
+     "id": "ix",
+     "label": {
+      "en": "Delta Sync index, checkpointed",
+      "zh": "Delta Sync 索引，带检查点"
+     },
+     "x": 1120,
+     "y": 250,
+     "kind": "data",
+     "service": "delta-sync-index"
+    },
+    {
+     "id": "lb",
+     "label": {
+      "en": "Lakebase Postgres (orders, customers) → Lakebase CDF, ~15 s → Delta",
+      "zh": "Lakebase Postgres（订单、客户）→ Lakebase CDF，约 15 秒 → Delta"
+     },
+     "x": 120,
+     "y": 470,
+     "kind": "data",
+     "service": "lakebase"
+    },
+    {
+     "id": "bad",
+     "label": {
+      "en": "Insert-only sync: retracted doc stays → agent cites dead content",
+      "zh": "仅插入同步：撤回的文档仍留在索引中 → 智能体引用失效内容"
+     },
+     "x": 670,
+     "y": 470,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "src",
+     "to": "cdf"
+    },
+    {
+     "from": "cdf",
+     "to": "pc"
+    },
+    {
+     "from": "pc",
+     "to": "em"
+    },
+    {
+     "from": "em",
+     "to": "ix"
+    },
+    {
+     "from": "lb",
+     "to": "src",
+     "label": {
+      "en": "feeds",
+      "zh": "输入"
+     },
+     "dashed": true
+    },
+    {
+     "from": "bad",
+     "to": "ix",
+     "label": {
+      "en": "avoided by delete / update_postimage",
+      "zh": "通过 delete / update_postimage 避免"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "With CDF, cost follows change volume, not corpus size, and deleted or updated documents are removed from the index instead of being cited after they are retracted.",
+    "zh": "启用 CDF 后，成本取决于变化量而不是语料规模，被删除或更新的文档会从索引中移除，而不会在撤回后仍被引用。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "src",
+      "cdf"
+     ],
+     "text": {
+      "en": "CDF records only what changed since the last run: inserts, updates and deletes.",
+      "zh": "CDF 只记录自上次运行以来的变化：插入、更新和删除。"
+     }
+    },
+    {
+     "nodes": [
+      "pc",
+      "em"
+     ],
+     "text": {
+      "en": "Only changed documents are re-parsed, re-chunked and re-embedded, the expensive step.",
+      "zh": "只有变化的文档才会重新解析、分块和嵌入，而嵌入是最昂贵的一步。"
+     }
+    },
+    {
+     "nodes": [
+      "ix"
+     ],
+     "text": {
+      "en": "The Delta Sync index applies the changes without reloading existing rows.",
+      "zh": "Delta Sync 索引应用这些变化，无需重新加载已有行。"
+     }
+    },
+    {
+     "nodes": [
+      "bad"
+     ],
+     "text": {
+      "en": "Without delete handling, a retracted policy stays searchable and the agent hallucinates from it.",
+      "zh": "如果不处理删除，被撤回的政策仍可被搜到，智能体会据此产生幻觉。"
+     }
+    },
+    {
+     "nodes": [
+      "lb"
+     ],
+     "text": {
+      "en": "Operational data can join the same pipeline: Lakebase CDF streams Postgres changes into Delta in about 15 seconds.",
+      "zh": "运营数据也能进入同一管道：Lakebase CDF 约 15 秒就能把 Postgres 的变化流入 Delta。"
      }
     }
    ]

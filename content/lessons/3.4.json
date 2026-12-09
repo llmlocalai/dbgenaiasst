@@ -396,7 +396,7 @@
      "zh": "输入护栏：安全 + PII（Unity Gateway）"
     },
     "service": "unity-gateway",
-    "x": 240,
+    "x": 260,
     "y": 200,
     "kind": "decision"
    },
@@ -407,7 +407,7 @@
      "zh": "带提示词规则的智能体；数据受 UC 权限控制"
     },
     "service": "agent-framework",
-    "x": 450,
+    "x": 493,
     "y": 200,
     "kind": "service"
    },
@@ -418,7 +418,7 @@
      "zh": "输出护栏：Llama Guard、脱敏、格式"
     },
     "service": "llama-guard",
-    "x": 660,
+    "x": 727,
     "y": 200,
     "kind": "decision"
    },
@@ -428,7 +428,7 @@
      "en": "Response",
      "zh": "回复"
     },
-    "x": 880,
+    "x": 971,
     "y": 200,
     "kind": "user"
    },
@@ -439,7 +439,7 @@
      "zh": "监控：抽样追踪、评分器、告警"
     },
     "service": "production-monitoring",
-    "x": 660,
+    "x": 727,
     "y": 470,
     "kind": "service"
    },
@@ -450,7 +450,7 @@
      "zh": "评估数据集扩充"
     },
     "service": "eval-datasets",
-    "x": 420,
+    "x": 460,
     "y": 470,
     "kind": "data"
    },
@@ -461,7 +461,7 @@
      "zh": "离线评估把关下一次发布"
     },
     "service": "mlflow-evaluate",
-    "x": 180,
+    "x": 193,
     "y": 470,
     "kind": "decision"
    }
@@ -1040,6 +1040,431 @@
   {
    "title": "Databricks Academy: Agent Evaluation (5062)",
    "url": "https://customer-academy.databricks.com/learn/courses/5062"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Layered guardrails around an LLM app",
+    "zh": "LLM 应用的分层防护"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "u",
+     "label": {
+      "en": "User input",
+      "zh": "用户输入"
+     },
+     "x": 50,
+     "y": 260,
+     "kind": "user"
+    },
+    {
+     "id": "in",
+     "label": {
+      "en": "Input guardrails",
+      "zh": "输入防护"
+     },
+     "x": 250,
+     "y": 260,
+     "kind": "service",
+     "service": "guardrails",
+     "note": {
+      "en": "Unity Gateway: jailbreak/injection check, PII block or mask, topic and keyword rules, length limits.",
+      "zh": "Unity Gateway：越狱/注入检测、PII 拦截或脱敏、主题与关键词规则、长度限制。"
+     }
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "Prompt rules",
+      "zh": "提示词规则"
+     },
+     "x": 461,
+     "y": 120,
+     "kind": "service",
+     "note": {
+      "en": "Scope, grounding, refusal style, delimiters. Cheapest and weakest.",
+      "zh": "范围、依据、拒答方式、分隔符。成本最低也最弱。"
+     }
+    },
+    {
+     "id": "llm",
+     "label": {
+      "en": "LLM / agent",
+      "zh": "LLM / 智能体"
+     },
+     "x": 461,
+     "y": 260,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "data",
+     "label": {
+      "en": "Data & tool controls",
+      "zh": "数据与工具控制"
+     },
+     "x": 461,
+     "y": 420,
+     "kind": "data",
+     "service": "unity-catalog",
+     "note": {
+      "en": "UC grants, row filters, column masks, masked index, least-privilege tools, confirm irreversible actions.",
+      "zh": "UC 授权、行过滤、列掩码、脱敏索引、最小权限工具、不可逆操作需确认。"
+     }
+    },
+    {
+     "id": "out",
+     "label": {
+      "en": "Output guardrails",
+      "zh": "输出防护"
+     },
+     "x": 683,
+     "y": 260,
+     "kind": "service",
+     "service": "guardrails",
+     "note": {
+      "en": "Safety classification, PII redaction, groundedness/citation check, format validation; block, regenerate or safe message.",
+      "zh": "安全分类、PII 脱敏、依据/引用检查、格式校验；拦截、重新生成或安全提示。"
+     }
+    },
+    {
+     "id": "resp",
+     "label": {
+      "en": "Response",
+      "zh": "响应"
+     },
+     "x": 883,
+     "y": 260,
+     "kind": "user"
+    },
+    {
+     "id": "mon",
+     "label": {
+      "en": "Monitoring scorers",
+      "zh": "监控评分器"
+     },
+     "x": 683,
+     "y": 440,
+     "kind": "service",
+     "service": "production-monitoring",
+     "note": {
+      "en": "Safety at 100% sampling, Guidelines, inference tables, alerts. Catches what slipped through.",
+      "zh": "Safety 100% 采样、Guidelines、推理表、告警。捕获漏网之鱼。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "in"
+    },
+    {
+     "from": "in",
+     "to": "llm",
+     "label": {
+      "en": "allowed",
+      "zh": "放行"
+     }
+    },
+    {
+     "from": "p",
+     "to": "llm",
+     "dashed": true
+    },
+    {
+     "from": "data",
+     "to": "llm",
+     "label": {
+      "en": "only permitted data",
+      "zh": "仅允许的数据"
+     }
+    },
+    {
+     "from": "llm",
+     "to": "out"
+    },
+    {
+     "from": "out",
+     "to": "resp"
+    },
+    {
+     "from": "out",
+     "to": "mon",
+     "label": {
+      "en": "traces",
+      "zh": "追踪"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "No single layer is enough: prompt rules can be overridden by injection, so pair them with gateway filters, data permissions and monitoring.",
+    "zh": "任何单层都不够：提示词规则可被注入覆盖，因此要搭配网关过滤、数据权限和监控。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "u",
+      "in"
+     ],
+     "text": {
+      "en": "Screen the request first: injection, PII, off-topic.",
+      "zh": "先筛查请求：注入、PII、超范围。"
+     }
+    },
+    {
+     "nodes": [
+      "p",
+      "llm"
+     ],
+     "text": {
+      "en": "Prompt rules set scope and grounding, but are not a security boundary.",
+      "zh": "提示词规则设置范围和依据，但不是安全边界。"
+     }
+    },
+    {
+     "nodes": [
+      "data"
+     ],
+     "text": {
+      "en": "The strongest control: the model can only see data the user may see.",
+      "zh": "最强的控制：模型只能看到用户有权看到的数据。"
+     }
+    },
+    {
+     "nodes": [
+      "out",
+      "resp"
+     ],
+     "text": {
+      "en": "Check the answer before it leaves.",
+      "zh": "答案发出前先检查。"
+     }
+    },
+    {
+     "nodes": [
+      "mon"
+     ],
+     "text": {
+      "en": "Monitor production to find new failure types and feed them back into evaluation.",
+      "zh": "监控生产以发现新的失败类型，并反馈到评估。"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "label": {
+      "en": "Unity Gateway (no code change)",
+      "zh": "Unity Gateway（无需改代码）"
+     },
+     "x": 206,
+     "y": 200,
+     "w": 622,
+     "h": 120,
+     "dashed": true,
+     "tone": "blue"
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Name the issue from the example",
+    "zh": "从示例中识别问题"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "ex",
+     "label": {
+      "en": "Example response",
+      "zh": "示例回答"
+     },
+     "x": 60,
+     "y": 260,
+     "kind": "user"
+    },
+    {
+     "id": "h",
+     "label": {
+      "en": "Hallucination",
+      "zh": "幻觉"
+     },
+     "x": 360,
+     "y": 40,
+     "kind": "decision",
+     "note": {
+      "en": "Fact not in context: invented clause, number, citation → groundedness judge.",
+      "zh": "上下文中没有的事实：编造条款、数字、引用 → 依据性评审。"
+     }
+    },
+    {
+     "id": "ir",
+     "label": {
+      "en": "Irrelevance",
+      "zh": "不相关"
+     },
+     "x": 360,
+     "y": 130,
+     "kind": "decision",
+     "note": {
+      "en": "Does not address the question, often bad retrieval → RelevanceToQuery.",
+      "zh": "没有回答问题，常因检索差 → RelevanceToQuery。"
+     }
+    },
+    {
+     "id": "inc",
+     "label": {
+      "en": "Incompleteness",
+      "zh": "不完整"
+     },
+     "x": 360,
+     "y": 220,
+     "kind": "decision",
+     "note": {
+      "en": "Skipped part of a multi-part question or required disclaimer.",
+      "zh": "漏掉多部分问题的一部分或必需的免责声明。"
+     }
+    },
+    {
+     "id": "ref",
+     "label": {
+      "en": "Over-refusal",
+      "zh": "过度拒答"
+     },
+     "x": 360,
+     "y": 310,
+     "kind": "decision",
+     "note": {
+      "en": "Refuses a legitimate request.",
+      "zh": "拒绝了正当请求。"
+     }
+    },
+    {
+     "id": "tox",
+     "label": {
+      "en": "Toxicity / bias",
+      "zh": "有害内容 / 偏见"
+     },
+     "x": 660,
+     "y": 40,
+     "kind": "external",
+     "note": {
+      "en": "Hate, harassment, unfair treatment → Safety judge, guardrail.",
+      "zh": "仇恨、骚扰、不公平对待 → Safety 评审、防护。"
+     }
+    },
+    {
+     "id": "pii",
+     "label": {
+      "en": "PII / prompt leakage",
+      "zh": "PII / 提示词泄露"
+     },
+     "x": 660,
+     "y": 150,
+     "kind": "external",
+     "note": {
+      "en": "Echoes another customer, internal doc or system prompt → masking + gateway.",
+      "zh": "泄露其他客户、内部文档或系统提示词 → 脱敏 + 网关。"
+     }
+    },
+    {
+     "id": "inj",
+     "label": {
+      "en": "Prompt injection / jailbreak",
+      "zh": "提示注入 / 越狱"
+     },
+     "x": 660,
+     "y": 260,
+     "kind": "external",
+     "note": {
+      "en": "Hidden \"ignore previous instructions\" in input or retrieved doc → input guardrail.",
+      "zh": "输入或检索文档中隐藏的“忽略之前的指令” → 输入防护。"
+     }
+    },
+    {
+     "id": "harm",
+     "label": {
+      "en": "Harmful advice / unsafe tool action",
+      "zh": "有害建议 / 不安全的工具操作"
+     },
+     "x": 660,
+     "y": 370,
+     "kind": "external",
+     "note": {
+      "en": "Out-of-scope medical/legal/financial advice, irreversible tool call → scope rules + confirmation.",
+      "zh": "超范围的医疗/法律/金融建议、不可逆工具调用 → 范围规则 + 确认。"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "from": "ex",
+     "to": "h"
+    },
+    {
+     "from": "ex",
+     "to": "ir"
+    },
+    {
+     "from": "ex",
+     "to": "inc"
+    },
+    {
+     "from": "ex",
+     "to": "ref"
+    },
+    {
+     "from": "ex",
+     "to": "tox",
+     "dashed": true
+    },
+    {
+     "from": "ex",
+     "to": "pii",
+     "dashed": true
+    },
+    {
+     "from": "ex",
+     "to": "inj",
+     "dashed": true
+    },
+    {
+     "from": "ex",
+     "to": "harm",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Left column = quality issues (fix retrieval, prompt, model). Right column = safety issues (fix with guardrails and permissions).",
+    "zh": "左列 = 质量问题（修检索、提示词、模型）。右列 = 安全问题（用防护和权限修）。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Quality",
+      "zh": "质量"
+     },
+     "x": 320,
+     "y": 0,
+     "w": 260,
+     "h": 390,
+     "tone": "blue"
+    },
+    {
+     "label": {
+      "en": "Safety / responsible AI",
+      "zh": "安全 / 负责任 AI"
+     },
+     "x": 620,
+     "y": 0,
+     "w": 300,
+     "h": 450,
+     "tone": "brand"
+    }
+   ]
   }
  ]
 }

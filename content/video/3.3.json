@@ -1,0 +1,1533 @@
+{
+ "id": "3.3",
+ "title": {
+  "en": "Selecting LLMs and embedding models",
+  "zh": "选择 LLM 与嵌入模型"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 3.3: Selecting LLMs and embedding models",
+    "zh": "第 3.3 课：选择 LLM 与嵌入模型"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 3 · narrated deep dive",
+     "zh": "第 3 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Select an LLM from application attributes such as task, latency, cost, context, language…",
+      "zh": "根据任务、延迟、成本、上下文、语言和许可等应用属性选择 LLM。"
+     },
+     {
+      "en": "Select an embedding model and context length for the source documents and expected queri…",
+      "zh": "针对源文档和预期查询选择嵌入模型及上下文长度。"
+     },
+     {
+      "en": "Use model cards and experiment metrics to choose a model.",
+      "zh": "利用模型卡和实验指标选择模型。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 3.3: Selecting LLMs and embedding models. Model choice drives quality, latency and cost. This lesson covers matching an LLM to an application's attributes, choosing an embedding model and its context length for the documents and queries, reading model cards in a hub or Databricks Marketplace, and picking the winner from experiment metrics tracked in MLflow.",
+     "zh": "欢迎来到第 3.3 课：选择 LLM 与嵌入模型。模型选择决定了质量、延迟和成本。本课讲解如何让 LLM 与应用的属性相匹配、如何针对文档和查询选择嵌入模型及其上下文长度、如何在模型中心或 Databricks Marketplace 阅读模型卡，以及如何根据 MLflow 中跟踪的实验指标选出最优模型。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Select an LLM from application attributes such as task, latency, cost, context, languages and licence.",
+     "zh": "根据任务、延迟、成本、上下文、语言和许可等应用属性选择 LLM。",
+     "step": 0
+    },
+    {
+     "en": "Select an embedding model and context length for the source documents and expected queries.",
+     "zh": "针对源文档和预期查询选择嵌入模型及上下文长度。",
+     "step": 1
+    },
+    {
+     "en": "Use model cards and experiment metrics to choose a model.",
+     "zh": "利用模型卡和实验指标选择模型。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Matching an LLM to the application",
+    "zh": "让 LLM 与应用相匹配"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Task and quality bar: complex reasoning, tool calling and multi-step agents need a frontier-cl…",
+      "zh": "任务与质量要求：复杂推理、工具调用和多步骤智能体需要前沿级模型"
+     },
+     {
+      "en": "Context length: the prompt (instructions + k chunks + history + tool results) plus the answer…",
+      "zh": "上下文长度：提示词（指令 + k 个分块 + 历史 + 工具结果）加上回答必须能放下"
+     },
+     {
+      "en": "Latency: interactive chat needs fast time-to-first-token and throughput",
+      "zh": "延迟：交互式聊天需要快速的首 token 时间和吞吐量"
+     },
+     {
+      "en": "Cost: price per input and output token on pay-per-token, or the hourly cost of provisioned thr…",
+      "zh": "成本：按 token 付费时每个输入和输出 token 的价格，或预配置吞吐量的小…"
+     },
+     {
+      "en": "Languages and domain: multilingual support, code, medical or legal terminology",
+      "zh": "语言与领域：多语言支持、代码、医学或法律术语"
+     },
+     {
+      "en": "Licence and data governance: commercial use allowed? Data may not leave the region or the plat…",
+      "zh": "许可与数据治理：是否允许商业使用？数据是否不得离开地区或平台？开放权重模型可以在…"
+     },
+     {
+      "en": "Customisation: if you must fine-tune, the base model must be one you can fine-tune and serve w…",
+      "zh": "定制化：如果必须微调，基础模型必须是你能微调并通过预配置吞吐量部署的模型"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "There is no single best model; there is a best model for these requirements. List the application's attributes and filter.",
+     "zh": "不存在唯一最好的模型，只存在 针对这些需求 的最佳模型。列出应用的属性并进行筛选。",
+     "step": -1
+    },
+    {
+     "en": "Task and quality bar: complex reasoning, tool calling and multi-step agents need a frontier-class model; classification, extraction or short summaries can use a small, cheap model. Check that the model supports function/tool calling and structured output if the design needs them.",
+     "zh": "任务与质量要求：复杂推理、工具调用和多步骤智能体需要前沿级模型；分类、抽取或短摘要可以用小而便宜的模型。如果设计需要，要确认模型支持 函数/工具调用 和 结构化输出。",
+     "step": 0
+    },
+    {
+     "en": "Context length: the prompt (instructions + k chunks + history + tool results) plus the answer must fit. Long documents or long conversations need a long-context model, but bigger context costs more and can dilute attention.",
+     "zh": "上下文长度：提示词（指令 + k 个分块 + 历史 + 工具结果）加上回答必须能放下。长文档或长对话需要长上下文模型，但更大的上下文成本更高，还可能分散注意力。",
+     "step": 1
+    },
+    {
+     "en": "Latency: interactive chat needs fast time-to-first-token and throughput; batch jobs care about tokens per hour. Smaller models and provisioned throughput reduce latency.",
+     "zh": "延迟：交互式聊天需要快速的首 token 时间和吞吐量；批处理作业关心每小时的 token 数。更小的模型和预配置吞吐量可降低延迟。",
+     "step": 2
+    },
+    {
+     "en": "Cost: price per input and output token on pay-per-token, or the hourly cost of provisioned throughput; multiplied by expected volume.",
+     "zh": "成本：按 token 付费时每个输入和输出 token 的价格，或预配置吞吐量的小时成本；再乘以预期量级。",
+     "step": 3
+    },
+    {
+     "en": "Languages and domain: multilingual support, code, medical or legal terminology.",
+     "zh": "语言与领域：多语言支持、代码、医学或法律术语。",
+     "step": 4
+    },
+    {
+     "en": "Licence and data governance: commercial use allowed? Data may not leave the region or the platform? Open-weights models can be served inside Databricks; external models send data to a third party.",
+     "zh": "许可与数据治理：是否允许商业使用？数据是否不得离开地区或平台？开放权重模型可以在 Databricks 内部署；外部模型会把数据发给第三方。",
+     "step": 5
+    },
+    {
+     "en": "Customisation: if you must fine-tune, the base model must be one you can fine-tune and serve with provisioned throughput.",
+     "zh": "定制化：如果必须微调，基础模型必须是你能微调并通过预配置吞吐量部署的模型。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "Matching an LLM to the application",
+    "zh": "让 LLM 与应用相匹配"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "On Databricks the options are Foundation Model APIs pay-per-token (shared endpoints for popula…",
+      "zh": "在 Databricks 上的选项包括：Foundation Model APIs…"
+     },
+     {
+      "en": "Model cards in a hub or Marketplace tell you what you need: intended use and out-of-scope use,…",
+      "zh": "模型中心或 Marketplace 中的 模型卡 会告诉你所需信息：预期用途和不适…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "On Databricks the options are Foundation Model APIs pay-per-token (shared endpoints for popular hosted models, quick to start), provisioned throughput (dedicated capacity, needed for fine-tuned models and guaranteed performance), external models routed through Model Serving and Unity Gateway (OpenAI, Anthropic, Google and others with keys in secrets), and custom models from Marketplace or the Hugging Face Hub registered in Unity Catalog.",
+     "zh": "在 Databricks 上的选项包括：Foundation Model APIs 按 token 付费（热门托管模型的共享端点，上手快）、预配置吞吐量（专用容量，微调模型和性能保障所必需）、通过 Model Serving 和 Unity Gateway 路由的 外部模型（OpenAI、Anthropic、Google 等，密钥存于 secrets），以及来自 Marketplace 或 Hugging Face Hub 并注册到 Unity Catalog 的自定义模型。",
+     "step": 0
+    },
+    {
+     "en": "Model cards in a hub or Marketplace tell you what you need: intended use and out-of-scope use, licence (for example CC BY-NC means non-commercial only), training data and cut-off date, supported languages, context window, parameter count, benchmark results, known limitations and bias, and safety evaluations.",
+     "zh": "模型中心或 Marketplace 中的 模型卡 会告诉你所需信息：预期用途和不适用范围、许可（例如 CC BY-NC 表示仅限非商业用途）、训练数据和截止日期、支持的语言、上下文窗口、参数量、基准测试结果、已知局限和偏见，以及安全评估。",
+     "step": 1
+    },
+    {
+     "en": "Read them before you commit: a model with an excellent benchmark but a non-commercial licence fails a commercial product requirement.",
+     "zh": "在确定之前务必阅读：基准成绩出色但许可为非商业的模型，无法满足商业产品的需求。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "Selecting a model: constraints, then metrics",
+    "zh": "选择模型：先约束，后指标"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "Application attributes",
+        "zh": "应用属性"
+       },
+       "x": 60,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "Model cards: licence, languages, context",
+        "zh": "模型卡：许可、语言、上下文"
+       },
+       "service": "marketplace",
+       "x": 260,
+       "y": 150,
+       "kind": "data"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "Hugging Face Hub / MTEB",
+        "zh": "Hugging Face Hub / MTEB 排行榜"
+       },
+       "service": "hf-hub",
+       "x": 260,
+       "y": 450,
+       "kind": "data"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "Hard constraints filter",
+        "zh": "硬性约束筛选"
+       },
+       "x": 471,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "Candidates on FM API / external / custom",
+        "zh": "FM API / 外部 / 自定义上的候选"
+       },
+       "service": "model-serving",
+       "x": 671,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "MLflow runs: quality, latency, cost",
+        "zh": "MLflow 运行：质量、延迟、成本"
+       },
+       "service": "mlflow-evaluate",
+       "x": 871,
+       "y": 160,
+       "kind": "decision"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "Register winner in UC",
+        "zh": "在 UC 中注册最优模型"
+       },
+       "service": "model-registry-uc",
+       "x": 892,
+       "y": 450,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n4"
+      },
+      {
+       "from": "n2",
+       "to": "n4"
+      },
+      {
+       "from": "n3",
+       "to": "n4"
+      },
+      {
+       "from": "n4",
+       "to": "n5",
+       "label": {
+        "en": "survivors",
+        "zh": "通过者"
+       }
+      },
+      {
+       "from": "n5",
+       "to": "n6"
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": {
+        "en": "best trade-off",
+        "zh": "最佳权衡"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Selecting a model: constraints, then metrics.",
+     "zh": "我们来逐步讲解这张图：选择模型：先约束，后指标。",
+     "step": -1
+    },
+    {
+     "en": "Application attributes → Hard constraints filter.",
+     "zh": "应用属性 → 硬性约束筛选。"
+    },
+    {
+     "en": "Model cards: licence, languages, context → Hard constraints filter.",
+     "zh": "模型卡：许可、语言、上下文 → 硬性约束筛选。"
+    },
+    {
+     "en": "Hugging Face Hub / MTEB → Hard constraints filter.",
+     "zh": "Hugging Face Hub / MTEB 排行榜 → 硬性约束筛选。"
+    },
+    {
+     "en": "Hard constraints filter → Candidates on FM API / external / custom, survivors.",
+     "zh": "硬性约束筛选 → FM API / 外部 / 自定义上的候选，通过者。"
+    },
+    {
+     "en": "Candidates on FM API / external / custom → MLflow runs: quality, latency, cost.",
+     "zh": "FM API / 外部 / 自定义上的候选 → MLflow 运行：质量、延迟、成本。"
+    },
+    {
+     "en": "MLflow runs: quality, latency, cost → Register winner in UC, best trade-off.",
+     "zh": "MLflow 运行：质量、延迟、成本 → 在 UC 中注册最优模型，最佳权衡。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Choosing an embedding model and context length",
+    "zh": "选择嵌入模型与上下文长度"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Source documents: if the natural unit is a long section that must stay together, you need a lo…",
+      "zh": "源文档：如果自然单元是一个必须保持完整的长章节，就需要长上下文嵌入模型（例如 da…"
+     },
+     {
+      "en": "Expected queries: queries are usually short, so they rarely drive the limit",
+      "zh": "预期查询：查询通常很短，因此很少决定上限"
+     },
+     {
+      "en": "Optimization strategy: smaller chunks with a 512-token model give more precise matches and che…",
+      "zh": "优化策略：用 512 token 模型配小分块，匹配更精确、嵌入更便宜"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The embedding model turns chunks and queries into vectors; the same model must be used for both, and changing it means re-embedding the whole corpus.",
+     "zh": "嵌入模型把分块和查询转换为向量；两者必须使用同一个模型，更换模型意味着要对整个语料重新嵌入。",
+     "step": -1
+    },
+    {
+     "en": "Context length (max input tokens) is the most tested attribute. Text beyond the limit is truncated before embedding, so it can never be found. Choose it from three inputs:",
+     "zh": "上下文长度（最大输入 token 数） 是考得最多的属性。超出上限的文本会在嵌入前被截断，因此永远无法被找到。根据三方面输入来选择：",
+     "step": -1
+    },
+    {
+     "en": "Source documents: if the natural unit is a long section that must stay together, you need a long-context embedder (for example databricks-gte-large-en, 8,192 tokens) or you must chunk smaller. Short FAQ entries fit any model (for example databricks-bge-large-en, 512 tokens).",
+     "zh": "源文档：如果自然单元是一个必须保持完整的长章节，就需要长上下文嵌入模型（例如 databricks-gte-large-en，8,192 token），否则就必须切得更小。简短的 FAQ 条目适合任何模型（例如 databricks-bge-large-en，512 token）。",
+     "step": 0
+    },
+    {
+     "en": "Expected queries: queries are usually short, so they rarely drive the limit; but if users paste long error logs or documents as the query, the limit applies to them too.",
+     "zh": "预期查询：查询通常很短，因此很少决定上限；但如果用户把长错误日志或文档当作查询粘贴进来，上限对它们同样适用。",
+     "step": 1
+    },
+    {
+     "en": "Optimization strategy: smaller chunks with a 512-token model give more precise matches and cheaper embedding; longer chunks with an 8k model keep context but blur the vector. Parent-document retrieval lets you embed small and return big.",
+     "zh": "优化策略：用 512 token 模型配小分块，匹配更精确、嵌入更便宜；用 8k 模型配长分块，保留上下文但向量更模糊。父文档检索可以做到嵌入小的、返回大的。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s1l1",
+   "kind": "bullets",
+   "title": {
+    "en": "Choosing an embedding model and context length",
+    "zh": "选择嵌入模型与上下文长度"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Language and domain: an English-only embedder performs poorly on Chinese or Spanish content",
+      "zh": "语言与领域：仅支持英语的嵌入模型在中文或西班牙语内容上表现很差"
+     },
+     {
+      "en": "Dimensions: more dimensions (for example 1,024) can capture more nuance but cost more storage…",
+      "zh": "维度：更多维度（例如 1,024）能捕捉更多细微差别，但存储和搜索成本更高"
+     },
+     {
+      "en": "Benchmark: the MTEB leaderboard on Hugging Face ranks embedders by task (retrieval, clustering…",
+      "zh": "基准：Hugging Face 上的 MTEB 排行榜按任务（检索、聚类）为嵌入模…"
+     },
+     {
+      "en": "Hosting: Databricks-hosted embedding endpoints work with managed embeddings in a Delta Sync in…",
+      "zh": "托管方式：Databricks 托管的嵌入端点可与 Delta Sync 索引中的…"
+     },
+     {
+      "en": "Compatibility: some features accept only specific embedders (Knowledge Assistant supports gte-…",
+      "zh": "兼容性：有些功能只接受特定的嵌入模型（Knowledge Assistant 的索…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Other attributes:",
+     "zh": "其他属性：",
+     "step": -1
+    },
+    {
+     "en": "Language and domain: an English-only embedder performs poorly on Chinese or Spanish content; choose a multilingual model for multilingual corpora. Domain-specific models (code, biomedical) can beat general ones.",
+     "zh": "语言与领域：仅支持英语的嵌入模型在中文或西班牙语内容上表现很差；多语言语料应选择多语言模型。特定领域模型（代码、生物医学）可能优于通用模型。",
+     "step": 0
+    },
+    {
+     "en": "Dimensions: more dimensions (for example 1,024) can capture more nuance but cost more storage and search time.",
+     "zh": "维度：更多维度（例如 1,024）能捕捉更多细微差别，但存储和搜索成本更高。",
+     "step": 1
+    },
+    {
+     "en": "Benchmark: the MTEB leaderboard on Hugging Face ranks embedders by task (retrieval, clustering), but always confirm on your own evaluation set.",
+     "zh": "基准：Hugging Face 上的 MTEB 排行榜按任务（检索、聚类）为嵌入模型排名，但务必在你自己的评估集上确认。",
+     "step": 2
+    },
+    {
+     "en": "Hosting: Databricks-hosted embedding endpoints work with managed embeddings in a Delta Sync index; any other model can be served on Model Serving or used to compute a self-managed embedding column.",
+     "zh": "托管方式：Databricks 托管的嵌入端点可与 Delta Sync 索引中的 托管嵌入 配合使用；其他任何模型都可以部署在 Model Serving 上，或用于计算 自管理 的嵌入列。",
+     "step": 3
+    },
+    {
+     "en": "Compatibility: some features accept only specific embedders (Knowledge Assistant supports gte-large-en, bge-large-en and qwen3-embedding-0.6b for index sources).",
+     "zh": "兼容性：有些功能只接受特定的嵌入模型（Knowledge Assistant 的索引来源支持 gte-large-en、bge-large-en 和 qwen3-embedding-0.6b）。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s1p",
+   "kind": "bullets",
+   "title": {
+    "en": "Choosing an embedding model and context length",
+    "zh": "选择嵌入模型与上下文长度"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "The exam pattern: \"documents are long technical sections, the team wants fewer, larger chunks\"…",
+      "zh": "考试的出题规律：“文档是很长的技术章节，团队希望分块更少更大”指向长上下文嵌入模型"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The exam pattern: \"documents are long technical sections, the team wants fewer, larger chunks\" leads to a long-context embedder; \"queries in Japanese against Japanese manuals\" leads to a multilingual embedder; \"switching embedder\" leads to re-embedding into a new index.",
+     "zh": "考试的出题规律：“文档是很长的技术章节，团队希望分块更少更大”指向长上下文嵌入模型；“用日语查询日语手册”指向多语言嵌入模型；“更换嵌入模型”指向重新嵌入到新索引。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "Embeddings and similarity search, step by step (course 5857)",
+    "zh": "嵌入与相似度搜索逐步讲解（5857 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "w",
+       "label": {
+        "en": "'cozy apartment near the park' ≈ 'comfortable flat close to green space'",
+        "zh": "“公园附近的温馨公寓”≈“绿地旁的舒适住所”"
+       },
+       "x": 150,
+       "y": 120,
+       "kind": "user"
+      },
+      {
+       "id": "m",
+       "label": {
+        "en": "Embedding model: databricks-gte-large-en, bge-large-en, qwen3-embedding, or external",
+        "zh": "嵌入模型：databricks-gte-large-en、bge-large-en、qwen3-embedding 或外部模型"
+       },
+       "x": 460,
+       "y": 120,
+       "kind": "service",
+       "service": "embedding-models",
+       "note": {
+        "en": "Use the SAME model for indexing and querying, respect its context window (often 512 tokens), and weigh dimensions: more nuance vs more storage and search cost.",
+        "zh": "索引和查询必须使用同一个模型，注意其上下文窗口（通常 512 token），并权衡维度：更细腻还是更高的存储和搜索成本。"
+       }
+      },
+      {
+       "id": "v",
+       "label": {
+        "en": "Fixed-length vector (often 1024 dims): similar meaning lands nearby",
+        "zh": "定长向量（通常 1024 维）：语义相近的落在附近"
+       },
+       "x": 780,
+       "y": 120,
+       "kind": "data"
+      },
+      {
+       "id": "q",
+       "label": {
+        "en": "Query 'pet-friendly?' → embed with the same model",
+        "zh": "查询“可带宠物吗？”→ 用同一模型嵌入"
+       },
+       "x": 150,
+       "y": 400,
+       "kind": "user"
+      },
+      {
+       "id": "ann",
+       "label": {
+        "en": "Find nearest vectors: ANN (HNSW in AI Search), cosine / L2",
+        "zh": "查找最近向量：ANN（AI Search 用 HNSW），余弦 / L2"
+       },
+       "x": 460,
+       "y": 400,
+       "kind": "service",
+       "service": "ai-search",
+       "note": {
+        "en": "AI Search scores L2 distance as 1 / (1 + distance²), rank-equivalent to cosine for normalised vectors.",
+        "zh": "AI Search 把 L2 距离打分为 1 / (1 + distance²)，对归一化向量而言与余弦的排序等价。"
+       }
+      },
+      {
+       "id": "top",
+       "label": {
+        "en": "Top results: chunk 1 0.94, chunk 2 0.87",
+        "zh": "前几名结果：块 1 得分 0.94，块 2 得分 0.87"
+       },
+       "x": 780,
+       "y": 400,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "v"
+      },
+      {
+       "from": "q",
+       "to": "ann"
+      },
+      {
+       "from": "v",
+       "to": "ann",
+       "label": {
+        "en": "index",
+        "zh": "索引"
+       },
+       "dashed": true
+      },
+      {
+       "from": "ann",
+       "to": "top"
+      }
+     ]
+    },
+    "steps": [
+     [
+      "w",
+      "m"
+     ],
+     [
+      "v"
+     ],
+     [
+      "q",
+      "ann"
+     ],
+     [
+      "top"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Embeddings and similarity search, step by step (course 5857).",
+     "zh": "我们来逐步讲解这张图：嵌入与相似度搜索逐步讲解（5857 课程）。",
+     "step": -1
+    },
+    {
+     "en": "An embedding model turns text into a vector based on context; similar sentences get similar vectors.",
+     "zh": "嵌入模型根据上下文把文本转成向量；相似的句子得到相似的向量。",
+     "step": 0
+    },
+    {
+     "en": "Every input becomes a fixed-length list of numbers; cat and dog sit close, car sits far away.",
+     "zh": "每个输入都变成定长数字列表；猫和狗靠得近，汽车离得远。",
+     "step": 1
+    },
+    {
+     "en": "At query time the question is embedded with the same model and the index finds the nearest vectors approximately.",
+     "zh": "查询时用同一模型嵌入问题，由索引近似查找最近的向量。",
+     "step": 2
+    },
+    {
+     "en": "Chunks come back ranked by similarity score.",
+     "zh": "文本块按相似度分数排序返回。",
+     "step": 3
+    },
+    {
+     "en": "Meaning becomes position. Mixing two embedding models puts queries and documents in different spaces, so nothing matches well.",
+     "zh": "语义变成了位置。混用两个嵌入模型会让查询和文档处于不同空间，结果就都匹配不好。"
+    }
+   ]
+  },
+  {
+   "id": "s2l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Choosing from experiment metrics",
+    "zh": "根据实验指标做选择"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Quality judges: (mlflow.genai)",
+      "zh": "质量评审器：（mlflow.genai）"
+     },
+     {
+      "en": "Reference-based text metrics: ROUGE (overlap with a reference, common for summarisation), BLEU…",
+      "zh": "基于参考答案的文本指标：ROUGE（与参考文本的重合度，常用于摘要）、BLEU（翻…"
+     },
+     {
+      "en": "Perplexity: how surprised a model is by text",
+      "zh": "困惑度：模型对文本的“意外”程度"
+     },
+     {
+      "en": "Toxicity: score",
+      "zh": "有害性：分数"
+     },
+     {
+      "en": "Operational: latency (p50/p95), time to first token, tokens per second, input and output token…",
+      "zh": "运维指标：延迟（p50/p95）、首 token 时间、每秒 token 数、每次…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "When several models meet the requirements on paper, run an experiment. Use the same evaluation dataset, prompt and retrieval for each candidate, log each as an MLflow run, and compare in the MLflow UI.",
+     "zh": "当多个模型在纸面上都满足需求时，就要做实验。对每个候选使用相同的评估数据集、提示词和检索，把每个候选记录为一次 MLflow 运行，并在 MLflow UI 中比较。",
+     "step": -1
+    },
+    {
+     "en": "Metrics you will see in exam tables:",
+     "zh": "考试表格中会出现的指标：",
+     "step": -1
+    },
+    {
+     "en": "Quality judges (mlflow.genai): Correctness, RelevanceToQuery, RetrievalGroundedness (faithfulness), Safety, Guidelines pass rate. Higher is better.",
+     "zh": "质量评审器（mlflow.genai）：Correctness、RelevanceToQuery、RetrievalGroundedness（忠实度）、Safety、Guidelines 通过率。越高越好。",
+     "step": 0
+    },
+    {
+     "en": "Reference-based text metrics: ROUGE (overlap with a reference, common for summarisation), BLEU (translation), exact match and F1 (extraction or short answers). Useful when outputs have a clear reference.",
+     "zh": "基于参考答案的文本指标：ROUGE（与参考文本的重合度，常用于摘要）、BLEU（翻译）、精确匹配和 F1（抽取或简短答案）。当输出有明确参考时有用。",
+     "step": 1
+    },
+    {
+     "en": "Perplexity: how surprised a model is by text; lower means it predicts the text better (a language-modelling metric, not a direct answer-quality measure).",
+     "zh": "困惑度：模型对文本的“意外”程度；越低表示模型对文本预测得越好（这是语言建模指标，不能直接衡量回答质量）。",
+     "step": 2
+    },
+    {
+     "en": "Toxicity score: lower is better.",
+     "zh": "有害性分数：越低越好。",
+     "step": 3
+    },
+    {
+     "en": "Operational: latency (p50/p95), time to first token, tokens per second, input and output tokens per request, and cost per 1,000 requests.",
+     "zh": "运维指标：延迟（p50/p95）、首 token 时间、每秒 token 数、每次请求的输入和输出 token 数，以及每 1,000 次请求的成本。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s2p",
+   "kind": "bullets",
+   "title": {
+    "en": "Choosing from experiment metrics",
+    "zh": "根据实验指标做选择"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "How to decide: first apply hard constraints (latency under 2 seconds, cost under budget, licen…",
+      "zh": "决策方法：先应用 硬性约束（延迟低于 2 秒、成本低于预算、许可、安全阈值），再在…"
+     },
+     {
+      "en": "The same discipline applies to embedding models (compare recall@k and end-to-end correctness)…",
+      "zh": "同样的方法也适用于嵌入模型（比较 recall@k 和端到端正确性）以及微调模型与…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "How to decide: first apply hard constraints (latency under 2 seconds, cost under budget, licence, safety threshold), then pick the best quality among the survivors. Exam distractors pick the model with the single best quality score while it violates the latency or cost limit, or the cheapest model while it fails the quality bar.",
+     "zh": "决策方法：先应用 硬性约束（延迟低于 2 秒、成本低于预算、许可、安全阈值），再在剩下的模型中选择质量最好的。考试干扰项往往选择单项质量分最高、却违反延迟或成本限制的模型，或者选择最便宜、却达不到质量要求的模型。如果两个模型质量相当，选择更便宜或更快的。",
+     "step": 0
+    },
+    {
+     "en": "If two models tie on quality, choose the cheaper or faster one. Also check variance: a model that is great on average but fails a critical category (for example refuses all billing questions) may be unacceptable.",
+     "zh": "还要检查波动：平均表现很好但在关键类别上失败（例如拒绝回答所有账单问题）的模型也可能不可接受。",
+     "step": 0
+    },
+    {
+     "en": "The same discipline applies to embedding models (compare recall@k and end-to-end correctness) and to fine-tuned versus base models (fine-tuning must beat a well-prompted base model by enough to justify provisioned throughput cost).",
+     "zh": "同样的方法也适用于嵌入模型（比较 recall@k 和端到端正确性）以及微调模型与基础模型之间的比较（微调后的模型必须比精心设计提示词的基础模型好得足够多，才值得付出预配置吞吐量的成本）。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "Choosing an LLM: requirement filters",
+    "zh": "选择 LLM：需求筛选"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "need",
+       "label": {
+        "en": "App requirements",
+        "zh": "应用需求"
+       },
+       "x": 60,
+       "y": 260,
+       "kind": "user"
+      },
+      {
+       "id": "ctx",
+       "label": {
+        "en": "Context length",
+        "zh": "上下文长度"
+       },
+       "x": 300,
+       "y": 60,
+       "kind": "decision",
+       "note": {
+        "en": "Fits prompt + retrieved chunks + history + output?",
+        "zh": "能容纳提示词 + 检索片段 + 历史 + 输出吗？"
+       }
+      },
+      {
+       "id": "q",
+       "label": {
+        "en": "Quality on your eval set",
+        "zh": "在你的评估集上的质量"
+       },
+       "x": 300,
+       "y": 170,
+       "kind": "decision"
+      },
+      {
+       "id": "lat",
+       "label": {
+        "en": "Latency / throughput",
+        "zh": "延迟 / 吞吐"
+       },
+       "x": 300,
+       "y": 280,
+       "kind": "decision"
+      },
+      {
+       "id": "cost",
+       "label": {
+        "en": "Cost / tokens",
+        "zh": "成本 / token"
+       },
+       "x": 300,
+       "y": 390,
+       "kind": "decision"
+      },
+      {
+       "id": "lic",
+       "label": {
+        "en": "Licence & data residency",
+        "zh": "许可与数据驻留"
+       },
+       "x": 300,
+       "y": 500,
+       "kind": "decision"
+      },
+      {
+       "id": "ppt",
+       "label": {
+        "en": "Pay-per-token FM API",
+        "zh": "按 token 计费的 FM API"
+       },
+       "x": 650,
+       "y": 120,
+       "kind": "service",
+       "service": "fm-api-ppt",
+       "note": {
+        "en": "Fast start, variable traffic.",
+        "zh": "快速上手，流量不稳定时适用。"
+       }
+      },
+      {
+       "id": "pt",
+       "label": {
+        "en": "Provisioned throughput",
+        "zh": "预置吞吐"
+       },
+       "x": 650,
+       "y": 260,
+       "kind": "service",
+       "service": "fm-api-pt",
+       "note": {
+        "en": "Guaranteed performance, fine-tuned models, production SLAs.",
+        "zh": "保证性能、微调模型、生产 SLA。"
+       }
+      },
+      {
+       "id": "ext",
+       "label": {
+        "en": "External model via gateway",
+        "zh": "通过网关的外部模型"
+       },
+       "x": 650,
+       "y": 400,
+       "kind": "service",
+       "service": "external-models",
+       "note": {
+        "en": "Use a third-party provider with central governance.",
+        "zh": "在集中治理下使用第三方提供商。"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "from": "need",
+       "to": "ctx"
+      },
+      {
+       "from": "need",
+       "to": "q"
+      },
+      {
+       "from": "need",
+       "to": "lat"
+      },
+      {
+       "from": "need",
+       "to": "cost"
+      },
+      {
+       "from": "need",
+       "to": "lic"
+      },
+      {
+       "from": "q",
+       "to": "ppt",
+       "dashed": true
+      },
+      {
+       "from": "lat",
+       "to": "pt",
+       "dashed": true
+      },
+      {
+       "from": "cost",
+       "to": "ppt",
+       "dashed": true
+      },
+      {
+       "from": "lic",
+       "to": "ext",
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Choosing an LLM: requirement filters.",
+     "zh": "我们来逐步讲解这张图：选择 LLM：需求筛选。",
+     "step": -1
+    },
+    {
+     "en": "App requirements → Context length.",
+     "zh": "应用需求 → 上下文长度。"
+    },
+    {
+     "en": "App requirements → Quality on your eval set.",
+     "zh": "应用需求 → 在你的评估集上的质量。"
+    },
+    {
+     "en": "App requirements → Latency / throughput.",
+     "zh": "应用需求 → 延迟 / 吞吐。"
+    },
+    {
+     "en": "App requirements → Cost / tokens.",
+     "zh": "应用需求 → 成本 / token。"
+    },
+    {
+     "en": "App requirements → Licence & data residency.",
+     "zh": "应用需求 → 许可与数据驻留。"
+    },
+    {
+     "en": "Quality on your eval set → Pay-per-token FM API.",
+     "zh": "在你的评估集上的质量 → 按 token 计费的 FM API。"
+    },
+    {
+     "en": "Latency / throughput → Provisioned throughput.",
+     "zh": "延迟 / 吞吐 → 预置吞吐。"
+    },
+    {
+     "en": "Cost / tokens → Pay-per-token FM API.",
+     "zh": "成本 / token → 按 token 计费的 FM API。"
+    },
+    {
+     "en": "Pick the SMALLEST model that meets the quality bar on your own evaluation set; bigger is not the exam's default answer.",
+     "zh": "选择在你自己的评估集上达到质量要求的最小模型；考试默认答案不是“越大越好”。"
+    }
+   ]
+  },
+  {
+   "id": "s3l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Embedding model choices from the RAG course",
+    "zh": "RAG 课程中的嵌入模型选择"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Same model for indexing and querying.: The vectors must share one space",
+      "zh": "索引和查询使用同一个模型：，保证向量处于同一空间（托管嵌入索引会替你保证）"
+     },
+     {
+      "en": "Context window.: Many models take about 512 tokens, and text beyond that is silently truncated",
+      "zh": "上下文窗口：很多模型约为 512 token，超出部分会被 静默截断"
+     },
+     {
+      "en": "Dimensions.: Vectors are fixed-length, often 1,024",
+      "zh": "维度：向量是定长的（常见 1,024 维）"
+     },
+     {
+      "en": "Distance metric.: Match what the model was trained for",
+      "zh": "距离度量：与模型训练时的度量一致"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The AI Search lecture lists embedding endpoints you can pick on Databricks: databricks-gte-large-en, databricks-bge-large-en and databricks-qwen3-embedding-0-6b, or an external embedding model of your own. The selection rules:",
+     "zh": "AI Search 讲座列出了 Databricks 上可选的嵌入端点：databricks-gte-large-en、databricks-bge-large-en、databricks-qwen3-embedding-0-6b，也可以使用你自己的外部嵌入模型。选择规则：",
+     "step": -1
+    },
+    {
+     "en": "Same model for indexing and querying. The vectors must share one space. A managed-embedding index handles this for you.",
+     "zh": "索引和查询使用同一个模型，保证向量处于同一空间（托管嵌入索引会替你保证）。",
+     "step": 0
+    },
+    {
+     "en": "Context window. Many models take about 512 tokens, and text beyond that is silently truncated. Size chunks below the window, or pick a longer-context model when sections are long.",
+     "zh": "上下文窗口：很多模型约为 512 token，超出部分会被 静默截断。块要小于窗口；章节较长时选择上下文更长的模型。",
+     "step": 1
+    },
+    {
+     "en": "Dimensions. Vectors are fixed-length, often 1,024. More dimensions capture more nuance but cost more storage and search time.",
+     "zh": "维度：向量是定长的（常见 1,024 维）。维度越多越细腻，但存储和搜索成本越高。",
+     "step": 2
+    },
+    {
+     "en": "Distance metric. Match what the model was trained for. Cosine is typical for text. Inner product equals cosine ranking only on normalized vectors.",
+     "zh": "距离度量：与模型训练时的度量一致。文本通常用余弦；只有在向量 已归一化 时，内积的排名才等同于余弦。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "LLM hosting options on Databricks",
+    "zh": "Databricks 上的 LLM 部署选项"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Option",
+      "zh": "选项"
+     },
+     {
+      "en": "Best for",
+      "zh": "最适合"
+     },
+     {
+      "en": "Note",
+      "zh": "说明"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "FM API pay-per-token",
+       "zh": "FM API 按 token 付费"
+      },
+      {
+       "en": "Prototyping, variable traffic",
+       "zh": "原型开发、波动流量"
+      },
+      {
+       "en": "Shared capacity, no fine-tunes",
+       "zh": "共享容量，不支持微调模型"
+      }
+     ],
+     [
+      {
+       "en": "FM API provisioned throughput",
+       "zh": "FM API 预配置吞吐量"
+      },
+      {
+       "en": "Production SLAs, fine-tuned models",
+       "zh": "生产 SLA、微调模型"
+      },
+      {
+       "en": "Pay for reserved capacity",
+       "zh": "为预留容量付费"
+      }
+     ],
+     [
+      {
+       "en": "External models",
+       "zh": "外部模型"
+      },
+      {
+       "en": "Third-party frontier models",
+       "zh": "第三方前沿模型"
+      },
+      {
+       "en": "Data leaves to provider; governed by Unity Gateway",
+       "zh": "数据发往提供方；由 Unity Gateway 治理"
+      }
+     ],
+     [
+      {
+       "en": "Custom / Marketplace / HF model",
+       "zh": "自定义 / Marketplace / HF 模型"
+      },
+      {
+       "en": "Specialised open models",
+       "zh": "专用开放模型"
+      },
+      {
+       "en": "Register in UC, serve on Model Serving",
+       "zh": "在 UC 注册，在 Model Serving 上部署"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares LLM hosting options on Databricks. Read it row by row.",
+     "zh": "这张表对比的是：Databricks 上的 LLM 部署选项。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "FM API pay-per-token. Best for: Prototyping, variable traffic; Note: Shared capacity, no fine-tunes.",
+     "zh": "FM API 按 token 付费。最适合：原型开发、波动流量；说明：共享容量，不支持微调模型。",
+     "step": 0
+    },
+    {
+     "en": "FM API provisioned throughput. Best for: Production SLAs, fine-tuned models; Note: Pay for reserved capacity.",
+     "zh": "FM API 预配置吞吐量。最适合：生产 SLA、微调模型；说明：为预留容量付费。",
+     "step": 1
+    },
+    {
+     "en": "External models. Best for: Third-party frontier models; Note: Data leaves to provider; governed by Unity Gateway.",
+     "zh": "外部模型。最适合：第三方前沿模型；说明：数据发往提供方；由 Unity Gateway 治理。",
+     "step": 2
+    },
+    {
+     "en": "Custom / Marketplace / HF model. Best for: Specialised open models; Note: Register in UC, serve on Model Serving.",
+     "zh": "自定义 / Marketplace / HF 模型。最适合：专用开放模型；说明：在 UC 注册，在 Model Serving 上部署。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Embedding model choice",
+    "zh": "嵌入模型选择"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Requirement",
+      "zh": "需求"
+     },
+     {
+      "en": "Choose",
+      "zh": "选择"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Long sections must stay in one chunk",
+       "zh": "长章节必须保留在一个分块中"
+      },
+      {
+       "en": "Long-context embedder (e.g. gte-large-en, 8,192)",
+       "zh": "长上下文嵌入模型（例如 gte-large-en，8,192）"
+      }
+     ],
+     [
+      {
+       "en": "Short FAQ entries, low cost",
+       "zh": "简短 FAQ 条目，低成本"
+      },
+      {
+       "en": "Compact embedder (e.g. bge-large-en, 512)",
+       "zh": "紧凑型嵌入模型（例如 bge-large-en，512）"
+      }
+     ],
+     [
+      {
+       "en": "Chinese and English documents",
+       "zh": "中英文文档"
+      },
+      {
+       "en": "Multilingual embedder",
+       "zh": "多语言嵌入模型"
+      }
+     ],
+     [
+      {
+       "en": "Managed embeddings in Delta Sync",
+       "zh": "Delta Sync 中的托管嵌入"
+      },
+      {
+       "en": "A Databricks-hosted embedding endpoint",
+       "zh": "Databricks 托管的嵌入端点"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Embedding model choice. Read it row by row.",
+     "zh": "这张表对比的是：嵌入模型选择。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Long sections must stay in one chunk. Choose: Long-context embedder (e.g. gte-large-en, 8,192).",
+     "zh": "长章节必须保留在一个分块中。选择：长上下文嵌入模型（例如 gte-large-en，8,192）。",
+     "step": 0
+    },
+    {
+     "en": "Short FAQ entries, low cost. Choose: Compact embedder (e.g. bge-large-en, 512).",
+     "zh": "简短 FAQ 条目，低成本。选择：紧凑型嵌入模型（例如 bge-large-en，512）。",
+     "step": 1
+    },
+    {
+     "en": "Chinese and English documents. Choose: Multilingual embedder.",
+     "zh": "中英文文档。选择：多语言嵌入模型。",
+     "step": 2
+    },
+    {
+     "en": "Managed embeddings in Delta Sync. Choose: A Databricks-hosted embedding endpoint.",
+     "zh": "Delta Sync 中的托管嵌入。选择：Databricks 托管的嵌入端点。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: Choosing models for a bilingual support agent",
+    "zh": "案例：为双语客服智能体选择模型"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Exclude Model D: a non-commercial licence fails a commercial bank use case.",
+      "zh": "排除模型 D：非商业许可无法满足银行的商业用途。"
+     },
+     {
+      "en": "Exclude Model A: best quality but breaks the 3-second latency limit.",
+      "zh": "排除模型 A：质量最好，但违反了 3 秒延迟限制。"
+     },
+     {
+      "en": "Choose Model B over C: both meet latency, and B clears the quality bar by a wide margin; confirm tool-calling support.",
+      "zh": "在 B 和 C 中选择 B：两者都满足延迟，而 B 明显超过质量要求；确认其支持工具调用。"
+     },
+     {
+      "en": "Serve an open-weights model inside Databricks rather than an external model to keep data in the workspace.",
+      "zh": "在 Databricks 内部署开放权重模型而不是外部模型，以使数据留在工作区内。"
+     },
+     {
+      "en": "Pick a multilingual embedder whose context covers 3,000-token sections, or chunk smaller with parent-document retrieval.",
+      "zh": "选择上下文能覆盖 3,000 token 章节的多语言嵌入模型，或用父文档检索把分块切小。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: Choosing models for a bilingual support agent. A Hong Kong bank builds an agent that answers in English and Traditional Chinese from 3,000-token policy sections, calls account-lookup tools, must respond within 3 seconds, and must keep data inside its Databricks workspace. Experiment results: Model A correctness 0.91, p95 5.2 s; Model B 0.88, 2.1 s; Model C 0.79, 0.9 s. Model D's card shows a CC BY-NC licence.",
+     "zh": "案例：为双语客服智能体选择模型。一家香港银行构建一个智能体：根据 3,000 token 的政策章节用英文和繁体中文作答，调用账户查询工具，必须在 3 秒内响应，且数据必须留在其 Databricks 工作区内。实验结果：模型 A 正确性 0.91、p95 为 5.2 秒；模型 B 为 0.88、2.1 秒；模型 C 为 0.79、0.9 秒。模型 D 的模型卡显示为 CC BY-NC 许可。",
+     "step": -1
+    },
+    {
+     "en": "Exclude Model D: a non-commercial licence fails a commercial bank use case.",
+     "zh": "排除模型 D：非商业许可无法满足银行的商业用途。",
+     "step": 0
+    },
+    {
+     "en": "Exclude Model A: best quality but breaks the 3-second latency limit.",
+     "zh": "排除模型 A：质量最好，但违反了 3 秒延迟限制。",
+     "step": 1
+    },
+    {
+     "en": "Choose Model B over C: both meet latency, and B clears the quality bar by a wide margin; confirm tool-calling support.",
+     "zh": "在 B 和 C 中选择 B：两者都满足延迟，而 B 明显超过质量要求；确认其支持工具调用。",
+     "step": 2
+    },
+    {
+     "en": "Serve an open-weights model inside Databricks rather than an external model to keep data in the workspace.",
+     "zh": "在 Databricks 内部署开放权重模型而不是外部模型，以使数据留在工作区内。",
+     "step": 3
+    },
+    {
+     "en": "Pick a multilingual embedder whose context covers 3,000-token sections, or chunk smaller with parent-document retrieval.",
+     "zh": "选择上下文能覆盖 3,000 token 章节的多语言嵌入模型，或用父文档检索把分块切小。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Choosing the model with the top quality score even though it breaks the latency or cost limit.",
+      "zh": "选择质量分最高的模型，即使它违反了延迟或成本限制。"
+     },
+     {
+      "en": "Ignoring a model card's non-commercial licence or out-of-scope uses.",
+      "zh": "忽视模型卡中的非商业许可或不适用范围。"
+     },
+     {
+      "en": "Using an English-only embedder for multilingual documents.",
+      "zh": "对多语言文档使用仅支持英语的嵌入模型。"
+     },
+     {
+      "en": "Embedding queries with a different model than the chunks.",
+      "zh": "用与分块不同的模型对查询进行嵌入。"
+     },
+     {
+      "en": "Choosing a 512-token embedder for 2,000-token chunks.",
+      "zh": "为 2,000 token 的分块选择 512 token 的嵌入模型。"
+     },
+     {
+      "en": "Serving a fine-tuned model on pay-per-token endpoints; it needs provisioned throughput.",
+      "zh": "在按 token 付费的端点上部署微调模型；它需要预配置吞吐量。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Choosing the model with the top quality score even though it breaks the latency or cost limit.",
+     "zh": "选择质量分最高的模型，即使它违反了延迟或成本限制。",
+     "step": 0
+    },
+    {
+     "en": "Ignoring a model card's non-commercial licence or out-of-scope uses.",
+     "zh": "忽视模型卡中的非商业许可或不适用范围。",
+     "step": 1
+    },
+    {
+     "en": "Using an English-only embedder for multilingual documents.",
+     "zh": "对多语言文档使用仅支持英语的嵌入模型。",
+     "step": 2
+    },
+    {
+     "en": "Embedding queries with a different model than the chunks.",
+     "zh": "用与分块不同的模型对查询进行嵌入。",
+     "step": 3
+    },
+    {
+     "en": "Choosing a 512-token embedder for 2,000-token chunks.",
+     "zh": "为 2,000 token 的分块选择 512 token 的嵌入模型。",
+     "step": 4
+    },
+    {
+     "en": "Serving a fine-tuned model on pay-per-token endpoints; it needs provisioned throughput.",
+     "zh": "在按 token 付费的端点上部署微调模型；它需要预配置吞吐量。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "List application attributes (task, context, latency, cost, languages, licence, customisation) and filter models.",
+      "zh": "列出应用属性（任务、上下文、延迟、成本、语言、许可、定制化）并筛选模型。"
+     },
+     {
+      "en": "Agents need models that support tool calling and structured output.",
+      "zh": "智能体需要支持工具调用和结构化输出的模型。"
+     },
+     {
+      "en": "Pay-per-token for quick start and variable traffic; provisioned throughput for fine-tuned models and guaranteed performance.",
+      "zh": "按 token 付费适合快速起步和波动流量；预配置吞吐量适合微调模型和性能保障。"
+     },
+     {
+      "en": "External models route to third-party providers through Model Serving and Unity Gateway with keys in secrets.",
+      "zh": "外部模型通过 Model Serving 和 Unity Gateway 路由到第三方提供方，密钥存于 secrets。"
+     },
+     {
+      "en": "Model cards: intended use, licence, training data, languages, context window, benchmarks, limitations.",
+      "zh": "模型卡：预期用途、许可、训练数据、语言、上下文窗口、基准、局限。"
+     },
+     {
+      "en": "A non-commercial licence (e.g. CC BY-NC) rules a model out for a commercial product.",
+      "zh": "非商业许可（例如 CC BY-NC）会使模型无法用于商业产品。"
+     },
+     {
+      "en": "Embedding context length must cover the chunk; bge-large-en 512 tokens, gte-large-en 8,192.",
+      "zh": "嵌入上下文长度必须覆盖分块；bge-large-en 为 512 token，gte-large-en 为 8,192。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "List application attributes (task, context, latency, cost, languages, licence, customisation) and filter models.",
+     "zh": "列出应用属性（任务、上下文、延迟、成本、语言、许可、定制化）并筛选模型。",
+     "step": 0
+    },
+    {
+     "en": "Agents need models that support tool calling and structured output.",
+     "zh": "智能体需要支持工具调用和结构化输出的模型。",
+     "step": 1
+    },
+    {
+     "en": "Pay-per-token for quick start and variable traffic; provisioned throughput for fine-tuned models and guaranteed performance.",
+     "zh": "按 token 付费适合快速起步和波动流量；预配置吞吐量适合微调模型和性能保障。",
+     "step": 2
+    },
+    {
+     "en": "External models route to third-party providers through Model Serving and Unity Gateway with keys in secrets.",
+     "zh": "外部模型通过 Model Serving 和 Unity Gateway 路由到第三方提供方，密钥存于 secrets。",
+     "step": 3
+    },
+    {
+     "en": "Model cards: intended use, licence, training data, languages, context window, benchmarks, limitations.",
+     "zh": "模型卡：预期用途、许可、训练数据、语言、上下文窗口、基准、局限。",
+     "step": 4
+    },
+    {
+     "en": "A non-commercial licence (e.g. CC BY-NC) rules a model out for a commercial product.",
+     "zh": "非商业许可（例如 CC BY-NC）会使模型无法用于商业产品。",
+     "step": 5
+    },
+    {
+     "en": "Embedding context length must cover the chunk; bge-large-en 512 tokens, gte-large-en 8,192.",
+     "zh": "嵌入上下文长度必须覆盖分块；bge-large-en 为 512 token，gte-large-en 为 8,192。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Requirements: p95 under 2 s, correctness at least 0.85. Results: A 0.93/3.4 s, B 0.87/1.6 s, C 0.80/0.7 s. Which model?",
+     "zh": "要求：p95 低于 2 秒，正确性至少 0.85。结果：A 0.93/3.4 秒，B 0.87/1.6 秒，C 0.80/0.7 秒。选哪个模型？"
+    },
+    "options": [
+     {
+      "en": "A",
+      "zh": "模型 A"
+     },
+     {
+      "en": "B",
+      "zh": "模型 B"
+     },
+     {
+      "en": "C",
+      "zh": "模型 C"
+     },
+     {
+      "en": "None",
+      "zh": "都不选"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Requirements: p95 under 2 s, correctness at least 0.85. Results: A 0.93/3.4 s, B 0.87/1.6 s, C 0.80/0.7 s. Which model? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "要求：p95 低于 2 秒，正确性至少 0.85。结果：A 0.93/3.4 秒，B 0.87/1.6 秒，C 0.80/0.7 秒。选哪个模型？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: B. Only B meets both the latency and quality constraints.",
+     "zh": "答案是 B：模型 B。只有 B 同时满足延迟和质量约束。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Chunks are about 1,800 tokens and the index uses a 512-token embedder. What should change?",
+     "zh": "分块约 1,800 token，而索引使用 512 token 的嵌入模型。应该修改什么？"
+    },
+    "options": [
+     {
+      "en": "Use a long-context embedder or chunk smaller, then re-embed",
+      "zh": "使用长上下文嵌入模型或把分块切小，然后重新嵌入"
+     },
+     {
+      "en": "Increase top-k",
+      "zh": "增大 top-k"
+     },
+     {
+      "en": "Use a bigger LLM",
+      "zh": "使用更大的 LLM"
+     },
+     {
+      "en": "Raise temperature",
+      "zh": "调高 temperature"
+     }
+    ],
+    "answer": 0
+   },
+   "lines": [
+    {
+     "en": "Chunks are about 1,800 tokens and the index uses a 512-token embedder. What should change? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "分块约 1,800 token，而索引使用 512 token 的嵌入模型。应该修改什么？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is A: Use a long-context embedder or chunk smaller, then re-embed. Text beyond 512 tokens is truncated and never searchable.",
+     "zh": "答案是 A：使用长上下文嵌入模型或把分块切小，然后重新嵌入。超过 512 token 的文本会被截断，永远无法被搜索到。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Selecting LLMs and embedding models",
+     "zh": "选择 LLM 与嵌入模型"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 3.3. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 3.3 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 13
+}

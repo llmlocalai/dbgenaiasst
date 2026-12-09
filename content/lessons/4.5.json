@@ -368,7 +368,7 @@
      "zh": "CI：单元测试 + bundle validate"
     },
     "service": "ci-cd",
-    "x": 230,
+    "x": 260,
     "y": 300,
     "kind": "service"
    },
@@ -379,7 +379,7 @@
      "zh": "将 bundle 部署到预发布"
     },
     "service": "dabs",
-    "x": 420,
+    "x": 484,
     "y": 300,
     "kind": "service"
    },
@@ -390,7 +390,7 @@
      "zh": "摄取作业写入分块，然后 index.sync()"
     },
     "service": "lakeflow-jobs",
-    "x": 420,
+    "x": 484,
     "y": 110,
     "kind": "data"
    },
@@ -401,7 +401,7 @@
      "zh": "Prompt Registry：新版本，staging 别名"
     },
     "service": "prompt-registry",
-    "x": 420,
+    "x": 484,
     "y": 490,
     "kind": "data"
    },
@@ -412,7 +412,7 @@
      "zh": "mlflow.genai.evaluate 质量门槛"
     },
     "service": "mlflow-evaluate",
-    "x": 640,
+    "x": 742,
     "y": 300,
     "kind": "decision"
    },
@@ -423,7 +423,7 @@
      "zh": "推广：bundle deploy -t prod，production 别名"
     },
     "service": "dabs",
-    "x": 860,
+    "x": 1001,
     "y": 200,
     "kind": "service"
    },
@@ -434,7 +434,7 @@
      "zh": "失败：修复后重试"
     },
     "service": "mlflow-tracing",
-    "x": 860,
+    "x": 1001,
     "y": 430,
     "kind": "external"
    }
@@ -1122,6 +1122,252 @@
       "en": "rescore history",
       "zh": "重新评分历史"
      }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Declarative Automation Bundle: files and the two-step deploy (course 5855)",
+    "zh": "声明式自动化 Bundle：文件与两步部署（5855 课程）"
+   },
+   "source": "5855 L1",
+   "nodes": [
+    {
+     "id": "ag",
+     "label": {
+      "en": "agent.py: agent logic (model service via Unity Gateway)",
+      "zh": "agent.py：智能体逻辑（经 Unity Gateway 的模型服务）"
+     },
+     "x": 150,
+     "y": 90,
+     "kind": "user"
+    },
+    {
+     "id": "sv",
+     "label": {
+      "en": "server.py: FastAPI wrapper (+ optional chat.html)",
+      "zh": "server.py：FastAPI 包装（可选 chat.html）"
+     },
+     "x": 150,
+     "y": 220,
+     "kind": "user"
+    },
+    {
+     "id": "pp",
+     "label": {
+      "en": "pyproject.toml / requirements.txt (installs uv)",
+      "zh": "pyproject.toml / requirements.txt（安装 uv）"
+     },
+     "x": 150,
+     "y": 350,
+     "kind": "user"
+    },
+    {
+     "id": "db",
+     "label": {
+      "en": "databricks.yml: app, resources, permissions",
+      "zh": "databricks.yml：应用、资源、权限"
+     },
+     "x": 470,
+     "y": 160,
+     "kind": "data",
+     "service": "dabs"
+    },
+    {
+     "id": "ay",
+     "label": {
+      "en": "app.yaml: start command + env (valueFrom)",
+      "zh": "app.yaml：启动命令 + env（valueFrom）"
+     },
+     "x": 470,
+     "y": 400,
+     "kind": "data",
+     "service": "dabs"
+    },
+    {
+     "id": "s1",
+     "label": {
+      "en": "Step 1: databricks bundle deploy → resources",
+      "zh": "第一步：databricks bundle deploy → 资源"
+     },
+     "x": 800,
+     "y": 160,
+     "kind": "decision",
+     "service": "dabs"
+    },
+    {
+     "id": "s2",
+     "label": {
+      "en": "Step 2: databricks apps deploy <app> → source code",
+      "zh": "第二步：databricks apps deploy <app> → 源代码"
+     },
+     "x": 800,
+     "y": 400,
+     "kind": "decision",
+     "service": "databricks-apps"
+    }
+   ],
+   "edges": [
+    {
+     "from": "db",
+     "to": "s1"
+    },
+    {
+     "from": "ag",
+     "to": "s2"
+    },
+    {
+     "from": "sv",
+     "to": "s2"
+    },
+    {
+     "from": "pp",
+     "to": "s2"
+    },
+    {
+     "from": "ay",
+     "to": "s2"
+    },
+    {
+     "from": "s1",
+     "to": "s2",
+     "label": {
+      "en": "independent steps",
+      "zh": "相互独立的步骤"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Bundle deploy manages resource declarations; apps deploy pushes code. Either can change without the other, which speeds iteration.",
+    "zh": "bundle deploy 管理资源声明；apps deploy 推送代码。二者可以独立变更，从而加快迭代。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "You write",
+      "zh": "由你编写"
+     },
+     "x": 40,
+     "y": 40,
+     "w": 230,
+     "h": 370,
+     "dashed": true
+    },
+    {
+     "label": {
+      "en": "DAB / Apps configuration",
+      "zh": "DAB / Apps 配置"
+     },
+     "x": 360,
+     "y": 100,
+     "w": 230,
+     "h": 360,
+     "dashed": true
+    }
+   ]
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Deploying an observable agent as a Databricks App",
+    "zh": "把可观测的智能体部署为 Databricks App"
+   },
+   "source": "5855 demo 2 (14:54)",
+   "goal": {
+    "en": "Ship a bare chatbot with a bundle, add MLflow tracing, then give it a UC function tool over MCP.",
+    "zh": "用 bundle 发布一个基础聊天机器人，加上 MLflow 追踪，再通过 MCP 为它接入 UC 函数工具。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Write the six files",
+      "zh": "编写六个文件"
+     },
+     "see": {
+      "en": "agent.py (Agent + Runner; set_default_openai_client(AsyncDatabricksOpenAI()); model from os.getenv('SERVING_ENDPOINT_NAME')), server.py (FastAPI: GET / chat page, POST /invocations), chat.html, pyproject.toml ([project.scripts] start-server), requirements.txt (uv), app.yaml, databricks.yml.",
+      "zh": "agent.py（Agent + Runner；set_default_openai_client(AsyncDatabricksOpenAI())；模型来自 os.getenv('SERVING_ENDPOINT_NAME')）、server.py（FastAPI：GET / 聊天页面，POST /invocations）、chat.html、pyproject.toml（[project.scripts] start-server）、requirements.txt（uv）、app.yaml、databricks.yml。"
+     }
+    },
+    {
+     "title": {
+      "en": "Wire the resource",
+      "zh": "连接资源"
+     },
+     "see": {
+      "en": "app.yaml: env SERVING_ENDPOINT_NAME valueFrom: serving-endpoint; command ['uv','run','start-server']. databricks.yml: app name agent-${workspace.current_user.id}-${bundle.target}, resource key serving-endpoint.",
+      "zh": "app.yaml：env SERVING_ENDPOINT_NAME valueFrom: serving-endpoint；command ['uv','run','start-server']。databricks.yml：应用名 agent-${workspace.current_user.id}-${bundle.target}，资源键 serving-endpoint。"
+     },
+     "why": {
+      "en": "valueFrom points at the resource KEY; an app needs CAN_QUERY on a serving endpoint.",
+      "zh": "valueFrom 指向资源键；应用需要服务端点的 CAN_QUERY 权限。"
+     },
+     "code": "env:\n  - name: SERVING_ENDPOINT_NAME\n    valueFrom: serving-endpoint\ncommand: [\"uv\", \"run\", \"start-server\"]"
+    },
+    {
+     "title": {
+      "en": "Deploy (two ways)",
+      "zh": "部署（两种方式）"
+     },
+     "see": {
+      "en": "Git folder: open databricks.yml → rocket icon → Deploy (dev target). No Git folder: + New → App → Create a custom app → add resource Serving endpoint (Can query, key serving-endpoint) → Deploy → select the folder.",
+      "zh": "Git 文件夹方式：打开 databricks.yml → 火箭图标 → Deploy（dev 目标）。无 Git 文件夹：+ New → App → Create a custom app → 添加资源 Serving endpoint（Can query，键为 serving-endpoint）→ Deploy → 选择文件夹。"
+     },
+     "why": {
+      "en": "The app name cannot be changed after creation.",
+      "zh": "应用名称创建后无法修改。"
+     }
+    },
+    {
+     "title": {
+      "en": "Check the app",
+      "zh": "检查应用"
+     },
+     "see": {
+      "en": "Overview: URL *.databricksapps.com, compute Medium (up to 2 vCPUs), deployment history (source downloaded → packages installed → app started). Logs show pip installs and 'Application startup complete'. The chat UI answers 'What is Apache Spark?'.",
+      "zh": "Overview：URL *.databricksapps.com，计算规格 Medium（最多 2 个 vCPU），部署历史（下载源码 → 安装依赖 → 应用启动）。日志显示 pip 安装和“Application startup complete”。聊天界面能回答“什么是 Apache Spark？”。"
+     }
+    },
+    {
+     "title": {
+      "en": "Add tracing",
+      "zh": "添加追踪"
+     },
+     "see": {
+      "en": "agent.py: mlflow.set_tracking_uri('databricks'), mlflow.set_experiment(experiment_id=os.environ['MLFLOW_EXPERIMENT_ID']), @mlflow.trace on run_agent, mlflow.start_run(nested=True) logging params and artifacts. app.yaml adds MLFLOW_EXPERIMENT_ID valueFrom: app-experiment.",
+      "zh": "agent.py：mlflow.set_tracking_uri('databricks')、mlflow.set_experiment(experiment_id=os.environ['MLFLOW_EXPERIMENT_ID'])、在 run_agent 上加 @mlflow.trace、用 mlflow.start_run(nested=True) 记录参数和产物。app.yaml 新增 MLFLOW_EXPERIMENT_ID valueFrom: app-experiment。"
+     }
+    },
+    {
+     "title": {
+      "en": "Choose trace storage",
+      "zh": "选择追踪存储"
+     },
+     "see": {
+      "en": "Create GenAI experiment dialog: Unity Catalog (recommended, unlimited traces, governance, lineage) vs experiment storage (cap 100,000). The experiment UI shows Traces, Sessions, Judges, Datasets, Labeling sessions; UC storage unlocks p50/p90/p99 latency, token and cost charts.",
+      "zh": "创建 GenAI 实验对话框：Unity Catalog（推荐，追踪数量不限，有治理和血缘）或实验存储（上限 100,000）。实验界面有 Traces、Sessions、Judges、Datasets、Labeling sessions；UC 存储可解锁 p50/p90/p99 延迟、token 和成本图表。"
+     }
+    },
+    {
+     "title": {
+      "en": "Add a UC function tool over MCP",
+      "zh": "通过 MCP 接入 UC 函数工具"
+     },
+     "see": {
+      "en": "McpServer.from_uc_function(catalog, 'agent_deployment', workspace_client=ws, timeout=60); Agent(mcp_servers=[mcp_server]); @mlflow.trace(name='tool_calling_chatbot_run', span_type='AGENT'); `async with mcp_server:` around Runner.run.",
+      "zh": "McpServer.from_uc_function(catalog, 'agent_deployment', workspace_client=ws, timeout=60)；Agent(mcp_servers=[mcp_server])；@mlflow.trace(name='tool_calling_chatbot_run', span_type='AGENT')；用 `async with mcp_server:` 包住 Runner.run。"
+     },
+     "why": {
+      "en": "In a deployed app, open the MCP connection inside each request; the SP needs EXECUTE on the function and SELECT on tables it reads.",
+      "zh": "在已部署的应用中，要在每个请求内部打开 MCP 连接；服务主体需要该函数的 EXECUTE 权限和所读表的 SELECT 权限。"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "Resources in databricks.yml, names injected by app.yaml valueFrom, code reads os.getenv: same code in dev, staging and prod.",
+     "zh": "资源写在 databricks.yml，名称通过 app.yaml 的 valueFrom 注入，代码读取 os.getenv：同一份代码可用于开发、预发布和生产。"
     }
    ]
   }

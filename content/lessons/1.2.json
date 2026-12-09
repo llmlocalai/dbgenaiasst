@@ -311,6 +311,124 @@
      ]
     }
    ]
+  },
+  {
+   "title": {
+    "en": "Single agent or multi-agent? (course 5856)",
+    "zh": "单智能体还是多智能体？（5856 课程）"
+   },
+   "columns": [
+    {
+     "en": "Factor",
+     "zh": "因素"
+    },
+    {
+     "en": "Single agent",
+     "zh": "单智能体"
+    },
+    {
+     "en": "Multi-agent",
+     "zh": "多智能体"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Number of tools",
+       "zh": "工具数量"
+      },
+      {
+       "en": "Modest, about 8–10 at most (heuristic)",
+       "zh": "较少，最多约 8–10 个（经验值）"
+      },
+      {
+       "en": "Many tools across distinct capabilities (often >10)",
+       "zh": "跨不同能力的大量工具（常超过 10 个）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Domains",
+       "zh": "领域"
+      },
+      {
+       "en": "One focused domain",
+       "zh": "单一聚焦领域"
+      },
+      {
+       "en": "Several distinct domains",
+       "zh": "多个不同领域"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Instructions",
+       "zh": "指令"
+      },
+      {
+       "en": "One coherent system prompt",
+       "zh": "一个连贯的系统提示"
+      },
+      {
+       "en": "One prompt would be long or conflicting",
+       "zh": "单一提示会过长或相互冲突"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Failure isolation",
+       "zh": "故障隔离"
+      },
+      {
+       "en": "Acceptable as one unit",
+       "zh": "作为整体可接受"
+      },
+      {
+       "en": "Need to debug or replace parts independently",
+       "zh": "需要独立调试或替换部分"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Ownership",
+       "zh": "归属"
+      },
+      {
+       "en": "One team",
+       "zh": "单一团队"
+      },
+      {
+       "en": "Different teams own different capabilities",
+       "zh": "不同团队负责不同能力"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Latency and cost",
+       "zh": "延迟与成本"
+      },
+      {
+       "en": "Fewer model calls",
+       "zh": "模型调用更少"
+      },
+      {
+       "en": "Routing adds latency and tokens",
+       "zh": "路由会增加延迟和 token"
+      }
+     ]
+    }
+   ]
   }
  ],
  "traps": [
@@ -1103,6 +1221,269 @@
       "en": "scaffold the runtime",
       "zh": "搭建运行时"
      }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Supervisor–worker (router–delegate) pattern (course 5856)",
+    "zh": "监督者–工作者（路由–委派）模式（5856 课程）"
+   },
+   "source": "5856 L1",
+   "nodes": [
+    {
+     "id": "u",
+     "label": {
+      "en": "User request",
+      "zh": "用户请求"
+     },
+     "x": 110,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "sup",
+     "label": {
+      "en": "Supervisor agent: analyse intent, route, synthesise",
+      "zh": "监督者智能体：分析意图、路由、综合"
+     },
+     "x": 380,
+     "y": 300,
+     "kind": "decision",
+     "service": "supervisor-agent",
+     "note": {
+      "en": "In the OpenAI Agents SDK, delegation is Agent(handoffs=[data_agent, business_agent]).",
+      "zh": "在 OpenAI Agents SDK 中，委派写作 Agent(handoffs=[data_agent, business_agent])。"
+     }
+    },
+    {
+     "id": "d",
+     "label": {
+      "en": "Data agent: UC functions, SQL",
+      "zh": "数据智能体：UC 函数、SQL"
+     },
+     "x": 720,
+     "y": 130,
+     "kind": "service",
+     "service": "uc-functions"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Research agent: AI Search, documents",
+      "zh": "研究智能体：AI Search、文档"
+     },
+     "x": 720,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "General agent: knowledge, reasoning",
+      "zh": "通用智能体：知识、推理"
+     },
+     "x": 720,
+     "y": 470,
+     "kind": "service"
+    },
+    {
+     "id": "ans",
+     "label": {
+      "en": "Synthesised answer",
+      "zh": "综合后的回答"
+     },
+     "x": 380,
+     "y": 520,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "sup"
+    },
+    {
+     "from": "sup",
+     "to": "d",
+     "label": {
+      "en": "delegate",
+      "zh": "委派"
+     }
+    },
+    {
+     "from": "sup",
+     "to": "r"
+    },
+    {
+     "from": "sup",
+     "to": "g"
+    },
+    {
+     "from": "d",
+     "to": "sup",
+     "dashed": true
+    },
+    {
+     "from": "r",
+     "to": "sup",
+     "dashed": true
+    },
+    {
+     "from": "g",
+     "to": "sup",
+     "dashed": true
+    },
+    {
+     "from": "sup",
+     "to": "ans"
+    }
+   ],
+   "caption": {
+    "en": "Start with one agent; split into supervisor + workers only when tool selection fails, instructions conflict, or teams own different domains.",
+    "zh": "先用单智能体；只有在工具选择出错、指令冲突或不同团队负责不同领域时，才拆分为监督者 + 工作者。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "u",
+      "sup"
+     ],
+     "text": {
+      "en": "The supervisor receives the request and analyses intent; simple requests it may answer itself.",
+      "zh": "监督者接收请求并分析意图；简单请求可自行回答。"
+     }
+    },
+    {
+     "nodes": [
+      "d",
+      "r",
+      "g"
+     ],
+     "text": {
+      "en": "It delegates to the right worker, each with a small, specialised tool set.",
+      "zh": "它把任务委派给合适的工作者，每个工作者只有一小组专门工具。"
+     }
+    },
+    {
+     "nodes": [
+      "ans"
+     ],
+     "text": {
+      "en": "Workers return results and the supervisor synthesises one answer.",
+      "zh": "工作者返回结果，监督者综合成一个回答。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Managed RAG or custom RAG? (course 5857)",
+    "zh": "托管 RAG 还是自定义 RAG？（5857 课程）"
+   },
+   "source": "5857 L3",
+   "nodes": [
+    {
+     "id": "d",
+     "label": {
+      "en": "Documents: PDFs, tables, UC volumes",
+      "zh": "文档：PDF、表、UC 卷"
+     },
+     "x": 110,
+     "y": 300,
+     "kind": "data",
+     "service": "uc-volumes"
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "Managed RAG: Genie Agent does parsing, chunking, embedding, indexing, serving",
+      "zh": "托管 RAG：Genie Agent 负责解析、分块、嵌入、索引和服务"
+     },
+     "x": 460,
+     "y": 150,
+     "kind": "service",
+     "service": "genie",
+     "note": {
+      "en": "Best when speed to production matters; improves automatically from feedback.",
+      "zh": "适合追求快速上线的场景；可根据反馈自动改进。"
+     }
+    },
+    {
+     "id": "c1",
+     "label": {
+      "en": "ai_parse_document → ai_prep_search",
+      "zh": "ai_parse_document → ai_prep_search"
+     },
+     "x": 360,
+     "y": 450,
+     "kind": "service",
+     "service": "ai-functions"
+    },
+    {
+     "id": "c2",
+     "label": {
+      "en": "Delta table → AI Search index → your agent",
+      "zh": "Delta 表 → AI Search 索引 → 你的智能体"
+     },
+     "x": 620,
+     "y": 450,
+     "kind": "service",
+     "service": "ai-search",
+     "note": {
+      "en": "Full control of parsing, chunking, embedding model and retrieval logic; for unique requirements and novel architectures.",
+      "zh": "完全控制解析、分块、嵌入模型和检索逻辑；适合特殊需求和新颖架构。"
+     }
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Answer: LLM + retrieved context",
+      "zh": "回答：LLM + 检索到的上下文"
+     },
+     "x": 880,
+     "y": 300,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "d",
+     "to": "m"
+    },
+    {
+     "from": "d",
+     "to": "c1"
+    },
+    {
+     "from": "c1",
+     "to": "c2"
+    },
+    {
+     "from": "m",
+     "to": "a"
+    },
+    {
+     "from": "c2",
+     "to": "a"
+    }
+   ],
+   "caption": {
+    "en": "Same four stages either way (index, retrieve, generate, improve); the question is who owns each stage.",
+    "zh": "两种方式都有相同的四个阶段（索引、检索、生成、改进）；区别在于每个阶段由谁负责。"
+   },
+   "groups": [
+    {
+     "label": {
+      "en": "Custom RAG (code-first)",
+      "zh": "自定义 RAG（代码优先）"
+     },
+     "x": 240,
+     "y": 385,
+     "w": 520,
+     "h": 130,
+     "dashed": true
     }
    ]
   }

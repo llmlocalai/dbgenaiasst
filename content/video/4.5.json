@@ -1,0 +1,1549 @@
+{
+ "id": "4.5",
+ "title": {
+  "en": "CI/CD and the prompt lifecycle",
+  "zh": "CI/CD 与提示词生命周期"
+ },
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson 4.5: CI/CD and the prompt lifecycle",
+    "zh": "第 4.5 课：CI/CD 与提示词生命周期"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Domain 4 · narrated deep dive",
+     "zh": "第 4 域 · 深度讲解"
+    },
+    "chips": [
+     {
+      "en": "Design a CI/CD flow that promotes an agent, its index and its prompts from dev to stagin…",
+      "zh": "设计一个把智能体、其索引及提示词从开发推广到预发布再到生产的 CI/CD 流程。"
+     },
+     {
+      "en": "Test individual agent components (retriever, tools, prompt, end-to-end) before deploymen…",
+      "zh": "在部署前分别测试智能体的各个组件（检索器、工具、提示词、端到端）。"
+     },
+     {
+      "en": "Version prompts with the Prompt Registry and roll them forward or back with aliases.",
+      "zh": "用 Prompt Registry 管理提示词版本，并通过别名前滚或回滚。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson 4.5: CI/CD and the prompt lifecycle. Agents change through code, prompts, data and models, and each of those must move from development to production in a controlled, testable way. This lesson covers Declarative Automation Bundles (formerly Databricks Asset Bundles) for promoting agent resources across environments, keeping a Vector Search / AI Search index in sync as part of a pipeline, testing agent components in isolation, and versioning prompts in the MLflow Prompt Registry with immutable versions and movable aliases.",
+     "zh": "欢迎来到第 4.5 课：CI/CD 与提示词生命周期。智能体会因代码、提示词、数据和模型的变化而变化，而每一项都必须以受控、可测试的方式从开发环境进入生产环境。本课讲解如何用 Declarative Automation Bundles（原 Databricks Asset Bundles）跨环境推广智能体资源、在流水线中保持 Vector Search / AI Search 索引同步、单独测试智能体的各个组件，以及在 MLflow Prompt Registry 中用不可变版本和可移动别名管理提示词版本。",
+     "step": -1
+    },
+    {
+     "en": "By the end you should be able to do the following.",
+     "zh": "学完本课，你应该能够做到以下几点。",
+     "step": -1
+    },
+    {
+     "en": "Design a CI/CD flow that promotes an agent, its index and its prompts from dev to staging to production.",
+     "zh": "设计一个把智能体、其索引及提示词从开发推广到预发布再到生产的 CI/CD 流程。",
+     "step": 0
+    },
+    {
+     "en": "Test individual agent components (retriever, tools, prompt, end-to-end) before deployment.",
+     "zh": "在部署前分别测试智能体的各个组件（检索器、工具、提示词、端到端）。",
+     "step": 1
+    },
+    {
+     "en": "Version prompts with the Prompt Registry and roll them forward or back with aliases.",
+     "zh": "用 Prompt Registry 管理提示词版本，并通过别名前滚或回滚。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "s0l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Promoting an agent across environments",
+    "zh": "跨环境推广智能体"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Declarative Automation Bundles: (the new name for Databricks Asset Bundles, DABs) describe job…",
+      "zh": "Declarative Automation Bundles：（即 Databri…"
+     },
+     {
+      "en": "A CI system (GitHub Actions, Azure DevOps, GitLab) runs on a pull request: unit tests, bundle…",
+      "zh": "CI 系统（GitHub Actions、Azure DevOps、GitLab）…"
+     },
+     {
+      "en": "Environments map to Unity Catalog catalogs: (for example dev.rag, staging.rag, prod.rag), so t…",
+      "zh": "环境对应 Unity Catalog 的目录：（例如 dev.rag、stagin…"
+     },
+     {
+      "en": "Promote, don't rebuild: the recommended pattern is \"deploy code\"",
+      "zh": "推广而非重建：推荐的模式是“部署代码”"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "A production GenAI application is more than a model file. It is a set of resources that must move together: ingestion and chunking jobs, the Delta source table, the Vector Search (AI Search) index and endpoint, the agent code logged as an MLflow model, its registered version in Unity Catalog, the serving endpoint, the prompts, the evaluation dataset and the monitoring configuration. Databricks' recommended practice is to define all of them as code.",
+     "zh": "生产级 GenAI 应用不只是一个模型文件，而是一组必须一起迁移的资源：摄取与分块作业、Delta 源表、Vector Search（AI Search）索引和端点、以 MLflow 模型形式记录的智能体代码、它在 Unity Catalog 中注册的版本、服务端点、提示词、评估数据集以及监控配置。Databricks 推荐的做法是把它们全部定义为代码。",
+     "step": -1
+    },
+    {
+     "en": "Declarative Automation Bundles (the new name for Databricks Asset Bundles, DABs) describe jobs, pipelines, registered models, serving endpoints, apps and experiments in a databricks.yml file with targets such as dev, staging and prod. The same definition deploys to each target with different variables (catalog, endpoint names, workspace).",
+     "zh": "Declarative Automation Bundles（即 Databricks Asset Bundles，DABs 的新名称）在 databricks.yml 文件中描述作业、管道、注册模型、服务端点、应用和实验，并定义 dev、staging、prod 等 targets（目标）。",
+     "step": 0
+    },
+    {
+     "en": "The CLI commands are databricks bundle validate, databricks bundle deploy -t <target> and databricks bundle run.",
+     "zh": "同一套定义可用不同变量（目录、端点名称、工作区）部署到每个目标。CLI 命令为 databricks bundle validate、databricks bundle deploy -t <target> 和 databricks bundle run。",
+     "step": 0
+    },
+    {
+     "en": "A CI system (GitHub Actions, Azure DevOps, GitLab) runs on a pull request: unit tests, bundle validate, deploy to a dev or staging target, run an evaluation job, and only promote to prod if quality gates pass. Authenticate CI with a service principal (OAuth / workload identity federation), never a personal access token from a developer.",
+     "zh": "CI 系统（GitHub Actions、Azure DevOps、GitLab）在拉取请求时运行：单元测试、bundle validate、部署到开发或预发布目标、运行评估作业，只有在质量门槛通过时才推广到生产。CI 应使用 服务主体（OAuth / 工作负载身份联合）认证，绝不使用开发人员的个人访问令牌。",
+     "step": 1
+    },
+    {
+     "en": "Environments map to Unity Catalog catalogs (for example dev.rag, staging.rag, prod.rag), so the same three-level names with a different catalog isolate data, indexes, models and prompts.",
+     "zh": "环境对应 Unity Catalog 的目录（例如 dev.rag、staging.rag、prod.rag），这样只改变目录、保持相同三级名称，就能隔离数据、索引、模型和提示词。",
+     "step": 2
+    },
+    {
+     "en": "Promote, don't rebuild: the recommended pattern is \"deploy code\": the same code is deployed to each environment and produces its own artifacts there, or an approved model version is copied or aliased from staging to prod. Either way, nobody hand-edits production.",
+     "zh": "推广而非重建：推荐的模式是“部署代码”：同一份代码部署到每个环境并在当地生成各自的产物；或者把经过批准的模型版本从预发布复制或通过别名指向生产。无论哪种方式，都没有人手动修改生产环境。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "s0p",
+   "kind": "bullets",
+   "title": {
+    "en": "Promoting an agent across environments",
+    "zh": "跨环境推广智能体"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Updating the index in CI/CD.",
+      "zh": "在 CI/CD 中更新索引"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Updating the index in CI/CD. A Delta Sync index follows its source table. When the ingestion job writes new or changed chunks (with Change Data Feed enabled), a triggered index is refreshed by calling index.sync() as a task after the write, typically in the same Lakeflow Job; a continuous index updates on its own at higher cost. Storage-optimized endpoints support only triggered sync. If the chunking strategy or embedding model changes, you need a new index (and usually a new table), because existing vectors were created by the old embedding: build it alongside, evaluate, then switch the agent's configuration, rather than editing production in place.",
+     "zh": "在 CI/CD 中更新索引。 Delta Sync 索引跟随其源表。当摄取作业写入新增或变更的分块（已启用变更数据馈送）后，对 触发式 索引，在写入之后作为一个任务调用 index.sync() 刷新，通常放在同一个 Lakeflow Job 中；连续式 索引会自行更新，但成本更高。存储优化端点只支持触发式同步。如果分块策略或嵌入模型改变，就需要 新建索引（通常也要新表），因为现有向量是由旧嵌入模型生成的：应并行构建、评估，再切换智能体配置，而不是在生产环境中原地修改。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m0",
+   "kind": "map",
+   "title": {
+    "en": "CI/CD for an agent: code, index and prompt",
+    "zh": "智能体的 CI/CD：代码、索引与提示词"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "n1",
+       "label": {
+        "en": "Pull request in Git",
+        "zh": "Git 中的拉取请求"
+       },
+       "service": "ci-cd",
+       "x": 60,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "n2",
+       "label": {
+        "en": "CI: unit tests + bundle validate",
+        "zh": "CI：单元测试 + bundle validate"
+       },
+       "service": "ci-cd",
+       "x": 260,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n3",
+       "label": {
+        "en": "Deploy bundle to staging",
+        "zh": "将 bundle 部署到预发布"
+       },
+       "service": "dabs",
+       "x": 484,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "n4",
+       "label": {
+        "en": "Ingest job writes chunks, then index.sync()",
+        "zh": "摄取作业写入分块，然后 index.sync()"
+       },
+       "service": "lakeflow-jobs",
+       "x": 484,
+       "y": 110,
+       "kind": "data"
+      },
+      {
+       "id": "n5",
+       "label": {
+        "en": "Prompt Registry: new version, alias staging",
+        "zh": "Prompt Registry：新版本，staging 别名"
+       },
+       "service": "prompt-registry",
+       "x": 484,
+       "y": 490,
+       "kind": "data"
+      },
+      {
+       "id": "n6",
+       "label": {
+        "en": "mlflow.genai.evaluate quality gate",
+        "zh": "mlflow.genai.evaluate 质量门槛"
+       },
+       "service": "mlflow-evaluate",
+       "x": 742,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "n7",
+       "label": {
+        "en": "Promote: bundle deploy -t prod, alias production",
+        "zh": "推广：bundle deploy -t prod，production 别名"
+       },
+       "service": "dabs",
+       "x": 1001,
+       "y": 200,
+       "kind": "service"
+      },
+      {
+       "id": "n8",
+       "label": {
+        "en": "Fail: fix and retry",
+        "zh": "失败：修复后重试"
+       },
+       "service": "mlflow-tracing",
+       "x": 1001,
+       "y": 430,
+       "kind": "external"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2"
+      },
+      {
+       "from": "n2",
+       "to": "n3",
+       "label": {
+        "en": "pass",
+        "zh": "通过"
+       }
+      },
+      {
+       "from": "n3",
+       "to": "n4"
+      },
+      {
+       "from": "n3",
+       "to": "n5"
+      },
+      {
+       "from": "n4",
+       "to": "n6"
+      },
+      {
+       "from": "n5",
+       "to": "n6"
+      },
+      {
+       "from": "n3",
+       "to": "n6"
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": {
+        "en": "no regression",
+        "zh": "无退化"
+       }
+      },
+      {
+       "from": "n6",
+       "to": "n8",
+       "label": {
+        "en": "regression",
+        "zh": "出现退化"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: CI/CD for an agent: code, index and prompt.",
+     "zh": "我们来逐步讲解这张图：智能体的 CI/CD：代码、索引与提示词。",
+     "step": -1
+    },
+    {
+     "en": "Pull request in Git → CI: unit tests + bundle validate.",
+     "zh": "Git 中的拉取请求 → CI：单元测试 + bundle validate。"
+    },
+    {
+     "en": "CI: unit tests + bundle validate → Deploy bundle to staging, pass.",
+     "zh": "CI：单元测试 + bundle validate → 将 bundle 部署到预发布，通过。"
+    },
+    {
+     "en": "Deploy bundle to staging → Ingest job writes chunks, then index.sync().",
+     "zh": "将 bundle 部署到预发布 → 摄取作业写入分块，然后 index.sync()。"
+    },
+    {
+     "en": "Deploy bundle to staging → Prompt Registry: new version, alias staging.",
+     "zh": "将 bundle 部署到预发布 → Prompt Registry：新版本，staging 别名。"
+    },
+    {
+     "en": "Ingest job writes chunks, then index.sync() → mlflow.genai.evaluate quality gate.",
+     "zh": "摄取作业写入分块，然后 index.sync() → mlflow.genai.evaluate 质量门槛。"
+    },
+    {
+     "en": "Prompt Registry: new version, alias staging → mlflow.genai.evaluate quality gate.",
+     "zh": "Prompt Registry：新版本，staging 别名 → mlflow.genai.evaluate 质量门槛。"
+    },
+    {
+     "en": "Deploy bundle to staging → mlflow.genai.evaluate quality gate.",
+     "zh": "将 bundle 部署到预发布 → mlflow.genai.evaluate 质量门槛。"
+    },
+    {
+     "en": "mlflow.genai.evaluate quality gate → Promote: bundle deploy -t prod, alias production, no regression.",
+     "zh": "mlflow.genai.evaluate 质量门槛 → 推广：bundle deploy -t prod，production 别名，无退化。"
+    }
+   ]
+  },
+  {
+   "id": "s1l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Testing agent components",
+    "zh": "测试智能体组件"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Unit tests for tools and functions: call a Unity Catalog function or Python tool with known in…",
+      "zh": "工具和函数的单元测试：用已知输入调用 Unity Catalog 函数或 Pyth…"
+     },
+     {
+      "en": "Retriever tests: run a fixed set of queries against the index and check that the expected docu…",
+      "zh": "检索器测试：对索引运行一组固定查询，检查预期文档 id 是否出现在前 k 个结果中…"
+     },
+     {
+      "en": "Prompt tests: render the prompt template with sample variables and check that required instruc…",
+      "zh": "提示词测试：用示例变量渲染提示词模板，检查必需的指令和变量是否存在"
+     },
+     {
+      "en": "Local model checks: mlflow.models.predict() (or loading the logged model and calling predict)…",
+      "zh": "本地模型检查：mlflow.models.predict()（或加载已记录模型并调…"
+     },
+     {
+      "en": "End-to-end evaluation: mlflow.genai.evaluate() on an evaluation dataset with judges and scorer…",
+      "zh": "端到端评估：在评估数据集上用评审器和评分器运行 mlflow.genai.eval…"
+     },
+     {
+      "en": "Trace inspection: MLflow Tracing shows each span (retrieval, tool call, LLM call), so a failin…",
+      "zh": "追踪检查：MLflow Tracing 显示每个跨度（检索、工具调用、LLM 调用…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "An agent fails in many places: the retriever returns the wrong chunks, a tool raises an error or returns a bad format, the prompt loses an instruction, or the LLM chooses the wrong tool. Testing only the final answer makes failures slow to find. The exam expects you to test individual components and then the whole.",
+     "zh": "智能体可能在很多地方出错：检索器返回错误的分块、工具抛出错误或返回错误格式、提示词丢失了某条指令，或 LLM 选错了工具。只测试最终答案会让故障很难定位。考试要求你先测试 各个组件，再测试整体。",
+     "step": -1
+    },
+    {
+     "en": "Unit tests for tools and functions: call a Unity Catalog function or Python tool with known inputs and assert on the output schema and values. Tools are ordinary code, so ordinary tests apply, and they run fast without an LLM.",
+     "zh": "工具和函数的单元测试：用已知输入调用 Unity Catalog 函数或 Python 工具，并对输出的模式和值做断言。工具就是普通代码，因此适用普通测试，而且无需 LLM、运行很快。",
+     "step": 0
+    },
+    {
+     "en": "Retriever tests: run a fixed set of queries against the index and check that the expected document ids appear in the top k (recall@k, precision@k, MRR). A change to chunking or the embedding model should be judged here first.",
+     "zh": "检索器测试：对索引运行一组固定查询，检查预期文档 id 是否出现在前 k 个结果中（recall@k、precision@k、MRR）。分块或嵌入模型的改动应首先在这里评判。",
+     "step": 1
+    },
+    {
+     "en": "Prompt tests: render the prompt template with sample variables and check that required instructions and variables are present; run a small evaluation set to confirm the format (for example valid JSON) still holds.",
+     "zh": "提示词测试：用示例变量渲染提示词模板，检查必需的指令和变量是否存在；运行一个小型评估集，确认格式（例如合法 JSON）依然成立。",
+     "step": 2
+    },
+    {
+     "en": "Local model checks: mlflow.models.predict() (or loading the logged model and calling predict) validates the logged agent and its dependencies in a clean environment before you deploy, catching missing packages or resources.",
+     "zh": "本地模型检查：mlflow.models.predict()（或加载已记录模型并调用 predict）会在干净环境中验证已记录的智能体及其依赖，在部署前发现缺失的包或资源。",
+     "step": 3
+    },
+    {
+     "en": "End-to-end evaluation: mlflow.genai.evaluate() on an evaluation dataset with judges and scorers produces the quality gate. Compare the candidate to the current production version and promote only if it is no worse on correctness, groundedness, safety and latency.",
+     "zh": "端到端评估：在评估数据集上用评审器和评分器运行 mlflow.genai.evaluate()，形成质量门槛。把候选版本与当前生产版本比较，只有在正确性、有据性、安全性和延迟上不变差时才推广。",
+     "step": 4
+    },
+    {
+     "en": "Trace inspection: MLflow Tracing shows each span (retrieval, tool call, LLM call), so a failing evaluation row can be traced to the component that broke.",
+     "zh": "追踪检查：MLflow Tracing 显示每个跨度（检索、工具调用、LLM 调用），从而可把评估失败的行追溯到出问题的组件。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "s1p",
+   "kind": "bullets",
+   "title": {
+    "en": "Testing agent components",
+    "zh": "测试智能体组件"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "After deployment, a smoke test against the staging endpoint and a gradual rollout (traffic spl…",
+      "zh": "部署后，对预发布端点做冒烟测试，并进行渐进式发布（在服务端点上按版本分流流量，或切…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "After deployment, a smoke test against the staging endpoint and a gradual rollout (traffic split between versions on the serving endpoint, or an alias swap) limit the blast radius. Rolling back means repointing traffic or the alias to the previous version, which is why versions must be immutable.",
+     "zh": "部署后，对预发布端点做冒烟测试，并进行渐进式发布（在服务端点上按版本分流流量，或切换别名），以限制影响范围。回滚就是把流量或别名重新指向上一个版本，这正是版本必须不可变的原因。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "kind": "map",
+   "title": {
+    "en": "Production agent lifecycle (course 5855)",
+    "zh": "生产智能体生命周期（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "d",
+       "label": {
+        "en": "DEPLOY: Databricks Apps + bundle",
+        "zh": "部署：Databricks Apps + bundle"
+       },
+       "x": 100,
+       "y": 200,
+       "kind": "service",
+       "service": "databricks-apps"
+      },
+      {
+       "id": "o",
+       "label": {
+        "en": "OBSERVE: MLflow Tracing every request",
+        "zh": "观测：MLflow 追踪每个请求"
+       },
+       "x": 360,
+       "y": 200,
+       "kind": "service",
+       "service": "mlflow-tracing"
+      },
+      {
+       "id": "e",
+       "label": {
+        "en": "EVALUATE: scorers on the experiment",
+        "zh": "评估：实验上的评分器"
+       },
+       "x": 620,
+       "y": 200,
+       "kind": "decision",
+       "service": "mlflow-evaluate"
+      },
+      {
+       "id": "m",
+       "label": {
+        "en": "MONITOR: backfill + SQL over UC traces",
+        "zh": "监控：回填 + 对 UC 追踪做 SQL"
+       },
+       "x": 880,
+       "y": 200,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "d",
+       "to": "o"
+      },
+      {
+       "from": "o",
+       "to": "e"
+      },
+      {
+       "from": "e",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "e",
+       "label": {
+        "en": "rescore history",
+        "zh": "重新评分历史"
+       }
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Production agent lifecycle (course 5855).",
+     "zh": "我们来逐步讲解这张图：生产智能体生命周期（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "DEPLOY: Databricks Apps + bundle → OBSERVE: MLflow Tracing every request.",
+     "zh": "部署：Databricks Apps + bundle → 观测：MLflow 追踪每个请求。"
+    },
+    {
+     "en": "OBSERVE: MLflow Tracing every request → EVALUATE: scorers on the experiment.",
+     "zh": "观测：MLflow 追踪每个请求 → 评估：实验上的评分器。"
+    },
+    {
+     "en": "EVALUATE: scorers on the experiment → MONITOR: backfill + SQL over UC traces.",
+     "zh": "评估：实验上的评分器 → 监控：回填 + 对 UC 追踪做 SQL。"
+    },
+    {
+     "en": "MONITOR: backfill + SQL over UC traces → EVALUATE: scorers on the experiment, rescore history.",
+     "zh": "监控：回填 + 对 UC 追踪做 SQL → 评估：实验上的评分器，重新评分历史。"
+    }
+   ]
+  },
+  {
+   "id": "s2l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Prompt version control with the Prompt Registry",
+    "zh": "用 Prompt Registry 进行提示词版本控制"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Naming and governance: a prompt has a three-level name such as prod.support.answer_prompt",
+      "zh": "命名与治理：提示词有三级名称，例如 prod.support.answer_pro…"
+     },
+     {
+      "en": "Versions are immutable: mlflow.genai.register_prompt(name=..., template=..., commit_message=..…",
+      "zh": "版本不可变：mlflow.genai.register_prompt(name=.…"
+     },
+     {
+      "en": "Aliases are movable pointers: mlflow.genai.set_prompt_alias(name, alias=\"production\", version=…",
+      "zh": "别名是可移动的指针：mlflow.genai.set_prompt_alias(n…"
+     },
+     {
+      "en": "Lineage: loading a registered prompt inside a traced agent links the prompt version to traces,…",
+      "zh": "血缘：在带追踪的智能体中加载已注册提示词，会把提示词版本与追踪、已记录模型和评估运…"
+     },
+     {
+      "en": "Lifecycle: draft a new version, evaluate it against the evaluation dataset (mlflow.genai.evalu…",
+      "zh": "生命周期：起草新版本，用评估数据集对其进行评估（用候选提示词运行 mlflow.g…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Prompts are code that changes behaviour, but they are often edited by people who do not deploy code. The MLflow Prompt Registry on Databricks stores prompts as Unity Catalog objects so they can be versioned, governed and changed without redeploying the agent.",
+     "zh": "提示词是会改变行为的代码，但它常常由不负责部署代码的人编辑。Databricks 上的 MLflow Prompt Registry 把提示词作为 Unity Catalog 对象存储，使其可以版本化、受治理，并且无需重新部署智能体即可修改。",
+     "step": -1
+    },
+    {
+     "en": "Naming and governance: a prompt has a three-level name such as prod.support.answer_prompt. Unity Catalog permissions on the schema (create, execute, manage) control who can register or read prompts, and the catalog separates environments.",
+     "zh": "命名与治理：提示词有三级名称，例如 prod.support.answer_prompt。对 schema 的 Unity Catalog 权限（create、execute、manage）控制谁能注册或读取提示词，目录则用于隔离环境。",
+     "step": 0
+    },
+    {
+     "en": "Versions are immutable: mlflow.genai.register_prompt(name=..., template=..., commit_message=...) creates version 1, and each later call with the same name creates the next version number. You never edit a version; you register a new one. Templates use double-brace variables such as {{question}} and are filled with .format(question=...); chat-style templates are a list of role/content messages. to_single_brace_format() converts for LangChain or LlamaIndex.",
+     "zh": "版本不可变：mlflow.genai.register_prompt(name=..., template=..., commit_message=...) 创建版本 1，之后以相同名称再次调用会创建下一个版本号。你从不编辑某个版本，而是注册新版本。模板使用 {{question}} 这样的双大括号变量，并用 .format(question=...) 填充；对话式模板是由 role/content 消息组成的列表。to_single_brace_format() 可转换为 LangChain 或 LlamaIndex 所需格式。",
+     "step": 1
+    },
+    {
+     "en": "Aliases are movable pointers: mlflow.genai.set_prompt_alias(name, alias=\"production\", version=3). The agent loads prompts:/prod.support.answer_prompt@production at runtime, so promoting or rolling back a prompt is just moving the alias, with no code change or redeploy. Use aliases such as staging, production or champion / challenger for A/B tests.",
+     "zh": "别名是可移动的指针：mlflow.genai.set_prompt_alias(name, alias=\"production\", version=3)。智能体在运行时加载 prompts:/prod.support.answer_prompt@production，因此推广或回滚提示词只需移动别名，无需改代码或重新部署。可使用 staging、production 或用于 A/B 测试的 champion / challenger 等别名。",
+     "step": 2
+    },
+    {
+     "en": "Lineage: loading a registered prompt inside a traced agent links the prompt version to traces, logged models and evaluation runs, so you can see which prompt version produced which result.",
+     "zh": "血缘：在带追踪的智能体中加载已注册提示词，会把提示词版本与追踪、已记录模型和评估运行关联起来，从而看到哪个提示词版本产生了哪个结果。",
+     "step": 3
+    },
+    {
+     "en": "Lifecycle: draft a new version, evaluate it against the evaluation dataset (mlflow.genai.evaluate with the candidate prompt), compare with the version behind production, then move the alias. Search with search_prompts(), and remove an alias with delete_prompt_alias() without deleting versions.",
+     "zh": "生命周期：起草新版本，用评估数据集对其进行评估（用候选提示词运行 mlflow.genai.evaluate），与 production 别名所指版本比较，然后移动别名。用 search_prompts() 搜索，用 delete_prompt_alias() 删除别名而不删除版本。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "s2p",
+   "kind": "bullets",
+   "title": {
+    "en": "Prompt version control with the Prompt Registry",
+    "zh": "用 Prompt Registry 进行提示词版本控制"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Common wrong answers: hard-coding the prompt string in the agent (every change needs a redeplo…",
+      "zh": "常见错误答案：把提示词字符串硬编码在智能体里（每次修改都要重新部署，且没有历史）、…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Common wrong answers: hard-coding the prompt string in the agent (every change needs a redeploy and has no history), keeping prompts in a notebook cell or a wiki, overwriting \"the\" prompt in place, or loading a specific version number in production code so promotion still requires a code change.",
+     "zh": "常见错误答案：把提示词字符串硬编码在智能体里（每次修改都要重新部署，且没有历史）、把提示词放在笔记本单元格或 wiki 中、原地覆盖“那个”提示词，或在生产代码中加载固定版本号，导致推广仍需改代码。",
+     "step": 0
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "kind": "map",
+   "title": {
+    "en": "Declarative Automation Bundle: files and the two-step deploy (course 5855)",
+    "zh": "声明式自动化 Bundle：文件与两步部署（5855 课程）"
+   },
+   "visual": {
+    "diagram": {
+     "nodes": [
+      {
+       "id": "ag",
+       "label": {
+        "en": "agent.py: agent logic (model service via Unity Gateway)",
+        "zh": "agent.py：智能体逻辑（经 Unity Gateway 的模型服务）"
+       },
+       "x": 150,
+       "y": 90,
+       "kind": "user"
+      },
+      {
+       "id": "sv",
+       "label": {
+        "en": "server.py: FastAPI wrapper (+ optional chat.html)",
+        "zh": "server.py：FastAPI 包装（可选 chat.html）"
+       },
+       "x": 150,
+       "y": 220,
+       "kind": "user"
+      },
+      {
+       "id": "pp",
+       "label": {
+        "en": "pyproject.toml / requirements.txt (installs uv)",
+        "zh": "pyproject.toml / requirements.txt（安装 uv）"
+       },
+       "x": 150,
+       "y": 350,
+       "kind": "user"
+      },
+      {
+       "id": "db",
+       "label": {
+        "en": "databricks.yml: app, resources, permissions",
+        "zh": "databricks.yml：应用、资源、权限"
+       },
+       "x": 470,
+       "y": 160,
+       "kind": "data",
+       "service": "dabs"
+      },
+      {
+       "id": "ay",
+       "label": {
+        "en": "app.yaml: start command + env (valueFrom)",
+        "zh": "app.yaml：启动命令 + env（valueFrom）"
+       },
+       "x": 470,
+       "y": 400,
+       "kind": "data",
+       "service": "dabs"
+      },
+      {
+       "id": "s1",
+       "label": {
+        "en": "Step 1: databricks bundle deploy → resources",
+        "zh": "第一步：databricks bundle deploy → 资源"
+       },
+       "x": 800,
+       "y": 160,
+       "kind": "decision",
+       "service": "dabs"
+      },
+      {
+       "id": "s2",
+       "label": {
+        "en": "Step 2: databricks apps deploy <app> → source code",
+        "zh": "第二步：databricks apps deploy <app> → 源代码"
+       },
+       "x": 800,
+       "y": 400,
+       "kind": "decision",
+       "service": "databricks-apps"
+      }
+     ],
+     "edges": [
+      {
+       "from": "db",
+       "to": "s1"
+      },
+      {
+       "from": "ag",
+       "to": "s2"
+      },
+      {
+       "from": "sv",
+       "to": "s2"
+      },
+      {
+       "from": "pp",
+       "to": "s2"
+      },
+      {
+       "from": "ay",
+       "to": "s2"
+      },
+      {
+       "from": "s1",
+       "to": "s2",
+       "label": {
+        "en": "independent steps",
+        "zh": "相互独立的步骤"
+       },
+       "dashed": true
+      }
+     ],
+     "groups": [
+      {
+       "label": {
+        "en": "You write",
+        "zh": "由你编写"
+       },
+       "x": 40,
+       "y": 40,
+       "w": 230,
+       "h": 370,
+       "dashed": true
+      },
+      {
+       "label": {
+        "en": "DAB / Apps configuration",
+        "zh": "DAB / Apps 配置"
+       },
+       "x": 360,
+       "y": 100,
+       "w": 230,
+       "h": 360,
+       "dashed": true
+      }
+     ]
+    },
+    "steps": []
+   },
+   "lines": [
+    {
+     "en": "Let's step through the map: Declarative Automation Bundle: files and the two-step deploy (course 5855).",
+     "zh": "我们来逐步讲解这张图：声明式自动化 Bundle：文件与两步部署（5855 课程）。",
+     "step": -1
+    },
+    {
+     "en": "databricks.yml: app, resources, permissions → Step 1: databricks bundle deploy → resources.",
+     "zh": "databricks.yml：应用、资源、权限 → 第一步：databricks bundle deploy → 资源。"
+    },
+    {
+     "en": "agent.py: agent logic (model service via Unity Gateway) → Step 2: databricks apps deploy <app> → source code.",
+     "zh": "agent.py：智能体逻辑（经 Unity Gateway 的模型服务） → 第二步：databricks apps deploy <app> → 源代码。"
+    },
+    {
+     "en": "server.py: FastAPI wrapper (+ optional chat.html) → Step 2: databricks apps deploy <app> → source code.",
+     "zh": "server.py：FastAPI 包装（可选 chat.html） → 第二步：databricks apps deploy <app> → 源代码。"
+    },
+    {
+     "en": "pyproject.toml / requirements.txt (installs uv) → Step 2: databricks apps deploy <app> → source code.",
+     "zh": "pyproject.toml / requirements.txt（安装 uv） → 第二步：databricks apps deploy <app> → 源代码。"
+    },
+    {
+     "en": "app.yaml: start command + env (valueFrom) → Step 2: databricks apps deploy <app> → source code.",
+     "zh": "app.yaml：启动命令 + env（valueFrom） → 第二步：databricks apps deploy <app> → 源代码。"
+    },
+    {
+     "en": "Step 1: databricks bundle deploy → resources → Step 2: databricks apps deploy <app> → source code, independent steps.",
+     "zh": "第一步：databricks bundle deploy → 资源 → 第二步：databricks apps deploy <app> → 源代码，相互独立的步骤。"
+    },
+    {
+     "en": "Bundle deploy manages resource declarations; apps deploy pushes code. Either can change without the other, which speeds iteration.",
+     "zh": "bundle deploy 管理资源声明；apps deploy 推送代码。二者可以独立变更，从而加快迭代。"
+    }
+   ]
+  },
+  {
+   "id": "s3l0",
+   "kind": "bullets",
+   "title": {
+    "en": "Declarative Automation Bundles: the two-step deploy (Academy)",
+    "zh": "声明式自动化包：两步部署（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Files you write: agent.py (the OpenAI Agents SDK pointed at a Unity Gateway model service), se…",
+      "zh": "你编写的文件：agent.py（指向 Unity Gateway 模型服务的 Op…"
+     },
+     {
+      "en": "Configuration files: databricks.yml declares the app name, resources and permissions",
+      "zh": "配置文件：databricks.yml 声明应用名称、资源和权限"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The deployment course ships agents with Declarative Automation Bundles (DABs; the older name is Databricks Asset Bundles). It separates two kinds of files.",
+     "zh": "部署课程用 声明式自动化包（DABs，旧称 Databricks Asset Bundles）发布智能体，并区分两类文件。",
+     "step": -1
+    },
+    {
+     "en": "Files you write: agent.py (the OpenAI Agents SDK pointed at a Unity Gateway model service), server.py (a FastAPI wrapper), an optional chat.html, and pyproject.toml.",
+     "zh": "你编写的文件：agent.py（指向 Unity Gateway 模型服务的 OpenAI Agents SDK）、server.py（FastAPI 封装）、可选的 chat.html 以及 pyproject.toml。",
+     "step": 0
+    },
+    {
+     "en": "Configuration files: databricks.yml declares the app name, resources and permissions. app.yaml holds the startup command (uv run start-server) and the env injection. requirements.txt installs uv.",
+     "zh": "配置文件：databricks.yml 声明应用名称、资源和权限；app.yaml 包含启动命令（uv run start-server）和环境变量注入；requirements.txt 用于安装 uv。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "s3c1",
+   "kind": "code",
+   "title": {
+    "en": "Declarative Automation Bundles: the two-step deploy (Academy)",
+    "zh": "声明式自动化包：两步部署（Academy 课程）"
+   },
+   "visual": {
+    "code": "databricks bundle deploy                       # 1. create/update app resource + config\ndatabricks apps deploy my-agent-app \\\n  --source-code-path /Workspace/Users/<you>/my-agent-app   # 2. push source code",
+    "lang": ""
+   },
+   "lines": [
+    {
+     "en": "Deploying takes two independent steps:",
+     "zh": "部署分为 两个相互独立的步骤："
+    }
+   ]
+  },
+  {
+   "id": "s3p",
+   "kind": "bullets",
+   "title": {
+    "en": "Declarative Automation Bundles: the two-step deploy (Academy)",
+    "zh": "声明式自动化包：两步部署（Academy 课程）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "You can redeploy code without touching the resources, or change the resources without redeploy…",
+      "zh": "可以只重新部署代码而不动资源，也可以只改资源而不重新部署代码"
+     },
+     {
+      "en": "The course's lifecycle is Deploy (Apps + DABs) → Observe (MLflow Tracing) → Evaluate (scorers…",
+      "zh": "课程给出的生命周期是 部署（Apps + DABs）→ 观测（MLflow 追踪）…"
+     },
+     {
+      "en": "For code-first agents outside DABs, the Agent Bricks CLI does init → dev → deploy, with agent.…",
+      "zh": "对于不用 DABs 的代码优先智能体，Agent Bricks CLI 提供 in…"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "You can redeploy code without touching the resources, or change the resources without redeploying the code. Promote across environments by changing only the resource declarations (bundle targets), because the code reads injected environment variables.",
+     "zh": "可以只重新部署代码而不动资源，也可以只改资源而不重新部署代码。跨环境推广时 只需修改资源声明（bundle targets），因为代码读取的是注入的环境变量。",
+     "step": 0
+    },
+    {
+     "en": "The course's lifecycle is Deploy (Apps + DABs) → Observe (MLflow Tracing) → Evaluate (scorers on the experiment) → Monitor (backfill + SQL over UC traces). It is incremental, not strictly ordered. You can add tracing before deploying, attach scorers to a live agent, or backfill weeks-old traces.",
+     "zh": "课程给出的生命周期是 部署（Apps + DABs）→ 观测（MLflow 追踪）→ 评估（实验上的评分器）→ 监控（回填 + 对 UC 中的追踪做 SQL 查询）。它是渐进式的，并非严格按顺序：可以在部署前就加追踪，给已上线的智能体挂评分器，或回填几周前的追踪。",
+     "step": 1
+    },
+    {
+     "en": "For code-first agents outside DABs, the Agent Bricks CLI does init → dev → deploy, with agent.toml as the declarative source of truth.",
+     "zh": "对于不用 DABs 的代码优先智能体，Agent Bricks CLI 提供 init → dev → deploy，以 agent.toml 作为声明式的唯一配置来源。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "t0",
+   "kind": "table",
+   "title": {
+    "en": "What changes and how it is promoted",
+    "zh": "变化的对象及其推广方式"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Artifact",
+      "zh": "产物"
+     },
+     {
+      "en": "Versioned in",
+      "zh": "版本管理位置"
+     },
+     {
+      "en": "Promotion mechanism",
+      "zh": "推广机制"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Agent code",
+       "zh": "智能体代码"
+      },
+      {
+       "en": "Git + MLflow logged model",
+       "zh": "Git + MLflow 已记录模型"
+      },
+      {
+       "en": "Bundle deploy per target; UC model alias",
+       "zh": "按目标部署 bundle；UC 模型别名"
+      }
+     ],
+     [
+      {
+       "en": "Prompt",
+       "zh": "提示词"
+      },
+      {
+       "en": "MLflow Prompt Registry (UC)",
+       "zh": "MLflow 提示词注册表（UC）"
+      },
+      {
+       "en": "Move the production alias",
+       "zh": "移动 production 别名"
+      }
+     ],
+     [
+      {
+       "en": "Chunks and index",
+       "zh": "分块与索引"
+      },
+      {
+       "en": "Delta table + Delta Sync index",
+       "zh": "Delta 表 + Delta Sync 索引"
+      },
+      {
+       "en": "Job writes table, then index.sync()",
+       "zh": "作业写表后调用 index.sync()"
+      }
+     ],
+     [
+      {
+       "en": "Serving endpoint config",
+       "zh": "服务端点配置"
+      },
+      {
+       "en": "Bundle YAML",
+       "zh": "Bundle YAML 文件"
+      },
+      {
+       "en": "bundle deploy; traffic split for rollout",
+       "zh": "bundle deploy；按流量分配渐进发布"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares What changes and how it is promoted. Read it row by row.",
+     "zh": "这张表对比的是：变化的对象及其推广方式。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Agent code. Versioned in: Git + MLflow logged model; Promotion mechanism: Bundle deploy per target; UC model alias.",
+     "zh": "智能体代码。版本管理位置：Git + MLflow 已记录模型；推广机制：按目标部署 bundle；UC 模型别名。",
+     "step": 0
+    },
+    {
+     "en": "Prompt. Versioned in: MLflow Prompt Registry (UC); Promotion mechanism: Move the production alias.",
+     "zh": "提示词。版本管理位置：MLflow 提示词注册表（UC）；推广机制：移动 production 别名。",
+     "step": 1
+    },
+    {
+     "en": "Chunks and index. Versioned in: Delta table + Delta Sync index; Promotion mechanism: Job writes table, then index.sync().",
+     "zh": "分块与索引。版本管理位置：Delta 表 + Delta Sync 索引；推广机制：作业写表后调用 index.sync()。",
+     "step": 2
+    },
+    {
+     "en": "Serving endpoint config. Versioned in: Bundle YAML; Promotion mechanism: bundle deploy; traffic split for rollout.",
+     "zh": "服务端点配置。版本管理位置：Bundle YAML 文件；推广机制：bundle deploy；按流量分配渐进发布。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "table",
+   "title": {
+    "en": "Hard-coded prompt vs Prompt Registry",
+    "zh": "硬编码提示词与 Prompt Registry"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Need",
+      "zh": "需求"
+     },
+     {
+      "en": "Hard-coded string",
+      "zh": "硬编码字符串"
+     },
+     {
+      "en": "Prompt Registry",
+      "zh": "Prompt Registry"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Change wording",
+       "zh": "修改措辞"
+      },
+      {
+       "en": "Code change and redeploy",
+       "zh": "改代码并重新部署"
+      },
+      {
+       "en": "Register a new version",
+       "zh": "注册新版本"
+      }
+     ],
+     [
+      {
+       "en": "Roll back",
+       "zh": "回滚"
+      },
+      {
+       "en": "Revert commit, redeploy",
+       "zh": "回退提交，重新部署"
+      },
+      {
+       "en": "Move alias to previous version",
+       "zh": "把别名移回上一个版本"
+      }
+     ],
+     [
+      {
+       "en": "Who may edit",
+       "zh": "谁可编辑"
+      },
+      {
+       "en": "Anyone with repo access",
+       "zh": "任何有仓库权限的人"
+      },
+      {
+       "en": "Unity Catalog permissions",
+       "zh": "Unity Catalog 权限"
+      }
+     ],
+     [
+      {
+       "en": "Which prompt produced this answer?",
+       "zh": "哪个提示词产生了这个回答？"
+      },
+      {
+       "en": "Unknown",
+       "zh": "无从得知"
+      },
+      {
+       "en": "Linked in traces and evaluation runs",
+       "zh": "在追踪和评估运行中关联"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "This table compares Hard-coded prompt vs Prompt Registry. Read it row by row.",
+     "zh": "这张表对比的是：硬编码提示词与 Prompt Registry。我们逐行来看。",
+     "step": -1
+    },
+    {
+     "en": "Change wording. Hard-coded string: Code change and redeploy; Prompt Registry: Register a new version.",
+     "zh": "修改措辞。硬编码字符串：改代码并重新部署；Prompt Registry：注册新版本。",
+     "step": 0
+    },
+    {
+     "en": "Roll back. Hard-coded string: Revert commit, redeploy; Prompt Registry: Move alias to previous version.",
+     "zh": "回滚。硬编码字符串：回退提交，重新部署；Prompt Registry：把别名移回上一个版本。",
+     "step": 1
+    },
+    {
+     "en": "Who may edit. Hard-coded string: Anyone with repo access; Prompt Registry: Unity Catalog permissions.",
+     "zh": "谁可编辑。硬编码字符串：任何有仓库权限的人；Prompt Registry：Unity Catalog 权限。",
+     "step": 2
+    },
+    {
+     "en": "Which prompt produced this answer?. Hard-coded string: Unknown; Prompt Registry: Linked in traces and evaluation runs.",
+     "zh": "哪个提示词产生了这个回答？。硬编码字符串：无从得知；Prompt Registry：在追踪和评估运行中关联。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "w0",
+   "kind": "bullets",
+   "title": {
+    "en": "Deploying an observable agent as a Databricks App",
+    "zh": "把可观测的智能体部署为 Databricks App"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Write the six files",
+      "zh": "编写六个文件"
+     },
+     {
+      "en": "Wire the resource",
+      "zh": "连接资源"
+     },
+     {
+      "en": "Deploy (two ways)",
+      "zh": "部署（两种方式）"
+     },
+     {
+      "en": "Check the app",
+      "zh": "检查应用"
+     },
+     {
+      "en": "Add tracing",
+      "zh": "添加追踪"
+     },
+     {
+      "en": "Choose trace storage",
+      "zh": "选择追踪存储"
+     },
+     {
+      "en": "Add a UC function tool over MCP",
+      "zh": "通过 MCP 接入 UC 函数工具"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now a demo walkthrough from the course: Deploying an observable agent as a Databricks App. Goal: Ship a bare chatbot with a bundle, add MLflow tracing, then give it a UC function tool over MCP.",
+     "zh": "接下来是课程中的演示讲解：把可观测的智能体部署为 Databricks App。目标：用 bundle 发布一个基础聊天机器人，加上 MLflow 追踪，再通过 MCP 为它接入 UC 函数工具。",
+     "step": -1
+    },
+    {
+     "en": "agent.py (Agent + Runner; set_default_openai_client(AsyncDatabricksOpenAI()); model from os.getenv('SERVING_ENDPOINT_NAME')), server.py (FastAPI: GET / chat page, POST /invocations), chat.html, pyproject.toml ([project.scripts] start-server), requirements.txt (uv), app.yaml, databricks.yml.",
+     "zh": "agent.py（Agent + Runner；set_default_openai_client(AsyncDatabricksOpenAI())；模型来自 os.getenv('SERVING_ENDPOINT_NAME')）、server.py（FastAPI：GET / 聊天页面，POST /invocations）、chat.html、pyproject.toml（[project.scripts] start-server）、requirements.txt（uv）、app.yaml、databricks.yml。",
+     "step": 0
+    },
+    {
+     "en": "app.yaml: env SERVING_ENDPOINT_NAME valueFrom: serving-endpoint; command ['uv','run','start-server']. databricks.yml: app name agent-${workspace.current_user.id}-${bundle.target}, resource key serving-endpoint. Why it matters: valueFrom points at the resource KEY; an app needs CAN_QUERY on a serving endpoint.",
+     "zh": "app.yaml：env SERVING_ENDPOINT_NAME valueFrom: serving-endpoint；command ['uv','run','start-server']。databricks.yml：应用名 agent-${workspace.current_user.id}-${bundle.target}，资源键 serving-endpoint。为什么重要：valueFrom 指向资源键；应用需要服务端点的 CAN_QUERY 权限。",
+     "step": 1
+    },
+    {
+     "en": "Git folder: open databricks.yml → rocket icon → Deploy (dev target). No Git folder: + New → App → Create a custom app → add resource Serving endpoint (Can query, key serving-endpoint) → Deploy → select the folder. Why it matters: The app name cannot be changed after creation.",
+     "zh": "Git 文件夹方式：打开 databricks.yml → 火箭图标 → Deploy（dev 目标）。无 Git 文件夹：+ New → App → Create a custom app → 添加资源 Serving endpoint（Can query，键为 serving-endpoint）→ Deploy → 选择文件夹。为什么重要：应用名称创建后无法修改。",
+     "step": 2
+    },
+    {
+     "en": "Overview: URL *.databricksapps.com, compute Medium (up to 2 vCPUs), deployment history (source downloaded → packages installed → app started). Logs show pip installs and 'Application startup complete'. The chat UI answers 'What is Apache Spark?'.",
+     "zh": "Overview：URL *.databricksapps.com，计算规格 Medium（最多 2 个 vCPU），部署历史（下载源码 → 安装依赖 → 应用启动）。日志显示 pip 安装和“Application startup complete”。聊天界面能回答“什么是 Apache Spark？”。",
+     "step": 3
+    },
+    {
+     "en": "agent.py: mlflow.set_tracking_uri('databricks'), mlflow.set_experiment(experiment_id=os.environ['MLFLOW_EXPERIMENT_ID']), @mlflow.trace on run_agent, mlflow.start_run(nested=True) logging params and artifacts. app.yaml adds MLFLOW_EXPERIMENT_ID valueFrom: app-experiment.",
+     "zh": "agent.py：mlflow.set_tracking_uri('databricks')、mlflow.set_experiment(experiment_id=os.environ['MLFLOW_EXPERIMENT_ID'])、在 run_agent 上加 @mlflow.trace、用 mlflow.start_run(nested=True) 记录参数和产物。app.yaml 新增 MLFLOW_EXPERIMENT_ID valueFrom: app-experiment。",
+     "step": 4
+    },
+    {
+     "en": "Create GenAI experiment dialog: Unity Catalog (recommended, unlimited traces, governance, lineage) vs experiment storage (cap 100,000). The experiment UI shows Traces, Sessions, Judges, Datasets, Labeling sessions; UC storage unlocks p50/p90/p99 latency, token and cost charts.",
+     "zh": "创建 GenAI 实验对话框：Unity Catalog（推荐，追踪数量不限，有治理和血缘）或实验存储（上限 100,000）。实验界面有 Traces、Sessions、Judges、Datasets、Labeling sessions；UC 存储可解锁 p50/p90/p99 延迟、token 和成本图表。",
+     "step": 5
+    },
+    {
+     "en": "McpServer.from_uc_function(catalog, 'agent_deployment', workspace_client=ws, timeout=60); Agent(mcp_servers=[mcp_server]); @mlflow.trace(name='tool_calling_chatbot_run', span_type='AGENT'); async with mcp_server: around Runner.run. Why it matters: In a deployed app, open the MCP connection inside each request; the SP needs EXECUTE on the function and SELECT on tables it reads.",
+     "zh": "McpServer.from_uc_function(catalog, 'agent_deployment', workspace_client=ws, timeout=60)；Agent(mcp_servers=[mcp_server])；@mlflow.trace(name='tool_calling_chatbot_run', span_type='AGENT')；用 async with mcp_server: 包住 Runner.run。为什么重要：在已部署的应用中，要在每个请求内部打开 MCP 连接；服务主体需要该函数的 EXECUTE 权限和所读表的 SELECT 权限。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "w0c",
+   "kind": "code",
+   "title": {
+    "en": "Deploying an observable agent as a Databricks App",
+    "zh": "把可观测的智能体部署为 Databricks App"
+   },
+   "visual": {
+    "code": "# Wire the resource\nenv:\n  - name: SERVING_ENDPOINT_NAME\n    valueFrom: serving-endpoint\ncommand: [\"uv\", \"run\", \"start-server\"]",
+    "lang": "python"
+   },
+   "lines": [
+    {
+     "en": "Here is the code from that demo, step by step as you just heard it.",
+     "zh": "这是该演示中的代码，与刚才讲解的步骤一一对应。"
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "kind": "bullets",
+   "title": {
+    "en": "Case study: Shipping a prompt fix without an outage",
+    "zh": "案例：在不中断服务的情况下发布提示词修复"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Register a new version of prod.claims.answer_prompt with an instruction to always include the policy number, with a commit message.",
+      "zh": "为 prod.claims.answer_prompt 注册一个新版本，加入“始终包含保单号”的指令，并填写提交说明。"
+     },
+     {
+      "en": "Point the staging alias at the new version; the staging agent loads prompts:/...@staging, so no redeploy is needed.",
+      "zh": "把 staging 别名指向新版本；预发布智能体加载 prompts:/...@staging，因此无需重新部署。"
+     },
+     {
+      "en": "Run mlflow.genai.evaluate on the evaluation dataset with a guideline judge for 'includes policy number' and compare with production.",
+      "zh": "在评估数据集上运行 mlflow.genai.evaluate，使用“包含保单号”的准则评审器，并与生产版本比较。"
+     },
+     {
+      "en": "After compliance approves the results, move the production alias to the new version.",
+      "zh": "合规团队批准结果后，把 production 别名移到新版本。"
+     },
+     {
+      "en": "If production monitoring shows a regression, move the alias back to the previous version: an instant rollback.",
+      "zh": "如果生产监控显示退化，就把别名移回上一版本：即时回滚。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Case study: Shipping a prompt fix without an outage. Northwind Insurance's claims agent sometimes omits the policy number from its answer. The compliance team wants the fix live this week, wants to approve wording changes, and wants a one-click rollback. The agent, its index and its jobs are already deployed with a bundle to dev, staging and prod workspaces.",
+     "zh": "案例：在不中断服务的情况下发布提示词修复。Northwind Insurance 的理赔智能体有时会在回答中漏掉保单号。合规团队希望本周上线修复、需要审批措辞修改，并希望能一键回滚。智能体、其索引和作业已经通过 bundle 部署到 dev、staging 和 prod 工作区。",
+     "step": -1
+    },
+    {
+     "en": "Register a new version of prod.claims.answer_prompt with an instruction to always include the policy number, with a commit message.",
+     "zh": "为 prod.claims.answer_prompt 注册一个新版本，加入“始终包含保单号”的指令，并填写提交说明。",
+     "step": 0
+    },
+    {
+     "en": "Point the staging alias at the new version; the staging agent loads prompts:/...@staging, so no redeploy is needed.",
+     "zh": "把 staging 别名指向新版本；预发布智能体加载 prompts:/...@staging，因此无需重新部署。",
+     "step": 1
+    },
+    {
+     "en": "Run mlflow.genai.evaluate on the evaluation dataset with a guideline judge for 'includes policy number' and compare with production.",
+     "zh": "在评估数据集上运行 mlflow.genai.evaluate，使用“包含保单号”的准则评审器，并与生产版本比较。",
+     "step": 2
+    },
+    {
+     "en": "After compliance approves the results, move the production alias to the new version.",
+     "zh": "合规团队批准结果后，把 production 别名移到新版本。",
+     "step": 3
+    },
+    {
+     "en": "If production monitoring shows a regression, move the alias back to the previous version: an instant rollback.",
+     "zh": "如果生产监控显示退化，就把别名移回上一版本：即时回滚。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Exam traps",
+    "zh": "考试陷阱"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Editing a production prompt or index by hand instead of promoting through the pipeline.",
+      "zh": "手动修改生产环境的提示词或索引，而不是通过流水线推广。"
+     },
+     {
+      "en": "Running CI with a developer's personal access token.",
+      "zh": "用开发人员的个人访问令牌运行 CI。"
+     },
+     {
+      "en": "Expecting a triggered index to pick up new rows without calling sync().",
+      "zh": "以为触发式索引不调用 sync() 也能获取新行。"
+     },
+     {
+      "en": "Swapping the embedding model on an existing index; old vectors are incompatible, so build a new index.",
+      "zh": "在现有索引上更换嵌入模型；旧向量不兼容，应新建索引。"
+     },
+     {
+      "en": "Testing only the final answer, so you cannot tell whether retrieval, a tool or the prompt broke.",
+      "zh": "只测试最终答案，从而无法判断是检索、工具还是提示词出了问题。"
+     },
+     {
+      "en": "Overwriting a prompt version; versions are immutable, so register a new one and move the alias.",
+      "zh": "覆盖提示词版本；版本不可变，应注册新版本并移动别名。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Now the exam traps for this lesson. Each one is a wrong answer that looks right.",
+     "zh": "下面是本课的考试陷阱。每一条都是看起来正确的错误答案。",
+     "step": -1
+    },
+    {
+     "en": "Editing a production prompt or index by hand instead of promoting through the pipeline.",
+     "zh": "手动修改生产环境的提示词或索引，而不是通过流水线推广。",
+     "step": 0
+    },
+    {
+     "en": "Running CI with a developer's personal access token.",
+     "zh": "用开发人员的个人访问令牌运行 CI。",
+     "step": 1
+    },
+    {
+     "en": "Expecting a triggered index to pick up new rows without calling sync().",
+     "zh": "以为触发式索引不调用 sync() 也能获取新行。",
+     "step": 2
+    },
+    {
+     "en": "Swapping the embedding model on an existing index; old vectors are incompatible, so build a new index.",
+     "zh": "在现有索引上更换嵌入模型；旧向量不兼容，应新建索引。",
+     "step": 3
+    },
+    {
+     "en": "Testing only the final answer, so you cannot tell whether retrieval, a tool or the prompt broke.",
+     "zh": "只测试最终答案，从而无法判断是检索、工具还是提示词出了问题。",
+     "step": 4
+    },
+    {
+     "en": "Overwriting a prompt version; versions are immutable, so register a new one and move the alias.",
+     "zh": "覆盖提示词版本；版本不可变，应注册新版本并移动别名。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Key points",
+    "zh": "要点回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Define jobs, index pipelines, models, endpoints and apps as code with Declarative Automation Bundles (formerly Databricks Asset Bundles).",
+      "zh": "用 Declarative Automation Bundles（原 Databricks Asset Bundles）把作业、索引管道、模型、端点和应用定义为代码。"
+     },
+     {
+      "en": "Bundle targets (dev, staging, prod) deploy one definition with different variables: bundle validate, deploy -t, run.",
+      "zh": "Bundle 目标（dev、staging、prod）以不同变量部署同一套定义：bundle validate、deploy -t、run。"
+     },
+     {
+      "en": "Map environments to Unity Catalog catalogs so the same three-level names isolate data, indexes, models and prompts.",
+      "zh": "将环境映射到 Unity Catalog 目录，使相同的三级名称能隔离数据、索引、模型和提示词。"
+     },
+     {
+      "en": "CI authenticates with a service principal, not a developer's personal access token.",
+      "zh": "CI 使用服务主体认证，而不是开发人员的个人访问令牌。"
+     },
+     {
+      "en": "After the ingestion job writes chunks, call index.sync() on a triggered Delta Sync index; continuous sync costs more.",
+      "zh": "摄取作业写入分块后，对触发式 Delta Sync 索引调用 index.sync()；连续同步成本更高。"
+     },
+     {
+      "en": "Changing the embedding model or chunking needs a new index built alongside and evaluated, not an in-place edit.",
+      "zh": "更换嵌入模型或分块方式需要并行新建索引并评估，而不是原地修改。"
+     },
+     {
+      "en": "Test components separately: tools (unit tests), retriever (recall@k), prompt (render + format), then end-to-end evaluation.",
+      "zh": "分别测试组件：工具（单元测试）、检索器（recall@k）、提示词（渲染 + 格式），再做端到端评估。"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Let's recap the key points.",
+     "zh": "我们来回顾一下要点。",
+     "step": -1
+    },
+    {
+     "en": "Define jobs, index pipelines, models, endpoints and apps as code with Declarative Automation Bundles (formerly Databricks Asset Bundles).",
+     "zh": "用 Declarative Automation Bundles（原 Databricks Asset Bundles）把作业、索引管道、模型、端点和应用定义为代码。",
+     "step": 0
+    },
+    {
+     "en": "Bundle targets (dev, staging, prod) deploy one definition with different variables: bundle validate, deploy -t, run.",
+     "zh": "Bundle 目标（dev、staging、prod）以不同变量部署同一套定义：bundle validate、deploy -t、run。",
+     "step": 1
+    },
+    {
+     "en": "Map environments to Unity Catalog catalogs so the same three-level names isolate data, indexes, models and prompts.",
+     "zh": "将环境映射到 Unity Catalog 目录，使相同的三级名称能隔离数据、索引、模型和提示词。",
+     "step": 2
+    },
+    {
+     "en": "CI authenticates with a service principal, not a developer's personal access token.",
+     "zh": "CI 使用服务主体认证，而不是开发人员的个人访问令牌。",
+     "step": 3
+    },
+    {
+     "en": "After the ingestion job writes chunks, call index.sync() on a triggered Delta Sync index; continuous sync costs more.",
+     "zh": "摄取作业写入分块后，对触发式 Delta Sync 索引调用 index.sync()；连续同步成本更高。",
+     "step": 4
+    },
+    {
+     "en": "Changing the embedding model or chunking needs a new index built alongside and evaluated, not an in-place edit.",
+     "zh": "更换嵌入模型或分块方式需要并行新建索引并评估，而不是原地修改。",
+     "step": 5
+    },
+    {
+     "en": "Test components separately: tools (unit tests), retriever (recall@k), prompt (render + format), then end-to-end evaluation.",
+     "zh": "分别测试组件：工具（单元测试）、检索器（recall@k）、提示词（渲染 + 格式），再做端到端评估。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "q0",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A team changes its embedding model from a 512-token to an 8k-token model. What should the pipeline do with the Vector Search index?",
+     "zh": "团队把嵌入模型从 512 token 换成 8k token 的模型。流水线应如何处理 Vector Search 索引？"
+    },
+    "options": [
+     {
+      "en": "Call sync() on the existing index",
+      "zh": "对现有索引调用 sync()"
+     },
+     {
+      "en": "Build a new index alongside, evaluate it, then switch the agent",
+      "zh": "并行新建索引并评估，然后切换智能体"
+     },
+     {
+      "en": "Switch the index to continuous sync",
+      "zh": "把索引改为连续同步"
+     },
+     {
+      "en": "Nothing; the index adapts automatically",
+      "zh": "无需处理；索引会自动适配"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "A team changes its embedding model from a 512-token to an 8k-token model. What should the pipeline do with the Vector Search index? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "团队把嵌入模型从 512 token 换成 8k token 的模型。流水线应如何处理 Vector Search 索引？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is B: Build a new index alongside, evaluate it, then switch the agent. Old vectors came from the old model and are not comparable; a new index must be built and validated.",
+     "zh": "答案是 B：并行新建索引并评估，然后切换智能体。旧向量来自旧模型，无法比较；必须新建索引并验证。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Product managers want to change an agent's prompt wording weekly without engineering redeploys and with instant rollback. Best approach?",
+     "zh": "产品经理希望每周修改智能体提示词措辞，无需工程团队重新部署，并能即时回滚。最佳方法是？"
+    },
+    "options": [
+     {
+      "en": "Store the prompt in a notebook cell",
+      "zh": "把提示词放在笔记本单元格中"
+     },
+     {
+      "en": "Hard-code it and redeploy weekly",
+      "zh": "硬编码并每周重新部署"
+     },
+     {
+      "en": "Prompt Registry; agent loads the production alias; move the alias to promote or roll back",
+      "zh": "Prompt Registry；智能体加载 production 别名；通过移动别名推广或回滚"
+     },
+     {
+      "en": "Load version 7 explicitly in code",
+      "zh": "在代码中显式加载版本 7"
+     }
+    ],
+    "answer": 2
+   },
+   "lines": [
+    {
+     "en": "Product managers want to change an agent's prompt wording weekly without engineering redeploys and with instant rollback. Best approach? Try this exam-style question. Pause the video and pick an answer.",
+     "zh": "产品经理希望每周修改智能体提示词措辞，无需工程团队重新部署，并能即时回滚。最佳方法是？试试这道考试风格的题目。请暂停视频并选出答案。",
+     "step": 0
+    },
+    {
+     "en": "The answer is C: Prompt Registry; agent loads the production alias; move the alias to promote or roll back. Aliases decouple the running agent from specific versions, so promotion and rollback are metadata changes.",
+     "zh": "答案是 C：Prompt Registry；智能体加载 production 别名；通过移动别名推广或回滚。别名让运行中的智能体与具体版本解耦，推广和回滚只是元数据变更。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "title",
+   "title": {
+    "en": "Lesson complete",
+    "zh": "本课完成"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "CI/CD and the prompt lifecycle",
+     "zh": "CI/CD 与提示词生命周期"
+    },
+    "chips": []
+   },
+   "lines": [
+    {
+     "en": "That completes lesson 4.5. Next, open the practice questions for this lesson in the app, and revisit any map you could not explain out loud.",
+     "zh": "第 4.5 课到此结束。接下来，在应用中打开本课的练习题，并回看任何你还无法口头讲清楚的流程图。"
+    }
+   ]
+  }
+ ],
+ "minutes": 17
+}

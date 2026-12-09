@@ -901,5 +901,363 @@
    "title": "Databricks Certified Generative AI Engineer Associate exam guide (Mar 18 2026)",
    "url": "https://www.databricks.com/learn/certification/genai-engineer-associate"
   }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Why retrieval: LLM limits and the RAG loop (course 5857)",
+    "zh": "为什么需要检索：LLM 的局限与 RAG 循环（5857 课程）"
+   },
+   "source": "5857 L1",
+   "nodes": [
+    {
+     "id": "l1",
+     "label": {
+      "en": "Knowledge cutoff: no events after training",
+      "zh": "知识截止：不知道训练之后的事件"
+     },
+     "x": 130,
+     "y": 110,
+     "kind": "external"
+    },
+    {
+     "id": "l2",
+     "label": {
+      "en": "Hallucination: invents plausible facts",
+      "zh": "幻觉：编造看似合理的事实"
+     },
+     "x": 130,
+     "y": 260,
+     "kind": "external"
+    },
+    {
+     "id": "l3",
+     "label": {
+      "en": "No private context: can't see your documents",
+      "zh": "缺少私有上下文：看不到你的文档"
+     },
+     "x": 130,
+     "y": 410,
+     "kind": "external"
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "User query",
+      "zh": "用户查询"
+     },
+     "x": 400,
+     "y": 110,
+     "kind": "user"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Retrieve: search the knowledge base",
+      "zh": "检索：搜索知识库"
+     },
+     "x": 400,
+     "y": 300,
+     "kind": "service",
+     "service": "ai-search"
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "Augment: inject chunks into the prompt",
+      "zh": "增强：把文本块注入提示"
+     },
+     "x": 650,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "g",
+     "label": {
+      "en": "Generate: grounded, cited answer",
+      "zh": "生成：有据、带引用的回答"
+     },
+     "x": 880,
+     "y": 300,
+     "kind": "service",
+     "service": "fm-api-ppt"
+    },
+    {
+     "id": "kb",
+     "label": {
+      "en": "Knowledge base: UC securables and Lakebase",
+      "zh": "知识库：UC 安全对象与 Lakebase"
+     },
+     "x": 400,
+     "y": 500,
+     "kind": "data",
+     "service": "unity-catalog"
+    }
+   ],
+   "edges": [
+    {
+     "from": "q",
+     "to": "r"
+    },
+    {
+     "from": "kb",
+     "to": "r",
+     "label": {
+      "en": "feeds",
+      "zh": "提供"
+     }
+    },
+    {
+     "from": "r",
+     "to": "a"
+    },
+    {
+     "from": "a",
+     "to": "g"
+    },
+    {
+     "from": "l1",
+     "to": "r",
+     "label": {
+      "en": "fixed by",
+      "zh": "由此解决"
+     },
+     "dashed": true
+    },
+    {
+     "from": "l2",
+     "to": "r",
+     "dashed": true
+    },
+    {
+     "from": "l3",
+     "to": "r",
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "No prompt wording can fix these three limits; only injecting real data at query time can. A retrieval agent is the system that does this routing, retrieval and context assembly.",
+    "zh": "再好的提示措辞也无法解决这三个局限；只有在查询时注入真实数据才行。检索智能体就是负责路由、检索和上下文组装的系统。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "l1",
+      "l2",
+      "l3"
+     ],
+     "text": {
+      "en": "Three hard limits of a bare LLM: cutoff, hallucination, no private context.",
+      "zh": "裸 LLM 的三个硬性局限：知识截止、幻觉、缺少私有上下文。"
+     }
+    },
+    {
+     "nodes": [
+      "q",
+      "r",
+      "kb"
+     ],
+     "text": {
+      "en": "Retrieve: the question searches a governed knowledge base.",
+      "zh": "检索：用问题去搜索受治理的知识库。"
+     }
+    },
+    {
+     "nodes": [
+      "a"
+     ],
+     "text": {
+      "en": "Augment: the best chunks are injected into the prompt as context.",
+      "zh": "增强：把最相关的文本块作为上下文注入提示。"
+     }
+    },
+    {
+     "nodes": [
+      "g"
+     ],
+     "text": {
+      "en": "Generate: the LLM answers from that evidence and cites it.",
+      "zh": "生成：LLM 依据这些证据作答并给出引用。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Baseline → desired output loop",
+    "zh": "从基线到理想输出的迭代"
+   },
+   "source": "Databricks docs + exam guide (redrawn)",
+   "nodes": [
+    {
+     "id": "base",
+     "label": {
+      "en": "Baseline response",
+      "zh": "基线回答"
+     },
+     "x": 60,
+     "y": 250,
+     "kind": "user"
+    },
+    {
+     "id": "diag",
+     "label": {
+      "en": "Diagnose with traces + judges",
+      "zh": "用追踪 + 评审诊断"
+     },
+     "x": 282,
+     "y": 250,
+     "kind": "service",
+     "service": "mlflow-tracing"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Retrieval problem?",
+      "zh": "检索问题？"
+     },
+     "x": 527,
+     "y": 100,
+     "kind": "decision",
+     "note": {
+      "en": "Low sufficiency/recall: change chunking, add metadata filters, hybrid, reranker.",
+      "zh": "充分性/召回低：改分块、加元数据过滤、混合检索、重排器。"
+     }
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "Prompt problem?",
+      "zh": "提示词问题？"
+     },
+     "x": 527,
+     "y": 250,
+     "kind": "decision",
+     "note": {
+      "en": "Format, tone, missing parts: add output spec, examples, fallback, chat history.",
+      "zh": "格式、语气、缺失部分：加输出规范、示例、兜底、对话历史。"
+     }
+    },
+    {
+     "id": "m",
+     "label": {
+      "en": "Model problem?",
+      "zh": "模型问题？"
+     },
+     "x": 527,
+     "y": 400,
+     "kind": "decision",
+     "note": {
+      "en": "Reasoning or context-length limits: try a stronger or longer-context model.",
+      "zh": "推理或上下文长度不足：换更强或更长上下文的模型。"
+     }
+    },
+    {
+     "id": "ev",
+     "label": {
+      "en": "Re-run evaluate() on same dataset",
+      "zh": "在同一数据集上重新 evaluate()"
+     },
+     "x": 793,
+     "y": 250,
+     "kind": "service",
+     "service": "mlflow-evaluate"
+    },
+    {
+     "id": "good",
+     "label": {
+      "en": "Desired output",
+      "zh": "理想输出"
+     },
+     "x": 993,
+     "y": 250,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "base",
+     "to": "diag"
+    },
+    {
+     "from": "diag",
+     "to": "r"
+    },
+    {
+     "from": "diag",
+     "to": "p"
+    },
+    {
+     "from": "diag",
+     "to": "m"
+    },
+    {
+     "from": "r",
+     "to": "ev"
+    },
+    {
+     "from": "p",
+     "to": "ev"
+    },
+    {
+     "from": "m",
+     "to": "ev"
+    },
+    {
+     "from": "ev",
+     "to": "good",
+     "label": {
+      "en": "better",
+      "zh": "更好"
+     }
+    },
+    {
+     "from": "ev",
+     "to": "diag",
+     "label": {
+      "en": "not yet",
+      "zh": "还不够"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Change one thing at a time and compare on the same evaluation dataset; that is what \"moving from baseline to desired\" means on the exam.",
+    "zh": "每次只改一处，并在同一评估集上比较；这就是考试中“从基线到理想输出”的含义。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "base",
+      "diag"
+     ],
+     "text": {
+      "en": "Read traces and judge rationales for failing rows.",
+      "zh": "阅读失败样本的追踪和评审理由。"
+     }
+    },
+    {
+     "nodes": [
+      "r",
+      "p",
+      "m"
+     ],
+     "text": {
+      "en": "Classify the cause: retrieval, prompt or model.",
+      "zh": "判断原因：检索、提示词还是模型。"
+     }
+    },
+    {
+     "nodes": [
+      "ev",
+      "good"
+     ],
+     "text": {
+      "en": "Fix one cause, re-evaluate, keep the winner.",
+      "zh": "修复一个原因，重新评估，保留更好的版本。"
+     }
+    }
+   ]
+  }
  ]
 }
