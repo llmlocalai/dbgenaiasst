@@ -1,8 +1,8 @@
 // Server-only loader for the private course viewer (/course): the learner's own Academy notebook exports,
 // converted by scripts/build_course.mjs. The material is © Databricks, so it is never committed in readable form:
 // locally it is read from _private/course/ (gitignored, with Chinese in _private/course/zh/); on the live site from
-// private/course.enc (AES-256-GCM, made by scripts/pack_course.mjs, key in the COURSE_KEY env var).
-// Pages are only shown to signed-in owners listed in COURSE_ALLOWED_LOGINS.
+// private/course.enc (AES-256-GCM, made by scripts/pack_course.mjs, key derived from the COURSE_KEY env var).
+// Pages are only shown after the username (COURSE_ALLOWED_LOGINS) + password (COURSE_KEY) sign-in.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,10 +46,12 @@ function readPack(): Bundle | null {
   if (!key || !fs.existsSync(PACK)) return null;
   try {
     const buf = fs.readFileSync(PACK);
-    if (buf.subarray(0, 4).toString() !== 'DBC1') return null;
-    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), buf.subarray(4, 16));
-    d.setAuthTag(buf.subarray(16, 32));
-    return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(buf.subarray(32)), d.final()])).toString('utf8')) as Bundle;
+    if (buf.subarray(0, 4).toString() !== 'DBC2') return null;
+    // Same scrypt parameters as scripts/pack_course.mjs. Runs once per server instance.
+    const k = crypto.scryptSync(key.trim(), buf.subarray(4, 20), 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
+    const d = crypto.createDecipheriv('aes-256-gcm', k, buf.subarray(20, 32));
+    d.setAuthTag(buf.subarray(32, 48));
+    return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(buf.subarray(48)), d.final()])).toString('utf8')) as Bundle;
   } catch (e) { console.error('course pack could not be opened', e); return null; }
 }
 // Local data is re-read in development so new translations show up without a restart.
@@ -63,7 +65,7 @@ export function courseFile(cid: string, fid: string): CourseFile | null {
   return data()?.courses[cid]?.files.find((f) => f.id === fid) ?? null;
 }
 
-// Who may open the originals: the COURSE_USER / COURSE_PASSWORD sign-in, or a GitHub login listed in
+// Who may open the originals: the username (COURSE_ALLOWED_LOGINS) + password (COURSE_KEY) sign-in, or a GitHub login listed in
 // COURSE_ALLOWED_LOGINS. Local dev is always allowed.
 export type Access = { ok: true } | { ok: false; reason: 'signin' | 'denied' | 'missing' };
 export async function courseAccess(): Promise<Access> {

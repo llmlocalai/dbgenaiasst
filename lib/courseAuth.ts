@@ -1,13 +1,15 @@
 // Username + password sign-in for the course originals (/course). Credentials live only in env vars:
-// COURSE_USER and COURSE_PASSWORD. A signed, httpOnly cookie remembers the sign-in for 30 days; changing the
+// the username is COURSE_ALLOWED_LOGINS (comma-separated for several) and the password is COURSE_KEY. A signed, httpOnly cookie remembers the sign-in for 30 days; changing the
 // password (or COURSE_KEY) invalidates every existing cookie.
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 
 export const COURSE_COOKIE = 'dbg_course';
 const DAYS = 30;
-export const passwordConfigured = () => !!(process.env.COURSE_USER && process.env.COURSE_PASSWORD);
-const key = () => crypto.createHash('sha256').update(`dbgenai-course:${process.env.COURSE_USER}:${process.env.COURSE_PASSWORD}:${process.env.COURSE_KEY ?? ''}`).digest();
+const users = () => (process.env.COURSE_ALLOWED_LOGINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const password = () => (process.env.COURSE_KEY || '').trim();
+export const passwordConfigured = () => users().length > 0 && password().length > 0;
+const key = () => crypto.createHash('sha256').update(`dbgenai-course:${users().join(',')}:${password()}`).digest();
 const sign = (body: string) => crypto.createHmac('sha256', key()).update(body).digest('base64url');
 const same = (a: string, b: string) => {
   const x = crypto.createHash('sha256').update(a).digest(); const y = crypto.createHash('sha256').update(b).digest();
@@ -17,12 +19,13 @@ const same = (a: string, b: string) => {
 export function checkPassword(user: string, pass: string): boolean {
   if (!passwordConfigured()) return false;
   // Evaluate both so timing does not reveal which one was wrong.
-  const u = same(user.trim().toLowerCase(), (process.env.COURSE_USER as string).trim().toLowerCase());
-  const p = same(pass, process.env.COURSE_PASSWORD as string);
+  const name = user.trim().toLowerCase();
+  const u = users().map((x) => same(name, x)).some(Boolean);
+  const p = same(pass.trim(), password());
   return u && p;
 }
 export function makeCourseCookie(): { value: string; maxAge: number } {
-  const body = Buffer.from(JSON.stringify({ u: process.env.COURSE_USER, exp: Date.now() + DAYS * 864e5 })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ exp: Date.now() + DAYS * 864e5 })).toString('base64url');
   return { value: `${body}.${sign(body)}`, maxAge: DAYS * 86400 };
 }
 export async function hasCourseCookie(): Promise<boolean> {
