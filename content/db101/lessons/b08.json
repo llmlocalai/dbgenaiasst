@@ -1,0 +1,1225 @@
+{
+ "id": "b08",
+ "domain": "D1",
+ "title": {
+  "en": "The app switcher: Analytics and AI, Genie One, Lakebase, Apps, Lakewatch",
+  "zh": "应用切换器：Analytics and AI、Genie One、Lakebase、Apps、Lakewatch"
+ },
+ "summary": {
+  "en": "The five apps behind the grid icon, who each is for, and how they share one catalog: Genie One for business users, Lakebase Postgres for transactions (projects, branches, computes, synced tables), Databricks Apps for web UIs and agents, and Lakewatch for security.",
+  "zh": "网格图标背后的五个应用、各自面向谁，以及它们如何共用一个目录：Genie One 面向业务用户，Lakebase Postgres 负责事务（项目、分支、计算、同步表），Databricks Apps 用于网页界面和智能体，Lakewatch 负责安全。"
+ },
+ "objectives": [
+  {
+   "en": "Name the five app-switcher entries and their users",
+   "zh": "说出应用切换器的五项及其用户"
+  },
+  {
+   "en": "Explain OLTP vs OLAP and when to use Lakebase",
+   "zh": "解释 OLTP 与 OLAP，以及何时使用 Lakebase"
+  },
+  {
+   "en": "Read a Lakebase project: branches, computes, synced tables",
+   "zh": "读懂 Lakebase 项目：分支、计算、同步表"
+  },
+  {
+   "en": "Choose app vs on-behalf-of-user authorization",
+   "zh": "在应用授权与代表用户授权之间做选择"
+  },
+  {
+   "en": "Describe what Lakewatch does",
+   "zh": "描述 Lakewatch 做什么"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-switcher",
+   "skills": [],
+   "heading": {
+    "en": "The app switcher: five products, one platform",
+    "zh": "应用切换器：五个产品，一个平台"
+   },
+   "body": {
+    "en": "The grid icon at the top right opens the **app switcher**. Each entry is a different *experience* on top of the same account, the same Unity Catalog and the same identity:\n\n| App | Who it is for | One-line job |\n|---|---|---|\n| **Analytics and AI** | Engineers, analysts, data scientists | The full workspace you have been learning (sidebar and all) |\n| **Genie One** | Business users | A simple home to ask questions, read dashboards and open apps |\n| **Lakebase Postgres** | App developers | Managed, serverless Postgres for transactions (OLTP) |\n| **Databricks Apps** | App developers | Host web apps and agents with Databricks identity built in |\n| **Lakewatch** | Security teams | Agentic SIEM: detections and investigations on security logs |\n\n**Rename history**: *Analytics and AI* was called **Lakehouse** in the switcher until May 21 2026 (the same release renamed the sidebar's *SQL* group to *Lakehouse*). *Genie One* was **Databricks One** (June 2025), then **Genie** (April 2026), then **Genie One** (June 16 2026).\n\nThe key idea: switching apps does **not** switch data. A table governed in Catalog is the same table whether a business user sees it in Genie One, an app reads it through a SQL warehouse, or it is synced into Lakebase.",
+    "zh": "右上角的网格图标打开**应用切换器**。每一项都是建立在同一个账户、同一个 Unity Catalog 和同一套身份之上的不同*体验*：\n\n| 应用 | 面向谁 | 一句话职责 |\n|---|---|---|\n| **Analytics and AI** | 工程师、分析师、数据科学家 | 你一直在学的完整工作区（含侧边栏） |\n| **Genie One** | 业务用户 | 一个简洁的主页，用来提问、看仪表板、打开应用 |\n| **Lakebase Postgres** | 应用开发者 | 托管的无服务器 Postgres，用于事务处理（OLTP） |\n| **Databricks Apps** | 应用开发者 | 托管内置 Databricks 身份的网页应用和智能体 |\n| **Lakewatch** | 安全团队 | 智能体化 SIEM：对安全日志做检测和调查 |\n\n**改名历史**：*Analytics and AI* 在切换器中直到 2026 年 5 月 21 日都叫 **Lakehouse**（同一次发布把侧边栏的 *SQL* 组改名为 *Lakehouse*）。*Genie One* 先叫 **Databricks One**（2025 年 6 月），然后叫 **Genie**（2026 年 4 月），再改为 **Genie One**（2026 年 6 月 16 日）。\n\n关键思想：切换应用**不会**切换数据。在 Catalog 中受治理的一张表，无论业务用户在 Genie One 中看到它、某个应用通过 SQL 仓库读取它，还是它被同步进 Lakebase，都是同一张表。"
+   }
+  },
+  {
+   "id": "s-genie-one",
+   "skills": [],
+   "heading": {
+    "en": "Genie One: Databricks for people who never open a notebook",
+    "zh": "Genie One：给从不打开 Notebook 的人用的 Databricks"
+   },
+   "body": {
+    "en": "**Genie One** is the business-user front door. No sidebar of 25 items, no clusters, no notebooks: just\n\n- a **chat box** that talks to **Genie Agents** (and, since late 2026, routes a question to the right agent for you),\n- **dashboards** and **apps** shared with you, organized by domain,\n- **Genie Ontology**: a business-context layer learned from dashboards, metric views, queries and lineage, so answers use your company's vocabulary,\n- mobile apps and Slack/Teams integrations.\n\nAdmins control who gets it: users with the **consumer access** entitlement see only Genie One; everyone else can switch between Genie One and the full workspace.\n\nMental model: *analysts build in Analytics and AI; business users consume in Genie One*. A dashboard or Genie Agent you publish in the workspace is what appears there.",
+    "zh": "**Genie One** 是业务用户的前门。没有 25 项的侧边栏，没有集群，没有 Notebook，只有：\n\n- 一个与 **Genie Agents** 对话的**聊天框**（自 2026 年下半年起，它还会替你把问题路由到合适的智能体），\n- 按业务领域组织的、共享给你的**仪表板**和**应用**，\n- **Genie Ontology**：从仪表板、指标视图、查询和血缘中学习的业务上下文层，让答案使用你们公司的词汇，\n- 移动应用以及 Slack/Teams 集成。\n\n管理员控制谁能使用：拥有 **consumer access（消费者访问）**权限的用户只能看到 Genie One；其他人可以在 Genie One 和完整工作区之间切换。\n\n心智模型：*分析师在 Analytics and AI 中构建；业务用户在 Genie One 中使用*。你在工作区中发布的仪表板或 Genie Agent 就是出现在那里的东西。"
+   }
+  },
+  {
+   "id": "s-lakebase",
+   "skills": [],
+   "heading": {
+    "en": "Lakebase Postgres: an operational database inside the lakehouse",
+    "zh": "Lakebase Postgres：湖仓里的业务数据库"
+   },
+   "body": {
+    "en": "Everything so far was **analytical** (OLAP): big scans over Delta tables. Apps also need an **operational** (OLTP) database: thousands of tiny reads and writes per second, row-level updates, millisecond latency, real transactions. Classic answer: a separate Postgres or MySQL, plus ETL in both directions. **Lakebase** puts that Postgres inside Databricks.\n\n- **Origin**: Databricks acquired **Neon** (serverless Postgres) in 2025; Lakebase entered public preview in June 2025.\n- **It is real Postgres** (PostgreSQL 17 for new projects), so any Postgres driver, ORM or tool works, plus extensions like **PostGIS** and **pgvector**.\n- **Serverless, separated storage and compute**: compute can **autoscale** and **scale to zero** when idle, then wake on the next connection.\n- **Branching**: copy a whole database instantly (copy-on-write) for dev, tests or a risky migration, then throw it away.\n- **Identity**: sign in with Databricks OAuth tokens; grants map to Databricks users, groups and service principals.\n- **Lakehouse integration**: **synced tables** copy a UC Delta table into Postgres for fast lookups (reverse ETL, no pipeline to maintain); a Lakebase database can be **registered as a UC catalog** so you can query it from SQL and see lineage; changes can flow back to Delta for analytics.\n\n**2026 change, Provisioned → Autoscaling**: the first version used fixed-size *database instances* (\"Provisioned\"). Between March and July 2026 Databricks moved to **Autoscaling projects** (Neon-style projects, branches and computes, with CU sizing where 1 CU ≈ 2 GB RAM and scale-to-zero). Existing instances were migrated. That is why your page is titled **Database Projects**.\n\nUses you already have: agent memory and state (*agent-orchestrator*), application data, feature serving (online feature stores now run on Lakebase), geospatial lookups (*PostGIS*).",
+    "zh": "到目前为止一切都是**分析型**（OLAP）：对 Delta 表的大规模扫描。应用还需要一个**业务型**（OLTP）数据库：每秒成千上万次小读写、行级更新、毫秒级延迟、真正的事务。传统做法是：单独一个 Postgres 或 MySQL，再加上双向 ETL。**Lakebase** 把这个 Postgres 放进了 Databricks。\n\n- **由来**：Databricks 在 2025 年收购了 **Neon**（无服务器 Postgres）；Lakebase 于 2025 年 6 月进入公开预览。\n- **它就是真正的 Postgres**（新项目为 PostgreSQL 17），所以任何 Postgres 驱动、ORM 或工具都能用，还支持 **PostGIS** 和 **pgvector** 等扩展。\n- **无服务器、存算分离**：计算可以**自动伸缩**，空闲时**缩到零**，下次连接时再唤醒。\n- **分支（Branching）**：瞬间复制整个数据库（写时复制），用于开发、测试或有风险的迁移，用完即弃。\n- **身份**：使用 Databricks OAuth 令牌登录；授权映射到 Databricks 用户、组和服务主体。\n- **与湖仓集成**：**同步表（synced tables）**把 UC Delta 表复制到 Postgres 中供快速查找（反向 ETL，无需维护管道）；Lakebase 数据库可以**注册为 UC 目录**，让你从 SQL 查询并查看血缘；变更也可以回流到 Delta 用于分析。\n\n**2026 年的变化，Provisioned → Autoscaling**：第一版使用固定规格的*数据库实例*（\"Provisioned\"）。2026 年 3 月至 7 月间，Databricks 转向 **Autoscaling 项目**（Neon 风格的项目、分支和计算，按 CU 规格计量，1 CU ≈ 2 GB 内存，支持缩到零）。已有实例被迁移。这就是你的页面标题为 **Database Projects** 的原因。\n\n你已有的用途：智能体记忆与状态（*agent-orchestrator*）、应用数据、特征服务（在线特征存储现在运行在 Lakebase 上）、地理空间查找（*PostGIS*）。"
+   }
+  },
+  {
+   "id": "s-projects",
+   "skills": [],
+   "heading": {
+    "en": "Reading your Database Projects page",
+    "zh": "读懂你的 Database Projects 页面"
+   },
+   "body": {
+    "en": "Your Lakebase page lists projects such as *NFS Aviation PostGIS*, *ofac*, *agent-orchestrator-dev-lakebase*, *agent-orchestrator-lakebase*, *mht-orchestrator-yva-1006* and one marked *Managed by Content Search*. The hierarchy:\n\n- **Project**: the top container (like one Postgres \"server\"): region, Postgres version, owner, permissions, billing tag.\n- **Branch**: an independent copy of the data inside a project. Every project has a default branch (usually `production` / `main`); you add `dev` or `test-migration` branches. Branches can be reset from their parent or restored to a point in time.\n- **Compute (endpoint)**: the Postgres engine attached to a branch, with a min/max CU range and an idle timeout. A **read-write** compute plus optional **read replicas**.\n- **Database / schema / table**: ordinary Postgres objects inside a branch.\n\nReading the names: *agent-orchestrator-dev-lakebase* vs *agent-orchestrator-lakebase* is the classic dev/prod split done with **two projects**; the newer pattern is **one project with a dev branch**. *Managed by Content Search* means another Databricks feature created and runs that project for you: look, don't change.\n\nCost hygiene: idle computes scale to zero (the default timeout is generous; shorten it for dev), and old branches still hold storage, so delete ones you no longer need.",
+    "zh": "你的 Lakebase 页面列出了 *NFS Aviation PostGIS*、*ofac*、*agent-orchestrator-dev-lakebase*、*agent-orchestrator-lakebase*、*mht-orchestrator-yva-1006* 等项目，还有一个标着 *Managed by Content Search*。层级如下：\n\n- **项目（Project）**：顶层容器（相当于一台 Postgres\"服务器\"）：区域、Postgres 版本、所有者、权限、计费标签。\n- **分支（Branch）**：项目内一份独立的数据副本。每个项目都有一个默认分支（通常是 `production` / `main`）；你可以添加 `dev` 或 `test-migration` 分支。分支可以从父分支重置，也可以恢复到某个时间点。\n- **计算（Compute，端点）**：挂在分支上的 Postgres 引擎，有最小/最大 CU 范围和空闲超时。一个**读写**计算，外加可选的**只读副本**。\n- **数据库 / 模式 / 表**：分支里的普通 Postgres 对象。\n\n解读名字：*agent-orchestrator-dev-lakebase* 与 *agent-orchestrator-lakebase* 是用**两个项目**做的经典开发/生产划分；较新的做法是**一个项目加一个 dev 分支**。*Managed by Content Search* 表示是另一个 Databricks 功能替你创建并运行了这个项目：可以看，不要改。\n\n成本卫生：空闲计算会缩到零（默认超时较宽松；开发环境可缩短），旧分支仍占用存储，不再需要的要删掉。"
+   }
+  },
+  {
+   "id": "s-apps",
+   "skills": [],
+   "heading": {
+    "en": "Databricks Apps: web apps that already know who you are",
+    "zh": "Databricks Apps：自带身份的网页应用"
+   },
+   "body": {
+    "en": "**Databricks Apps** hosts web applications *inside* your Databricks account on serverless compute. You bring code; Databricks brings hosting, SSO, networking and governance.\n\n- **Frameworks**: Python (Streamlit, Dash, Gradio, Flask, FastAPI) and Node.js (React, Next.js and others). Templates get you started; an `app.yaml` sets the command and environment.\n- **Resources**: you attach a SQL warehouse, a serving endpoint, a Genie Agent, a Lakebase database, secrets, jobs or UC volumes; the app gets connection details as environment variables, with no keys pasted in code.\n- **Two kinds of identity**: the app's own **service principal** (app authorization: everyone sees what the app may see) and **on-behalf-of-user** authorization (the app acts as the signed-in user, so UC row filters and grants apply per person).\n- **Access**: only people in your account who are granted CAN USE can open it; it lives behind Databricks sign-in.\n- **Deploy**: from the UI, from Git, from the CLI, or as part of a **Declarative Automation Bundle**. Billed by compute size while the app is running; stop apps you do not use.\n- **Agents as apps** (October 2026): the **Agent Runtime / DurableAgentServer** lets long-running, resumable agents run as Apps, with state in Lakebase.\n\nTypical shape: **App (UI) → serving endpoint or Genie (AI) → SQL warehouse (analytics) + Lakebase (transactions)**.",
+    "zh": "**Databricks Apps** 在你的 Databricks 账户*内部*用无服务器计算托管网页应用。你带来代码；Databricks 提供托管、单点登录、网络和治理。\n\n- **框架**：Python（Streamlit、Dash、Gradio、Flask、FastAPI）和 Node.js（React、Next.js 等）。模板帮你起步；`app.yaml` 设置启动命令和环境。\n- **资源**：你挂接 SQL 仓库、服务端点、Genie Agent、Lakebase 数据库、密钥、作业或 UC 卷；应用以环境变量形式拿到连接信息，代码里不必粘贴密钥。\n- **两种身份**：应用自己的**服务主体**（应用授权：所有人看到的是应用被允许看到的内容），以及**代表用户（on-behalf-of-user）**授权（应用以登录用户的身份行事，因此 UC 行过滤和授权按人生效）。\n- **访问**：只有账户中被授予 CAN USE 的人才能打开；它位于 Databricks 登录之后。\n- **部署**：通过界面、Git、CLI，或作为**声明式自动化包（Declarative Automation Bundle）**的一部分。应用运行期间按计算规格计费；不用的应用要停掉。\n- **以应用形式运行的智能体**（2026 年 10 月）：**Agent Runtime / DurableAgentServer** 让长时间运行、可恢复的智能体作为应用运行，状态存于 Lakebase。\n\n典型结构：**应用（界面）→ 服务端点或 Genie（AI）→ SQL 仓库（分析）+ Lakebase（事务）**。"
+   }
+  },
+  {
+   "id": "s-lakewatch",
+   "skills": [],
+   "heading": {
+    "en": "Lakewatch: security analytics on the lakehouse",
+    "zh": "Lakewatch：湖仓上的安全分析"
+   },
+   "body": {
+    "en": "**Lakewatch** (launched March 24 2026, in **Beta**) is Databricks' **agentic SIEM** (security information and event management). Traditional SIEMs charge by data ingested, so teams throw logs away. Lakewatch keeps security logs as Delta tables in your own lakehouse, governed by Unity Catalog, at storage prices.\n\nIts pages (from the Previews area):\n\n- **Data sources** and **parsers**: bring in cloud audit logs, identity provider logs, EDR, firewall, SaaS logs; parse them into a common schema.\n- **Detections**: rules (SQL or Python, many prebuilt) that run continuously and are mapped to **MITRE ATT&CK** techniques (there is a MITRE coverage page).\n- **Alerts**: detections that fire become alerts to triage.\n- **Investigations**: AI agents gather context, query related logs, summarize what happened and suggest next steps; analysts confirm.\n\nWhy it is in a Databricks 101: it shows the platform pattern again: **ingest (Lakeflow) → govern (UC) → analyze (SQL) → act (agents)**, just aimed at security instead of sales. Your own Databricks audit logs (`system.access.audit`) are natural first data sources.",
+    "zh": "**Lakewatch**（2026 年 3 月 24 日推出，处于 **Beta**）是 Databricks 的**智能体化 SIEM**（安全信息与事件管理）。传统 SIEM 按摄入数据量收费，所以团队只好丢弃日志。Lakewatch 把安全日志以 Delta 表的形式保存在你自己的湖仓中，由 Unity Catalog 治理，按存储价格计费。\n\n它的页面（来自 Previews 区域）：\n\n- **数据源**和**解析器**：接入云审计日志、身份提供商日志、EDR、防火墙、SaaS 日志；把它们解析成通用模式。\n- **检测**：持续运行的规则（SQL 或 Python，有很多预置规则），并映射到 **MITRE ATT&CK** 技术（有一个 MITRE 覆盖页面）。\n- **告警**：触发的检测会成为待分诊的告警。\n- **调查**：AI 智能体收集上下文、查询相关日志、总结发生了什么并建议下一步；由分析师确认。\n\n为什么放进 Databricks 101：它再次展示了平台模式：**摄取（Lakeflow）→ 治理（UC）→ 分析（SQL）→ 行动（智能体）**，只是目标从销售换成了安全。你自己的 Databricks 审计日志（`system.access.audit`）是天然的首批数据源。"
+   }
+  },
+  {
+   "id": "s-together",
+   "skills": [],
+   "heading": {
+    "en": "How the apps fit together",
+    "zh": "这些应用如何组合"
+   },
+   "body": {
+    "en": "One example that uses every switcher entry:\n\n1. In **Analytics and AI**, engineers ingest flight data with Lakeflow, publish gold tables and a metric view, build a dashboard and a Genie Agent, and deploy a delay-prediction endpoint.\n2. A synced table copies the latest delay predictions into **Lakebase**, where the ops app also writes crew notes (transactions).\n3. A **Databricks App** (React UI) shows each gate agent their flights from Lakebase in milliseconds and has a chat panel backed by the Genie Agent, on behalf of the user.\n4. Managers open **Genie One** to read the dashboard and ask follow-ups; they never see a cluster.\n5. **Lakewatch** watches the audit logs of all of the above for unusual access.\n\nAnalytics and AI is the factory, Lakebase is the counter where transactions happen, Apps are the shop windows, Genie One is the reception desk, and Lakewatch is the security guard.",
+    "zh": "一个用到切换器中每一项的例子：\n\n1. 在 **Analytics and AI** 中，工程师用 Lakeflow 摄取航班数据，发布金层表和指标视图，构建仪表板和 Genie Agent，并部署一个延误预测端点。\n2. 一张同步表把最新的延误预测复制进 **Lakebase**，运营应用也在那里写入机组备注（事务）。\n3. 一个 **Databricks App**（React 界面）在毫秒内从 Lakebase 向每位登机口人员展示他们的航班，并带有一个以代表用户方式、由 Genie Agent 支撑的聊天面板。\n4. 经理们打开 **Genie One** 阅读仪表板并追问；他们从不会看到集群。\n5. **Lakewatch** 监视以上所有环节的审计日志，发现异常访问。\n\nAnalytics and AI 是工厂，Lakebase 是发生交易的柜台，Apps 是橱窗，Genie One 是前台，Lakewatch 是保安。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "App switcher = Analytics and AI (formerly Lakehouse), Genie One, Lakebase Postgres, Databricks Apps, Lakewatch; all share UC and identity.",
+   "zh": "应用切换器 = Analytics and AI（原 Lakehouse）、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch；全部共用 UC 和身份。"
+  },
+  {
+   "en": "Genie One (Databricks One → Genie → Genie One, Jun 2026) is the business-user home; consumer-access users see only it.",
+   "zh": "Genie One（Databricks One → Genie → Genie One，2026 年 6 月）是业务用户的主页；只有消费者访问权限的用户只能看到它。"
+  },
+  {
+   "en": "Lakebase = serverless Postgres (from Neon) for OLTP, with branching, scale-to-zero, synced tables and UC registration.",
+   "zh": "Lakebase = 用于 OLTP 的无服务器 Postgres（源自 Neon），支持分支、缩到零、同步表和 UC 注册。"
+  },
+  {
+   "en": "Lakebase moved from Provisioned instances to Autoscaling projects (Mar–Jul 2026): project → branch → compute; 1 CU ≈ 2 GB.",
+   "zh": "Lakebase 从 Provisioned 实例迁移到 Autoscaling 项目（2026 年 3–7 月）：项目 → 分支 → 计算；1 CU ≈ 2 GB。"
+  },
+  {
+   "en": "Databricks Apps host Python/Node web apps with resources, SSO, and app or on-behalf-of-user authorization.",
+   "zh": "Databricks Apps 托管 Python/Node 网页应用，带资源、单点登录，以及应用授权或代表用户授权。"
+  },
+  {
+   "en": "Lakewatch (Beta, Mar 2026) is an agentic SIEM on Delta tables: data sources, parsers, detections mapped to MITRE ATT&CK, alerts, investigations.",
+   "zh": "Lakewatch（Beta，2026 年 3 月）是基于 Delta 表的智能体化 SIEM：数据源、解析器、映射到 MITRE ATT&CK 的检测、告警、调查。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Lakebase vs SQL warehouse vs Delta table",
+    "zh": "Lakebase、SQL 仓库与 Delta 表"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Lakebase Postgres",
+     "zh": "Lakebase Postgres"
+    },
+    {
+     "en": "SQL warehouse + Delta",
+     "zh": "SQL 仓库 + Delta"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Workload",
+       "zh": "负载"
+      },
+      {
+       "en": "OLTP: many small reads/writes",
+       "zh": "OLTP：大量小读写"
+      },
+      {
+       "en": "OLAP: big scans and aggregations",
+       "zh": "OLAP：大扫描和聚合"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Latency",
+       "zh": "延迟"
+      },
+      {
+       "en": "Milliseconds",
+       "zh": "毫秒级"
+      },
+      {
+       "en": "Seconds",
+       "zh": "秒级"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Updates",
+       "zh": "更新"
+      },
+      {
+       "en": "Row by row, transactions, constraints",
+       "zh": "逐行、事务、约束"
+      },
+      {
+       "en": "Batch MERGE, append",
+       "zh": "批量 MERGE、追加"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Speaks",
+       "zh": "接口"
+      },
+      {
+       "en": "Postgres protocol, any PG driver",
+       "zh": "Postgres 协议、任意 PG 驱动"
+      },
+      {
+       "en": "Databricks SQL, JDBC/ODBC",
+       "zh": "Databricks SQL、JDBC/ODBC"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Bridge",
+       "zh": "桥梁"
+      },
+      {
+       "en": "Synced tables in; register as UC catalog",
+       "zh": "同步表流入；注册为 UC 目录"
+      },
+      {
+       "en": "Source of synced tables",
+       "zh": "同步表的来源"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Which app-switcher entry for whom?",
+    "zh": "应用切换器各项适合谁？"
+   },
+   "columns": [
+    {
+     "en": "Person",
+     "zh": "人"
+    },
+    {
+     "en": "Opens",
+     "zh": "打开"
+    },
+    {
+     "en": "Formerly",
+     "zh": "曾用名"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Data engineer / analyst / data scientist",
+       "zh": "数据工程师 / 分析师 / 数据科学家"
+      },
+      {
+       "en": "Analytics and AI",
+       "zh": "Analytics and AI"
+      },
+      {
+       "en": "Lakehouse (until May 2026)",
+       "zh": "Lakehouse（2026 年 5 月前）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Business user",
+       "zh": "业务用户"
+      },
+      {
+       "en": "Genie One",
+       "zh": "Genie One"
+      },
+      {
+       "en": "Databricks One → Genie",
+       "zh": "Databricks One → Genie"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "App developer (database)",
+       "zh": "应用开发者（数据库）"
+      },
+      {
+       "en": "Lakebase Postgres",
+       "zh": "Lakebase Postgres"
+      },
+      {
+       "en": "Database instances (Provisioned)",
+       "zh": "数据库实例（Provisioned）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "App developer (UI)",
+       "zh": "应用开发者（界面）"
+      },
+      {
+       "en": "Databricks Apps",
+       "zh": "Databricks Apps"
+      },
+      {
+       "en": "—",
+       "zh": "—"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Security analyst",
+       "zh": "安全分析师"
+      },
+      {
+       "en": "Lakewatch",
+       "zh": "Lakewatch"
+      },
+      {
+       "en": "New, Beta 2026",
+       "zh": "新产品，2026 年 Beta"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "App authorization vs on-behalf-of-user",
+    "zh": "应用授权与代表用户授权"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "App (service principal)",
+     "zh": "应用（服务主体）"
+    },
+    {
+     "en": "On behalf of user",
+     "zh": "代表用户"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Queries run as",
+       "zh": "查询以谁的身份运行"
+      },
+      {
+       "en": "The app's service principal",
+       "zh": "应用的服务主体"
+      },
+      {
+       "en": "The signed-in user",
+       "zh": "登录用户"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Row filters per person",
+       "zh": "按人的行过滤"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Good for",
+       "zh": "适合"
+      },
+      {
+       "en": "Shared reference data, background work",
+       "zh": "共享参考数据、后台任务"
+      },
+      {
+       "en": "Personal or sensitive data",
+       "zh": "个人或敏感数据"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'Genie One has its own copy of the data.' No: it shows the same UC-governed dashboards and Genie Agents.",
+   "zh": "\"Genie One 有自己的一份数据。\"不对：它展示的是同一批受 UC 治理的仪表板和 Genie Agents。"
+  },
+  {
+   "en": "'Use Lakebase for big analytics.' No: Lakebase is OLTP; scans and aggregations belong on a SQL warehouse over Delta.",
+   "zh": "\"用 Lakebase 做大规模分析。\"不对：Lakebase 是 OLTP；扫描和聚合应在 SQL 仓库上对 Delta 进行。"
+  },
+  {
+   "en": "'A dev environment needs a second Lakebase project.' Usually a dev branch in the same project is cheaper and instant.",
+   "zh": "\"开发环境需要第二个 Lakebase 项目。\"通常同一项目中的 dev 分支更便宜也更快。"
+  },
+  {
+   "en": "'Apps with app authorization respect each user's row filters.' Only on-behalf-of-user authorization does.",
+   "zh": "\"使用应用授权的应用会遵循每个用户的行过滤。\"只有代表用户授权才会。"
+  },
+  {
+   "en": "'Lakehouse in the switcher and Lakehouse in the sidebar are the same.' The switcher's became Analytics and AI; the sidebar's SQL group became Lakehouse (both May 2026).",
+   "zh": "\"切换器中的 Lakehouse 和侧边栏中的 Lakehouse 是同一个。\"切换器中的改成了 Analytics and AI；侧边栏的 SQL 组改成了 Lakehouse（均在 2026 年 5 月）。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Five apps, one account, one catalog",
+   "zh": "五个应用，一个账户，一个目录"
+  },
+  "nodes": [
+   {
+    "id": "uc",
+    "label": {
+     "en": "Unity Catalog + identity (shared by all)",
+     "zh": "Unity Catalog + 身份（所有应用共用）"
+    },
+    "x": 500,
+    "y": 300,
+    "kind": "decision",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "aa",
+    "label": {
+     "en": "Analytics and AI: build (pipelines, SQL, ML, agents)",
+     "zh": "Analytics and AI：构建（管道、SQL、机器学习、智能体）"
+    },
+    "x": 160,
+    "y": 120,
+    "kind": "service"
+   },
+   {
+    "id": "g1",
+    "label": {
+     "en": "Genie One: business users ask and read",
+     "zh": "Genie One：业务用户提问和阅读"
+    },
+    "x": 840,
+    "y": 120,
+    "kind": "user",
+    "service": "genie"
+   },
+   {
+    "id": "lb",
+    "label": {
+     "en": "Lakebase Postgres: transactions (OLTP)",
+     "zh": "Lakebase Postgres：事务（OLTP）"
+    },
+    "x": 160,
+    "y": 480,
+    "kind": "data"
+   },
+   {
+    "id": "ap",
+    "label": {
+     "en": "Databricks Apps: web UIs and agents",
+     "zh": "Databricks Apps：网页界面与智能体"
+    },
+    "x": 840,
+    "y": 480,
+    "kind": "service"
+   },
+   {
+    "id": "lw",
+    "label": {
+     "en": "Lakewatch: security detections",
+     "zh": "Lakewatch：安全检测"
+    },
+    "x": 500,
+    "y": 560,
+    "kind": "service"
+   }
+  ],
+  "edges": [
+   {
+    "from": "aa",
+    "to": "uc",
+    "label": {
+     "en": "publishes",
+     "zh": "发布"
+    }
+   },
+   {
+    "from": "uc",
+    "to": "g1",
+    "label": {
+     "en": "dashboards, Genie",
+     "zh": "仪表板、Genie"
+    }
+   },
+   {
+    "from": "uc",
+    "to": "lb",
+    "label": {
+     "en": "synced tables",
+     "zh": "同步表"
+    }
+   },
+   {
+    "from": "lb",
+    "to": "ap",
+    "label": {
+     "en": "fast reads/writes",
+     "zh": "快速读写"
+    }
+   },
+   {
+    "from": "uc",
+    "to": "ap",
+    "label": {
+     "en": "warehouse, endpoints",
+     "zh": "仓库、端点"
+    }
+   },
+   {
+    "from": "uc",
+    "to": "lw",
+    "label": {
+     "en": "audit logs",
+     "zh": "审计日志"
+    },
+    "dashed": true
+   }
+  ],
+  "caption": {
+   "en": "Switching apps changes the experience, not the data or the permissions.",
+   "zh": "切换应用改变的是体验，而不是数据或权限。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "uc"
+    ],
+    "text": {
+     "en": "Everything shares one catalog and one identity.",
+     "zh": "一切共用一个目录和一套身份。"
+    }
+   },
+   {
+    "nodes": [
+     "aa"
+    ],
+    "text": {
+     "en": "Builders work in Analytics and AI.",
+     "zh": "构建者在 Analytics and AI 中工作。"
+    }
+   },
+   {
+    "nodes": [
+     "g1"
+    ],
+    "text": {
+     "en": "Business users consume in Genie One.",
+     "zh": "业务用户在 Genie One 中使用。"
+    }
+   },
+   {
+    "nodes": [
+     "lb",
+     "ap"
+    ],
+    "text": {
+     "en": "Apps read and write Lakebase for fast transactions.",
+     "zh": "应用读写 Lakebase 以完成快速事务。"
+    }
+   },
+   {
+    "nodes": [
+     "lw"
+    ],
+    "text": {
+     "en": "Lakewatch watches it all.",
+     "zh": "Lakewatch 监视这一切。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "A gate-agent app on the lakehouse",
+   "zh": "建在湖仓上的登机口人员应用"
+  },
+  "context": {
+   "en": "Gate agents need a fast phone-friendly app showing their flights, predicted delays and a place to log notes, plus a chat helper.",
+   "zh": "登机口人员需要一个快速、适配手机的应用，显示他们的航班、预测延误、记录备注的位置，以及一个聊天助手。"
+  },
+  "walkthrough": [
+   {
+    "en": "Create Lakebase project `gate-ops` (PG17) with a `production` branch and a `dev` branch; autoscale 0.5–4 CU.",
+    "zh": "创建 Lakebase 项目 `gate-ops`（PG17），带 `production` 分支和 `dev` 分支；自动伸缩 0.5–4 CU。"
+   },
+   {
+    "en": "Create a synced table from `prod.aviation.delay_predictions` into the production branch (refresh continuous).",
+    "zh": "从 `prod.aviation.delay_predictions` 创建同步表到 production 分支（连续刷新）。"
+   },
+   {
+    "en": "Create table `crew_notes` directly in Postgres for app writes; register the database as a UC catalog for reporting.",
+    "zh": "直接在 Postgres 中创建 `crew_notes` 表供应用写入；把数据库注册为 UC 目录用于报表。"
+   },
+   {
+    "en": "Build a Databricks App (React) with resources: the Lakebase database and the ops Genie Agent; use on-behalf-of-user auth for Genie.",
+    "zh": "构建一个 Databricks App（React），资源包括：Lakebase 数据库和运营 Genie Agent；Genie 使用代表用户授权。"
+   },
+   {
+    "en": "Deploy it with a Declarative Automation Bundle; grant CAN USE to the gate-agents group.",
+    "zh": "用声明式自动化包部署；向 gate-agents 组授予 CAN USE。"
+   },
+   {
+    "en": "Managers keep using the dashboard in Genie One; Lakewatch picks up app audit logs.",
+    "zh": "经理们继续在 Genie One 中使用仪表板；Lakewatch 收集应用审计日志。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b08-1",
+   "front": {
+    "en": "Five app-switcher entries?",
+    "zh": "应用切换器的五项？"
+   },
+   "back": {
+    "en": "Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps, Lakewatch.",
+    "zh": "Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch。"
+   }
+  },
+  {
+   "id": "b08-2",
+   "front": {
+    "en": "Genie One's earlier names?",
+    "zh": "Genie One 以前的名字？"
+   },
+   "back": {
+    "en": "Databricks One (Jun 2025) → Genie (Apr 2026) → Genie One (Jun 16 2026).",
+    "zh": "Databricks One（2025 年 6 月）→ Genie（2026 年 4 月）→ Genie One（2026 年 6 月 16 日）。"
+   }
+  },
+  {
+   "id": "b08-3",
+   "front": {
+    "en": "Lakebase is for?",
+    "zh": "Lakebase 用于？"
+   },
+   "back": {
+    "en": "OLTP: fast transactional reads/writes for apps and agents, as real Postgres.",
+    "zh": "OLTP：作为真正的 Postgres，为应用和智能体提供快速事务读写。"
+   }
+  },
+  {
+   "id": "b08-4",
+   "front": {
+    "en": "Lakebase hierarchy?",
+    "zh": "Lakebase 层级？"
+   },
+   "back": {
+    "en": "Project → branch → compute (plus databases/tables inside a branch).",
+    "zh": "项目 → 分支 → 计算（分支内还有数据库/表）。"
+   }
+  },
+  {
+   "id": "b08-5",
+   "front": {
+    "en": "What is a synced table?",
+    "zh": "什么是同步表？"
+   },
+   "back": {
+    "en": "A managed copy of a UC Delta table inside Lakebase Postgres for fast lookups.",
+    "zh": "UC Delta 表在 Lakebase Postgres 中的托管副本，用于快速查找。"
+   }
+  },
+  {
+   "id": "b08-6",
+   "front": {
+    "en": "Two app authorization modes?",
+    "zh": "两种应用授权模式？"
+   },
+   "back": {
+    "en": "App service principal, or on behalf of the signed-in user.",
+    "zh": "应用服务主体，或代表登录用户。"
+   }
+  },
+  {
+   "id": "b08-7",
+   "front": {
+    "en": "What is Lakewatch?",
+    "zh": "Lakewatch 是什么？"
+   },
+   "back": {
+    "en": "Databricks' agentic SIEM (Beta since Mar 2026): detections, alerts, AI investigations on security logs in Delta.",
+    "zh": "Databricks 的智能体化 SIEM（2026 年 3 月起 Beta）：对 Delta 中的安全日志做检测、告警和 AI 调查。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "An app needs 5,000 single-row lookups per second with millisecond latency. Where should the data live?",
+    "zh": "某应用需要每秒 5,000 次单行查找，毫秒级延迟。数据应放在哪里？"
+   },
+   "options": [
+    {
+     "en": "A Delta table on a SQL warehouse",
+     "zh": "SQL 仓库上的 Delta 表"
+    },
+    {
+     "en": "A Lakebase synced table",
+     "zh": "Lakebase 同步表"
+    },
+    {
+     "en": "A dashboard dataset",
+     "zh": "仪表板数据集"
+    },
+    {
+     "en": "A Genie Agent",
+     "zh": "Genie Agent"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Lakebase serves OLTP lookups; synced tables bring Delta data into it.",
+    "zh": "Lakebase 提供 OLTP 查找；同步表把 Delta 数据带进去。"
+   }
+  },
+  {
+   "q": {
+    "en": "You want to test a risky schema migration on production-sized data, cheaply. What do you do?",
+    "zh": "你想用生产规模的数据低成本地测试一次有风险的模式迁移。怎么做？"
+   },
+   "options": [
+    {
+     "en": "Create a new project and copy data",
+     "zh": "新建项目并复制数据"
+    },
+    {
+     "en": "Create a branch of production, migrate it, then delete it",
+     "zh": "创建 production 的分支，在其上迁移，然后删除"
+    },
+    {
+     "en": "Run it on production at night",
+     "zh": "夜里在生产上运行"
+    },
+    {
+     "en": "Use a SQL warehouse",
+     "zh": "使用 SQL 仓库"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Branches are instant copy-on-write copies.",
+    "zh": "分支是瞬间完成的写时复制副本。"
+   }
+  },
+  {
+   "q": {
+    "en": "A sales VP should only see dashboards and ask questions, nothing else. What do you give them?",
+    "zh": "销售副总裁只应看仪表板和提问，其他都不需要。你给他们什么？"
+   },
+   "options": [
+    {
+     "en": "Workspace admin",
+     "zh": "工作区管理员"
+    },
+    {
+     "en": "Consumer access → Genie One",
+     "zh": "消费者访问 → Genie One"
+    },
+    {
+     "en": "A cluster",
+     "zh": "一个集群"
+    },
+    {
+     "en": "Lakebase access",
+     "zh": "Lakebase 访问"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Consumer-access users land in Genie One only.",
+    "zh": "消费者访问用户只会进入 Genie One。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Analytics and AI",
+    "zh": "Analytics and AI"
+   },
+   "def": {
+    "en": "The full builder workspace",
+    "zh": "完整的构建者工作区"
+   }
+  },
+  {
+   "term": {
+    "en": "Genie One",
+    "zh": "Genie One"
+   },
+   "def": {
+    "en": "Business-user home",
+    "zh": "业务用户主页"
+   }
+  },
+  {
+   "term": {
+    "en": "Lakebase",
+    "zh": "Lakebase"
+   },
+   "def": {
+    "en": "Serverless Postgres for OLTP",
+    "zh": "用于 OLTP 的无服务器 Postgres"
+   }
+  },
+  {
+   "term": {
+    "en": "Branch",
+    "zh": "分支"
+   },
+   "def": {
+    "en": "Instant copy of a Lakebase database",
+    "zh": "Lakebase 数据库的瞬间副本"
+   }
+  },
+  {
+   "term": {
+    "en": "Databricks Apps",
+    "zh": "Databricks Apps"
+   },
+   "def": {
+    "en": "Hosted web apps with SSO",
+    "zh": "带单点登录的托管网页应用"
+   }
+  },
+  {
+   "term": {
+    "en": "Lakewatch",
+    "zh": "Lakewatch"
+   },
+   "def": {
+    "en": "Agentic SIEM",
+    "zh": "智能体化 SIEM"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Lesson eight is the grid icon, the app switcher. Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps, Lakewatch. Are these separate products?",
+   "zh": "第八课讲网格图标，也就是应用切换器。Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch。这些是独立的产品吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "Separate experiences, same platform. They share one account, one Unity Catalog and one identity. Switching apps changes the screen, not the data.",
+   "zh": "独立的体验，同一个平台。它们共用一个账户、一个 Unity Catalog 和一套身份。切换应用改变的是界面，而不是数据。"
+  },
+  {
+   "speaker": "A",
+   "en": "Analytics and AI is what I've been using?",
+   "zh": "Analytics and AI 就是我一直在用的？"
+  },
+  {
+   "speaker": "B",
+   "en": "Yes, the full workspace. It was called Lakehouse in the switcher until May 2026. Confusingly, the same release renamed the sidebar's SQL group to Lakehouse.",
+   "zh": "是的，完整的工作区。在 2026 年 5 月之前，它在切换器里叫 Lakehouse。容易混淆的是，同一次发布把侧边栏的 SQL 组改名为了 Lakehouse。"
+  },
+  {
+   "speaker": "A",
+   "en": "Genie One?",
+   "zh": "Genie One 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "The front door for business users. Chat with Genie Agents, read dashboards, open apps. No clusters, no notebooks. It was Databricks One, then Genie, then Genie One in June 2026.",
+   "zh": "业务用户的前门。与 Genie Agents 对话、看仪表板、打开应用。没有集群，没有 Notebook。它先叫 Databricks One，然后叫 Genie，2026 年 6 月改为 Genie One。"
+  },
+  {
+   "speaker": "A",
+   "en": "Lakebase. Why does a lakehouse need Postgres?",
+   "zh": "Lakebase。湖仓为什么需要 Postgres？"
+  },
+  {
+   "speaker": "B",
+   "en": "Because apps need fast little transactions: look up one flight, save one note, in milliseconds. Delta and warehouses are built for big scans. Lakebase is real Postgres, from Databricks' Neon acquisition, serverless, scales to zero, and can branch.",
+   "zh": "因为应用需要快速的小事务：查一个航班、存一条备注，毫秒级完成。Delta 和仓库是为大扫描设计的。Lakebase 是真正的 Postgres，源自 Databricks 对 Neon 的收购，无服务器、可缩到零，还能分支。"
+  },
+  {
+   "speaker": "A",
+   "en": "My page says Database Projects, with agent-orchestrator and a dev version.",
+   "zh": "我的页面写着 Database Projects，里面有 agent-orchestrator 和一个 dev 版本。"
+  },
+  {
+   "speaker": "B",
+   "en": "Projects replaced the old fixed-size instances during 2026. A project holds branches, each branch has its own compute. Your dev and prod are two projects; the newer pattern is one project with a dev branch, which is an instant copy.",
+   "zh": "2026 年间，项目取代了旧的固定规格实例。项目包含分支，每个分支有自己的计算。你的开发和生产是两个项目；较新的做法是一个项目加一个 dev 分支，而分支是瞬间副本。"
+  },
+  {
+   "speaker": "A",
+   "en": "And how does Lakebase talk to the lakehouse?",
+   "zh": "Lakebase 怎么和湖仓打通？"
+  },
+  {
+   "speaker": "B",
+   "en": "Synced tables copy Delta tables in, and you can register a Lakebase database as a Unity Catalog catalog to query it from SQL.",
+   "zh": "同步表把 Delta 表复制进来，你也可以把 Lakebase 数据库注册为 Unity Catalog 目录，从 SQL 查询它。"
+  },
+  {
+   "speaker": "A",
+   "en": "Databricks Apps?",
+   "zh": "Databricks Apps 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Hosting for web apps, Streamlit or React and so on, inside Databricks with sign-in built in. You attach resources like a warehouse, an endpoint, Lakebase. And you choose whether it runs as the app's service principal or on behalf of each user.",
+   "zh": "在 Databricks 内部托管网页应用，Streamlit 或 React 等，登录是内置的。你挂接仓库、端点、Lakebase 等资源。还要选择它以应用的服务主体运行，还是代表每个用户运行。"
+  },
+  {
+   "speaker": "A",
+   "en": "Lakewatch sounds like security.",
+   "zh": "Lakewatch 听起来是安全相关的。"
+  },
+  {
+   "speaker": "B",
+   "en": "It is. An agentic SIEM, in Beta since March 2026. Security logs land as Delta tables, detections map to MITRE ATT&CK, and AI agents help investigate alerts. Same platform pattern, aimed at security.",
+   "zh": "没错。一个智能体化 SIEM，2026 年 3 月起处于 Beta。安全日志以 Delta 表落地，检测映射到 MITRE ATT&CK，AI 智能体帮助调查告警。同样的平台模式，用在安全上。"
+  }
+ ],
+ "services": [
+  "genie",
+  "lakebase",
+  "databricks-apps",
+  "unity-catalog"
+ ],
+ "sources": [
+  {
+   "title": "May 2026 release notes: Lakehouse → Analytics and AI",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/may"
+  },
+  {
+   "title": "June 2026 release notes: Genie One",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/june"
+  },
+  {
+   "title": "Lakebase Postgres documentation",
+   "url": "https://docs.databricks.com/aws/en/oltp/"
+  },
+  {
+   "title": "Databricks Apps documentation",
+   "url": "https://docs.databricks.com/aws/en/dev-tools/databricks-apps/"
+  },
+  {
+   "title": "Introducing Lakewatch",
+   "url": "https://www.databricks.com/blog/introducing-lakewatch"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Lakebase: project → branch → compute",
+    "zh": "Lakebase：项目 → 分支 → 计算"
+   },
+   "nodes": [
+    {
+     "id": "p",
+     "label": {
+      "en": "Project: agent-orchestrator (PG17, region, owner)",
+      "zh": "项目：agent-orchestrator（PG17、区域、所有者）"
+     },
+     "x": 130,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "b1",
+     "label": {
+      "en": "Branch: production",
+      "zh": "分支：production"
+     },
+     "x": 420,
+     "y": 160,
+     "kind": "data"
+    },
+    {
+     "id": "b2",
+     "label": {
+      "en": "Branch: dev (copy-on-write)",
+      "zh": "分支：dev（写时复制）"
+     },
+     "x": 420,
+     "y": 440,
+     "kind": "data"
+    },
+    {
+     "id": "c1",
+     "label": {
+      "en": "Compute: read-write, 1–8 CU",
+      "zh": "计算：读写，1–8 CU"
+     },
+     "x": 700,
+     "y": 100,
+     "kind": "service"
+    },
+    {
+     "id": "c2",
+     "label": {
+      "en": "Read replica",
+      "zh": "只读副本"
+     },
+     "x": 700,
+     "y": 230,
+     "kind": "service"
+    },
+    {
+     "id": "c3",
+     "label": {
+      "en": "Compute: 0.5–2 CU, scale to zero",
+      "zh": "计算：0.5–2 CU，可缩到零"
+     },
+     "x": 700,
+     "y": 440,
+     "kind": "service"
+    },
+    {
+     "id": "st",
+     "label": {
+      "en": "Synced table ← UC Delta table",
+      "zh": "同步表 ← UC Delta 表"
+     },
+     "x": 420,
+     "y": 300,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "app",
+     "label": {
+      "en": "App / agent (Postgres driver, OAuth)",
+      "zh": "应用 / 智能体（Postgres 驱动、OAuth）"
+     },
+     "x": 920,
+     "y": 170,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "p",
+     "to": "b1"
+    },
+    {
+     "from": "p",
+     "to": "b2",
+     "label": {
+      "en": "branch",
+      "zh": "分支"
+     }
+    },
+    {
+     "from": "b1",
+     "to": "c1"
+    },
+    {
+     "from": "b1",
+     "to": "c2"
+    },
+    {
+     "from": "b2",
+     "to": "c3"
+    },
+    {
+     "from": "st",
+     "to": "b1",
+     "label": {
+      "en": "sync",
+      "zh": "同步"
+     }
+    },
+    {
+     "from": "c1",
+     "to": "app"
+    },
+    {
+     "from": "c2",
+     "to": "app",
+     "label": {
+      "en": "reads",
+      "zh": "读"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "A project holds branches; each branch has its own compute.",
+    "zh": "项目包含分支；每个分支有自己的计算。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Tour the app switcher and your Lakebase projects",
+    "zh": "游览应用切换器和你的 Lakebase 项目"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Open each app once and read your Lakebase page.",
+    "zh": "每个应用打开一次，并读懂你的 Lakebase 页面。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Grid icon → Genie One",
+      "zh": "网格图标 → Genie One"
+     },
+     "see": {
+      "en": "The business-user view: chat, shared dashboards and apps.",
+      "zh": "业务用户视图：对话、共享的仪表板和应用。"
+     }
+    },
+    {
+     "title": {
+      "en": "Grid icon → Lakebase Postgres → Database Projects",
+      "zh": "网格图标 → Lakebase Postgres → Database Projects"
+     },
+     "see": {
+      "en": "Your projects list. Open agent-orchestrator-lakebase.",
+      "zh": "你的项目列表。打开 agent-orchestrator-lakebase。"
+     }
+    },
+    {
+     "title": {
+      "en": "Branches tab",
+      "zh": "Branches 标签页"
+     },
+     "see": {
+      "en": "The default branch and any child branches; try 'Create branch' on a dev project.",
+      "zh": "默认分支和子分支；在开发项目上试试 'Create branch'。"
+     },
+     "why": {
+      "en": "Branches are instant and copy-on-write.",
+      "zh": "分支是瞬间完成的写时复制。"
+     }
+    },
+    {
+     "title": {
+      "en": "Computes tab",
+      "zh": "Computes 标签页"
+     },
+     "see": {
+      "en": "CU range, scale-to-zero timeout, read replicas.",
+      "zh": "CU 范围、缩到零超时、只读副本。"
+     }
+    },
+    {
+     "title": {
+      "en": "Project marked 'Managed by Content Search'",
+      "zh": "标有 'Managed by Content Search' 的项目"
+     },
+     "see": {
+      "en": "Created by another Databricks feature; look, don't change.",
+      "zh": "由另一个 Databricks 功能创建；可以看，不要改。"
+     }
+    },
+    {
+     "title": {
+      "en": "Grid icon → Databricks Apps → Create app → pick a template",
+      "zh": "网格图标 → Databricks Apps → Create app → 选一个模板"
+     },
+     "see": {
+      "en": "See resources, app.yaml, authorization settings; stop it afterwards.",
+      "zh": "查看资源、app.yaml、授权设置；之后把它停掉。"
+     }
+    },
+    {
+     "title": {
+      "en": "Grid icon → Lakewatch",
+      "zh": "网格图标 → Lakewatch"
+     },
+     "see": {
+      "en": "Data sources, detections, MITRE coverage, investigations (Beta).",
+      "zh": "数据源、检测、MITRE 覆盖、调查（Beta）。"
+     }
+    }
+   ],
+   "takeaways": []
+  }
+ ]
+}

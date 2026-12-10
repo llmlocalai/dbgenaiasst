@@ -8,11 +8,13 @@ Exit code 1 if any error.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+TRACK = ""
 
 KINDS = {"title", "bullets", "callout", "table", "code", "map", "quiz", "flow"}
 REQUIRED_VISUAL = {
@@ -28,7 +30,8 @@ def cjk(s):
 def bil(v, where, errs, need_cjk=True):
     if not isinstance(v, dict) or not v.get("en") or not v.get("zh"):
         errs.append(f"{where}: needs non-empty en and zh"); return
-    if need_cjk and not cjk(v["zh"]):
+    # Databricks 101 keeps product/UI names in English (the Chinese UI does too), so an identical short label is fine there
+    if need_cjk and not cjk(v["zh"]) and not (TRACK and re.sub(r"\W", "", v["zh"]).lower() == re.sub(r"\W", "", v["en"]).lower()):
         errs.append(f"{where}: zh has no Chinese characters")
 
 
@@ -47,7 +50,7 @@ def step_count(sc):
 def check(lesson):
     errs, warns = [], []
     lid = lesson.get("id")
-    lf = ROOT / "content" / "lessons" / f"{lid}.json"
+    lf = ROOT / "content" / TRACK / "lessons" / f"{lid}.json"
     if not lf.exists(): errs.append(f"{lid}: no matching lesson file")
     bil(lesson.get("title"), f"{lid} title", errs)
     scenes = lesson.get("scenes", [])
@@ -118,10 +121,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     ap.add_argument("--frames", default="")
+    ap.add_argument("--track", default="")
     a = ap.parse_args()
+    global TRACK; TRACK = a.track
     want = {x for x in a.only.split(",") if x}
     bad = 0
-    for f in sorted((ROOT / "content" / "video").glob("*.json")):
+    for f in sorted((ROOT / "content" / a.track / "video").glob("*.json")):
         try:
             lesson = json.loads(f.read_text(encoding="utf-8"))
         except json.JSONDecodeError as err:

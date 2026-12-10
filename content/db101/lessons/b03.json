@@ -1,0 +1,1471 @@
+{
+ "id": "b03",
+ "domain": "D1",
+ "title": {
+  "en": "Unity Catalog: catalogs, schemas, tables and permissions",
+  "zh": "Unity Catalog：目录、模式、表与权限"
+ },
+ "summary": {
+  "en": "The heart of Databricks: the three-level namespace, every kind of object, managed vs external storage, how GRANT works, Catalog Explorer's tabs, medallion design, and what a Delta or Iceberg table really is.",
+  "zh": "Databricks 的核心：三级命名空间、各类对象、托管与外部存储、GRANT 如何工作、Catalog Explorer 的各个标签页、奖章架构设计，以及 Delta 或 Iceberg 表的本质。"
+ },
+ "objectives": [
+  {
+   "en": "Explain why Unity Catalog replaced the per-workspace Hive metastore",
+   "zh": "解释 Unity Catalog 为何取代按工作区区分的 Hive 元存储"
+  },
+  {
+   "en": "Navigate metastore → catalog → schema → object",
+   "zh": "理解元存储 → 目录 → 模式 → 对象"
+  },
+  {
+   "en": "Choose managed, external or federated storage",
+   "zh": "选择托管、外部或联邦存储"
+  },
+  {
+   "en": "Grant access correctly with USE privileges and inheritance",
+   "zh": "利用 USE 权限和继承正确授权"
+  },
+  {
+   "en": "Read Catalog Explorer's tabs, including lineage and history",
+   "zh": "读懂 Catalog Explorer 的各标签页，包括血缘与历史"
+  },
+  {
+   "en": "Design catalogs and schemas with medallion layers",
+   "zh": "用奖章分层设计目录和模式"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-why",
+   "skills": [],
+   "heading": {
+    "en": "Why Unity Catalog exists",
+    "zh": "为什么会有 Unity Catalog"
+   },
+   "body": {
+    "en": "Before 2022 every Databricks workspace had its own **Hive metastore**: a per-workspace list of tables, with permissions set separately in each workspace (table ACLs) and storage access often granted through cluster-wide credentials. Three workspaces meant three copies of the truth, three sets of permissions, no lineage, and no way to govern files, models or ML features in the same place.\n\n**Unity Catalog (UC)**, GA in 2022 and the default for new workspaces since late 2023, replaced that with **one governance layer for the whole account region**:\n\n- **One namespace**: every data and AI asset has a three-level name `catalog.schema.object`.\n- **One permission model**: ANSI SQL `GRANT` / `REVOKE`, inherited downward, plus attribute-based policies (ABAC) with tags.\n- **Automatic lineage**: which notebook, job, dashboard or model read and wrote each table and column.\n- **Auditing**: every access recorded in **system tables** (`system.access.audit`, `system.query.history`, `system.billing.usage`...).\n- **Governs more than tables**: files (volumes), ML models, functions, feature tables, AI model services and MCP services (Unity Gateway), skills, secrets, container images (Artifact Registry, November 2026).\n\nThe old Hive metastore still appears as a catalog named **hive_metastore** in many workspaces; treat it as legacy and migrate tables out of it (UCX, `SYNC`, or `ALTER TABLE ... SET MANAGED`).",
+    "zh": "2022 年之前，每个 Databricks 工作区都有自己的 **Hive 元存储**：一份按工作区区分的表清单，权限要在每个工作区单独设置（表 ACL），存储访问常常通过集群级凭据授予。三个工作区就意味着三份\"真相\"、三套权限，没有血缘，也无法在同一处治理文件、模型或机器学习特征。\n\n**Unity Catalog（UC）** 于 2022 年正式发布，自 2023 年底起成为新工作区的默认配置，它用**覆盖整个账户区域的一个治理层**取代了上述做法：\n\n- **一个命名空间**：每个数据和 AI 资产都有三级名称 `catalog.schema.object`。\n- **一个权限模型**：ANSI SQL 的 `GRANT` / `REVOKE`，向下继承，另有基于标签的属性访问控制策略（ABAC）。\n- **自动血缘**：哪个 Notebook、作业、仪表板或模型读写了哪张表、哪一列。\n- **审计**：每次访问都记录在**系统表**中（`system.access.audit`、`system.query.history`、`system.billing.usage`……）。\n- **治理的不止是表**：文件（卷）、机器学习模型、函数、特征表、AI 模型服务和 MCP 服务（Unity Gateway）、技能、密钥、容器镜像（Artifact Registry，2026 年 11 月）。\n\n旧的 Hive 元存储在许多工作区中仍以名为 **hive_metastore** 的目录出现；把它当作旧版，并把其中的表迁移出去（UCX、`SYNC` 或 `ALTER TABLE ... SET MANAGED`）。"
+   }
+  },
+  {
+   "id": "s-hierarchy",
+   "skills": [],
+   "heading": {
+    "en": "The hierarchy: metastore → catalog → schema → object",
+    "zh": "层级结构：元存储 → 目录 → 模式 → 对象"
+   },
+   "body": {
+    "en": "Think of a library: **metastore = the library building, catalog = a floor, schema = a bookshelf, objects = the books**.\n\n| Level | What it is | Typical way to use it | Example |\n|---|---|---|---|\n| **Metastore** | Top container, one per region, attached to workspaces | Set up once by admins | *(invisible in SQL names)* |\n| **Catalog** | The first part of every name; a big unit of isolation | One per environment, business unit or source: `dev`, `prod`, `finance`, `samples` | `prod` |\n| **Schema** (also called *database*) | A folder of related objects inside a catalog | One per project, domain or medallion layer: `bronze`, `silver`, `gold`, `sales` | `prod.sales` |\n| **Objects** | The things you actually use | tables, views, volumes, functions, models | `prod.sales.orders` |\n\nObjects that can live in a schema:\n\n- **Tables**: managed or external; Delta by default, Iceberg supported (managed Iceberg GA May 2026).\n- **Views**, **materialized views** (precomputed, refreshed), **streaming tables** (incrementally updated by pipelines), **metric views** (governed business metrics, `MEASURE()`).\n- **Volumes**: governed folders for *files* (PDFs, images, CSVs, model artifacts): `/Volumes/prod/sales/raw_files/`.\n- **Functions**: SQL or Python UDFs, also used as agent tools.\n- **Registered models**: MLflow models with versions and aliases (that is what the **Models** sidebar page lists).\n- Newer: **skills**, **secrets**, feature definitions, model services, MCP services.\n\nOutside the schema level, at metastore level, live the **plumbing objects**: storage credentials, external locations, connections (Lakehouse Federation), shares, recipients, providers and clean rooms.\n\nYou always refer to an object with its **three-part name**. `USE CATALOG prod; USE SCHEMA sales;` lets you write `orders` for short.",
+    "zh": "把它想象成一座图书馆：**元存储 = 图书馆大楼，目录（catalog）= 一层楼，模式（schema）= 一个书架，对象 = 书**。\n\n| 层级 | 是什么 | 常见用法 | 例子 |\n|---|---|---|---|\n| **元存储（Metastore）** | 最顶层容器，每区域一个，挂接到各工作区 | 由管理员一次性设置 | *（不出现在 SQL 名称中）* |\n| **目录（Catalog）** | 每个名称的第一段；一个较大的隔离单元 | 按环境、业务部门或数据源各建一个：`dev`、`prod`、`finance`、`samples` | `prod` |\n| **模式（Schema）**（也称 *database*） | 目录中一组相关对象的文件夹 | 按项目、领域或奖章层各建一个：`bronze`、`silver`、`gold`、`sales` | `prod.sales` |\n| **对象** | 你实际使用的东西 | 表、视图、卷、函数、模型 | `prod.sales.orders` |\n\n可以存在于模式中的对象：\n\n- **表**：托管表或外部表；默认 Delta，也支持 Iceberg（托管 Iceberg 于 2026 年 5 月正式发布）。\n- **视图**、**物化视图**（预先计算、定期刷新）、**流式表**（由管道增量更新）、**指标视图**（受治理的业务指标，使用 `MEASURE()`）。\n- **卷（Volume）**：受治理的*文件*文件夹（PDF、图片、CSV、模型制品）：`/Volumes/prod/sales/raw_files/`。\n- **函数**：SQL 或 Python UDF，也可用作智能体工具。\n- **注册模型**：带版本和别名的 MLflow 模型（侧边栏 **Models** 页列出的就是它们）。\n- 较新的对象：**技能（skills）**、**密钥（secrets）**、特征定义、模型服务、MCP 服务。\n\n在模式层级之外、元存储层级上，存放着**基础设施类对象**：存储凭据、外部位置、连接（Lakehouse Federation）、共享、接收方、提供方和洁净室。\n\n引用对象时总是使用**三段式名称**。执行 `USE CATALOG prod; USE SCHEMA sales;` 之后，可以简写为 `orders`。"
+   }
+  },
+  {
+   "id": "s-managed",
+   "skills": [],
+   "heading": {
+    "en": "Managed vs external: who owns the files?",
+    "zh": "托管与外部：文件归谁管？"
+   },
+   "body": {
+    "en": "Every table's data is files in cloud storage. The question is *who manages those files*:\n\n| | **Managed table / volume** | **External table / volume** |\n|---|---|---|\n| Files stored | In the *managed storage location* of the metastore, catalog or schema (or Databricks default storage) | At a path you choose inside an **external location** |\n| Who manages layout | Unity Catalog (optimizations like auto compaction, liquid clustering, predictive optimization, auto TTL) | You |\n| `DROP TABLE` | Deletes metadata **and** files (recoverable for 7 days with `UNDROP`) | Deletes metadata only; files stay |\n| Other engines | Can read and (since 2026) write via Unity Catalog APIs and Iceberg REST | Read the path directly |\n| Recommendation | **Default choice** for new data | When files must stay at a fixed path for other systems |\n\nTo reach external paths safely, UC uses two plumbing objects:\n\n- **Storage credential**: wraps a cloud identity (an AWS IAM role) that can reach a bucket.\n- **External location**: a storage path (`s3://bucket/prefix`) + a storage credential, with grants like `READ FILES`, `CREATE EXTERNAL TABLE`.\n\nSo the chain is: *IAM role → storage credential → external location → external table or volume*. Users never handle cloud keys directly; they get UC grants.\n\n**Lakehouse Federation** is a third way: a **connection** + **foreign catalog** lets you query PostgreSQL, MySQL, Snowflake, BigQuery, SQL Server and others *in place*, governed by UC, without copying.",
+    "zh": "每张表的数据都是云存储中的文件。问题在于*谁来管理这些文件*：\n\n| | **托管表 / 卷** | **外部表 / 卷** |\n|---|---|---|\n| 文件存放位置 | 元存储、目录或模式的*托管存储位置*（或 Databricks 默认存储） | 你在某个**外部位置**内选定的路径 |\n| 谁管理布局 | Unity Catalog（自动压缩、liquid clustering、预测性优化、自动 TTL 等优化） | 你自己 |\n| `DROP TABLE` | 同时删除元数据**和**文件（7 天内可用 `UNDROP` 恢复） | 只删除元数据；文件保留 |\n| 其他引擎 | 可通过 Unity Catalog API 和 Iceberg REST 读取，并（自 2026 年起）写入 | 直接读取路径 |\n| 建议 | 新数据的**默认选择** | 当文件必须保留在固定路径供其他系统使用时 |\n\n为了安全访问外部路径，UC 使用两个基础设施对象：\n\n- **存储凭据（Storage credential）**：封装一个能访问存储桶的云身份（AWS IAM 角色）。\n- **外部位置（External location）**：一个存储路径（`s3://bucket/prefix`）+ 一个存储凭据，可授予 `READ FILES`、`CREATE EXTERNAL TABLE` 等权限。\n\n所以链条是：*IAM 角色 → 存储凭据 → 外部位置 → 外部表或卷*。用户从不直接接触云密钥，他们获得的是 UC 授权。\n\n**Lakehouse Federation（湖仓联邦）** 是第三种方式：一个**连接（connection）**加一个**外部目录（foreign catalog）**，就能*原地*查询 PostgreSQL、MySQL、Snowflake、BigQuery、SQL Server 等，受 UC 治理，无需复制。"
+   }
+  },
+  {
+   "id": "s-grants",
+   "skills": [],
+   "heading": {
+    "en": "Permissions: how GRANT really works",
+    "zh": "权限：GRANT 到底如何工作"
+   },
+   "body": {
+    "en": "UC permissions follow three simple rules:\n\n1. **You need a path of USE privileges.** To read `prod.sales.orders` you need `USE CATALOG` on `prod`, `USE SCHEMA` on `prod.sales`, **and** `SELECT` on the table (or on the schema/catalog, which inherits down).\n2. **Grants inherit downward.** `GRANT SELECT ON SCHEMA prod.sales TO analysts` covers every current and future table in that schema.\n3. **Owners and MANAGE** can grant on an object. Account/metastore admins can do everything.\n\nCommon privileges:\n\n| Privilege | On | Lets you |\n|---|---|---|\n| `USE CATALOG`, `USE SCHEMA` | catalog, schema | Traverse into it (required for anything inside) |\n| `BROWSE` | catalog | See metadata without reading data (and request access) |\n| `SELECT` / `MODIFY` | table, view, schema, catalog | Read / insert-update-delete |\n| `READ VOLUME` / `WRITE VOLUME` | volume | Read / write files |\n| `EXECUTE` | function, model, MCP/model service | Call it |\n| `CREATE TABLE`, `CREATE SCHEMA`... | schema, catalog | Create children |\n| `MANAGE` | any object | Grant, rename, drop without being owner |\n\nBeyond grants:\n\n- **Row filters and column masks** hide rows or mask columns per user (for example mask SSN unless you are in `pii_readers`).\n- **ABAC** (GA April 2026): write one policy using **governed tags** (`pii = ssn`) and it applies to every tagged column across catalogs; since 2026 also to views and AI securables, with DENY policies.\n- **Workspace-catalog binding** restricts which workspaces can see a catalog (for example `prod` only in the prod workspace).\n\nGrant to **groups**, not individuals, and use **service principals** for jobs and apps.",
+    "zh": "UC 权限遵循三条简单规则：\n\n1. **你需要一条 USE 权限路径。** 要读取 `prod.sales.orders`，你需要 `prod` 上的 `USE CATALOG`、`prod.sales` 上的 `USE SCHEMA`，**以及**该表上的 `SELECT`（或者模式 / 目录上的 SELECT，会向下继承）。\n2. **授权向下继承。** `GRANT SELECT ON SCHEMA prod.sales TO analysts` 覆盖该模式中现有及未来的每一张表。\n3. **所有者和拥有 MANAGE 者**可以对对象授权。账户 / 元存储管理员可以做任何事。\n\n常见权限：\n\n| 权限 | 作用对象 | 允许你 |\n|---|---|---|\n| `USE CATALOG`、`USE SCHEMA` | 目录、模式 | 进入其中（访问内部任何东西的前提） |\n| `BROWSE` | 目录 | 查看元数据而不读取数据（并可申请访问） |\n| `SELECT` / `MODIFY` | 表、视图、模式、目录 | 读取 / 插入、更新、删除 |\n| `READ VOLUME` / `WRITE VOLUME` | 卷 | 读 / 写文件 |\n| `EXECUTE` | 函数、模型、MCP/模型服务 | 调用它 |\n| `CREATE TABLE`、`CREATE SCHEMA`…… | 模式、目录 | 创建子对象 |\n| `MANAGE` | 任何对象 | 无需成为所有者即可授权、重命名、删除 |\n\n授权之外：\n\n- **行过滤器和列掩码**按用户隐藏行或遮蔽列（例如，除非你属于 `pii_readers` 组，否则遮蔽 SSN）。\n- **ABAC**（2026 年 4 月正式发布）：使用**受治理标签**（`pii = ssn`）编写一条策略，它会作用于所有目录中带该标签的每一列；自 2026 年起还适用于视图和 AI 可保护对象，并支持 DENY 策略。\n- **工作区与目录绑定**限制哪些工作区能看到某个目录（例如 `prod` 只在生产工作区可见）。\n\n授权给**组**而不是个人，作业和应用使用**服务主体**。"
+   }
+  },
+  {
+   "id": "s-explorer",
+   "skills": [],
+   "heading": {
+    "en": "Catalog Explorer: what each tab tells you",
+    "zh": "Catalog Explorer：每个标签页告诉你什么"
+   },
+   "body": {
+    "en": "Clicking **Catalog** in the sidebar opens **Catalog Explorer**. On the left is the tree (catalogs → schemas → objects), plus shortcuts like *My Data*, *External Data* (external locations, credentials, connections), *Delta Sharing / OpenSharing*, and *Clean Rooms*. Open a table and you see tabs:\n\n- **Overview**: columns, types, comments (Genie Code can generate them, in your chosen language), tags, column popularity, health indicators (freshness, completeness).\n- **Sample Data**: preview rows (requires compute and SELECT).\n- **Details**: format, location, managed or external, size, properties.\n- **Permissions**: grants on this object; *Grant* and *Request access* buttons.\n- **History**: the Delta transaction log: every write, with version numbers you can **time travel** to (`SELECT * FROM t VERSION AS OF 12`).\n- **Lineage**: upstream and downstream tables, notebooks, jobs, dashboards, models, columns; since November 2026 an **impact analysis** view of who breaks if you change this.\n- **Insights**: who queries it and how often.\n- **Quality**: data quality monitoring and anomaly detection.\n\nSchemas and catalogs have similar tabs, plus settings like default storage location and workspace bindings. Unity Catalog **wikis** (November 2026) let teams document what a table means.",
+    "zh": "点击侧边栏的 **Catalog**，会打开 **Catalog Explorer**。左侧是树（目录 → 模式 → 对象），另有快捷入口，如 *My Data*、*External Data*（外部位置、凭据、连接）、*Delta Sharing / OpenSharing* 和 *Clean Rooms*。打开一张表，你会看到这些标签页：\n\n- **Overview（概览）**：列、类型、注释（Genie Code 可按你选的语言自动生成）、标签、列热度、健康指标（新鲜度、完整度）。\n- **Sample Data（示例数据）**：预览行（需要计算资源和 SELECT 权限）。\n- **Details（详情）**：格式、位置、托管或外部、大小、属性。\n- **Permissions（权限）**：此对象上的授权；*Grant* 与 *Request access* 按钮。\n- **History（历史）**：Delta 事务日志：每次写入及其版本号，可进行**时间旅行**（`SELECT * FROM t VERSION AS OF 12`）。\n- **Lineage（血缘）**：上下游的表、Notebook、作业、仪表板、模型和列；自 2026 年 11 月起还有**影响分析**视图，显示你修改它会影响谁。\n- **Insights（洞察）**：谁在查询它、频率如何。\n- **Quality（质量）**：数据质量监控和异常检测。\n\n模式和目录也有类似标签页，另有默认存储位置、工作区绑定等设置。Unity Catalog **wiki**（2026 年 11 月）让团队记录一张表的含义。"
+   }
+  },
+  {
+   "id": "s-medallion",
+   "skills": [],
+   "heading": {
+    "en": "Designing catalogs and schemas: medallion and environments",
+    "zh": "设计目录与模式：奖章架构与环境"
+   },
+   "body": {
+    "en": "There is no single right layout, but two patterns cover most teams:\n\n**1. Catalog per environment, schema per layer or domain**\n\n- `dev.sales_bronze`, `dev.sales_silver`, `dev.sales_gold`\n- `prod.sales_bronze`, `prod.sales_silver`, `prod.sales_gold`\n\nBind `prod` only to the prod workspace; developers get `USE` + `SELECT` on `dev` and nothing (or read-only) on `prod`.\n\n**2. Catalog per domain, schema per layer**\n\n- `finance.bronze`, `finance.silver`, `finance.gold`; `marketing.bronze`, ...\n\nThe **medallion architecture** is the standard way data moves through schemas:\n\n- **Bronze**: raw data exactly as ingested (append-only, keeps history, may be messy).\n- **Silver**: cleaned, de-duplicated, typed, joined to reference data. One row per real-world entity or event.\n- **Gold**: business-level aggregates and models for dashboards, metric views, ML features and agents.\n\nEach hop is usually a **pipeline** (Spark Declarative Pipelines) or a **job task**. Lineage in Catalog Explorer then shows the whole bronze → silver → gold chain.\n\nTwo built-in catalogs you will see: **samples** (read-only demo data, shared through OpenSharing since July 2026) and **system** (system tables for audit, billing, lineage, query history, compute, jobs).",
+    "zh": "没有唯一正确的布局，但两种模式能覆盖大多数团队：\n\n**1. 每个环境一个目录，每层或每个领域一个模式**\n\n- `dev.sales_bronze`、`dev.sales_silver`、`dev.sales_gold`\n- `prod.sales_bronze`、`prod.sales_silver`、`prod.sales_gold`\n\n把 `prod` 只绑定到生产工作区；开发人员在 `dev` 上拥有 `USE` + `SELECT`，在 `prod` 上没有权限（或只读）。\n\n**2. 每个领域一个目录，每层一个模式**\n\n- `finance.bronze`、`finance.silver`、`finance.gold`；`marketing.bronze`……\n\n**奖章架构（medallion architecture）** 是数据在各模式间流动的标准方式：\n\n- **铜层（Bronze）**：与摄取时完全一致的原始数据（只追加，保留历史，可能杂乱）。\n- **银层（Silver）**：清洗、去重、类型化，并与参考数据关联。每个真实实体或事件一行。\n- **金层（Gold）**：面向业务的聚合和模型，供仪表板、指标视图、机器学习特征和智能体使用。\n\n每一步通常是一个**管道**（Spark Declarative Pipelines）或一个**作业任务**。然后，Catalog Explorer 中的血缘会展示整条铜 → 银 → 金链路。\n\n你会看到两个内置目录：**samples**（只读演示数据，自 2026 年 7 月起通过 OpenSharing 共享）和 **system**（用于审计、计费、血缘、查询历史、计算、作业的系统表）。"
+   }
+  },
+  {
+   "id": "s-delta",
+   "skills": [],
+   "heading": {
+    "en": "Delta Lake and Iceberg: what a 'table' really is",
+    "zh": "Delta Lake 与 Iceberg：'表'到底是什么"
+   },
+   "body": {
+    "en": "A Databricks table is a folder of **Parquet** data files plus a **transaction log** (Delta's `_delta_log`, or Iceberg metadata). The log is what turns a pile of files into a real table:\n\n- **ACID transactions**: concurrent writers never corrupt each other; multi-statement and multi-table transactions are GA (July/October 2026).\n- **Time travel**: query older versions; `RESTORE` a table to a version.\n- **Schema enforcement and evolution**: bad columns are rejected; new columns can be added safely; **type widening** (GA March 2026).\n- **MERGE / UPDATE / DELETE**: upserts on files that are otherwise immutable.\n- **Change data feed**: row-level changes for downstream incremental processing.\n- **Performance**: liquid clustering, deletion vectors, Photon, predictive optimization.\n\n**Iceberg** is the other open table format. Unity Catalog now supports managed Iceberg tables, foreign Iceberg tables and an **Iceberg REST catalog**, so engines like Snowflake, Trino or Spark outside Databricks can read (and write) UC tables. You rarely need to choose: Delta is the default, and **UniForm** can expose Delta tables as Iceberg.\n\nPractical consequence: Databricks is not \"a database you load data into\". It is engines and governance over open files you own.",
+    "zh": "Databricks 的表，是一个装着 **Parquet** 数据文件的文件夹，加上一份**事务日志**（Delta 的 `_delta_log`，或 Iceberg 元数据）。正是这份日志把一堆文件变成真正的表：\n\n- **ACID 事务**：并发写入者互不破坏；多语句和多表事务已正式发布（2026 年 7 月 / 10 月）。\n- **时间旅行**：查询旧版本；用 `RESTORE` 把表恢复到某个版本。\n- **结构约束与演进**：错误的列会被拒绝；可以安全地新增列；**类型拓宽**（2026 年 3 月正式发布）。\n- **MERGE / UPDATE / DELETE**：在原本不可变的文件上实现更新插入。\n- **变更数据流（Change data feed）**：行级变更，供下游增量处理。\n- **性能**：liquid clustering、删除向量、Photon、预测性优化。\n\n**Iceberg** 是另一种开放表格式。Unity Catalog 现在支持托管 Iceberg 表、外部 Iceberg 表和 **Iceberg REST 目录**，因此 Databricks 之外的 Snowflake、Trino 或 Spark 等引擎可以读取（和写入）UC 表。你很少需要做选择：Delta 是默认格式，**UniForm** 可以把 Delta 表以 Iceberg 形式暴露。\n\n实际意义：Databricks 不是\"你把数据加载进去的数据库\"，而是建立在你所拥有的开放文件之上的引擎和治理层。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Three-part names: catalog.schema.object; metastore is the invisible root.",
+   "zh": "三段式名称：catalog.schema.object；元存储是不可见的根。"
+  },
+  {
+   "en": "Catalog ≈ environment or domain; schema ≈ project or medallion layer.",
+   "zh": "目录 ≈ 环境或领域；模式 ≈ 项目或奖章层。"
+  },
+  {
+   "en": "Schemas hold tables, views, materialized views, streaming tables, metric views, volumes, functions, models.",
+   "zh": "模式中存放表、视图、物化视图、流式表、指标视图、卷、函数、模型。"
+  },
+  {
+   "en": "Reading a table needs USE CATALOG + USE SCHEMA + SELECT; grants inherit downward.",
+   "zh": "读表需要 USE CATALOG + USE SCHEMA + SELECT；授权向下继承。"
+  },
+  {
+   "en": "Managed is the default; DROP on managed deletes files (UNDROP within 7 days); external keeps files.",
+   "zh": "托管是默认选择；DROP 托管表会删除文件（7 天内可 UNDROP）；外部表保留文件。"
+  },
+  {
+   "en": "IAM role → storage credential → external location → external table/volume.",
+   "zh": "IAM 角色 → 存储凭据 → 外部位置 → 外部表 / 卷。"
+  },
+  {
+   "en": "Volumes govern files; Lakehouse Federation queries other databases in place.",
+   "zh": "卷治理文件；Lakehouse Federation 原地查询其他数据库。"
+  },
+  {
+   "en": "hive_metastore is legacy; system catalog holds audit, billing, lineage and query history tables.",
+   "zh": "hive_metastore 是旧版；system 目录存放审计、计费、血缘和查询历史表。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Table, view, materialized view, streaming table, metric view",
+    "zh": "表、视图、物化视图、流式表、指标视图"
+   },
+   "columns": [
+    {
+     "en": "Object",
+     "zh": "对象"
+    },
+    {
+     "en": "Stores data?",
+     "zh": "是否存数据？"
+    },
+    {
+     "en": "Updated by",
+     "zh": "更新方式"
+    },
+    {
+     "en": "Use for",
+     "zh": "用途"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Table",
+       "zh": "表"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      },
+      {
+       "en": "Your writes (INSERT, MERGE, jobs)",
+       "zh": "你的写入（INSERT、MERGE、作业）"
+      },
+      {
+       "en": "Source of truth",
+       "zh": "事实来源"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "View",
+       "zh": "视图"
+      },
+      {
+       "en": "No, a saved query",
+       "zh": "否，保存的查询"
+      },
+      {
+       "en": "Computed at query time",
+       "zh": "查询时计算"
+      },
+      {
+       "en": "Simplify or secure access",
+       "zh": "简化或保护访问"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Materialized view",
+       "zh": "物化视图"
+      },
+      {
+       "en": "Yes, precomputed result",
+       "zh": "是，预计算结果"
+      },
+      {
+       "en": "Refresh (scheduled or on change)",
+       "zh": "刷新（定时或变更时）"
+      },
+      {
+       "en": "Fast aggregates for BI",
+       "zh": "供 BI 使用的快速聚合"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Streaming table",
+       "zh": "流式表"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      },
+      {
+       "en": "Incremental pipeline flows",
+       "zh": "管道增量流"
+      },
+      {
+       "en": "Ingestion and append-heavy data",
+       "zh": "摄取与大量追加的数据"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Metric view",
+       "zh": "指标视图"
+      },
+      {
+       "en": "No (can be materialized)",
+       "zh": "否（可物化）"
+      },
+      {
+       "en": "Defined in YAML; queried with MEASURE()",
+       "zh": "以 YAML 定义；用 MEASURE() 查询"
+      },
+      {
+       "en": "One definition of revenue for every tool",
+       "zh": "为所有工具提供统一的收入定义"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Managed vs external vs foreign",
+    "zh": "托管、外部与外部联邦"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Managed",
+     "zh": "托管"
+    },
+    {
+     "en": "External",
+     "zh": "外部"
+    },
+    {
+     "en": "Foreign (federation)",
+     "zh": "外部联邦"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Data lives",
+       "zh": "数据位置"
+      },
+      {
+       "en": "UC managed storage",
+       "zh": "UC 托管存储"
+      },
+      {
+       "en": "Your path in an external location",
+       "zh": "外部位置中你的路径"
+      },
+      {
+       "en": "Another database",
+       "zh": "另一个数据库"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "DROP deletes files?",
+       "zh": "DROP 是否删除文件？"
+      },
+      {
+       "en": "Yes (UNDROP within 7 days)",
+       "zh": "是（7 天内可 UNDROP）"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      },
+      {
+       "en": "No (read-only mirror)",
+       "zh": "否（只读映射）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Optimized by Databricks?",
+       "zh": "由 Databricks 优化？"
+      },
+      {
+       "en": "Yes, automatically",
+       "zh": "是，自动"
+      },
+      {
+       "en": "Mostly manual",
+       "zh": "主要手动"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Choose when",
+       "zh": "何时选择"
+      },
+      {
+       "en": "Default for new data",
+       "zh": "新数据的默认选择"
+      },
+      {
+       "en": "Other systems need the exact path",
+       "zh": "其他系统需要确切路径"
+      },
+      {
+       "en": "Query in place without ingesting",
+       "zh": "不摄取，原地查询"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Hive metastore vs Unity Catalog",
+    "zh": "Hive 元存储与 Unity Catalog"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Hive metastore (legacy)",
+     "zh": "Hive 元存储（旧版）"
+    },
+    {
+     "en": "Unity Catalog",
+     "zh": "Unity Catalog"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Scope",
+       "zh": "作用范围"
+      },
+      {
+       "en": "One workspace",
+       "zh": "单个工作区"
+      },
+      {
+       "en": "All workspaces in a region",
+       "zh": "区域内所有工作区"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Namespace",
+       "zh": "命名空间"
+      },
+      {
+       "en": "schema.table (catalog hive_metastore)",
+       "zh": "schema.table（目录 hive_metastore）"
+      },
+      {
+       "en": "catalog.schema.object",
+       "zh": "catalog.schema.object"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Governs",
+       "zh": "治理范围"
+      },
+      {
+       "en": "Tables only",
+       "zh": "仅表"
+      },
+      {
+       "en": "Tables, files, models, functions, AI services",
+       "zh": "表、文件、模型、函数、AI 服务"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Lineage and audit",
+       "zh": "血缘与审计"
+      },
+      {
+       "en": "No",
+       "zh": "无"
+      },
+      {
+       "en": "Automatic, in system tables",
+       "zh": "自动，记录在系统表中"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'I granted SELECT on the table but they still get permission denied.' They also need USE CATALOG and USE SCHEMA.",
+   "zh": "\"我授予了表的 SELECT，但他们仍然被拒绝。\"他们还需要 USE CATALOG 和 USE SCHEMA。"
+  },
+  {
+   "en": "'A schema and a database are different.' In Databricks they are synonyms.",
+   "zh": "\"模式（schema）和数据库（database）不同。\"在 Databricks 中它们是同义词。"
+  },
+  {
+   "en": "'Dropping an external table deletes the S3 files.' No, only managed tables delete files.",
+   "zh": "\"删除外部表会删掉 S3 文件。\"不对，只有托管表会删除文件。"
+  },
+  {
+   "en": "'Volumes are a separate file system.' They are governed paths in UC (/Volumes/catalog/schema/volume), backed by cloud storage.",
+   "zh": "\"卷是一个独立的文件系统。\"它们是 UC 中受治理的路径（/Volumes/catalog/schema/volume），由云存储支撑。"
+  },
+  {
+   "en": "'hive_metastore tables are governed like UC tables.' No lineage, no cross-workspace grants: migrate them.",
+   "zh": "\"hive_metastore 中的表和 UC 表一样受治理。\"没有血缘，没有跨工作区授权：请迁移它们。"
+  },
+  {
+   "en": "'The Catalog sidebar shows my workspace files.' No: Catalog shows UC securables; files in your Home folder are in Workspace.",
+   "zh": "\"Catalog 侧边栏显示我的工作区文件。\"不对：Catalog 显示 UC 可保护对象；你 Home 文件夹里的文件在 Workspace 中。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Unity Catalog object hierarchy",
+   "zh": "Unity Catalog 对象层级"
+  },
+  "nodes": [
+   {
+    "id": "ms",
+    "label": {
+     "en": "Metastore (one per region)",
+     "zh": "元存储（每区域一个）"
+    },
+    "x": 100,
+    "y": 300,
+    "kind": "decision",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "cat",
+    "label": {
+     "en": "Catalog: prod",
+     "zh": "目录：prod"
+    },
+    "x": 320,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "sch",
+    "label": {
+     "en": "Schema: prod.sales",
+     "zh": "模式：prod.sales"
+    },
+    "x": 540,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "tbl",
+    "label": {
+     "en": "Tables & views: prod.sales.orders",
+     "zh": "表与视图：prod.sales.orders"
+    },
+    "x": 800,
+    "y": 80,
+    "kind": "data",
+    "service": "delta-lake"
+   },
+   {
+    "id": "vol",
+    "label": {
+     "en": "Volumes: /Volumes/prod/sales/raw",
+     "zh": "卷：/Volumes/prod/sales/raw"
+    },
+    "x": 800,
+    "y": 210,
+    "kind": "data",
+    "service": "uc-volumes"
+   },
+   {
+    "id": "fn",
+    "label": {
+     "en": "Functions: prod.sales.discount()",
+     "zh": "函数：prod.sales.discount()"
+    },
+    "x": 800,
+    "y": 340,
+    "kind": "service",
+    "service": "uc-functions"
+   },
+   {
+    "id": "mdl",
+    "label": {
+     "en": "Models: prod.sales.churn_model",
+     "zh": "模型：prod.sales.churn_model"
+    },
+    "x": 800,
+    "y": 470,
+    "kind": "service",
+    "service": "model-registry-uc"
+   },
+   {
+    "id": "plumb",
+    "label": {
+     "en": "Credentials, external locations, connections, shares",
+     "zh": "凭据、外部位置、连接、共享"
+    },
+    "x": 320,
+    "y": 520,
+    "kind": "external"
+   }
+  ],
+  "edges": [
+   {
+    "from": "ms",
+    "to": "cat"
+   },
+   {
+    "from": "cat",
+    "to": "sch"
+   },
+   {
+    "from": "sch",
+    "to": "tbl"
+   },
+   {
+    "from": "sch",
+    "to": "vol"
+   },
+   {
+    "from": "sch",
+    "to": "fn"
+   },
+   {
+    "from": "sch",
+    "to": "mdl"
+   },
+   {
+    "from": "ms",
+    "to": "plumb",
+    "label": {
+     "en": "metastore-level",
+     "zh": "元存储级"
+    },
+    "dashed": true
+   }
+  ],
+  "caption": {
+   "en": "Three-part names: catalog.schema.object. Plumbing objects sit at metastore level.",
+   "zh": "三段式名称：catalog.schema.object。基础设施对象位于元存储级。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "ms"
+    ],
+    "text": {
+     "en": "The metastore is the root.",
+     "zh": "元存储是根。"
+    }
+   },
+   {
+    "nodes": [
+     "cat"
+    ],
+    "text": {
+     "en": "Catalogs isolate environments or domains.",
+     "zh": "目录隔离环境或领域。"
+    }
+   },
+   {
+    "nodes": [
+     "sch"
+    ],
+    "text": {
+     "en": "Schemas group related objects.",
+     "zh": "模式把相关对象归组。"
+    }
+   },
+   {
+    "nodes": [
+     "tbl",
+     "vol",
+     "fn",
+     "mdl"
+    ],
+    "text": {
+     "en": "Objects: data, files, functions, models.",
+     "zh": "对象：数据、文件、函数、模型。"
+    }
+   },
+   {
+    "nodes": [
+     "plumb"
+    ],
+    "text": {
+     "en": "Plumbing connects UC to storage and outside systems.",
+     "zh": "基础设施把 UC 连接到存储和外部系统。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Set up a clean home for the hackathon's aviation data",
+   "zh": "为黑客松的航空数据建一个干净的家"
+  },
+  "context": {
+   "en": "Your team pulls FAA and carrier data into notebooks with ad-hoc paths. You want governed, discoverable tables.",
+   "zh": "你的团队用临时路径把 FAA 和航空公司数据拉进 Notebook。你希望得到受治理、可发现的表。"
+  },
+  "walkthrough": [
+   {
+    "en": "Create catalog `hackathon` (or use one admins give you) and schemas `aviation_bronze`, `aviation_silver`, `aviation_gold`.",
+    "zh": "创建目录 `hackathon`（或使用管理员分配的目录），以及模式 `aviation_bronze`、`aviation_silver`、`aviation_gold`。"
+   },
+   {
+    "en": "Create a managed volume `hackathon.aviation_bronze.raw_files` and upload CSV/PDF source files there.",
+    "zh": "创建托管卷 `hackathon.aviation_bronze.raw_files`，把 CSV/PDF 源文件上传到那里。"
+   },
+   {
+    "en": "Ingest files into bronze tables, clean into silver, aggregate into gold (next lessons show how).",
+    "zh": "把文件摄取到铜层表，清洗到银层，聚合到金层（后续课程会讲如何做）。"
+   },
+   {
+    "en": "`GRANT USE CATALOG, USE SCHEMA, SELECT ON SCHEMA hackathon.aviation_gold TO team`; give MODIFY on bronze/silver only to the pipeline's service principal.",
+    "zh": "`GRANT USE CATALOG, USE SCHEMA, SELECT ON SCHEMA hackathon.aviation_gold TO team`；只给管道的服务主体授予铜层 / 银层的 MODIFY。"
+   },
+   {
+    "en": "Tag sensitive columns (pii) and add a column mask; add comments with Genie Code.",
+    "zh": "为敏感列打标签（pii）并添加列掩码；用 Genie Code 添加注释。"
+   },
+   {
+    "en": "Check Lineage on a gold table to confirm the bronze → silver → gold chain.",
+    "zh": "查看金层表的血缘，确认铜 → 银 → 金链路。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b03-1",
+   "front": {
+    "en": "Unity Catalog's three-level name?",
+    "zh": "Unity Catalog 的三级名称？"
+   },
+   "back": {
+    "en": "catalog.schema.object, e.g. prod.sales.orders.",
+    "zh": "catalog.schema.object，例如 prod.sales.orders。"
+   }
+  },
+  {
+   "id": "b03-2",
+   "front": {
+    "en": "Privileges to read a table?",
+    "zh": "读表所需的权限？"
+   },
+   "back": {
+    "en": "USE CATALOG, USE SCHEMA and SELECT (direct or inherited).",
+    "zh": "USE CATALOG、USE SCHEMA 和 SELECT（直接或继承）。"
+   }
+  },
+  {
+   "id": "b03-3",
+   "front": {
+    "en": "Managed vs external DROP?",
+    "zh": "托管表与外部表的 DROP 区别？"
+   },
+   "back": {
+    "en": "Managed: deletes metadata and files (UNDROP 7 days). External: metadata only.",
+    "zh": "托管：删除元数据和文件（7 天内可 UNDROP）。外部：只删元数据。"
+   }
+  },
+  {
+   "id": "b03-4",
+   "front": {
+    "en": "What is a volume?",
+    "zh": "什么是卷（volume）？"
+   },
+   "back": {
+    "en": "A governed folder for files under /Volumes/catalog/schema/volume.",
+    "zh": "/Volumes/catalog/schema/volume 下受治理的文件文件夹。"
+   }
+  },
+  {
+   "id": "b03-5",
+   "front": {
+    "en": "Storage credential vs external location?",
+    "zh": "存储凭据与外部位置？"
+   },
+   "back": {
+    "en": "Credential wraps a cloud identity; location = path + credential, with grants.",
+    "zh": "凭据封装云身份；位置 = 路径 + 凭据，可授权。"
+   }
+  },
+  {
+   "id": "b03-6",
+   "front": {
+    "en": "Medallion layers?",
+    "zh": "奖章架构各层？"
+   },
+   "back": {
+    "en": "Bronze raw, silver cleaned and conformed, gold business-ready aggregates.",
+    "zh": "铜层原始、银层清洗统一、金层面向业务的聚合。"
+   }
+  },
+  {
+   "id": "b03-7",
+   "front": {
+    "en": "What does Lakehouse Federation do?",
+    "zh": "Lakehouse Federation 做什么？"
+   },
+   "back": {
+    "en": "Queries external databases in place via a connection and foreign catalog, governed by UC.",
+    "zh": "通过连接和外部目录原地查询外部数据库，受 UC 治理。"
+   }
+  },
+  {
+   "id": "b03-8",
+   "front": {
+    "en": "What is in the system catalog?",
+    "zh": "system 目录里有什么？"
+   },
+   "back": {
+    "en": "System tables: audit, billing usage, lineage, query history, compute, jobs.",
+    "zh": "系统表：审计、计费用量、血缘、查询历史、计算、作业。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "An analyst has SELECT on prod.sales.orders but gets 'permission denied'. Most likely missing?",
+    "zh": "分析师拥有 prod.sales.orders 的 SELECT，却收到'权限被拒绝'。最可能缺少什么？"
+   },
+   "options": [
+    {
+     "en": "MODIFY",
+     "zh": "MODIFY"
+    },
+    {
+     "en": "USE CATALOG / USE SCHEMA",
+     "zh": "USE CATALOG / USE SCHEMA"
+    },
+    {
+     "en": "CAN MANAGE on the notebook",
+     "zh": "Notebook 的 CAN MANAGE"
+    },
+    {
+     "en": "A personal access token",
+     "zh": "个人访问令牌"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Traversal privileges are required at each level above the table.",
+    "zh": "表之上的每一层都需要进入权限。"
+   }
+  },
+  {
+   "q": {
+    "en": "You must keep files at s3://partner/feed/ because another system reads them. Which table type?",
+    "zh": "由于另一个系统要读取，文件必须保留在 s3://partner/feed/。用哪种表？"
+   },
+   "options": [
+    {
+     "en": "Managed",
+     "zh": "托管"
+    },
+    {
+     "en": "External",
+     "zh": "外部"
+    },
+    {
+     "en": "Materialized view",
+     "zh": "物化视图"
+    },
+    {
+     "en": "Temporary view",
+     "zh": "临时视图"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "External tables keep files at your chosen path; DROP leaves them.",
+    "zh": "外部表把文件保留在你选的路径；DROP 不会删除它们。"
+   }
+  },
+  {
+   "q": {
+    "en": "Where should raw PDFs for an AI project be governed?",
+    "zh": "AI 项目的原始 PDF 应在哪里治理？"
+   },
+   "options": [
+    {
+     "en": "A Workspace folder",
+     "zh": "Workspace 文件夹"
+    },
+    {
+     "en": "A Unity Catalog volume",
+     "zh": "Unity Catalog 卷"
+    },
+    {
+     "en": "hive_metastore",
+     "zh": "hive_metastore"
+    },
+    {
+     "en": "A Git folder",
+     "zh": "Git 文件夹"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Volumes govern non-tabular files with UC permissions and lineage.",
+    "zh": "卷以 UC 权限和血缘治理非表格文件。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which object gives every BI tool one governed definition of 'revenue'?",
+    "zh": "哪个对象能为每个 BI 工具提供统一的受治理'收入'定义？"
+   },
+   "options": [
+    {
+     "en": "Streaming table",
+     "zh": "流式表"
+    },
+    {
+     "en": "Metric view",
+     "zh": "指标视图"
+    },
+    {
+     "en": "Volume",
+     "zh": "卷"
+    },
+    {
+     "en": "External location",
+     "zh": "外部位置"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Metric views define measures and dimensions once, queried with MEASURE().",
+    "zh": "指标视图一次性定义度量和维度，用 MEASURE() 查询。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Catalog",
+    "zh": "目录"
+   },
+   "def": {
+    "en": "First part of a name; environment or domain",
+    "zh": "名称的第一段；环境或领域"
+   }
+  },
+  {
+   "term": {
+    "en": "Schema",
+    "zh": "模式"
+   },
+   "def": {
+    "en": "Group of related objects; same as database",
+    "zh": "一组相关对象；等同于 database"
+   }
+  },
+  {
+   "term": {
+    "en": "Volume",
+    "zh": "卷"
+   },
+   "def": {
+    "en": "Governed folder for files",
+    "zh": "受治理的文件文件夹"
+   }
+  },
+  {
+   "term": {
+    "en": "External location",
+    "zh": "外部位置"
+   },
+   "def": {
+    "en": "Cloud path + storage credential",
+    "zh": "云路径 + 存储凭据"
+   }
+  },
+  {
+   "term": {
+    "en": "Metric view",
+    "zh": "指标视图"
+   },
+   "def": {
+    "en": "Governed business metric definitions",
+    "zh": "受治理的业务指标定义"
+   }
+  },
+  {
+   "term": {
+    "en": "Lineage",
+    "zh": "血缘"
+   },
+   "def": {
+    "en": "Who read and wrote each table and column",
+    "zh": "谁读写了每张表、每一列"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Lesson three, Unity Catalog. Catalog, schema, table: this is the part that confuses me most.",
+   "zh": "第三课，Unity Catalog。目录、模式、表：这是最让我困惑的部分。"
+  },
+  {
+   "speaker": "B",
+   "en": "Use a library. The metastore is the building. A catalog is a floor. A schema is a bookshelf. Tables, volumes, functions and models are the books.",
+   "zh": "用图书馆来比喻。元存储是大楼，目录是一层楼，模式是一个书架，表、卷、函数和模型是书。"
+  },
+  {
+   "speaker": "A",
+   "en": "So the full address of a book is floor, shelf, title.",
+   "zh": "所以一本书的完整地址就是楼层、书架、书名。"
+  },
+  {
+   "speaker": "B",
+   "en": "Exactly: catalog dot schema dot object, like prod dot sales dot orders. The metastore is invisible in the name because there is one per region.",
+   "zh": "正是：catalog 点 schema 点 object，比如 prod 点 sales 点 orders。元存储不出现在名字里，因为每个区域只有一个。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do teams decide what is a catalog and what is a schema?",
+   "zh": "团队怎么决定什么做目录、什么做模式？"
+  },
+  {
+   "speaker": "B",
+   "en": "Common pattern: one catalog per environment, dev and prod, and schemas per layer or domain, like sales bronze, silver and gold. Or one catalog per domain with bronze, silver and gold schemas.",
+   "zh": "常见模式：每个环境一个目录，比如 dev 和 prod，每层或每个领域一个模式，比如 sales 的铜、银、金层。或者每个领域一个目录，下设铜、银、金三个模式。"
+  },
+  {
+   "speaker": "A",
+   "en": "Bronze, silver, gold is the medallion thing?",
+   "zh": "铜、银、金就是奖章架构吧？"
+  },
+  {
+   "speaker": "B",
+   "en": "Yes. Bronze is raw as ingested, silver is cleaned and de-duplicated, gold is business-ready aggregates for dashboards, ML and agents.",
+   "zh": "对。铜层是摄取时的原始数据，银层是清洗去重后的数据，金层是供仪表板、机器学习和智能体使用的业务级聚合。"
+  },
+  {
+   "speaker": "A",
+   "en": "Permissions next. I granted SELECT and my colleague still got denied.",
+   "zh": "接下来是权限。我授予了 SELECT，同事仍然被拒绝。"
+  },
+  {
+   "speaker": "B",
+   "en": "Classic. You also need USE CATALOG on the catalog and USE SCHEMA on the schema. Think of them as the keys to the floor and the shelf. Grants inherit downward, so SELECT on a schema covers all its tables.",
+   "zh": "经典问题。还需要目录上的 USE CATALOG 和模式上的 USE SCHEMA。把它们想成楼层钥匙和书架钥匙。授权向下继承，所以模式上的 SELECT 覆盖其下所有表。"
+  },
+  {
+   "speaker": "A",
+   "en": "And managed versus external tables?",
+   "zh": "那托管表和外部表呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "It is about who owns the files. Managed tables live in Unity Catalog's storage and Databricks optimizes them; dropping one deletes the files, recoverable for seven days with UNDROP. External tables live at your own path; dropping one leaves the files.",
+   "zh": "关键在于文件归谁管。托管表位于 Unity Catalog 的存储中，由 Databricks 优化；删除它会删除文件，7 天内可用 UNDROP 恢复。外部表位于你自己的路径；删除它会保留文件。"
+  },
+  {
+   "speaker": "A",
+   "en": "How does an external path get access without me handling AWS keys?",
+   "zh": "外部路径如何在我不碰 AWS 密钥的情况下获得访问？"
+  },
+  {
+   "speaker": "B",
+   "en": "A chain: an IAM role is wrapped by a storage credential, a storage credential plus a path is an external location, and you get grants on the location. Users only ever see Unity Catalog grants.",
+   "zh": "一条链：IAM 角色被封装为存储凭据，存储凭据加路径构成外部位置，你获得的是该位置上的授权。用户只接触 Unity Catalog 授权。"
+  },
+  {
+   "speaker": "A",
+   "en": "What about files that are not tables, like PDFs?",
+   "zh": "那些不是表的文件呢，比如 PDF？"
+  },
+  {
+   "speaker": "B",
+   "en": "Volumes. A governed folder at slash Volumes slash catalog slash schema slash volume. Perfect for raw files and AI documents.",
+   "zh": "用卷。一个位于 /Volumes/catalog/schema/volume 的受治理文件夹，非常适合原始文件和 AI 文档。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the hive_metastore catalog I see?",
+   "zh": "我看到的 hive_metastore 目录呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Legacy, from before Unity Catalog, one per workspace with no lineage. Migrate tables out of it.",
+   "zh": "那是 Unity Catalog 之前的旧版，每个工作区一个，没有血缘。把表迁移出来。"
+  },
+  {
+   "speaker": "A",
+   "en": "Finally, what do I look at in Catalog Explorer?",
+   "zh": "最后，在 Catalog Explorer 里该看什么？"
+  },
+  {
+   "speaker": "B",
+   "en": "Overview for columns and comments, Sample Data, Permissions, History for time travel, and Lineage to see who feeds the table and who depends on it. That last one saves you from breaking dashboards.",
+   "zh": "Overview 看列和注释，Sample Data 看样例，Permissions 看权限，History 用于时间旅行，Lineage 看谁为这张表提供数据、谁依赖它。最后这个能让你避免弄坏仪表板。"
+  }
+ ],
+ "services": [
+  "unity-catalog",
+  "delta-lake",
+  "uc-volumes",
+  "uc-functions",
+  "model-registry-uc",
+  "column-masks",
+  "change-data-feed"
+ ],
+ "sources": [
+  {
+   "title": "What is Unity Catalog?",
+   "url": "https://docs.databricks.com/aws/en/data-governance/unity-catalog/"
+  },
+  {
+   "title": "Release notes 2026 (ABAC GA April, managed Iceberg GA May, impact analysis November)",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/november"
+  },
+  {
+   "title": "April 2026 release notes",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/april"
+  },
+  {
+   "title": "July 2026 release notes: transactions GA, samples catalog via OpenSharing",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/july"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "How a SELECT is authorized",
+    "zh": "一次 SELECT 是如何被授权的"
+   },
+   "nodes": [
+    {
+     "id": "u",
+     "label": {
+      "en": "User in group analysts",
+      "zh": "analysts 组中的用户"
+     },
+     "x": 90,
+     "y": 300,
+     "kind": "user"
+    },
+    {
+     "id": "c",
+     "label": {
+      "en": "USE CATALOG prod",
+      "zh": "USE CATALOG prod"
+     },
+     "x": 320,
+     "y": 150,
+     "kind": "decision"
+    },
+    {
+     "id": "s",
+     "label": {
+      "en": "USE SCHEMA prod.sales",
+      "zh": "USE SCHEMA prod.sales"
+     },
+     "x": 320,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "t",
+     "label": {
+      "en": "SELECT on table (or inherited)",
+      "zh": "表上的 SELECT（或继承）"
+     },
+     "x": 320,
+     "y": 450,
+     "kind": "decision"
+    },
+    {
+     "id": "p",
+     "label": {
+      "en": "Row filter / column mask / ABAC policy",
+      "zh": "行过滤 / 列掩码 / ABAC 策略"
+     },
+     "x": 600,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "r",
+     "label": {
+      "en": "Rows returned, SSN masked",
+      "zh": "返回行，SSN 被遮蔽"
+     },
+     "x": 860,
+     "y": 300,
+     "kind": "data"
+    },
+    {
+     "id": "a",
+     "label": {
+      "en": "system.access.audit records it",
+      "zh": "system.access.audit 记录此次访问"
+     },
+     "x": 860,
+     "y": 470,
+     "kind": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "c"
+    },
+    {
+     "from": "c",
+     "to": "s"
+    },
+    {
+     "from": "s",
+     "to": "t"
+    },
+    {
+     "from": "t",
+     "to": "p"
+    },
+    {
+     "from": "p",
+     "to": "r"
+    },
+    {
+     "from": "p",
+     "to": "a",
+     "label": {
+      "en": "logged",
+      "zh": "记录"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Every level must allow the user; policies then shape what comes back; audit logs it all.",
+    "zh": "每一层都必须允许该用户；然后策略决定返回什么；审计记录全部过程。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "u",
+      "c"
+     ],
+     "text": {
+      "en": "Traverse the catalog.",
+      "zh": "进入目录。"
+     }
+    },
+    {
+     "nodes": [
+      "s"
+     ],
+     "text": {
+      "en": "Traverse the schema.",
+      "zh": "进入模式。"
+     }
+    },
+    {
+     "nodes": [
+      "t"
+     ],
+     "text": {
+      "en": "Have SELECT, directly or inherited.",
+      "zh": "直接或继承地拥有 SELECT。"
+     }
+    },
+    {
+     "nodes": [
+      "p",
+      "r"
+     ],
+     "text": {
+      "en": "Policies filter and mask.",
+      "zh": "策略过滤与遮蔽。"
+     }
+    },
+    {
+     "nodes": [
+      "a"
+     ],
+     "text": {
+      "en": "Audit records the access.",
+      "zh": "审计记录访问。"
+     }
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "External data: from IAM role to table",
+    "zh": "外部数据：从 IAM 角色到表"
+   },
+   "nodes": [
+    {
+     "id": "iam",
+     "label": {
+      "en": "AWS IAM role",
+      "zh": "AWS IAM 角色"
+     },
+     "x": 100,
+     "y": 300,
+     "kind": "external"
+    },
+    {
+     "id": "sc",
+     "label": {
+      "en": "Storage credential",
+      "zh": "存储凭据"
+     },
+     "x": 320,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "el",
+     "label": {
+      "en": "External location s3://bucket/path",
+      "zh": "外部位置 s3://bucket/path"
+     },
+     "x": 560,
+     "y": 300,
+     "kind": "service"
+    },
+    {
+     "id": "et",
+     "label": {
+      "en": "External table / volume",
+      "zh": "外部表 / 卷"
+     },
+     "x": 800,
+     "y": 200,
+     "kind": "data"
+    },
+    {
+     "id": "fc",
+     "label": {
+      "en": "Connection → foreign catalog (Postgres, Snowflake)",
+      "zh": "连接 → 外部目录（Postgres、Snowflake）"
+     },
+     "x": 560,
+     "y": 500,
+     "kind": "external"
+    },
+    {
+     "id": "q",
+     "label": {
+      "en": "Queried with UC grants",
+      "zh": "依据 UC 授权查询"
+     },
+     "x": 800,
+     "y": 420,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "iam",
+     "to": "sc",
+     "label": {
+      "en": "wrapped by",
+      "zh": "被封装"
+     }
+    },
+    {
+     "from": "sc",
+     "to": "el"
+    },
+    {
+     "from": "el",
+     "to": "et",
+     "label": {
+      "en": "CREATE EXTERNAL TABLE",
+      "zh": "CREATE EXTERNAL TABLE"
+     }
+    },
+    {
+     "from": "et",
+     "to": "q"
+    },
+    {
+     "from": "fc",
+     "to": "q",
+     "label": {
+      "en": "federation",
+      "zh": "联邦查询"
+     }
+    }
+   ],
+   "caption": {
+    "en": "Users never see cloud keys: they get UC grants on locations, tables and foreign catalogs.",
+    "zh": "用户永远看不到云密钥：他们获得的是位置、表和外部目录上的 UC 授权。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Create a governed home in Catalog Explorer",
+    "zh": "在 Catalog Explorer 中建一个受治理的家"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Practice the hierarchy by creating a schema, volume and table and granting access.",
+    "zh": "通过创建模式、卷和表并授予访问权限来练习层级结构。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Catalog → pick a catalog you can create in → Create schema",
+      "zh": "Catalog → 选择你有创建权限的目录 → Create schema"
+     },
+     "see": {
+      "en": "Name it aviation_bronze; leave storage as default (managed).",
+      "zh": "命名为 aviation_bronze；存储保持默认（托管）。"
+     }
+    },
+    {
+     "title": {
+      "en": "Inside the schema → Create → Volume",
+      "zh": "在模式中 → Create → Volume"
+     },
+     "see": {
+      "en": "Managed volume raw_files; upload a CSV with drag and drop.",
+      "zh": "托管卷 raw_files；拖拽上传一个 CSV。"
+     },
+     "why": {
+      "en": "Files are now governed at /Volumes/<catalog>/aviation_bronze/raw_files.",
+      "zh": "文件现在在 /Volumes/<catalog>/aviation_bronze/raw_files 下受治理。"
+     }
+    },
+    {
+     "title": {
+      "en": "Click the CSV → Create table",
+      "zh": "点击 CSV → Create table"
+     },
+     "see": {
+      "en": "The add-data UI infers columns and creates a managed Delta table.",
+      "zh": "添加数据界面推断列并创建托管 Delta 表。"
+     }
+    },
+    {
+     "title": {
+      "en": "Open the table → Permissions → Grant",
+      "zh": "打开表 → Permissions → Grant"
+     },
+     "see": {
+      "en": "Grant SELECT to a group; note USE CATALOG and USE SCHEMA are also needed.",
+      "zh": "向某个组授予 SELECT；注意还需要 USE CATALOG 和 USE SCHEMA。"
+     }
+    },
+    {
+     "title": {
+      "en": "History tab",
+      "zh": "History 标签页"
+     },
+     "see": {
+      "en": "Version 0 = CREATE; each write adds a version.",
+      "zh": "版本 0 = CREATE；每次写入增加一个版本。"
+     }
+    },
+    {
+     "title": {
+      "en": "Lineage tab",
+      "zh": "Lineage 标签页"
+     },
+     "see": {
+      "en": "Shows the volume file as upstream once a notebook or pipeline reads it.",
+      "zh": "一旦 Notebook 或管道读取过，就会把卷文件显示为上游。"
+     }
+    }
+   ],
+   "takeaways": []
+  }
+ ]
+}

@@ -1,0 +1,1296 @@
+{
+ "id": "b05",
+ "domain": "D1",
+ "title": {
+  "en": "Data engineering: Data Ingestion, Jobs & Pipelines, Runs, Visual Data Prep",
+  "zh": "数据工程：Data Ingestion、Jobs & Pipelines、Runs、Visual Data Prep"
+ },
+ "summary": {
+  "en": "The Lakeflow family: how data gets in, how declarative pipelines build streaming tables and materialized views, how jobs orchestrate tasks with triggers, how Runs logs everything, how Visual Data Prep does it without code, and how bundles turn it into CI/CD.",
+  "zh": "Lakeflow 家族：数据如何进入，声明式管道如何构建流式表和物化视图，作业如何用触发器编排任务，Runs 如何记录一切，Visual Data Prep 如何无代码完成这些，以及 Bundle 如何把它变成 CI/CD。"
+ },
+ "objectives": [
+  {
+   "en": "Map the four Lakeflow products to sidebar items and old names",
+   "zh": "把四个 Lakeflow 产品对应到侧边栏项和旧名"
+  },
+  {
+   "en": "Choose an ingestion method",
+   "zh": "选择摄取方式"
+  },
+  {
+   "en": "Explain pipelines, streaming tables, materialized views and expectations",
+   "zh": "解释管道、流式表、物化视图和期望"
+  },
+  {
+   "en": "Build a job with tasks and triggers; know job vs pipeline",
+   "zh": "用任务和触发器构建作业；理解作业与管道的区别"
+  },
+  {
+   "en": "Triage failures in Runs and repair runs",
+   "zh": "在 Runs 中分诊失败并修复运行"
+  },
+  {
+   "en": "Use Visual Data Prep and bundles",
+   "zh": "使用 Visual Data Prep 和 Bundle"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-lakeflow",
+   "skills": [],
+   "heading": {
+    "en": "Lakeflow: the data engineering family",
+    "zh": "Lakeflow：数据工程产品家族"
+   },
+   "body": {
+    "en": "Since June 2025 all of Databricks' data engineering tools live under one brand, **Lakeflow**. Four products map onto four sidebar items:\n\n| Lakeflow product | Sidebar item | Job it does | Formerly |\n|---|---|---|---|\n| **Lakeflow Connect** | **Data Ingestion** | Bring data in from SaaS apps, databases, files, streams | Partner connectors, Arcion |\n| **Spark Declarative Pipelines** (Lakeflow pipelines) | **Jobs & Pipelines** → Pipelines | Declare tables; the engine builds and keeps them fresh | Delta Live Tables (DLT) → Lakeflow Declarative Pipelines |\n| **Lakeflow Jobs** | **Jobs & Pipelines** → Jobs, and **Runs** | Orchestrate tasks on schedules and triggers | Databricks Jobs / Workflows |\n| **Lakeflow Designer** | **Visual Data Prep** (and *+ New → Visual data prep*) | No-code, drag-and-drop data prep that compiles to pipelines | (new, GA June 2026) |\n\nThe story they tell together: **Connect brings data in → Pipelines (or Designer) transform it into bronze/silver/gold tables → Jobs schedule and chain everything → Runs shows what happened.** All results are Unity Catalog tables.\n\nIn June 2025 the separate *Workflows* and *Delta Live Tables* sidebar items were merged into one **Jobs & Pipelines** item. That is why old tutorials mention menus you no longer have.",
+    "zh": "自 2025 年 6 月起，Databricks 的所有数据工程工具都归入一个品牌：**Lakeflow**。四个产品对应四个侧边栏项：\n\n| Lakeflow 产品 | 侧边栏项 | 作用 | 曾用名 |\n|---|---|---|---|\n| **Lakeflow Connect** | **Data Ingestion** | 从 SaaS 应用、数据库、文件、数据流引入数据 | 合作伙伴连接器、Arcion |\n| **Spark Declarative Pipelines**（Lakeflow 管道） | **Jobs & Pipelines** → Pipelines | 声明表；由引擎构建并保持其新鲜 | Delta Live Tables（DLT）→ Lakeflow Declarative Pipelines |\n| **Lakeflow Jobs** | **Jobs & Pipelines** → Jobs，以及 **Runs** | 按计划和触发器编排任务 | Databricks Jobs / Workflows |\n| **Lakeflow Designer** | **Visual Data Prep**（以及 *+ New → Visual data prep*） | 无代码、拖拽式数据准备，可编译为管道 | （新产品，2026 年 6 月正式发布） |\n\n它们共同讲述的故事是：**Connect 引入数据 → Pipelines（或 Designer）把数据转换成铜/银/金表 → Jobs 调度并串联一切 → Runs 显示发生了什么。** 所有结果都是 Unity Catalog 表。\n\n2025 年 6 月，原本独立的 *Workflows* 和 *Delta Live Tables* 侧边栏项被合并成一个 **Jobs & Pipelines** 项。这就是为什么旧教程里提到的菜单你已经找不到了。"
+   }
+  },
+  {
+   "id": "s-ingest",
+   "skills": [],
+   "heading": {
+    "en": "Data Ingestion: every way data gets in",
+    "zh": "Data Ingestion：数据进入的所有方式"
+   },
+   "body": {
+    "en": "The **Data Ingestion** page (also *+ New → Add or upload data*) is a launcher for every way to bring data in:\n\n- **Upload files**: drag a CSV, JSON, Parquet or Excel file to create a table, or drop files into a **volume**.\n- **Managed connectors (Lakeflow Connect)**: point-and-click ingestion from SaaS apps (Salesforce, Workday, ServiceNow, HubSpot, Google Analytics, Jira, SharePoint, Google Drive, Okta...) and databases (SQL Server, PostgreSQL, MySQL, Oracle) with **CDC** (change data capture). Databricks runs the pipeline; you pick objects and a destination schema. Dozens of new connectors arrived in 2026, many behind the **Previews** page.\n- **Query-based connectors** (GA May 2026): incremental pulls from databases via a SQL query.\n- **Auto Loader** (`cloudFiles`): code-based, incrementally picks up only *new* files from cloud storage or volumes, with schema inference and evolution. The workhorse for file ingestion.\n- **COPY INTO**: idempotent SQL command to load files into a table; simpler, batch.\n- **Zerobus Ingest**: push events straight into Delta tables over gRPC/REST/Kafka-compatible APIs, no message bus needed.\n- **Streaming sources**: Kafka, Kinesis, Event Hubs via Structured Streaming.\n- **Lakehouse Federation** (lesson 3): query in place instead of ingesting.\n\nRule of thumb: **SaaS or database → managed connector; files arriving continuously → Auto Loader (inside a pipeline); one-off file → upload; events from your app → Zerobus or Kafka.**",
+    "zh": "**Data Ingestion** 页面（也可通过 *+ New → Add or upload data* 进入）是所有数据引入方式的启动台：\n\n- **上传文件**：拖入 CSV、JSON、Parquet 或 Excel 文件即可建表，或者把文件放进某个**卷**。\n- **托管连接器（Lakeflow Connect）**：点选即可从 SaaS 应用（Salesforce、Workday、ServiceNow、HubSpot、Google Analytics、Jira、SharePoint、Google Drive、Okta……）和数据库（SQL Server、PostgreSQL、MySQL、Oracle）摄取数据，支持 **CDC**（变更数据捕获）。由 Databricks 运行管道，你只需选择对象和目标模式。2026 年新增了数十个连接器，其中很多需要在 **Previews** 页面开启。\n- **基于查询的连接器**（2026 年 5 月正式发布）：通过 SQL 查询从数据库增量拉取。\n- **Auto Loader**（`cloudFiles`）：基于代码，只增量拾取云存储或卷中的*新*文件，支持结构推断和演进。是文件摄取的主力。\n- **COPY INTO**：幂等的 SQL 命令，把文件加载进表；更简单，批量方式。\n- **Zerobus Ingest**：通过 gRPC/REST/兼容 Kafka 的 API，把事件直接推送进 Delta 表，无需消息总线。\n- **流式数据源**：通过 Structured Streaming 接入 Kafka、Kinesis、Event Hubs。\n- **Lakehouse Federation**（第 3 课）：原地查询而不摄取。\n\n经验法则：**SaaS 或数据库 → 托管连接器；持续到达的文件 → Auto Loader（放在管道里）；一次性文件 → 上传；来自应用的事件 → Zerobus 或 Kafka。**"
+   }
+  },
+  {
+   "id": "s-pipelines",
+   "skills": [],
+   "heading": {
+    "en": "Pipelines: declare the tables, let the engine do the rest",
+    "zh": "管道：声明表，其余交给引擎"
+   },
+   "body": {
+    "en": "A **pipeline** (Spark Declarative Pipelines, *SDP*) is different from a notebook you run top to bottom. You **declare what tables should exist and how each is defined**; the engine works out the order, runs it incrementally, retries, and tracks quality.\n\nTwo kinds of datasets:\n\n- **Streaming table**: append-style, processes each new input row once. Ideal for bronze ingestion with Auto Loader or Kafka, and for CDC with `AUTO CDC` (formerly `APPLY CHANGES`).\n- **Materialized view**: the result of a query, kept up to date; recomputed incrementally when possible. Ideal for silver/gold transforms and aggregates.\n\n```sql\nCREATE OR REFRESH STREAMING TABLE bronze_flights\nAS SELECT * FROM STREAM read_files('/Volumes/hack/aviation/raw/', format => 'csv');\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_delays_by_carrier\nAS SELECT carrier, avg(dep_delay) AS avg_delay\n   FROM silver_flights GROUP BY carrier;\n```\n\nPython uses `from pyspark import pipelines as dp` with `@dp.table` and `@dp.materialized_view` (old code with `import dlt` still runs).\n\nOther pipeline ideas you will meet:\n\n- **Expectations**: data-quality rules (`CONSTRAINT valid_id EXPECT (id IS NOT NULL) ON VIOLATION DROP ROW`), with pass/fail metrics.\n- **Flows, sinks, parameters**, **real-time mode** (GA October 2026) for sub-second latency.\n- **Triggered vs continuous** mode; **development vs production** mode.\n- **Event log** and the pipeline graph (DAG) in the **Lakeflow Pipelines Editor** (GA May 2026), which shows every dataset and its row counts.\n- **Standalone pipelines** (formerly *pipelines on Databricks SQL*): a single materialized view or streaming table created in SQL that Databricks refreshes for you.\n\nPipelines run on **serverless** by default and bill under SKUs that still start with `DLT`.",
+    "zh": "**管道**（Spark Declarative Pipelines，*SDP*）不同于从上到下运行的 Notebook。你**声明应该存在哪些表以及每张表如何定义**；引擎负责确定顺序、增量运行、重试并追踪质量。\n\n两类数据集：\n\n- **流式表（Streaming table）**：追加式，每条新输入行只处理一次。非常适合用 Auto Loader 或 Kafka 做铜层摄取，以及用 `AUTO CDC`（原 `APPLY CHANGES`）处理 CDC。\n- **物化视图（Materialized view）**：一个查询的结果，并保持最新；尽可能增量重算。非常适合银/金层转换和聚合。\n\n```sql\nCREATE OR REFRESH STREAMING TABLE bronze_flights\nAS SELECT * FROM STREAM read_files('/Volumes/hack/aviation/raw/', format => 'csv');\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_delays_by_carrier\nAS SELECT carrier, avg(dep_delay) AS avg_delay\n   FROM silver_flights GROUP BY carrier;\n```\n\nPython 使用 `from pyspark import pipelines as dp`，配合 `@dp.table` 和 `@dp.materialized_view`（使用 `import dlt` 的旧代码仍可运行）。\n\n你还会遇到的管道概念：\n\n- **期望（Expectations）**：数据质量规则（`CONSTRAINT valid_id EXPECT (id IS NOT NULL) ON VIOLATION DROP ROW`），附带通过/失败指标。\n- **流（Flows）、输出（sinks）、参数**，以及用于亚秒级延迟的**实时模式**（2026 年 10 月正式发布）。\n- **触发式与连续式**模式；**开发与生产**模式。\n- **事件日志**和 **Lakeflow Pipelines Editor**（2026 年 5 月正式发布）中的管道图（DAG），显示每个数据集及其行数。\n- **独立管道（Standalone pipelines）**（原 *pipelines on Databricks SQL*）：用 SQL 创建的单个物化视图或流式表，由 Databricks 替你刷新。\n\n管道默认在**无服务器**上运行，计费 SKU 仍以 `DLT` 开头。"
+   }
+  },
+  {
+   "id": "s-jobs",
+   "skills": [],
+   "heading": {
+    "en": "Jobs: orchestrating tasks",
+    "zh": "作业：编排任务"
+   },
+   "body": {
+    "en": "A **job** (Lakeflow Jobs) is a container of **tasks** arranged as a graph (DAG), plus **triggers**, **compute**, **parameters**, **notifications** and **permissions**.\n\n**Task types** you can chain: notebook, Python script, Python wheel, JAR, **SQL** (query, file, dashboard refresh, **alert**), **pipeline** (run an SDP pipeline), dbt, **Run Job** (call another job), **If/else**, **For each** (loop over values), **AI Function** task (`ai_parse_document`, `ai_extract`, `ai_classify`, November 2026), **Genie Code** task, and dashboard refresh.\n\n**Triggers**:\n\n- **Scheduled** (cron-style) or **continuous**.\n- **File arrival** (new files in a location or volume).\n- **Table update** (when a UC table, a shared table or a system table changes, GA September 2026).\n- **Upstream job completion** (Beta November 2026, even across workspaces).\n- **Manual / API** (*Run now*, REST API, CLI, bundles).\n\nFeatures worth knowing: **dynamic values** like `{{job.start_time}}` (with date arithmetic since November 2026), **task values** passed between tasks, **retries and timeouts**, **repair run** (re-run only failed tasks), **run as** a service principal, **disabled tasks**, and **queueing / max concurrent runs**.\n\n**Job vs pipeline** is the question everyone asks: a *pipeline* defines **how tables are built**; a *job* decides **when and in what order things run**. Most production setups have a job whose tasks include one or more pipelines plus notebooks, SQL, alerts and dashboard refreshes.",
+    "zh": "**作业（job）**（Lakeflow Jobs）是**任务（tasks）**按图（DAG）排列的容器，另包含**触发器**、**计算**、**参数**、**通知**和**权限**。\n\n可以串联的**任务类型**：Notebook、Python 脚本、Python wheel、JAR、**SQL**（查询、文件、仪表板刷新、**告警**）、**管道**（运行一个 SDP 管道）、dbt、**Run Job**（调用另一个作业）、**If/else**、**For each**（遍历值）、**AI Function** 任务（`ai_parse_document`、`ai_extract`、`ai_classify`，2026 年 11 月）、**Genie Code** 任务，以及仪表板刷新。\n\n**触发器**：\n\n- **定时**（类似 cron）或**连续**。\n- **文件到达**（某个位置或卷中出现新文件）。\n- **表更新**（当 UC 表、共享表或系统表发生变化时，2026 年 9 月正式发布）。\n- **上游作业完成**（2026 年 11 月 Beta，甚至可跨工作区）。\n- **手动 / API**（*Run now*、REST API、CLI、Bundle）。\n\n值得了解的功能：**动态值**，例如 `{{job.start_time}}`（自 2026 年 11 月起支持日期运算）、任务之间传递的**任务值**、**重试与超时**、**修复运行**（只重跑失败的任务）、以服务主体身份**运行（run as）**、**禁用任务**，以及**排队 / 最大并发运行数**。\n\n**作业与管道的区别**是每个人都会问的问题：*管道*定义**表如何构建**；*作业*决定**事情何时、以何种顺序运行**。大多数生产环境都有一个作业，其任务包括一个或多个管道，再加上 Notebook、SQL、告警和仪表板刷新。"
+   }
+  },
+  {
+   "id": "s-runs",
+   "skills": [],
+   "heading": {
+    "en": "Runs: the logbook for everything automated",
+    "zh": "Runs：所有自动化任务的日志簿"
+   },
+   "body": {
+    "en": "**Runs** (unified runs list, GA May 2026) shows every **job run** and **pipeline update** in one list, with filters by status, owner, job, time, and a chart of the **top five error codes**. Before it existed you had to open each job separately.\n\nVocabulary that confuses people:\n\n- **Job** = the definition. **Job run** = one execution of the whole job. **Task run** = one task inside that run.\n- **Pipeline** = the definition. **Pipeline update** = one execution that refreshes some or all tables.\n- **Run states**: Queued, Pending, Running, Succeeded, Failed, Canceled, Timed out, Skipped; *Succeeded with failures* when some tasks failed but were allowed to.\n\nFrom a failed run you can open the task's output and logs, see the **compute** it used, **repair** the run (re-run failed tasks only), or ask **Genie Code** to diagnose it. **Genie ZeroOps** (Beta November 2026) watches jobs, pipelines and tables and proposes fixes automatically.\n\nDo not confuse **Runs** with **Query History**: Runs lists automated jobs and pipelines; Query History lists individual SQL statements (from warehouses, serverless and BI tools). And **MLflow runs** in Experiments are something else again: one training or evaluation attempt.\n\nFor reporting, the same information is in system tables: `system.lakeflow.jobs`, `job_run_timeline`, `job_task_run_timeline`, and pipeline event tables.",
+    "zh": "**Runs**（统一运行列表，2026 年 5 月正式发布）在一个列表中显示每次**作业运行**和**管道更新**，可按状态、所有者、作业、时间过滤，并附有**前五大错误代码**图表。在它出现之前，你得一个个打开作业查看。\n\n容易混淆的术语：\n\n- **作业（Job）** = 定义。**作业运行（Job run）** = 整个作业的一次执行。**任务运行（Task run）** = 该次运行中的一个任务。\n- **管道（Pipeline）** = 定义。**管道更新（Pipeline update）** = 刷新部分或全部表的一次执行。\n- **运行状态**：Queued（排队）、Pending（待定）、Running（运行中）、Succeeded（成功）、Failed（失败）、Canceled（取消）、Timed out（超时）、Skipped（跳过）；当部分任务失败但被允许失败时显示 *Succeeded with failures*。\n\n在失败的运行中，你可以打开任务的输出和日志、查看所用的**计算资源**、**修复**运行（只重跑失败的任务），或让 **Genie Code** 诊断。**Genie ZeroOps**（2026 年 11 月 Beta）会监视作业、管道和表，并自动提出修复建议。\n\n不要把 **Runs** 和 **Query History** 混淆：Runs 列出自动化的作业和管道；Query History 列出单条 SQL 语句（来自仓库、无服务器和 BI 工具）。而 Experiments 中的 **MLflow 运行**又是另一回事：一次训练或评估尝试。\n\n用于报表时，同样的信息也在系统表中：`system.lakeflow.jobs`、`job_run_timeline`、`job_task_run_timeline`，以及管道事件表。"
+   }
+  },
+  {
+   "id": "s-designer",
+   "skills": [],
+   "heading": {
+    "en": "Visual Data Prep (Lakeflow Designer): no-code pipelines",
+    "zh": "Visual Data Prep（Lakeflow Designer）：无代码管道"
+   },
+   "body": {
+    "en": "**Visual Data Prep** is the sidebar entry for **Lakeflow Designer** (Public Preview April 2026, GA June 2026; the listing page arrived July 2026). It is a canvas where analysts drag **operators** (Source, Filter, Join, Prepare, Select, Pivot, Aggregate, Formula, AI Function, Geospatial, Visualization, Output...) and connect them, with a live data preview at every step. Genie Code can build or edit the flow from a prompt.\n\nWhat makes it more than a toy:\n\n- The flow is saved as a file in your workspace (and in Git folders), versioned, diffable.\n- It compiles to **Spark Declarative Pipelines**, so it runs on governed compute and writes **Unity Catalog tables or materialized views** (or CSV/Excel files to volumes, Google Drive, SharePoint).\n- You can **schedule** it as a Lakeflow Job, deploy it with bundles, and lineage records it like any other pipeline.\n\n**Visual Data Prep vs notebook vs SQL pipeline**: Designer is for people who think in spreadsheets and Alteryx-style flows; notebooks are for code-first engineers; SQL pipelines are for analysts who write SQL. All three produce the same kind of governed tables. (In October 2026 *user-defined operators* were renamed **custom operators**.)",
+    "zh": "**Visual Data Prep** 是 **Lakeflow Designer** 的侧边栏入口（2026 年 4 月公开预览，6 月正式发布；列表页面于 2026 年 7 月上线）。它是一块画布，分析师在上面拖入**算子**（Source、Filter、Join、Prepare、Select、Pivot、Aggregate、Formula、AI Function、Geospatial、Visualization、Output……）并连接起来，每一步都有实时数据预览。Genie Code 可以根据提示构建或编辑流程。\n\n它不只是玩具的原因：\n\n- 流程以文件形式保存在你的工作区中（也可放在 Git 文件夹里），有版本、可对比差异。\n- 它会编译为 **Spark Declarative Pipelines**，因此在受治理的计算上运行，写入 **Unity Catalog 表或物化视图**（或把 CSV/Excel 文件写入卷、Google Drive、SharePoint）。\n- 你可以把它作为 Lakeflow Job **调度**，用 Bundle 部署，血缘也会像其他管道一样记录它。\n\n**Visual Data Prep、Notebook 与 SQL 管道的区别**：Designer 适合用电子表格和 Alteryx 式流程思考的人；Notebook 适合代码优先的工程师；SQL 管道适合写 SQL 的分析师。三者产出同一类受治理的表。（2026 年 10 月，*用户自定义算子*改名为**自定义算子（custom operators）**。）"
+   }
+  },
+  {
+   "id": "s-bundles",
+   "skills": [],
+   "heading": {
+    "en": "From click-ops to code: bundles and CI/CD",
+    "zh": "从点点点到代码：Bundle 与 CI/CD"
+   },
+   "body": {
+    "en": "Everything you can build in the UI (jobs, pipelines, dashboards, alerts, model-serving endpoints, apps, Designer files) can also be defined as **code** in a **Declarative Automation Bundle** (renamed from **Databricks Asset Bundles**, *DABs*, in March 2026):\n\n```yaml\nbundle: { name: aviation }\nresources:\n  pipelines:\n    aviation_pipeline:\n      name: aviation-${bundle.target}\n      catalog: ${var.catalog}\n      schema: aviation\n      libraries: [{ glob: { include: src/pipeline/** } }]\n  jobs:\n    nightly:\n      tasks:\n        - task_key: refresh\n          pipeline_task: { pipeline_id: ${resources.pipelines.aviation_pipeline.id} }\n      schedule: { quartz_cron_expression: \"0 0 2 * * ?\", timezone_id: UTC }\ntargets: { dev: { default: true }, prod: { variables: { catalog: prod } } }\n```\n\n`databricks bundle validate / deploy -t prod / run nightly` from your laptop or CI. Since May 2026, editing a bundle-managed job in the UI updates the YAML automatically.\n\nWhy it matters: the same definition deploys to dev and prod with different catalogs, changes are reviewed in Git, and nothing in production depends on someone clicking the right button.",
+    "zh": "你在界面中能构建的一切（作业、管道、仪表板、告警、模型服务端点、应用、Designer 文件），都可以在 **Declarative Automation Bundle** 中以**代码**定义（2026 年 3 月由 **Databricks Asset Bundles**，即 *DABs*，改名而来）：\n\n```yaml\nbundle: { name: aviation }\nresources:\n  pipelines:\n    aviation_pipeline:\n      name: aviation-${bundle.target}\n      catalog: ${var.catalog}\n      schema: aviation\n      libraries: [{ glob: { include: src/pipeline/** } }]\n  jobs:\n    nightly:\n      tasks:\n        - task_key: refresh\n          pipeline_task: { pipeline_id: ${resources.pipelines.aviation_pipeline.id} }\n      schedule: { quartz_cron_expression: \"0 0 2 * * ?\", timezone_id: UTC }\ntargets: { dev: { default: true }, prod: { variables: { catalog: prod } } }\n```\n\n在你的电脑或 CI 中运行 `databricks bundle validate / deploy -t prod / run nightly`。自 2026 年 5 月起，在界面中编辑由 Bundle 管理的作业会自动更新 YAML。\n\n为什么重要：同一份定义可以用不同目录部署到开发和生产环境，修改在 Git 中评审，生产环境中没有任何东西依赖于某人点对按钮。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Lakeflow = Connect (Data Ingestion) + Spark Declarative Pipelines + Jobs + Designer (Visual Data Prep).",
+   "zh": "Lakeflow = Connect（Data Ingestion）+ Spark Declarative Pipelines + Jobs + Designer（Visual Data Prep）。"
+  },
+  {
+   "en": "Workflows/Jobs → Lakeflow Jobs and DLT → Lakeflow/Spark Declarative Pipelines (June 2025); both live under Jobs & Pipelines.",
+   "zh": "Workflows/Jobs → Lakeflow Jobs，DLT → Lakeflow/Spark Declarative Pipelines（2025 年 6 月）；两者都在 Jobs & Pipelines 下。"
+  },
+  {
+   "en": "Managed connectors for SaaS/databases; Auto Loader for files; Zerobus/Kafka for events; upload for one-offs.",
+   "zh": "SaaS/数据库用托管连接器；文件用 Auto Loader；事件用 Zerobus/Kafka；一次性文件用上传。"
+  },
+  {
+   "en": "Pipelines declare streaming tables and materialized views; the engine orders, increments, retries and checks expectations.",
+   "zh": "管道声明流式表和物化视图；引擎负责排序、增量、重试并检查期望。"
+  },
+  {
+   "en": "A pipeline defines how tables are built; a job decides when and in what order tasks run.",
+   "zh": "管道定义表如何构建；作业决定任务何时、以何种顺序运行。"
+  },
+  {
+   "en": "Runs lists every job run and pipeline update; repair re-runs only failed tasks.",
+   "zh": "Runs 列出每次作业运行和管道更新；修复运行只重跑失败的任务。"
+  },
+  {
+   "en": "Visual Data Prep (Lakeflow Designer) is no-code, but compiles to governed pipelines writing UC tables.",
+   "zh": "Visual Data Prep（Lakeflow Designer）是无代码的，但会编译成写入 UC 表的受治理管道。"
+  },
+  {
+   "en": "Declarative Automation Bundles (formerly Asset Bundles) define all of it as YAML for CI/CD.",
+   "zh": "Declarative Automation Bundles（原 Asset Bundles）把这一切定义为 YAML，用于 CI/CD。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Job vs pipeline vs notebook",
+    "zh": "作业、管道与 Notebook"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Job",
+     "zh": "作业"
+    },
+    {
+     "en": "Pipeline",
+     "zh": "管道"
+    },
+    {
+     "en": "Notebook",
+     "zh": "Notebook"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Answers",
+       "zh": "回答"
+      },
+      {
+       "en": "When and in what order?",
+       "zh": "何时、以什么顺序？"
+      },
+      {
+       "en": "How are these tables defined?",
+       "zh": "这些表如何定义？"
+      },
+      {
+       "en": "What code do I run now?",
+       "zh": "我现在运行什么代码？"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Style",
+       "zh": "风格"
+      },
+      {
+       "en": "Orchestration (DAG of tasks)",
+       "zh": "编排（任务 DAG）"
+      },
+      {
+       "en": "Declarative (tables + expectations)",
+       "zh": "声明式（表 + 期望）"
+      },
+      {
+       "en": "Imperative (cells top to bottom)",
+       "zh": "命令式（单元从上到下）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Incremental by default",
+       "zh": "默认增量"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      },
+      {
+       "en": "Only if you code it",
+       "zh": "只有你编码实现时"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Typical relation",
+       "zh": "典型关系"
+      },
+      {
+       "en": "Contains pipeline and notebook tasks",
+       "zh": "包含管道和 Notebook 任务"
+      },
+      {
+       "en": "Run by a job",
+       "zh": "由作业运行"
+      },
+      {
+       "en": "Run as a job task",
+       "zh": "作为作业任务运行"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Ingestion options",
+    "zh": "摄取选项"
+   },
+   "columns": [
+    {
+     "en": "Option",
+     "zh": "选项"
+    },
+    {
+     "en": "Best for",
+     "zh": "最适合"
+    },
+    {
+     "en": "Code?",
+     "zh": "需要代码？"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Managed connector (Lakeflow Connect)",
+       "zh": "托管连接器（Lakeflow Connect）"
+      },
+      {
+       "en": "SaaS apps and databases with CDC",
+       "zh": "支持 CDC 的 SaaS 应用和数据库"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Upload / add data",
+       "zh": "上传 / 添加数据"
+      },
+      {
+       "en": "One-off files",
+       "zh": "一次性文件"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Auto Loader",
+       "zh": "Auto Loader"
+      },
+      {
+       "en": "Continuous new files in storage",
+       "zh": "存储中持续到达的新文件"
+      },
+      {
+       "en": "Yes (SQL or Python)",
+       "zh": "是（SQL 或 Python）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "COPY INTO",
+       "zh": "COPY INTO"
+      },
+      {
+       "en": "Simple idempotent batch file loads",
+       "zh": "简单的幂等批量文件加载"
+      },
+      {
+       "en": "SQL",
+       "zh": "SQL"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Zerobus / Kafka",
+       "zh": "Zerobus / Kafka"
+      },
+      {
+       "en": "Events pushed from apps",
+       "zh": "应用推送的事件"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Streaming table vs materialized view",
+    "zh": "流式表与物化视图"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Streaming table",
+     "zh": "流式表"
+    },
+    {
+     "en": "Materialized view",
+     "zh": "物化视图"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Processes",
+       "zh": "处理方式"
+      },
+      {
+       "en": "Each new input row once",
+       "zh": "每条新输入行处理一次"
+      },
+      {
+       "en": "Whole query result, kept fresh",
+       "zh": "整个查询结果，保持最新"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Good for",
+       "zh": "适合"
+      },
+      {
+       "en": "Bronze ingestion, CDC, appends",
+       "zh": "铜层摄取、CDC、追加"
+      },
+      {
+       "en": "Silver/gold transforms, aggregates",
+       "zh": "银/金层转换、聚合"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Handles updates to source rows",
+       "zh": "能否处理源行更新"
+      },
+      {
+       "en": "No (append semantics) unless AUTO CDC",
+       "zh": "否（追加语义），除非用 AUTO CDC"
+      },
+      {
+       "en": "Yes, recomputes",
+       "zh": "是，会重算"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'Runs shows my SQL queries.' No: Runs is jobs and pipelines; SQL statements are in Query History.",
+   "zh": "\"Runs 显示我的 SQL 查询。\"不对：Runs 是作业和管道；SQL 语句在 Query History 中。"
+  },
+  {
+   "en": "'A pipeline is just a notebook on a schedule.' No: it is declarative; the engine plans order and incremental refresh.",
+   "zh": "\"管道就是定时运行的 Notebook。\"不对：它是声明式的；由引擎规划顺序和增量刷新。"
+  },
+  {
+   "en": "'I can't find Delta Live Tables or Workflows in the sidebar.' They merged into Jobs & Pipelines in June 2025.",
+   "zh": "\"我在侧边栏找不到 Delta Live Tables 或 Workflows。\"它们在 2025 年 6 月合并进 Jobs & Pipelines。"
+  },
+  {
+   "en": "'Visual Data Prep output is just a spreadsheet.' It writes governed UC tables via pipelines and can be scheduled.",
+   "zh": "\"Visual Data Prep 的输出只是电子表格。\"它通过管道写入受治理的 UC 表，并且可以调度。"
+  },
+  {
+   "en": "'Re-run the whole job after one task fails.' Use Repair run to re-run only failed tasks and their dependents.",
+   "zh": "\"一个任务失败就重跑整个作业。\"用修复运行（Repair run）只重跑失败的任务及其依赖项。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Data engineering flow: ingest → transform → orchestrate → observe",
+   "zh": "数据工程流程：摄取 → 转换 → 编排 → 观察"
+  },
+  "nodes": [
+   {
+    "id": "src",
+    "label": {
+     "en": "Sources: SaaS, databases, files, events",
+     "zh": "数据源：SaaS、数据库、文件、事件"
+    },
+    "x": 90,
+    "y": 300,
+    "kind": "external"
+   },
+   {
+    "id": "con",
+    "label": {
+     "en": "Data Ingestion: Lakeflow Connect, upload, Auto Loader, Zerobus",
+     "zh": "Data Ingestion：Lakeflow Connect、上传、Auto Loader、Zerobus"
+    },
+    "x": 300,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "br",
+    "label": {
+     "en": "Bronze streaming tables",
+     "zh": "铜层流式表"
+    },
+    "x": 520,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "sv",
+    "label": {
+     "en": "Silver tables / MVs",
+     "zh": "银层表 / 物化视图"
+    },
+    "x": 720,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "gd",
+    "label": {
+     "en": "Gold materialized views",
+     "zh": "金层物化视图"
+    },
+    "x": 920,
+    "y": 150,
+    "kind": "data"
+   },
+   {
+    "id": "pl",
+    "label": {
+     "en": "Pipeline (SDP or Visual Data Prep)",
+     "zh": "管道（SDP 或 Visual Data Prep）"
+    },
+    "x": 720,
+    "y": 330,
+    "kind": "service"
+   },
+   {
+    "id": "job",
+    "label": {
+     "en": "Job: schedule, triggers, tasks",
+     "zh": "作业：计划、触发器、任务"
+    },
+    "x": 520,
+    "y": 480,
+    "kind": "service",
+    "service": "lakeflow-jobs"
+   },
+   {
+    "id": "runs",
+    "label": {
+     "en": "Runs: every job run and pipeline update",
+     "zh": "Runs：每次作业运行与管道更新"
+    },
+    "x": 860,
+    "y": 500,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "src",
+    "to": "con"
+   },
+   {
+    "from": "con",
+    "to": "br",
+    "label": {
+     "en": "land",
+     "zh": "落地"
+    }
+   },
+   {
+    "from": "br",
+    "to": "sv"
+   },
+   {
+    "from": "sv",
+    "to": "gd"
+   },
+   {
+    "from": "pl",
+    "to": "br",
+    "label": {
+     "en": "defines",
+     "zh": "定义"
+    },
+    "dashed": true
+   },
+   {
+    "from": "pl",
+    "to": "sv",
+    "dashed": true
+   },
+   {
+    "from": "pl",
+    "to": "gd",
+    "dashed": true
+   },
+   {
+    "from": "job",
+    "to": "pl",
+    "label": {
+     "en": "pipeline task",
+     "zh": "管道任务"
+    }
+   },
+   {
+    "from": "job",
+    "to": "runs",
+    "label": {
+     "en": "logs",
+     "zh": "记录"
+    }
+   }
+  ],
+  "caption": {
+   "en": "Connect brings data in, pipelines define the tables, jobs decide when, Runs shows what happened.",
+   "zh": "Connect 引入数据，管道定义表，作业决定何时运行，Runs 显示发生了什么。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "src",
+     "con"
+    ],
+    "text": {
+     "en": "Ingest.",
+     "zh": "摄取。"
+    }
+   },
+   {
+    "nodes": [
+     "br",
+     "sv",
+     "gd"
+    ],
+    "text": {
+     "en": "Medallion tables.",
+     "zh": "奖章分层表。"
+    }
+   },
+   {
+    "nodes": [
+     "pl"
+    ],
+    "text": {
+     "en": "A pipeline declares them.",
+     "zh": "管道声明这些表。"
+    }
+   },
+   {
+    "nodes": [
+     "job"
+    ],
+    "text": {
+     "en": "A job schedules the pipeline and other tasks.",
+     "zh": "作业调度管道及其他任务。"
+    }
+   },
+   {
+    "nodes": [
+     "runs"
+    ],
+    "text": {
+     "en": "Runs is the logbook.",
+     "zh": "Runs 是日志簿。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Automate the aviation data end to end",
+   "zh": "端到端自动化航空数据"
+  },
+  "context": {
+   "en": "New FAA delay CSVs land in a volume every hour, and the carrier list comes from a PostgreSQL database.",
+   "zh": "新的 FAA 延误 CSV 每小时落到一个卷中，航空公司列表来自一个 PostgreSQL 数据库。"
+  },
+  "walkthrough": [
+   {
+    "en": "Data Ingestion → PostgreSQL managed connector (or the integrated CDC pipeline) into `aviation_bronze.carriers`.",
+    "zh": "Data Ingestion → PostgreSQL 托管连接器（或集成 CDC 管道）写入 `aviation_bronze.carriers`。"
+   },
+   {
+    "en": "Create a pipeline: a streaming table reading the volume with `read_files` (Auto Loader) into `bronze_flights`.",
+    "zh": "创建管道：一个流式表用 `read_files`（Auto Loader）读取卷，写入 `bronze_flights`。"
+   },
+   {
+    "en": "Add a silver materialized view with expectations (drop rows with null flight_id) joined to carriers.",
+    "zh": "添加一个带期望（丢弃 flight_id 为空的行）并关联航空公司的银层物化视图。"
+   },
+   {
+    "en": "Add a gold materialized view `gold_delays_by_carrier`.",
+    "zh": "添加金层物化视图 `gold_delays_by_carrier`。"
+   },
+   {
+    "en": "Create a job: trigger on file arrival in the volume; tasks = pipeline → SQL alert → dashboard refresh; run as a service principal.",
+    "zh": "创建作业：以卷中文件到达为触发器；任务 = 管道 → SQL 告警 → 仪表板刷新；以服务主体身份运行。"
+   },
+   {
+    "en": "Watch Runs; when a task fails, read the error, fix, and Repair run. Then move the definitions into a bundle.",
+    "zh": "观察 Runs；任务失败时，阅读错误、修复，然后修复运行。最后把这些定义迁入 Bundle。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b05-1",
+   "front": {
+    "en": "Four Lakeflow products?",
+    "zh": "四个 Lakeflow 产品？"
+   },
+   "back": {
+    "en": "Connect, Spark Declarative Pipelines, Jobs, Designer.",
+    "zh": "Connect、Spark Declarative Pipelines、Jobs、Designer。"
+   }
+  },
+  {
+   "id": "b05-2",
+   "front": {
+    "en": "DLT's naming path?",
+    "zh": "DLT 的改名路径？"
+   },
+   "back": {
+    "en": "Delta Live Tables → Lakeflow Declarative Pipelines (June 2025) → Spark Declarative Pipelines; Python import dlt → from pyspark import pipelines as dp.",
+    "zh": "Delta Live Tables → Lakeflow Declarative Pipelines（2025 年 6 月）→ Spark Declarative Pipelines；Python 由 import dlt 改为 from pyspark import pipelines as dp。"
+   }
+  },
+  {
+   "id": "b05-3",
+   "front": {
+    "en": "Streaming table vs materialized view?",
+    "zh": "流式表与物化视图？"
+   },
+   "back": {
+    "en": "Streaming table: process each new row once (ingestion). MV: keep a query result fresh (transforms, aggregates).",
+    "zh": "流式表：每条新行处理一次（摄取）。物化视图：保持查询结果最新（转换、聚合）。"
+   }
+  },
+  {
+   "id": "b05-4",
+   "front": {
+    "en": "What are expectations?",
+    "zh": "什么是期望（expectations）？"
+   },
+   "back": {
+    "en": "Data-quality constraints in pipelines that warn, drop rows or fail the update, with metrics.",
+    "zh": "管道中的数据质量约束，可告警、丢弃行或使更新失败，并带指标。"
+   }
+  },
+  {
+   "id": "b05-5",
+   "front": {
+    "en": "Job trigger types?",
+    "zh": "作业触发器类型？"
+   },
+   "back": {
+    "en": "Schedule, continuous, file arrival, table update, upstream job completion, manual/API.",
+    "zh": "定时、连续、文件到达、表更新、上游作业完成、手动/API。"
+   }
+  },
+  {
+   "id": "b05-6",
+   "front": {
+    "en": "Repair run?",
+    "zh": "修复运行（Repair run）？"
+   },
+   "back": {
+    "en": "Re-runs only failed (and dependent) tasks of a job run.",
+    "zh": "只重跑作业运行中失败的（及依赖的）任务。"
+   }
+  },
+  {
+   "id": "b05-7",
+   "front": {
+    "en": "Runs vs Query History?",
+    "zh": "Runs 与 Query History？"
+   },
+   "back": {
+    "en": "Runs: job runs and pipeline updates. Query History: individual SQL statements.",
+    "zh": "Runs：作业运行和管道更新。Query History：单条 SQL 语句。"
+   }
+  },
+  {
+   "id": "b05-8",
+   "front": {
+    "en": "Visual Data Prep is?",
+    "zh": "Visual Data Prep 是什么？"
+   },
+   "back": {
+    "en": "Lakeflow Designer: no-code canvas that compiles to pipelines writing UC tables.",
+    "zh": "Lakeflow Designer：编译为写入 UC 表的管道的无代码画布。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "Salesforce data must land daily with changes captured. Simplest option?",
+    "zh": "Salesforce 数据必须每日落地并捕获变更。最简单的选择？"
+   },
+   "options": [
+    {
+     "en": "Auto Loader",
+     "zh": "Auto Loader"
+    },
+    {
+     "en": "Lakeflow Connect managed connector",
+     "zh": "Lakeflow Connect 托管连接器"
+    },
+    {
+     "en": "COPY INTO",
+     "zh": "COPY INTO"
+    },
+    {
+     "en": "Upload file",
+     "zh": "上传文件"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Managed connectors handle SaaS auth, incremental sync and CDC.",
+    "zh": "托管连接器负责 SaaS 认证、增量同步和 CDC。"
+   }
+  },
+  {
+   "q": {
+    "en": "You want tables rebuilt in the right order, incrementally, with quality rules. What do you build?",
+    "zh": "你希望表按正确顺序增量重建，并带质量规则。你应该构建什么？"
+   },
+   "options": [
+    {
+     "en": "A job with many notebooks",
+     "zh": "一个包含多个 Notebook 的作业"
+    },
+    {
+     "en": "A declarative pipeline",
+     "zh": "一个声明式管道"
+    },
+    {
+     "en": "A SQL alert",
+     "zh": "一个 SQL 告警"
+    },
+    {
+     "en": "A Genie Agent",
+     "zh": "一个 Genie Agent"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Pipelines plan dependencies, run incrementally and enforce expectations.",
+    "zh": "管道规划依赖关系、增量运行并执行期望检查。"
+   }
+  },
+  {
+   "q": {
+    "en": "Three of five tasks succeeded; two failed due to a bug you fixed. What next?",
+    "zh": "五个任务中三个成功，两个因你已修复的 bug 失败。下一步？"
+   },
+   "options": [
+    {
+     "en": "Run the whole job again",
+     "zh": "重跑整个作业"
+    },
+    {
+     "en": "Repair run",
+     "zh": "修复运行"
+    },
+    {
+     "en": "Delete the job",
+     "zh": "删除作业"
+    },
+    {
+     "en": "Restart the warehouse",
+     "zh": "重启仓库"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Repair re-runs only failed tasks and their dependents.",
+    "zh": "修复运行只重跑失败的任务及其依赖项。"
+   }
+  },
+  {
+   "q": {
+    "en": "Where do you see why last night's pipeline update failed?",
+    "zh": "在哪里查看昨晚管道更新失败的原因？"
+   },
+   "options": [
+    {
+     "en": "Query History",
+     "zh": "Query History"
+    },
+    {
+     "en": "Runs",
+     "zh": "Runs"
+    },
+    {
+     "en": "Experiments",
+     "zh": "Experiments"
+    },
+    {
+     "en": "Marketplace",
+     "zh": "Marketplace"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Runs lists job runs and pipeline updates with errors.",
+    "zh": "Runs 列出作业运行和管道更新及其错误。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Lakeflow Connect",
+    "zh": "Lakeflow Connect"
+   },
+   "def": {
+    "en": "Managed ingestion connectors",
+    "zh": "托管摄取连接器"
+   }
+  },
+  {
+   "term": {
+    "en": "Auto Loader",
+    "zh": "Auto Loader"
+   },
+   "def": {
+    "en": "Incrementally picks up new files",
+    "zh": "增量拾取新文件"
+   }
+  },
+  {
+   "term": {
+    "en": "Streaming table",
+    "zh": "流式表"
+   },
+   "def": {
+    "en": "Processes each new row once",
+    "zh": "每条新行处理一次"
+   }
+  },
+  {
+   "term": {
+    "en": "Materialized view",
+    "zh": "物化视图"
+   },
+   "def": {
+    "en": "Query result kept fresh",
+    "zh": "保持最新的查询结果"
+   }
+  },
+  {
+   "term": {
+    "en": "Job",
+    "zh": "作业"
+   },
+   "def": {
+    "en": "DAG of tasks with triggers",
+    "zh": "带触发器的任务 DAG"
+   }
+  },
+  {
+   "term": {
+    "en": "Runs",
+    "zh": "Runs"
+   },
+   "def": {
+    "en": "Log of job runs and pipeline updates",
+    "zh": "作业运行与管道更新的日志"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Lesson five: data engineering. In my sidebar I have Jobs and Pipelines, Runs, Data Ingestion and Visual Data Prep. How do they relate?",
+   "zh": "第五课：数据工程。我的侧边栏里有 Jobs and Pipelines、Runs、Data Ingestion 和 Visual Data Prep。它们是什么关系？"
+  },
+  {
+   "speaker": "B",
+   "en": "They are one family called Lakeflow. Data Ingestion is Lakeflow Connect, it brings data in. Pipelines transform it. Jobs schedule everything. Runs is the logbook. And Visual Data Prep is Lakeflow Designer, a no-code way to build pipelines.",
+   "zh": "它们是一个叫 Lakeflow 的家族。Data Ingestion 就是 Lakeflow Connect，负责引入数据。Pipelines 转换数据。Jobs 调度一切。Runs 是日志簿。Visual Data Prep 是 Lakeflow Designer，一种无代码构建管道的方式。"
+  },
+  {
+   "speaker": "A",
+   "en": "Tutorials I read talk about Workflows and Delta Live Tables. I can't find them.",
+   "zh": "我读的教程里讲 Workflows 和 Delta Live Tables，我找不到它们。"
+  },
+  {
+   "speaker": "B",
+   "en": "In June 2025 Workflows became Lakeflow Jobs and Delta Live Tables became Lakeflow Declarative Pipelines, later Spark Declarative Pipelines. Both moved into the single Jobs and Pipelines item.",
+   "zh": "2025 年 6 月，Workflows 变成了 Lakeflow Jobs，Delta Live Tables 变成了 Lakeflow Declarative Pipelines，后来又叫 Spark Declarative Pipelines。两者都移进了单一的 Jobs and Pipelines 项。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I get data in?",
+   "zh": "我怎么把数据弄进来？"
+  },
+  {
+   "speaker": "B",
+   "en": "For SaaS apps and databases, use a managed connector: Salesforce, Workday, SQL Server, Postgres. For files that keep arriving, use Auto Loader. For a one-off file, upload it. For events from your own app, Zerobus or Kafka.",
+   "zh": "SaaS 应用和数据库用托管连接器：Salesforce、Workday、SQL Server、Postgres。持续到达的文件用 Auto Loader。一次性文件直接上传。来自你自己应用的事件，用 Zerobus 或 Kafka。"
+  },
+  {
+   "speaker": "A",
+   "en": "And what exactly is a pipeline? Isn't it just a notebook on a schedule?",
+   "zh": "管道到底是什么？不就是定时运行的 Notebook 吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "No. In a pipeline you declare the tables you want and how each is defined. The engine figures out the order, processes only new data, retries and checks quality rules called expectations.",
+   "zh": "不是。在管道中，你声明想要的表以及每张表如何定义。引擎负责确定顺序、只处理新数据、重试，并检查叫作期望的质量规则。"
+  },
+  {
+   "speaker": "A",
+   "en": "Two table types, right?",
+   "zh": "有两种表类型，对吧？"
+  },
+  {
+   "speaker": "B",
+   "en": "Streaming tables process each new row once, perfect for bronze ingestion. Materialized views keep a query result fresh, perfect for silver and gold.",
+   "zh": "流式表把每条新行处理一次，非常适合铜层摄取。物化视图保持查询结果最新，非常适合银层和金层。"
+  },
+  {
+   "speaker": "A",
+   "en": "Then what is a job for?",
+   "zh": "那作业是干什么的？"
+  },
+  {
+   "speaker": "B",
+   "en": "A pipeline says how tables are built. A job says when and in what order things run. A job is a graph of tasks: a pipeline task, a notebook, a SQL alert, a dashboard refresh, with triggers like a schedule, file arrival or a table update.",
+   "zh": "管道说明表如何构建。作业说明事情何时、以什么顺序运行。作业是一张任务图：管道任务、Notebook、SQL 告警、仪表板刷新，配上定时、文件到达或表更新这类触发器。"
+  },
+  {
+   "speaker": "A",
+   "en": "And Runs?",
+   "zh": "那 Runs 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "One list of every job run and pipeline update, with status and the top error codes. If two tasks fail, fix the bug and use repair run to re-run only those.",
+   "zh": "所有作业运行和管道更新的统一列表，带状态和最常见错误代码。如果两个任务失败，修好 bug 后用修复运行只重跑它们。"
+  },
+  {
+   "speaker": "A",
+   "en": "Is Runs the same as Query History?",
+   "zh": "Runs 和 Query History 一样吗？"
+  },
+  {
+   "speaker": "B",
+   "en": "No. Query History is individual SQL statements. Runs is automation.",
+   "zh": "不一样。Query History 是单条 SQL 语句，Runs 是自动化任务。"
+  },
+  {
+   "speaker": "A",
+   "en": "And Visual Data Prep?",
+   "zh": "Visual Data Prep 呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "A drag-and-drop canvas for people who think in spreadsheets. But it compiles to a real pipeline that writes Unity Catalog tables, and you can schedule it as a job.",
+   "zh": "一块拖拽式画布，给用电子表格思考的人用。但它会编译成真正的管道，写入 Unity Catalog 表，而且可以作为作业调度。"
+  },
+  {
+   "speaker": "A",
+   "en": "Finally, how do I stop clicking everything by hand?",
+   "zh": "最后，怎么才能不再全靠手点？"
+  },
+  {
+   "speaker": "B",
+   "en": "Declarative Automation Bundles, formerly Asset Bundles. Define jobs and pipelines in YAML in your Git repo, then bundle deploy to dev and prod.",
+   "zh": "用 Declarative Automation Bundles，原名 Asset Bundles。在 Git 仓库中用 YAML 定义作业和管道，然后用 bundle deploy 部署到开发和生产环境。"
+  }
+ ],
+ "services": [
+  "lakeflow-jobs",
+  "delta-lake",
+  "uc-volumes",
+  "change-data-feed",
+  "dabs",
+  "ai-functions"
+ ],
+ "sources": [
+  {
+   "title": "Where is DLT? (Lakeflow pipelines)",
+   "url": "https://docs.databricks.com/aws/en/ldp/concepts/where-is-dlt"
+  },
+  {
+   "title": "June 2025 release notes: Jobs → Lakeflow Jobs, Jobs & Pipelines nav",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2025/june"
+  },
+  {
+   "title": "May 2026 release notes: unified Runs list, Visual data prep entry, standalone pipelines",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/may"
+  },
+  {
+   "title": "July 2026 release notes: Visual data prep page",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/july"
+  },
+  {
+   "title": "November 2026 release notes: AI Function tasks, upstream triggers",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/november"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Anatomy of a job",
+    "zh": "作业的结构"
+   },
+   "nodes": [
+    {
+     "id": "trg",
+     "label": {
+      "en": "Trigger: schedule / file arrival / table update",
+      "zh": "触发器：定时 / 文件到达 / 表更新"
+     },
+     "x": 110,
+     "y": 300,
+     "kind": "decision"
+    },
+    {
+     "id": "t1",
+     "label": {
+      "en": "Task 1: pipeline (refresh tables)",
+      "zh": "任务 1：管道（刷新表）"
+     },
+     "x": 380,
+     "y": 150,
+     "kind": "service"
+    },
+    {
+     "id": "t2",
+     "label": {
+      "en": "Task 2: notebook (ML scoring)",
+      "zh": "任务 2：Notebook（机器学习打分）"
+     },
+     "x": 380,
+     "y": 300,
+     "kind": "service"
+    },
+    {
+     "id": "t3",
+     "label": {
+      "en": "Task 3: SQL alert",
+      "zh": "任务 3：SQL 告警"
+     },
+     "x": 650,
+     "y": 150,
+     "kind": "service"
+    },
+    {
+     "id": "t4",
+     "label": {
+      "en": "Task 4: dashboard refresh",
+      "zh": "任务 4：仪表板刷新"
+     },
+     "x": 650,
+     "y": 300,
+     "kind": "service"
+    },
+    {
+     "id": "if",
+     "label": {
+      "en": "If/else on task value",
+      "zh": "依据任务值的 If/else"
+     },
+     "x": 650,
+     "y": 460,
+     "kind": "decision"
+    },
+    {
+     "id": "nt",
+     "label": {
+      "en": "Notifications: email, Slack, Teams, webhook",
+      "zh": "通知：邮件、Slack、Teams、Webhook"
+     },
+     "x": 900,
+     "y": 300,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "trg",
+     "to": "t1"
+    },
+    {
+     "from": "t1",
+     "to": "t2",
+     "label": {
+      "en": "depends on",
+      "zh": "依赖"
+     }
+    },
+    {
+     "from": "t1",
+     "to": "t3"
+    },
+    {
+     "from": "t2",
+     "to": "t4"
+    },
+    {
+     "from": "t2",
+     "to": "if"
+    },
+    {
+     "from": "t4",
+     "to": "nt"
+    },
+    {
+     "from": "t3",
+     "to": "nt"
+    }
+   ],
+   "caption": {
+    "en": "A job is a DAG of tasks plus triggers, compute, parameters and notifications.",
+    "zh": "作业是由任务组成的 DAG，加上触发器、计算、参数和通知。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Build a tiny pipeline and schedule it",
+    "zh": "构建一个小管道并调度它"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Experience ingest → pipeline → job → Runs once, end to end.",
+    "zh": "端到端体验一次 摄取 → 管道 → 作业 → Runs。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "+ New → ETL pipeline",
+      "zh": "+ New → ETL pipeline"
+     },
+     "see": {
+      "en": "Opens the Lakeflow Pipelines Editor with a sample SQL or Python file; set default catalog and schema.",
+      "zh": "打开 Lakeflow Pipelines Editor，附带示例 SQL 或 Python 文件；设置默认目录和模式。"
+     }
+    },
+    {
+     "title": {
+      "en": "Write a streaming table over a volume",
+      "zh": "在卷上编写流式表"
+     },
+     "see": {
+      "en": "CREATE OR REFRESH STREAMING TABLE bronze AS SELECT * FROM STREAM read_files('/Volumes/...')",
+      "zh": "CREATE OR REFRESH STREAMING TABLE bronze AS SELECT * FROM STREAM read_files('/Volumes/...')"
+     }
+    },
+    {
+     "title": {
+      "en": "Add a materialized view and an expectation",
+      "zh": "添加物化视图和期望"
+     },
+     "see": {
+      "en": "The graph pane shows bronze → silver with row counts after Run pipeline.",
+      "zh": "运行管道后，图形窗格显示 铜 → 银 及行数。"
+     }
+    },
+    {
+     "title": {
+      "en": "Schedule → create job",
+      "zh": "Schedule → 创建作业"
+     },
+     "see": {
+      "en": "Wraps the pipeline in a Lakeflow Job with a schedule or file-arrival trigger.",
+      "zh": "把管道包装进带定时或文件到达触发器的 Lakeflow Job。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Runs",
+      "zh": "侧边栏 → Runs"
+     },
+     "see": {
+      "en": "Your pipeline update and job run appear; filter by Failed to practice triage.",
+      "zh": "你的管道更新和作业运行出现在这里；按 Failed 过滤来练习分诊。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Visual Data Prep",
+      "zh": "侧边栏 → Visual Data Prep"
+     },
+     "see": {
+      "en": "Create a flow: Source (your silver table) → Filter → Aggregate → Output to a new table.",
+      "zh": "创建一个流程：Source（你的银层表）→ Filter → Aggregate → Output 到新表。"
+     },
+     "why": {
+      "en": "Same governed result, no code.",
+      "zh": "同样受治理的结果，无需代码。"
+     }
+    }
+   ],
+   "takeaways": []
+  }
+ ]
+}

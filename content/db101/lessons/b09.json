@@ -1,0 +1,1061 @@
+{
+ "id": "b09",
+ "domain": "D1",
+ "title": {
+  "en": "End-to-end workflows: how the features connect",
+  "zh": "端到端工作流：功能如何衔接"
+ },
+ "summary": {
+  "en": "The five-step skeleton (land, govern, transform, use, operate) and four complete journeys that name the exact sidebar item at each step: BI dashboard and Genie, classic ML, a RAG agent, and an operational app, plus operations and a decision guide.",
+  "zh": "五步骨架（落地、治理、转换、使用、运维），以及四条完整旅程，每一步都点明对应的侧边栏项：BI 仪表板与 Genie、经典机器学习、RAG 智能体和业务应用，另含运维和决策指南。"
+ },
+ "objectives": [
+  {
+   "en": "Place every sidebar item in the five-step skeleton",
+   "zh": "把每个侧边栏项放进五步骨架"
+  },
+  {
+   "en": "Walk a BI, ML, agent and app journey step by step",
+   "zh": "逐步走完 BI、机器学习、智能体和应用旅程"
+  },
+  {
+   "en": "Know where to look when something breaks",
+   "zh": "知道出问题时去哪里看"
+  },
+  {
+   "en": "Pick the right feature for a goal",
+   "zh": "为目标挑选合适的功能"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-pattern",
+   "skills": [],
+   "heading": {
+    "en": "The one pattern behind every workflow",
+    "zh": "所有工作流背后的同一个模式"
+   },
+   "body": {
+    "en": "Every Databricks project, whatever the team, walks the same five steps. Learn this skeleton and every feature has a place:\n\n1. **Land** the data: *Data Ingestion* (Lakeflow Connect, Auto Loader, file upload), *Marketplace* / *OpenSharing* for outside data.\n2. **Govern** it: *Catalog* (Unity Catalog): catalog.schema.table, grants, tags, lineage.\n3. **Transform** it: *Jobs & Pipelines* (Lakeflow Spark Declarative Pipelines, notebooks, SQL), *Visual Data Prep* for no-code; bronze → silver → gold.\n4. **Use** it: *SQL Editor*, *Dashboards*, *Genie Agents*, *Alerts* for analytics; *Experiments*, *Features*, *Models*, *Agents*, *Serving* for AI; *Lakebase* and *Apps* for applications.\n5. **Operate** it: *Jobs* schedules, *Runs* monitoring, *Query History*, system tables for cost and audit, *AI Gateway* for model traffic, bundles for CI/CD.\n\nAnd underneath every step: **compute** (serverless, clusters, SQL warehouses) does the work, and **Unity Catalog** checks permissions.\n\nThe next sections walk four journeys through that skeleton, naming the exact sidebar item at each step.",
+    "zh": "无论哪个团队，每个 Databricks 项目都走同样的五步。掌握这个骨架，每个功能都有了位置：\n\n1. **落地**数据：*Data Ingestion*（Lakeflow Connect、Auto Loader、文件上传），外部数据用 *Marketplace* / *OpenSharing*。\n2. **治理**数据：*Catalog*（Unity Catalog）：catalog.schema.table、授权、标签、血缘。\n3. **转换**数据：*Jobs & Pipelines*（Lakeflow Spark 声明式管道、Notebook、SQL），无代码用 *Visual Data Prep*；铜 → 银 → 金。\n4. **使用**数据：分析用 *SQL Editor*、*Dashboards*、*Genie Agents*、*Alerts*；AI 用 *Experiments*、*Features*、*Models*、*Agents*、*Serving*；应用用 *Lakebase* 和 *Apps*。\n5. **运维**：*Jobs* 调度、*Runs* 监控、*Query History*、用于成本和审计的系统表、管理模型流量的 *AI Gateway*、用于 CI/CD 的包（bundles）。\n\n每一步之下：**计算**（无服务器、集群、SQL 仓库）完成工作，**Unity Catalog** 检查权限。\n\n接下来几节沿着这个骨架走四条旅程，每一步都点明对应的侧边栏项。"
+   }
+  },
+  {
+   "id": "s-bi",
+   "skills": [],
+   "heading": {
+    "en": "Journey 1: from a CSV in email to a dashboard and Genie",
+    "zh": "旅程 1：从邮件里的 CSV 到仪表板和 Genie"
+   },
+   "body": {
+    "en": "**Goal**: the ops team emails a daily on-time CSV; leadership wants a dashboard and to ask questions.\n\n| Step | Sidebar item | What you do |\n|---|---|---|\n| 1 | Catalog | Create schema `ops.flights` and a **volume** `ops.flights.landing` |\n| 2 | Data Ingestion | Point an SFTP/SharePoint connector, or just upload, into the volume |\n| 3 | Jobs & Pipelines | Pipeline: Auto Loader → `bronze_ontime` → expectations → `silver_ontime` → `gold_daily` |\n| 4 | Catalog | Create metric view `ops.flights.ontime_metrics`; grant SELECT to `ops-readers` |\n| 5 | SQL Editor / Queries | Explore; save a few trusted queries |\n| 6 | Dashboards | Build an AI/BI dashboard on the metric view; publish; schedule a Monday email |\n| 7 | Genie Agents | Create an agent with the metric view, instructions and trusted queries |\n| 8 | Alerts | Alert task in the job: on-time rate < 70% → Slack |\n| 9 | Jobs & Pipelines | Job: file-arrival trigger → pipeline → alert task |\n| 10 | Runs / Query History | Watch runs; debug slow tiles |\n\nLeadership never leaves **Genie One**: they see the dashboard and the Genie Agent there.",
+    "zh": "**目标**：运营团队每天通过邮件发送准点率 CSV；领导层想要一个仪表板，并且能够提问。\n\n| 步骤 | 侧边栏项 | 做什么 |\n|---|---|---|\n| 1 | Catalog | 创建模式 `ops.flights` 和**卷** `ops.flights.landing` |\n| 2 | Data Ingestion | 配置 SFTP/SharePoint 连接器，或直接上传到卷中 |\n| 3 | Jobs & Pipelines | 管道：Auto Loader → `bronze_ontime` → 期望（expectations）→ `silver_ontime` → `gold_daily` |\n| 4 | Catalog | 创建指标视图 `ops.flights.ontime_metrics`；向 `ops-readers` 授予 SELECT |\n| 5 | SQL Editor / Queries | 探索；保存几个可信查询 |\n| 6 | Dashboards | 基于指标视图构建 AI/BI 仪表板；发布；设置每周一邮件推送 |\n| 7 | Genie Agents | 用指标视图、指令和可信查询创建智能体 |\n| 8 | Alerts | 作业中的告警任务：准点率 < 70% → Slack |\n| 9 | Jobs & Pipelines | 作业：文件到达触发 → 管道 → 告警任务 |\n| 10 | Runs / Query History | 观察运行；调试慢图块 |\n\n领导层从不离开 **Genie One**：他们在那里看到仪表板和 Genie Agent。"
+   }
+  },
+  {
+   "id": "s-ml",
+   "skills": [],
+   "heading": {
+    "en": "Journey 2: a classic ML model, from features to an endpoint",
+    "zh": "旅程 2：经典机器学习模型，从特征到端点"
+   },
+   "body": {
+    "en": "**Goal**: predict whether a flight will be delayed, for the gate-agent app.\n\n1. **Catalog**: gold tables already exist (from Journey 1). Create schema `ml.delay`.\n2. **Features**: build feature table `ml.delay.flight_features` (key `flight_id`) with a Feature View that keeps rolling aggregates fresh.\n3. **Workspace → notebook** on serverless compute: create a point-in-time training set; train with scikit-learn or XGBoost (or let **AutoML** try many).\n4. **Experiments**: MLflow logs every run; compare AUC; pick the best.\n5. **Models**: register `ml.delay.delay_predictor`; set alias `@champion`.\n6. **Serving**: endpoint loads `@champion`, looks up features from the online store (Lakebase) automatically.\n7. **Jobs & Pipelines**: weekly retraining job; a **deployment job** evaluates the new version and moves `@champion` only if it is better.\n8. **Lakehouse monitoring / inference tables**: watch drift and accuracy; **Alerts** on drift.\n\nBatch alternative: skip the endpoint and score all tomorrow's flights nightly with `ai_query()` or a job writing a predictions table.",
+    "zh": "**目标**：为登机口人员应用预测航班是否会延误。\n\n1. **Catalog**：金层表已经存在（来自旅程 1）。创建模式 `ml.delay`。\n2. **Features**：构建特征表 `ml.delay.flight_features`（键 `flight_id`），用 Feature View 保持滚动聚合最新。\n3. **Workspace → Notebook**（无服务器计算）：创建时间点正确的训练集；用 scikit-learn 或 XGBoost 训练（或者让 **AutoML** 尝试多种）。\n4. **Experiments**：MLflow 记录每次运行；比较 AUC；挑出最好的。\n5. **Models**：注册 `ml.delay.delay_predictor`；设置别名 `@champion`。\n6. **Serving**：端点加载 `@champion`，自动从在线存储（Lakebase）查找特征。\n7. **Jobs & Pipelines**：每周重训作业；**部署作业**评估新版本，只有更好时才移动 `@champion`。\n8. **数据质量监控 / 推理表**：监视漂移和准确率；用 **Alerts** 对漂移告警。\n\n批处理替代方案：不用端点，每晚用 `ai_query()` 或一个写预测表的作业为明天所有航班打分。"
+   }
+  },
+  {
+   "id": "s-agent",
+   "skills": [],
+   "heading": {
+    "en": "Journey 3: a RAG agent over documents",
+    "zh": "旅程 3：基于文档的 RAG 智能体"
+   },
+   "body": {
+    "en": "**Goal**: crew can ask questions about operating manuals (PDFs) and get cited answers.\n\n1. **Catalog**: volume `kb.manuals.raw` for PDFs; **Data Ingestion** connector from SharePoint keeps it fresh.\n2. **Jobs & Pipelines**: pipeline with `ai_parse_document()` → chunks table `kb.manuals.chunks` (with Change Data Feed on).\n3. **Catalog → AI Search**: Delta Sync index on the chunks table with managed embeddings; endpoint `kb-search`.\n4. **Playground**: model + AI Search tool; try prompts; export.\n   *Shortcut*: a **Genie Agent** with documents can answer this directly for many teams.\n5. **Agents**: code agent (`ResponsesAgent`) with the retriever tool, plus a UC function tool to look up flight status.\n6. **Experiments**: evaluation dataset of 50 real crew questions; judges for correctness, groundedness, safety; iterate on chunking, prompt, model.\n7. **Models → Serving**: register `kb.agents.crew_helper`, deploy; or run it as a **Databricks App** on Agent Runtime.\n8. **AI Gateway (Unity Gateway)**: route the LLM through a model service with a budget, PII guardrail and inference tables.\n9. **Experiments → production monitoring**: the same judges on live traffic; experts review flagged traces in the Review App.",
+    "zh": "**目标**：机组人员可以询问操作手册（PDF）中的问题，并获得带引用的答案。\n\n1. **Catalog**：用卷 `kb.manuals.raw` 存放 PDF；**Data Ingestion** 的 SharePoint 连接器保持其更新。\n2. **Jobs & Pipelines**：用 `ai_parse_document()` 的管道 → 分块表 `kb.manuals.chunks`（开启变更数据馈送）。\n3. **Catalog → AI Search**：在分块表上建 Delta Sync 索引，使用托管嵌入；端点 `kb-search`。\n4. **Playground**：模型 + AI Search 工具；试提示词；导出。\n   *捷径*：对很多团队来说，一个带文档的 **Genie Agent** 就能直接回答。\n5. **Agents**：代码智能体（`ResponsesAgent`），带检索工具，外加一个查询航班状态的 UC 函数工具。\n6. **Experiments**：由 50 个真实机组问题组成的评估数据集；正确性、有据性、安全性评审；在分块、提示词、模型上迭代。\n7. **Models → Serving**：注册 `kb.agents.crew_helper` 并部署；或作为 **Databricks App** 在 Agent Runtime 上运行。\n8. **AI Gateway（Unity Gateway）**：让 LLM 经过一个模型服务，带预算、PII 护栏和推理表。\n9. **Experiments → 生产监控**：在实时流量上运行同样的评审；专家在 Review App 中审阅被标记的追踪。"
+   }
+  },
+  {
+   "id": "s-app",
+   "skills": [],
+   "heading": {
+    "en": "Journey 4: an operational app",
+    "zh": "旅程 4：一个业务应用"
+   },
+   "body": {
+    "en": "**Goal**: gate agents use a phone app to see their flights, predicted delays and to log notes; with a chat helper.\n\n1. **Lakebase Postgres**: project `gate-ops`, branches `production` and `dev`.\n2. **Synced tables**: `ml.delay.predictions` and `ops.flights.gold_daily` → Lakebase (continuous).\n3. **Lakebase**: app-owned table `crew_notes` (writes); register the database as UC catalog `gate_ops_pg` so analysts can join notes with flights.\n4. **Databricks Apps**: React app with resources: Lakebase database, the `crew_helper` endpoint (Journey 3), a SQL warehouse; on-behalf-of-user for the chat.\n5. **Bundles**: one Declarative Automation Bundle defines the app, the job, the pipeline and the endpoint; CI deploys to dev then prod workspaces.\n6. **Lakewatch**: audit logs of the app and Lakebase feed detections (unusual data access).\n\nEach journey reuses the earlier ones: the dashboard's gold tables feed the model; the model's predictions feed the app; the agent appears in the app. That reuse is the point of a single platform.",
+    "zh": "**目标**：登机口人员用手机应用查看自己的航班、预测延误并记录备注；还有一个聊天助手。\n\n1. **Lakebase Postgres**：项目 `gate-ops`，分支 `production` 和 `dev`。\n2. **同步表**：`ml.delay.predictions` 和 `ops.flights.gold_daily` → Lakebase（连续同步）。\n3. **Lakebase**：应用自有表 `crew_notes`（写入）；把数据库注册为 UC 目录 `gate_ops_pg`，让分析师能把备注与航班关联。\n4. **Databricks Apps**：React 应用，资源包括：Lakebase 数据库、`crew_helper` 端点（旅程 3）、一个 SQL 仓库；聊天使用代表用户授权。\n5. **包（Bundles）**：一个声明式自动化包定义应用、作业、管道和端点；CI 先部署到开发工作区，再部署到生产工作区。\n6. **Lakewatch**：应用和 Lakebase 的审计日志输入检测规则（异常数据访问）。\n\n每条旅程都复用前面的成果：仪表板的金层表供给模型；模型的预测供给应用；智能体出现在应用里。这种复用正是单一平台的意义所在。"
+   }
+  },
+  {
+   "id": "s-ops",
+   "skills": [],
+   "heading": {
+    "en": "Operating it all: cost, audit, CI/CD",
+    "zh": "运维这一切：成本、审计、CI/CD"
+   },
+   "body": {
+    "en": "Once things run, five tools keep them healthy:\n\n- **System tables** (`system.billing.usage`, `system.access.audit`, `system.lakeflow.*`, `system.query.history`, `system.serving.*`): SQL over everything the platform did. Build a cost dashboard on them.\n- **Tags and budgets**: tag compute, jobs, endpoints, warehouses and gateway services (`team=ops`); **budget policies** and alerts per tag; serverless **budget policies** attribute serverless spend.\n- **Runs** and **Query History**: the daily operations screens for jobs/pipelines and SQL.\n- **Declarative Automation Bundles** (formerly Databricks Asset Bundles, renamed March 2026) + Git folders + CI: code review and repeatable deploys across dev/staging/prod workspaces.\n- **Data quality monitoring** on important schemas: freshness and completeness anomalies without writing rules.\n\nA healthy setup has *one workspace per environment* (dev, prod) attached to the *same metastore*, catalogs per environment (`dev_ops`, `prod_ops`) or per domain, and service principals running production jobs.",
+    "zh": "一切运行起来之后，五类工具让它们保持健康：\n\n- **系统表**（`system.billing.usage`、`system.access.audit`、`system.lakeflow.*`、`system.query.history`、`system.serving.*`）：用 SQL 查询平台做过的一切。基于它们构建成本仪表板。\n- **标签和预算**：给计算、作业、端点、仓库和网关服务打标签（`team=ops`）；按标签设置**预算策略**和告警；无服务器**预算策略**用于归属无服务器开销。\n- **Runs** 和 **Query History**：作业/管道与 SQL 的日常运维界面。\n- **声明式自动化包**（原 Databricks Asset Bundles，2026 年 3 月改名）+ Git 文件夹 + CI：代码评审以及跨开发/预发/生产工作区的可重复部署。\n- 对重要模式开启**数据质量监控**：无需写规则即可发现新鲜度和完整性异常。\n\n健康的配置是：*每个环境一个工作区*（开发、生产），挂在*同一个元存储*上；按环境（`dev_ops`、`prod_ops`）或按业务域划分目录；生产作业由服务主体运行。"
+   }
+  },
+  {
+   "id": "s-decide",
+   "skills": [],
+   "heading": {
+    "en": "Decision guide: I want to… → use…",
+    "zh": "决策指南：我想要…… → 用……"
+   },
+   "body": {
+    "en": "| I want to… | Use | Not |\n|---|---|---|\n| Load files that keep arriving | Auto Loader in a pipeline | A notebook that re-reads everything |\n| Copy a SaaS/DB source (Salesforce, SQL Server) | Lakeflow Connect (Data Ingestion) | Custom API scripts |\n| Clean and join data on a schedule | Lakeflow pipeline + job | An all-purpose cluster left running |\n| Let non-coders prep data | Visual Data Prep (Lakeflow Designer) | Emailing CSVs |\n| Answer known questions | AI/BI dashboard | A Genie Agent alone |\n| Answer unknown follow-ups | Genie Agent | 40 more dashboard pages |\n| Be told when data looks wrong | Alert (or data quality monitoring) | Checking a dashboard daily |\n| Train and track ML | Notebook + Experiments + Models | Files named model_final_v3.pkl |\n| Answer from documents | AI Search + agent, or Genie Agent with docs | Pasting PDFs into prompts |\n| Govern LLM spend and safety | AI Gateway / Unity Gateway | API keys in code |\n| Fast app reads/writes | Lakebase | A SQL warehouse |\n| Give people a UI | Databricks Apps | A serving endpoint |\n| Share data with a partner | OpenSharing / Clean Rooms | Exporting files |\n| Deploy everything repeatably | Declarative Automation Bundles | Clicking in prod |",
+    "zh": "| 我想要…… | 用 | 不要用 |\n|---|---|---|\n| 加载持续到达的文件 | 管道中的 Auto Loader | 每次都全部重读的 Notebook |\n| 复制 SaaS/数据库源（Salesforce、SQL Server） | Lakeflow Connect（Data Ingestion） | 自定义 API 脚本 |\n| 按计划清洗和关联数据 | Lakeflow 管道 + 作业 | 一直开着的通用集群 |\n| 让不会写代码的人准备数据 | Visual Data Prep（Lakeflow Designer） | 邮件发 CSV |\n| 回答已知问题 | AI/BI 仪表板 | 只用 Genie Agent |\n| 回答未知的追问 | Genie Agent | 再加 40 页仪表板 |\n| 数据异常时收到通知 | 告警（或数据质量监控） | 每天盯着仪表板 |\n| 训练并跟踪机器学习 | Notebook + Experiments + Models | 名为 model_final_v3.pkl 的文件 |\n| 基于文档回答 | AI Search + 智能体，或带文档的 Genie Agent | 把 PDF 粘进提示词 |\n| 治理 LLM 开销与安全 | AI Gateway / Unity Gateway | 写在代码里的 API 密钥 |\n| 应用的快速读写 | Lakebase | SQL 仓库 |\n| 给人提供界面 | Databricks Apps | 服务端点 |\n| 与合作伙伴共享数据 | OpenSharing / Clean Rooms | 导出文件 |\n| 可重复地部署一切 | 声明式自动化包 | 在生产环境里手动点击 |"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Every project = land → govern → transform → use → operate, on compute, checked by Unity Catalog.",
+   "zh": "每个项目 = 落地 → 治理 → 转换 → 使用 → 运维，运行在计算上，由 Unity Catalog 检查。"
+  },
+  {
+   "en": "BI journey: ingestion → pipeline → metric view → dashboard + Genie Agent + alert, scheduled by a job.",
+   "zh": "BI 旅程：摄取 → 管道 → 指标视图 → 仪表板 + Genie Agent + 告警，由作业调度。"
+  },
+  {
+   "en": "ML journey: features → experiment → UC model @champion → serving endpoint → retrain job.",
+   "zh": "机器学习旅程：特征 → 实验 → UC 模型 @champion → 服务端点 → 重训作业。"
+  },
+  {
+   "en": "Agent journey: parse docs → AI Search index → agent → evaluate in Experiments → serve behind Unity Gateway.",
+   "zh": "智能体旅程：解析文档 → AI Search 索引 → 智能体 → 在 Experiments 中评估 → 在 Unity Gateway 后面提供服务。"
+  },
+  {
+   "en": "App journey: synced tables into Lakebase → Databricks App → bundle deploy → Lakewatch.",
+   "zh": "应用旅程：同步表进入 Lakebase → Databricks App → 包部署 → Lakewatch。"
+  },
+  {
+   "en": "Operate with system tables, tags/budgets, Runs, Query History and Declarative Automation Bundles.",
+   "zh": "用系统表、标签/预算、Runs、Query History 和声明式自动化包进行运维。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Four journeys at a glance",
+    "zh": "四条旅程一览"
+   },
+   "columns": [
+    {
+     "en": "Journey",
+     "zh": "旅程"
+    },
+    {
+     "en": "Key sidebar items",
+     "zh": "关键侧边栏项"
+    },
+    {
+     "en": "Output",
+     "zh": "产出"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "1. BI",
+       "zh": "1. BI"
+      },
+      {
+       "en": "Data Ingestion, Catalog, Jobs & Pipelines, Dashboards, Genie Agents, Alerts",
+       "zh": "Data Ingestion、Catalog、Jobs & Pipelines、Dashboards、Genie Agents、Alerts"
+      },
+      {
+       "en": "Dashboard, Genie Agent, alert",
+       "zh": "仪表板、Genie Agent、告警"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "2. Classic ML",
+       "zh": "2. 经典机器学习"
+      },
+      {
+       "en": "Features, Experiments, Models, Serving, Jobs",
+       "zh": "Features、Experiments、Models、Serving、Jobs"
+      },
+      {
+       "en": "Prediction endpoint",
+       "zh": "预测端点"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "3. RAG agent",
+       "zh": "3. RAG 智能体"
+      },
+      {
+       "en": "Catalog (AI Search), Playground, Agents, Experiments, Serving, AI Gateway",
+       "zh": "Catalog（AI Search）、Playground、Agents、Experiments、Serving、AI Gateway"
+      },
+      {
+       "en": "Governed agent",
+       "zh": "受治理的智能体"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "4. App",
+       "zh": "4. 应用"
+      },
+      {
+       "en": "Lakebase, Databricks Apps, bundles, Lakewatch",
+       "zh": "Lakebase、Databricks Apps、包、Lakewatch"
+      },
+      {
+       "en": "Operational app",
+       "zh": "业务应用"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Where to look when something breaks",
+    "zh": "出问题时去哪里看"
+   },
+   "columns": [
+    {
+     "en": "Symptom",
+     "zh": "症状"
+    },
+    {
+     "en": "Look in",
+     "zh": "查看"
+    },
+    {
+     "en": "Then",
+     "zh": "然后"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Nightly data didn't arrive",
+       "zh": "夜间数据没到"
+      },
+      {
+       "en": "Runs → the job run → failed task",
+       "zh": "Runs → 作业运行 → 失败任务"
+      },
+      {
+       "en": "Pipeline event log; repair run",
+       "zh": "管道事件日志；修复运行"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Dashboard slow",
+       "zh": "仪表板慢"
+      },
+      {
+       "en": "Query History → query profile",
+       "zh": "Query History → 查询剖析"
+      },
+      {
+       "en": "Warehouse size/scaling; materialize dataset",
+       "zh": "仓库规格/伸缩；物化数据集"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Permission denied",
+       "zh": "权限被拒"
+      },
+      {
+       "en": "Catalog → object → Permissions",
+       "zh": "Catalog → 对象 → Permissions"
+      },
+      {
+       "en": "Grant USE CATALOG/SCHEMA + SELECT",
+       "zh": "授予 USE CATALOG/SCHEMA + SELECT"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Agent gives wrong answers",
+       "zh": "智能体回答错误"
+      },
+      {
+       "en": "Experiments → traces",
+       "zh": "Experiments → 追踪"
+      },
+      {
+       "en": "Evaluate; fix retrieval or prompt",
+       "zh": "评估；修复检索或提示词"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Bill jumped",
+       "zh": "账单暴涨"
+      },
+      {
+       "en": "system.billing.usage by tag",
+       "zh": "按标签查 system.billing.usage"
+      },
+      {
+       "en": "Budget policy; auto-stop; serverless",
+       "zh": "预算策略；自动停止；无服务器"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'Each team needs its own copy of the data.' No: share governed tables via grants and reuse gold tables across journeys.",
+   "zh": "\"每个团队都需要自己的一份数据。\"不对：通过授权共享受治理的表，并在各旅程间复用金层表。"
+  },
+  {
+   "en": "'Schedule notebooks on an all-purpose cluster.' Use jobs on job or serverless compute.",
+   "zh": "\"在通用集群上调度 Notebook。\"应在作业计算或无服务器计算上使用作业。"
+  },
+  {
+   "en": "'Deploy by clicking in the prod workspace.' Use bundles and CI so dev and prod match.",
+   "zh": "\"在生产工作区里手动点击部署。\"使用包和 CI，让开发和生产保持一致。"
+  },
+  {
+   "en": "'A serving endpoint is the app.' The app is the UI; the endpoint is the API it calls.",
+   "zh": "\"服务端点就是应用。\"应用是界面；端点是它调用的 API。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Land → govern → transform → use → operate",
+   "zh": "落地 → 治理 → 转换 → 使用 → 运维"
+  },
+  "nodes": [
+   {
+    "id": "land",
+    "label": {
+     "en": "Land: Data Ingestion, Marketplace",
+     "zh": "落地：Data Ingestion、Marketplace"
+    },
+    "x": 110,
+    "y": 300,
+    "kind": "external"
+   },
+   {
+    "id": "gov",
+    "label": {
+     "en": "Govern: Catalog (Unity Catalog)",
+     "zh": "治理：Catalog（Unity Catalog）"
+    },
+    "x": 330,
+    "y": 300,
+    "kind": "decision",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "tr",
+    "label": {
+     "en": "Transform: Jobs & Pipelines, Visual Data Prep",
+     "zh": "转换：Jobs & Pipelines、Visual Data Prep"
+    },
+    "x": 560,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "bi",
+    "label": {
+     "en": "Analytics: SQL, Dashboards, Genie, Alerts",
+     "zh": "分析：SQL、Dashboards、Genie、Alerts"
+    },
+    "x": 820,
+    "y": 110,
+    "kind": "user"
+   },
+   {
+    "id": "ai",
+    "label": {
+     "en": "AI: Experiments, Models, Agents, Serving",
+     "zh": "AI：Experiments、Models、Agents、Serving"
+    },
+    "x": 820,
+    "y": 300,
+    "kind": "service"
+   },
+   {
+    "id": "app",
+    "label": {
+     "en": "Apps: Lakebase, Databricks Apps",
+     "zh": "应用：Lakebase、Databricks Apps"
+    },
+    "x": 820,
+    "y": 490,
+    "kind": "user"
+   },
+   {
+    "id": "ops",
+    "label": {
+     "en": "Operate: Runs, Query History, system tables, bundles, gateway",
+     "zh": "运维：Runs、Query History、系统表、包、网关"
+    },
+    "x": 450,
+    "y": 530,
+    "kind": "data"
+   }
+  ],
+  "edges": [
+   {
+    "from": "land",
+    "to": "gov"
+   },
+   {
+    "from": "gov",
+    "to": "tr"
+   },
+   {
+    "from": "tr",
+    "to": "bi"
+   },
+   {
+    "from": "tr",
+    "to": "ai"
+   },
+   {
+    "from": "tr",
+    "to": "app"
+   },
+   {
+    "from": "ai",
+    "to": "app",
+    "label": {
+     "en": "predictions",
+     "zh": "预测"
+    }
+   },
+   {
+    "from": "bi",
+    "to": "ops",
+    "dashed": true
+   },
+   {
+    "from": "ai",
+    "to": "ops",
+    "dashed": true
+   },
+   {
+    "from": "app",
+    "to": "ops",
+    "dashed": true
+   }
+  ],
+  "caption": {
+   "en": "Every journey is this skeleton with different features plugged in.",
+   "zh": "每条旅程都是这个骨架，只是插入的功能不同。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "land"
+    ],
+    "text": {
+     "en": "Land data from files, databases, SaaS or partners.",
+     "zh": "从文件、数据库、SaaS 或合作伙伴落地数据。"
+    }
+   },
+   {
+    "nodes": [
+     "gov"
+    ],
+    "text": {
+     "en": "Register and secure it in Unity Catalog.",
+     "zh": "在 Unity Catalog 中注册并保护它。"
+    }
+   },
+   {
+    "nodes": [
+     "tr"
+    ],
+    "text": {
+     "en": "Transform bronze → silver → gold.",
+     "zh": "转换 铜 → 银 → 金。"
+    }
+   },
+   {
+    "nodes": [
+     "bi",
+     "ai",
+     "app"
+    ],
+    "text": {
+     "en": "Use it for analytics, AI and apps.",
+     "zh": "将其用于分析、AI 和应用。"
+    }
+   },
+   {
+    "nodes": [
+     "ops"
+    ],
+    "text": {
+     "en": "Operate: monitor, cost, audit, deploy.",
+     "zh": "运维：监控、成本、审计、部署。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Plan your first real project",
+   "zh": "规划你的第一个真实项目"
+  },
+  "context": {
+   "en": "You have airline flight data in files and want a dashboard now, a delay model next quarter.",
+   "zh": "你有文件形式的航班数据，现在想要仪表板，下个季度想要延误模型。"
+  },
+  "walkthrough": [
+   {
+    "en": "Week 1: catalog `prod_ops`, schemas bronze/silver/gold; volume for landing files; grants to groups.",
+    "zh": "第 1 周：目录 `prod_ops`，模式 bronze/silver/gold；用于落地文件的卷；向组授权。"
+   },
+   {
+    "en": "Week 2: pipeline with Auto Loader and expectations; job with file-arrival trigger; check Runs daily.",
+    "zh": "第 2 周：带 Auto Loader 和期望的管道；文件到达触发的作业；每天查看 Runs。"
+   },
+   {
+    "en": "Week 3: metric view, dashboard, Genie Agent with benchmarks; alert task in the job.",
+    "zh": "第 3 周：指标视图、仪表板、带基准测试的 Genie Agent；作业中的告警任务。"
+   },
+   {
+    "en": "Week 4: put pipeline, job, dashboard into a Declarative Automation Bundle in Git.",
+    "zh": "第 4 周：把管道、作业、仪表板放进 Git 中的声明式自动化包。"
+   },
+   {
+    "en": "Next quarter: feature table on gold, experiment, UC model, serving endpoint; synced table into Lakebase for the app.",
+    "zh": "下个季度：基于金层的特征表、实验、UC 模型、服务端点；同步表进入 Lakebase 供应用使用。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b09-1",
+   "front": {
+    "en": "Five-step skeleton?",
+    "zh": "五步骨架？"
+   },
+   "back": {
+    "en": "Land, govern, transform, use, operate.",
+    "zh": "落地、治理、转换、使用、运维。"
+   }
+  },
+  {
+   "id": "b09-2",
+   "front": {
+    "en": "BI journey's alert should run where?",
+    "zh": "BI 旅程的告警应在哪里运行？"
+   },
+   "back": {
+    "en": "As an alert task right after the pipeline in the job.",
+    "zh": "作为作业中紧跟管道之后的告警任务。"
+   }
+  },
+  {
+   "id": "b09-3",
+   "front": {
+    "en": "ML promotion step?",
+    "zh": "机器学习上线步骤？"
+   },
+   "back": {
+    "en": "Deployment job evaluates the new version and moves @champion.",
+    "zh": "部署作业评估新版本并移动 @champion。"
+   }
+  },
+  {
+   "id": "b09-4",
+   "front": {
+    "en": "RAG agent retrieval comes from?",
+    "zh": "RAG 智能体的检索来自？"
+   },
+   "back": {
+    "en": "An AI Search Delta Sync index on a chunks table.",
+    "zh": "建在分块表上的 AI Search Delta Sync 索引。"
+   }
+  },
+  {
+   "id": "b09-5",
+   "front": {
+    "en": "How do predictions reach the app fast?",
+    "zh": "预测如何快速到达应用？"
+   },
+   "back": {
+    "en": "Synced table from UC into Lakebase.",
+    "zh": "从 UC 到 Lakebase 的同步表。"
+   }
+  },
+  {
+   "id": "b09-6",
+   "front": {
+    "en": "Where is the bill explained?",
+    "zh": "账单在哪里解释？"
+   },
+   "back": {
+    "en": "system.billing.usage, grouped by tags.",
+    "zh": "system.billing.usage，按标签分组。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "Nightly data didn't arrive in the dashboard. First place to look?",
+    "zh": "夜间数据没有出现在仪表板中。首先去哪里看？"
+   },
+   "options": [
+    {
+     "en": "Query History",
+     "zh": "Query History"
+    },
+    {
+     "en": "Runs → the job run",
+     "zh": "Runs → 作业运行"
+    },
+    {
+     "en": "Experiments",
+     "zh": "Experiments"
+    },
+    {
+     "en": "Marketplace",
+     "zh": "Marketplace"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "The job run shows which task failed.",
+    "zh": "作业运行显示哪个任务失败了。"
+   }
+  },
+  {
+   "q": {
+    "en": "Crew want answers from 3,000 PDFs. Fastest governed path for a small team?",
+    "zh": "机组希望从 3,000 份 PDF 中得到答案。小团队最快的受治理途径？"
+   },
+   "options": [
+    {
+     "en": "Paste PDFs into Playground",
+     "zh": "把 PDF 粘进 Playground"
+    },
+    {
+     "en": "Genie Agent with documents, or AI Search + agent",
+     "zh": "带文档的 Genie Agent，或 AI Search + 智能体"
+    },
+    {
+     "en": "A dashboard",
+     "zh": "仪表板"
+    },
+    {
+     "en": "A feature table",
+     "zh": "特征表"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Both keep data governed and answers grounded.",
+    "zh": "两者都能保持数据受治理、答案有据。"
+   }
+  },
+  {
+   "q": {
+    "en": "You want dev and prod to match exactly. What do you use?",
+    "zh": "你希望开发和生产完全一致。用什么？"
+   },
+   "options": [
+    {
+     "en": "Clone the workspace",
+     "zh": "克隆工作区"
+    },
+    {
+     "en": "Declarative Automation Bundles + CI",
+     "zh": "声明式自动化包 + CI"
+    },
+    {
+     "en": "Export notebooks as HTML",
+     "zh": "把 Notebook 导出为 HTML"
+    },
+    {
+     "en": "Query History",
+     "zh": "Query History"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Bundles define resources as code and deploy them per target.",
+    "zh": "包以代码定义资源，并按目标部署。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Land",
+    "zh": "落地"
+   },
+   "def": {
+    "en": "Data Ingestion, Marketplace",
+    "zh": "Data Ingestion、Marketplace"
+   }
+  },
+  {
+   "term": {
+    "en": "Govern",
+    "zh": "治理"
+   },
+   "def": {
+    "en": "Catalog",
+    "zh": "Catalog"
+   }
+  },
+  {
+   "term": {
+    "en": "Transform",
+    "zh": "转换"
+   },
+   "def": {
+    "en": "Jobs & Pipelines",
+    "zh": "Jobs & Pipelines"
+   }
+  },
+  {
+   "term": {
+    "en": "Use (analytics)",
+    "zh": "使用（分析）"
+   },
+   "def": {
+    "en": "Dashboards, Genie Agents",
+    "zh": "Dashboards、Genie Agents"
+   }
+  },
+  {
+   "term": {
+    "en": "Use (AI)",
+    "zh": "使用（AI）"
+   },
+   "def": {
+    "en": "Models, Agents, Serving",
+    "zh": "Models、Agents、Serving"
+   }
+  },
+  {
+   "term": {
+    "en": "Operate",
+    "zh": "运维"
+   },
+   "def": {
+    "en": "Runs, system tables, bundles",
+    "zh": "Runs、系统表、包"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Lesson nine. We've seen every feature. How do they actually connect in a real project?",
+   "zh": "第九课。我们已经看过所有功能。在真实项目里它们到底怎么连起来？"
+  },
+  {
+   "speaker": "B",
+   "en": "Every project has the same skeleton: land, govern, transform, use, operate. The features just plug into those five slots.",
+   "zh": "每个项目都有同样的骨架：落地、治理、转换、使用、运维。功能只是插进这五个槽位。"
+  },
+  {
+   "speaker": "A",
+   "en": "Walk me through the dashboard one.",
+   "zh": "带我走一遍仪表板那条。"
+  },
+  {
+   "speaker": "B",
+   "en": "Files land in a volume through Data Ingestion. A pipeline turns them into bronze, silver, gold. You create a metric view, then a dashboard and a Genie Agent on it, and an alert task in the job. A file-arrival trigger runs the job. You watch it in Runs.",
+   "zh": "文件通过 Data Ingestion 落地到卷中。管道把它们变成铜、银、金三层。你创建指标视图，然后在其上构建仪表板和 Genie Agent，并在作业中加一个告警任务。文件到达触发器运行作业。你在 Runs 中观察它。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the ML one?",
+   "zh": "机器学习那条呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Same gold tables become features. A notebook trains, Experiments records runs, you register the winner in Models with the champion alias, and Serving exposes it. A deployment job retrains and promotes only if it's better.",
+   "zh": "同样的金层表变成特征。Notebook 训练，Experiments 记录运行，你在 Models 中注册胜出者并设置 champion 别名，Serving 对外提供。部署作业负责重训，只有更好时才上线。"
+  },
+  {
+   "speaker": "A",
+   "en": "The agent journey?",
+   "zh": "智能体那条？"
+  },
+  {
+   "speaker": "B",
+   "en": "Parse PDFs with a pipeline into chunks, put an AI Search index on them, prototype in Playground, build the agent, evaluate it in Experiments with judges, deploy it, and route the model calls through Unity Gateway with a budget and guardrails.",
+   "zh": "用管道把 PDF 解析成分块，在其上建 AI Search 索引，在 Playground 中做原型，构建智能体，在 Experiments 中用评审评估，部署，并让模型调用经过带预算和护栏的 Unity Gateway。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the app?",
+   "zh": "应用呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Synced tables copy predictions into Lakebase, a Databricks App reads them in milliseconds and calls the agent, and a bundle deploys everything to dev and prod. Lakewatch watches the logs.",
+   "zh": "同步表把预测复制进 Lakebase，Databricks App 在毫秒内读取它们并调用智能体，包把一切部署到开发和生产。Lakewatch 监视日志。"
+  },
+  {
+   "speaker": "A",
+   "en": "What ties it all together?",
+   "zh": "什么把一切连在一起？"
+  },
+  {
+   "speaker": "B",
+   "en": "Reuse. The dashboard's gold tables feed the model, the model's predictions feed the app, the agent appears in the app. One catalog, one set of permissions.",
+   "zh": "复用。仪表板的金层表供给模型，模型的预测供给应用，智能体出现在应用里。一个目录，一套权限。"
+  },
+  {
+   "speaker": "A",
+   "en": "And when something breaks?",
+   "zh": "出问题了怎么办？"
+  },
+  {
+   "speaker": "B",
+   "en": "Missing data: Runs. Slow dashboard: Query History. Permission error: Catalog permissions. Bad answers: traces in Experiments. Big bill: system billing tables by tag.",
+   "zh": "数据缺失：看 Runs。仪表板慢：看 Query History。权限错误：看 Catalog 权限。回答不对：看 Experiments 中的追踪。账单大：按标签查 system billing 表。"
+  }
+ ],
+ "services": [
+  "unity-catalog",
+  "lakeflow",
+  "genie",
+  "mlflow",
+  "model-serving",
+  "vector-search",
+  "lakebase",
+  "databricks-apps"
+ ],
+ "sources": [
+  {
+   "title": "Databricks documentation: getting started tutorials",
+   "url": "https://docs.databricks.com/aws/en/getting-started/"
+  },
+  {
+   "title": "Declarative Automation Bundles",
+   "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/"
+  },
+  {
+   "title": "System tables reference",
+   "url": "https://docs.databricks.com/aws/en/admin/system-tables/"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Four journeys reuse each other",
+    "zh": "四条旅程相互复用"
+   },
+   "nodes": [
+    {
+     "id": "gold",
+     "label": {
+      "en": "Gold tables + metric view (J1)",
+      "zh": "金层表 + 指标视图（旅程 1）"
+     },
+     "x": 150,
+     "y": 150,
+     "kind": "data"
+    },
+    {
+     "id": "dash",
+     "label": {
+      "en": "Dashboard + Genie Agent (J1)",
+      "zh": "仪表板 + Genie Agent（旅程 1）"
+     },
+     "x": 150,
+     "y": 450,
+     "kind": "user"
+    },
+    {
+     "id": "model",
+     "label": {
+      "en": "Delay model @champion (J2)",
+      "zh": "延误模型 @champion（旅程 2）"
+     },
+     "x": 480,
+     "y": 150,
+     "kind": "service"
+    },
+    {
+     "id": "agent",
+     "label": {
+      "en": "Crew RAG agent (J3)",
+      "zh": "机组 RAG 智能体（旅程 3）"
+     },
+     "x": 480,
+     "y": 450,
+     "kind": "service"
+    },
+    {
+     "id": "lb",
+     "label": {
+      "en": "Lakebase synced tables (J4)",
+      "zh": "Lakebase 同步表（旅程 4）"
+     },
+     "x": 800,
+     "y": 150,
+     "kind": "data"
+    },
+    {
+     "id": "app",
+     "label": {
+      "en": "Gate-agent app (J4)",
+      "zh": "登机口人员应用（旅程 4）"
+     },
+     "x": 800,
+     "y": 450,
+     "kind": "user"
+    }
+   ],
+   "edges": [
+    {
+     "from": "gold",
+     "to": "dash"
+    },
+    {
+     "from": "gold",
+     "to": "model",
+     "label": {
+      "en": "features",
+      "zh": "特征"
+     }
+    },
+    {
+     "from": "model",
+     "to": "lb",
+     "label": {
+      "en": "predictions",
+      "zh": "预测"
+     }
+    },
+    {
+     "from": "lb",
+     "to": "app"
+    },
+    {
+     "from": "agent",
+     "to": "app",
+     "label": {
+      "en": "chat",
+      "zh": "对话"
+     }
+    },
+    {
+     "from": "gold",
+     "to": "lb",
+     "label": {
+      "en": "sync",
+      "zh": "同步"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Build once, reuse everywhere: that is the platform payoff.",
+    "zh": "一次构建，处处复用：这就是平台的回报。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Trace one real object end to end",
+    "zh": "端到端追踪一个真实对象"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Follow a table from source to every consumer using lineage.",
+    "zh": "用血缘从源头追踪一张表到它的每个使用者。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Catalog → pick a gold table → Lineage",
+      "zh": "Catalog → 选一张金层表 → Lineage"
+     },
+     "see": {
+      "en": "Upstream tables and the pipeline/job that writes it; downstream dashboards, models, Genie Agents.",
+      "zh": "上游表以及写入它的管道/作业；下游的仪表板、模型、Genie Agents。"
+     }
+    },
+    {
+     "title": {
+      "en": "Click the upstream pipeline",
+      "zh": "点击上游管道"
+     },
+     "see": {
+      "en": "Its graph, expectations and last update.",
+      "zh": "它的图、期望和最近一次更新。"
+     }
+    },
+    {
+     "title": {
+      "en": "Runs → filter by that job",
+      "zh": "Runs → 按该作业过滤"
+     },
+     "see": {
+      "en": "History of runs, durations, failures.",
+      "zh": "运行历史、时长、失败。"
+     }
+    },
+    {
+     "title": {
+      "en": "Click a downstream dashboard",
+      "zh": "点击一个下游仪表板"
+     },
+     "see": {
+      "en": "Then Query History → filter by that dashboard.",
+      "zh": "然后 Query History → 按该仪表板过滤。"
+     }
+    },
+    {
+     "title": {
+      "en": "SQL Editor: SELECT * FROM system.billing.usage WHERE usage_date > current_date() - 7",
+      "zh": "SQL Editor：SELECT * FROM system.billing.usage WHERE usage_date > current_date() - 7"
+     },
+     "see": {
+      "en": "What all of this cost this week.",
+      "zh": "这一切本周花了多少钱。"
+     },
+     "why": {
+      "en": "Tags on jobs and warehouses make this readable.",
+      "zh": "作业和仓库上的标签让这个结果易于解读。"
+     }
+    }
+   ],
+   "takeaways": []
+  }
+ ]
+}

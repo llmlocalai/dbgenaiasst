@@ -86,3 +86,18 @@ export function videoMedia(id: string): VideoMedia {
   const ch = readJson<Record<string, VideoMedia['chapters']>>(dir('video-chapters.json'), {});
   return { youtube: yt[id], chapters: ch[id] };
 }
+
+// Databricks 101 track: platform orientation lessons outside the exam blueprint (content/db101/).
+export function lesson101(id: string): Lesson | null {
+  const f = dir('db101', 'lessons', `${id}.json`);
+  return fs.existsSync(f) ? readJson<Lesson | null>(f, null) : null;
+}
+export function lessons101(): Lesson[] {
+  return listJson(dir('db101', 'lessons')).map((f) => lesson101(f.replace(/\.json$/, ''))).filter((l): l is Lesson => !!l);
+}
+export function video101(id: string): VideoLesson | null {
+  const f = dir('db101', 'video', `${id}.json`);
+  return fs.existsSync(f) ? readJson<VideoLesson | null>(f, null) : null;
+}
+export interface Finder101 { group: { en: string; zh: string }; items: { name: string; zh: string; lesson: string; anchor?: string; what: { en: string; zh: string }; formerly?: string }[] }
+export const finder101 = () => readJson<Finder101[]>(dir('db101', 'finder.json'), []);

@@ -8,7 +8,7 @@ Outputs
   content/audio-cues.json           start/end seconds of every line, for transcript sync and resume
   <export dir>/                     the same MP3s with readable names, if --export is given
 
-Usage: python scripts/build_audio.py [--export "C:/path/to/folder"] [--only 1.1,2.3] [--force]
+Usage: python scripts/build_audio.py [--export "C:/path/to/folder"] [--only 1.1,2.3] [--force] [--track db101]
 Requires: pip install edge-tts; ffmpeg and ffprobe on PATH.
 """
 import argparse
@@ -54,7 +54,7 @@ def to_wav(src: Path, dst: Path) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ar", "24000", "-ac", "1", str(dst)], check=True)
 
 
-async def render(lesson: dict, lang: str, tmp: Path, out: Path) -> list:
+async def render(lesson: dict, lang: str, tmp: Path, out: Path, track: str = "") -> list:
     lines = lesson["podcast"]
     parts = [tmp / f"{lang}-{i:03d}.mp3" for i in range(len(lines))]
     await asyncio.gather(*[tts(l[lang], *VOICES[lang][l["speaker"]], parts[i]) for i, l in enumerate(lines)])
@@ -70,7 +70,7 @@ async def render(lesson: dict, lang: str, tmp: Path, out: Path) -> list:
     lst = tmp / f"{lang}.txt"; lst.write_text("\n".join(listing), encoding="utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
                     "-ac", "1", "-ar", "24000", "-b:a", "40k", "-metadata", f"title={lesson['id']} {lesson['title'][lang]}",
-                    "-metadata", "artist=DB GenAI Quest", "-metadata", "album=Databricks GenAI Engineer Audio Lessons", str(out)], check=True)
+                    "-metadata", "artist=DB GenAI Quest", "-metadata", "album=" + ("Databricks 101 Audio Lessons" if track else "Databricks GenAI Engineer Audio Lessons"), str(out)], check=True)
     return cues
 
 
@@ -79,6 +79,7 @@ async def main() -> None:
     ap.add_argument("--export", help="folder to copy MP3s into with readable names")
     ap.add_argument("--only", help="comma-separated task ids")
     ap.add_argument("--force", action="store_true", help="re-render files that already exist")
+    ap.add_argument("--track", default="", help="'db101' renders the Databricks 101 lessons in content/db101/lessons")
     a = ap.parse_args()
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
@@ -87,7 +88,7 @@ async def main() -> None:
     cue_file = ROOT / "content" / "audio-cues.json"
     cues = json.loads(cue_file.read_text(encoding="utf-8")) if cue_file.exists() else {}
     only = set(a.only.split(",")) if a.only else None
-    lessons = sorted((json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "content" / "lessons").glob("*.json")), key=lambda l: [int(x) for x in l["id"].split(".")])
+    lessons = sorted((json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "content" / a.track / "lessons").glob("*.json")), key=lambda l: [int(x) if x.isdigit() else x for x in l["id"].split(".")])
     for lesson in lessons:
         if only and lesson["id"] not in only:
             continue
@@ -97,7 +98,7 @@ async def main() -> None:
             if out.exists() and key in cues and len(cues[key]) == len(lesson["podcast"]) and not a.force:
                 continue
             with tempfile.TemporaryDirectory() as tmp:
-                cues[key] = await render(lesson, lang, Path(tmp), out)
+                cues[key] = await render(lesson, lang, Path(tmp), out, a.track)
             cue_file.write_text(json.dumps(cues, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             print(f"{key}: {len(lesson['podcast'])} lines, {cues[key][-1][1] / 60:.1f} min", flush=True)
     if a.export:

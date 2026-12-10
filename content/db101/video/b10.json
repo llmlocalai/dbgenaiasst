@@ -1,0 +1,861 @@
+{
+ "id": "b10",
+ "title": {
+  "en": "Databricks 101 · 10: History and the rename decoder",
+  "zh": "Databricks 入门 101 · 第 10 课：历史与改名解码器"
+ },
+ "minutes": 4,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "History and the rename decoder",
+    "zh": "历史与改名解码器"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Databricks 101 · Lesson 10 of 10",
+     "zh": "Databricks 入门 101 · 第 10 课，共 10 课"
+    },
+    "chips": [
+     {
+      "en": "Five eras",
+      "zh": "五个时代"
+     },
+     {
+      "en": "Rename decoder",
+      "zh": "改名解码器"
+     },
+     {
+      "en": "Name families",
+      "zh": "名称家族"
+     },
+     {
+      "en": "Legacy features",
+      "zh": "旧版功能"
+     },
+     {
+      "en": "Staying current",
+      "zh": "跟上变化"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The final lesson tackles the names, which cause half the confusion.",
+     "zh": "最后一课处理名字问题，它们造成了一半的困惑。"
+    },
+    {
+     "en": "We'll walk five eras, decode every major rename, learn the name families, spot legacy features, and set habits to stay current.",
+     "zh": "我们会走过五个时代，解码每一个主要改名，学习名称家族，识别旧版功能，并养成跟上变化的习惯。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "eras",
+   "kind": "map",
+   "title": {
+    "en": "Thirteen years of layers",
+    "zh": "十三年的层层叠加"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "Thirteen years of layers",
+      "zh": "十三年的层层叠加"
+     },
+     "nodes": [
+      {
+       "id": "e1",
+       "label": {
+        "en": "2013–17: notebooks + clusters (Spark)",
+        "zh": "2013–17：Notebook + 集群（Spark）"
+       },
+       "x": 120,
+       "y": 520,
+       "kind": "service"
+      },
+      {
+       "id": "e2",
+       "label": {
+        "en": "2017–21: Delta Lake, MLflow, SQL warehouses",
+        "zh": "2017–21：Delta Lake、MLflow、SQL 仓库"
+       },
+       "x": 330,
+       "y": 420,
+       "kind": "data"
+      },
+      {
+       "id": "e3",
+       "label": {
+        "en": "2021–23: Unity Catalog, DLT, Sharing, Mosaic AI",
+        "zh": "2021–23：Unity Catalog、DLT、Sharing、Mosaic AI"
+       },
+       "x": 540,
+       "y": 320,
+       "kind": "decision",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "e4",
+       "label": {
+        "en": "2024–25: AI/BI, Genie, Lakeflow, Lakebase, Agent Bricks",
+        "zh": "2024–25：AI/BI、Genie、Lakeflow、Lakebase、Agent Bricks"
+       },
+       "x": 750,
+       "y": 220,
+       "kind": "service",
+       "service": "genie"
+      },
+      {
+       "id": "e5",
+       "label": {
+        "en": "2026: Genie family, Unity Gateway, AI Search, OpenSharing, Lakewatch",
+        "zh": "2026：Genie 家族、Unity Gateway、AI Search、OpenSharing、Lakewatch"
+       },
+       "x": 880,
+       "y": 90,
+       "kind": "user"
+      }
+     ],
+     "edges": [
+      {
+       "from": "e1",
+       "to": "e2"
+      },
+      {
+       "from": "e2",
+       "to": "e3"
+      },
+      {
+       "from": "e3",
+       "to": "e4"
+      },
+      {
+       "from": "e4",
+       "to": "e5"
+      }
+     ]
+    },
+    "steps": [
+     [
+      "e1"
+     ],
+     [
+      "e2"
+     ],
+     [
+      "e3"
+     ],
+     [
+      "e4"
+     ],
+     [
+      "e5"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Era one, 2013 to 2017: the founders of Apache Spark put Spark in the cloud. Notebooks and clusters. That's where Workspace and Compute come from.",
+     "zh": "第一个时代，2013 到 2017：Apache Spark 的创始人把 Spark 搬上云。Notebook 和集群。Workspace 和 Compute 就来自这里。",
+     "step": 0
+    },
+    {
+     "en": "Era two: the lakehouse. Delta Lake adds transactions to files, MLflow tracks models, and SQL warehouses, first called SQL endpoints, bring BI.",
+     "zh": "第二个时代：湖仓。Delta Lake 为文件加上事务，MLflow 跟踪模型，SQL 仓库，最初叫 SQL endpoints，带来 BI。",
+     "step": 1
+    },
+    {
+     "en": "Era three: governance and pipelines. Unity Catalog replaces the Hive metastore; Delta Live Tables, Delta Sharing and the Mosaic AI brand arrive.",
+     "zh": "第三个时代：治理与管道。Unity Catalog 取代 Hive 元存储；Delta Live Tables、Delta Sharing 和 Mosaic AI 品牌出现。",
+     "step": 2
+    },
+    {
+     "en": "Era four: data intelligence. AI BI dashboards, Genie, Lakeflow, Lakebase from the Neon acquisition, and Agent Bricks.",
+     "zh": "第四个时代：数据智能。AI BI 仪表板、Genie、Lakeflow、源自 Neon 收购的 Lakebase，以及 Agent Bricks。",
+     "step": 3
+    },
+    {
+     "en": "Era five, 2026: the agentic platform, with the Genie family, Unity Gateway, Lakewatch, and a wave of renames.",
+     "zh": "第五个时代，2026：智能体平台，带来 Genie 家族、Unity Gateway、Lakewatch，以及一波改名。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "decoder1",
+   "kind": "table",
+   "title": {
+    "en": "Decoder: data and pipelines",
+    "zh": "解码器：数据与管道"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Old",
+      "zh": "旧名"
+     },
+     {
+      "en": "Now",
+      "zh": "现名"
+     },
+     {
+      "en": "When",
+      "zh": "时间"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "SQL endpoint",
+       "zh": "SQL endpoint"
+      },
+      {
+       "en": "SQL warehouse",
+       "zh": "SQL 仓库"
+      },
+      {
+       "en": "2022",
+       "zh": "2022"
+      }
+     ],
+     [
+      {
+       "en": "Delta Live Tables",
+       "zh": "Delta Live Tables"
+      },
+      {
+       "en": "Lakeflow Spark Declarative Pipelines",
+       "zh": "Lakeflow Spark 声明式管道"
+      },
+      {
+       "en": "Jun 2025",
+       "zh": "2025 年 6 月"
+      }
+     ],
+     [
+      {
+       "en": "Workflows",
+       "zh": "Workflows"
+      },
+      {
+       "en": "Jobs & Pipelines (Lakeflow Jobs)",
+       "zh": "Jobs & Pipelines（Lakeflow Jobs）"
+      },
+      {
+       "en": "Jun 2025",
+       "zh": "2025 年 6 月"
+      }
+     ],
+     [
+      {
+       "en": "Asset Bundles",
+       "zh": "Asset Bundles"
+      },
+      {
+       "en": "Declarative Automation Bundles",
+       "zh": "声明式自动化包"
+      },
+      {
+       "en": "Mar 2026",
+       "zh": "2026 年 3 月"
+      }
+     ],
+     [
+      {
+       "en": "Delta Sharing",
+       "zh": "Delta Sharing"
+      },
+      {
+       "en": "OpenSharing",
+       "zh": "OpenSharing"
+      },
+      {
+       "en": "Jun 2026",
+       "zh": "2026 年 6 月"
+      }
+     ],
+     [
+      {
+       "en": "Shared / Single user",
+       "zh": "Shared / Single user"
+      },
+      {
+       "en": "Standard / Dedicated",
+       "zh": "Standard / Dedicated"
+      },
+      {
+       "en": "2024–25",
+       "zh": "2024–25"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "The decoder, part one: data and pipelines. SQL endpoints became SQL warehouses.",
+     "zh": "解码器第一部分：数据与管道。SQL endpoints 变成了 SQL 仓库。",
+     "step": 0
+    },
+    {
+     "en": "Delta Live Tables became Lakeflow Spark Declarative Pipelines in June 2025.",
+     "zh": "Delta Live Tables 在 2025 年 6 月变成了 Lakeflow Spark 声明式管道。",
+     "step": 1
+    },
+    {
+     "en": "Workflows became Jobs and Pipelines at the same time.",
+     "zh": "同时，Workflows 变成了 Jobs and Pipelines。",
+     "step": 2
+    },
+    {
+     "en": "Asset Bundles became Declarative Automation Bundles in March 2026.",
+     "zh": "Asset Bundles 在 2026 年 3 月变成了声明式自动化包。",
+     "step": 3
+    },
+    {
+     "en": "Delta Sharing became OpenSharing in June 2026.",
+     "zh": "Delta Sharing 在 2026 年 6 月变成了 OpenSharing。",
+     "step": 4
+    },
+    {
+     "en": "And the cluster access modes Shared and Single user became Standard and Dedicated.",
+     "zh": "集群访问模式 Shared 和 Single user 变成了 Standard 和 Dedicated。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "decoder2",
+   "kind": "table",
+   "title": {
+    "en": "Decoder: analytics and AI",
+    "zh": "解码器：分析与 AI"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Old",
+      "zh": "旧名"
+     },
+     {
+      "en": "Now",
+      "zh": "现名"
+     },
+     {
+      "en": "When",
+      "zh": "时间"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Lakeview dashboards",
+       "zh": "Lakeview 仪表板"
+      },
+      {
+       "en": "AI/BI dashboards",
+       "zh": "AI/BI 仪表板"
+      },
+      {
+       "en": "2024",
+       "zh": "2024"
+      }
+     ],
+     [
+      {
+       "en": "Databricks Assistant",
+       "zh": "Databricks Assistant"
+      },
+      {
+       "en": "Genie Code",
+       "zh": "Genie Code"
+      },
+      {
+       "en": "Mar 2026",
+       "zh": "2026 年 3 月"
+      }
+     ],
+     [
+      {
+       "en": "Sidebar SQL / switcher Lakehouse",
+       "zh": "侧边栏 SQL / 切换器 Lakehouse"
+      },
+      {
+       "en": "Lakehouse / Analytics and AI",
+       "zh": "Lakehouse / Analytics and AI"
+      },
+      {
+       "en": "May 2026",
+       "zh": "2026 年 5 月"
+      }
+     ],
+     [
+      {
+       "en": "Vector Search",
+       "zh": "Vector Search"
+      },
+      {
+       "en": "AI Search",
+       "zh": "AI Search"
+      },
+      {
+       "en": "Jun 2026",
+       "zh": "2026 年 6 月"
+      }
+     ],
+     [
+      {
+       "en": "Databricks One → Genie",
+       "zh": "Databricks One → Genie"
+      },
+      {
+       "en": "Genie One",
+       "zh": "Genie One"
+      },
+      {
+       "en": "Jun 2026",
+       "zh": "2026 年 6 月"
+      }
+     ],
+     [
+      {
+       "en": "Genie spaces",
+       "zh": "Genie spaces"
+      },
+      {
+       "en": "Genie Agents",
+       "zh": "Genie Agents"
+      },
+      {
+       "en": "Jul 2026",
+       "zh": "2026 年 7 月"
+      }
+     ],
+     [
+      {
+       "en": "AI Gateway",
+       "zh": "AI Gateway"
+      },
+      {
+       "en": "Unity Gateway",
+       "zh": "Unity Gateway"
+      },
+      {
+       "en": "Aug 2026 GA",
+       "zh": "2026 年 8 月正式发布"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Part two: analytics and AI. Lakeview dashboards became AI BI dashboards in 2024.",
+     "zh": "第二部分：分析与 AI。Lakeview 仪表板在 2024 年变成了 AI BI 仪表板。",
+     "step": 0
+    },
+    {
+     "en": "The Databricks Assistant became Genie Code in March 2026.",
+     "zh": "Databricks Assistant 在 2026 年 3 月变成了 Genie Code。",
+     "step": 1
+    },
+    {
+     "en": "In May, the sidebar's SQL group became Lakehouse and the switcher's Lakehouse became Analytics and AI.",
+     "zh": "5 月，侧边栏的 SQL 组变成了 Lakehouse，切换器中的 Lakehouse 变成了 Analytics and AI。",
+     "step": 2
+    },
+    {
+     "en": "In June, Vector Search became AI Search, and Databricks One, briefly Genie, became Genie One.",
+     "zh": "6 月，Vector Search 变成了 AI Search，Databricks One，短暂叫过 Genie，变成了 Genie One。",
+     "step": 4
+    },
+    {
+     "en": "In July, Genie spaces became Genie Agents. And in August, Unity Gateway, formerly AI Gateway, became generally available.",
+     "zh": "7 月，Genie spaces 变成了 Genie Agents。8 月，Unity Gateway，即原 AI Gateway，正式发布。",
+     "step": 6
+    }
+   ]
+  },
+  {
+   "id": "families",
+   "kind": "map",
+   "title": {
+    "en": "Name families",
+    "zh": "名称家族"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "Name families",
+      "zh": "名称家族"
+     },
+     "nodes": [
+      {
+       "id": "lake",
+       "label": {
+        "en": "Lake-: Lakehouse, Lakeflow, Lakebase, Lakewatch",
+        "zh": "Lake-：Lakehouse、Lakeflow、Lakebase、Lakewatch"
+       },
+       "x": 200,
+       "y": 120,
+       "kind": "data"
+      },
+      {
+       "id": "unity",
+       "label": {
+        "en": "Unity: Catalog, Gateway, metrics, ABAC",
+        "zh": "Unity：Catalog、Gateway、指标、ABAC"
+       },
+       "x": 200,
+       "y": 460,
+       "kind": "decision",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "genie",
+       "label": {
+        "en": "Genie: Agents, One, Code, Ontology, Migrate",
+        "zh": "Genie：Agents、One、Code、Ontology、Migrate"
+       },
+       "x": 800,
+       "y": 120,
+       "kind": "user",
+       "service": "genie"
+      },
+      {
+       "id": "agent",
+       "label": {
+        "en": "Agent: Bricks, Framework, Runtime, CLI",
+        "zh": "Agent：Bricks、Framework、Runtime、CLI"
+       },
+       "x": 800,
+       "y": 460,
+       "kind": "service"
+      },
+      {
+       "id": "open",
+       "label": {
+        "en": "Open: OpenSharing, Delta, Iceberg",
+        "zh": "Open：OpenSharing、Delta、Iceberg"
+       },
+       "x": 500,
+       "y": 290,
+       "kind": "external"
+      }
+     ],
+     "edges": [
+      {
+       "from": "lake",
+       "to": "open",
+       "label": {
+        "en": "formats",
+        "zh": "格式"
+       }
+      },
+      {
+       "from": "unity",
+       "to": "lake",
+       "label": {
+        "en": "governs",
+        "zh": "治理"
+       }
+      },
+      {
+       "from": "unity",
+       "to": "agent",
+       "label": {
+        "en": "governs",
+        "zh": "治理"
+       }
+      },
+      {
+       "from": "genie",
+       "to": "lake",
+       "label": {
+        "en": "reads",
+        "zh": "读取"
+       }
+      },
+      {
+       "from": "agent",
+       "to": "genie",
+       "label": {
+        "en": "powers",
+        "zh": "驱动"
+       }
+      }
+     ]
+    },
+    "steps": [
+     [
+      "lake"
+     ],
+     [
+      "unity"
+     ],
+     [
+      "genie"
+     ],
+     [
+      "agent"
+     ],
+     [
+      "open"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "The renames follow families, so the prefix tells you the job. Lake means the platform: Lakehouse, Lakeflow, Lakebase, Lakewatch.",
+     "zh": "改名遵循家族规律，所以前缀告诉你职责。Lake 代表平台：Lakehouse、Lakeflow、Lakebase、Lakewatch。",
+     "step": 0
+    },
+    {
+     "en": "Unity means governance: Unity Catalog and Unity Gateway.",
+     "zh": "Unity 代表治理：Unity Catalog 和 Unity Gateway。",
+     "step": 1
+    },
+    {
+     "en": "Genie means AI for people: Genie Agents, Genie One, Genie Code, Genie Ontology and Genie Migrate.",
+     "zh": "Genie 代表面向人的 AI：Genie Agents、Genie One、Genie Code、Genie Ontology 和 Genie Migrate。",
+     "step": 2
+    },
+    {
+     "en": "Agent means building AI: Agent Bricks and the Agent Runtime.",
+     "zh": "Agent 代表构建 AI：Agent Bricks 和 Agent Runtime。",
+     "step": 3
+    },
+    {
+     "en": "And Open means interoperability: OpenSharing, Delta and Iceberg.",
+     "zh": "Open 代表互操作：OpenSharing、Delta 和 Iceberg。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "legacy",
+   "kind": "callout",
+   "title": {
+    "en": "Legacy you will still meet",
+    "zh": "你仍会遇到的旧版"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "hive_metastore → Unity Catalog",
+      "zh": "hive_metastore → Unity Catalog"
+     },
+     {
+      "en": "DBFS mounts → UC volumes",
+      "zh": "DBFS 挂载 → UC 卷"
+     },
+     {
+      "en": "Legacy dashboards/alerts → AI/BI, new alerts",
+      "zh": "旧版仪表板/告警 → AI/BI、新告警"
+     },
+     {
+      "en": "Model stages → UC aliases",
+      "zh": "模型阶段 → UC 别名"
+     },
+     {
+      "en": "KA / Supervisor bricks → Genie Agents, Agent Bricks CLI",
+      "zh": "KA / Supervisor bricks → Genie Agents、Agent Bricks CLI"
+     }
+    ],
+    "tone": "warn"
+   },
+   "lines": [
+    {
+     "en": "Old pieces keep working for a while. If you see the hive metastore catalog, migrate to Unity Catalog.",
+     "zh": "旧组件会继续工作一段时间。如果你看到 hive 元存储目录，就迁移到 Unity Catalog。",
+     "step": 0
+    },
+    {
+     "en": "DBFS mounts are replaced by Unity Catalog volumes.",
+     "zh": "DBFS 挂载已被 Unity Catalog 卷取代。",
+     "step": 1
+    },
+    {
+     "en": "Legacy dashboards and alerts by AI BI dashboards and the new alerts.",
+     "zh": "旧版仪表板和告警被 AI BI 仪表板和新告警取代。",
+     "step": 2
+    },
+    {
+     "en": "Model stages by aliases.",
+     "zh": "模型阶段被别名取代。",
+     "step": 3
+    },
+    {
+     "en": "And the Knowledge Assistant and Supervisor Agent bricks, legacy since October 2026, by Genie Agents and the Agent Bricks CLI. Don't build new things on legacy.",
+     "zh": "Knowledge Assistant 和 Supervisor Agent bricks 自 2026 年 10 月起成为旧版，由 Genie Agents 和 Agent Bricks CLI 取代。不要在旧版之上构建新东西。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "stay",
+   "kind": "bullets",
+   "title": {
+    "en": "Staying current",
+    "zh": "跟上变化"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Monthly release notes: 'is now', 'formerly'",
+      "zh": "每月发布说明：'is now'、'formerly'"
+     },
+     {
+      "en": "Previews page in your user menu",
+      "zh": "用户菜单中的 Previews 页面"
+     },
+     {
+      "en": "Search docs for 'formerly <old name>'",
+      "zh": "在文档中搜索 'formerly <旧名>'"
+     },
+     {
+      "en": "Expect a wave every June (summit)",
+      "zh": "每年 6 月（峰会）都会有一波变化"
+     },
+     {
+      "en": "This track's feature finder",
+      "zh": "本课程的功能查找器"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "To stay current, skim the monthly release notes and look for 'is now' and 'formerly'.",
+     "zh": "要跟上变化，每月浏览发布说明，寻找 'is now' 和 'formerly'。",
+     "step": 0
+    },
+    {
+     "en": "Check the Previews page in your user menu for what is coming.",
+     "zh": "查看用户菜单中的 Previews 页面，了解即将到来的功能。",
+     "step": 1
+    },
+    {
+     "en": "When an old name puzzles you, search the docs for formerly plus that name.",
+     "zh": "当旧名字让你困惑时，在文档中搜索 formerly 加上这个名字。",
+     "step": 2
+    },
+    {
+     "en": "Expect a wave of changes every June around the Data and AI Summit.",
+     "zh": "预期每年 6 月 Data and AI Summit 前后都会有一波变化。",
+     "step": 3
+    },
+    {
+     "en": "And use this track's feature finder, which lists every sidebar item with its former names.",
+     "zh": "还要用好本课程的功能查找器，它列出了每个侧边栏项及其曾用名。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "quiz",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A 2024 tutorial says 'create a Genie space'. What do you click today?",
+     "zh": "一篇 2024 年的教程说'创建一个 Genie space'。今天你点什么？"
+    },
+    "options": [
+     {
+      "en": "Genie One",
+      "zh": "Genie One"
+     },
+     {
+      "en": "Genie Agents → New",
+      "zh": "Genie Agents → New"
+     },
+     {
+      "en": "Genie Code",
+      "zh": "Genie Code"
+     },
+     {
+      "en": "Agent Bricks",
+      "zh": "Agent Bricks"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Check yourself. A 2024 tutorial says create a Genie space. What do you click today?",
+     "zh": "自测一下。一篇 2024 年的教程说创建一个 Genie space。今天你点什么？",
+     "step": 0
+    },
+    {
+     "en": "B. Genie spaces were renamed Genie Agents in July 2026.",
+     "zh": "答案是 B。Genie spaces 于 2026 年 7 月改名为 Genie Agents。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "final",
+   "kind": "bullets",
+   "title": {
+    "en": "The whole course in one slide",
+    "zh": "一页讲完整个课程"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "One account, one Unity Catalog, many workspaces",
+      "zh": "一个账户、一个 Unity Catalog、多个工作区"
+     },
+     {
+      "en": "Land → govern → transform → use → operate",
+      "zh": "落地 → 治理 → 转换 → 使用 → 运维"
+     },
+     {
+      "en": "Compute does the work; UC checks every step",
+      "zh": "计算完成工作；UC 检查每一步"
+     },
+     {
+      "en": "Sidebar groups = jobs to be done",
+      "zh": "侧边栏分组 = 要完成的工作"
+     },
+     {
+      "en": "Names change; the skeleton doesn't",
+      "zh": "名字会变；骨架不变"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "To close the whole course: one account, one Unity Catalog, many workspaces.",
+     "zh": "为整个课程收尾：一个账户、一个 Unity Catalog、多个工作区。",
+     "step": 0
+    },
+    {
+     "en": "Every project lands, governs, transforms, uses and operates data.",
+     "zh": "每个项目都在落地、治理、转换、使用和运维数据。",
+     "step": 1
+    },
+    {
+     "en": "Compute does the work, and Unity Catalog checks every step.",
+     "zh": "计算完成工作，Unity Catalog 检查每一步。",
+     "step": 2
+    },
+    {
+     "en": "The sidebar groups are simply the jobs to be done.",
+     "zh": "侧边栏分组就是要完成的那些工作。",
+     "step": 3
+    },
+    {
+     "en": "And the names will keep changing, but that skeleton won't. Thanks for learning Databricks 101.",
+     "zh": "名字还会继续变，但这个骨架不会。感谢学习 Databricks 入门 101。",
+     "step": 4
+    }
+   ]
+  }
+ ]
+}

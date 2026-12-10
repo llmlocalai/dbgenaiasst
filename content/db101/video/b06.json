@@ -1,0 +1,1043 @@
+{
+ "id": "b06",
+ "title": {
+  "en": "Databricks 101 · 6: SQL and analytics",
+  "zh": "Databricks 入门 101 · 第 6 课：SQL 与分析"
+ },
+ "minutes": 6,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "SQL and analytics",
+    "zh": "SQL 与分析"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Databricks 101 · Lesson 6 of 10",
+     "zh": "Databricks 入门 101 · 第 6 课，共 10 课"
+    },
+    "chips": [
+     {
+      "en": "SQL Editor and Queries",
+      "zh": "SQL Editor 与 Queries"
+     },
+     {
+      "en": "Query History",
+      "zh": "Query History"
+     },
+     {
+      "en": "Dashboards",
+      "zh": "仪表板"
+     },
+     {
+      "en": "Alerts",
+      "zh": "告警"
+     },
+     {
+      "en": "Genie Agents",
+      "zh": "Genie Agents"
+     },
+     {
+      "en": "Metric views and BI tools",
+      "zh": "指标视图与 BI 工具"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Lesson six is the analyst's world: the Lakehouse and Analytics groups in your sidebar.",
+     "zh": "第六课是分析师的世界：侧边栏中的 Lakehouse 组和 Analytics 组。"
+    },
+    {
+     "en": "We cover writing, saving and tracing SQL.",
+     "zh": "我们会讲 SQL 的编写、保存和追踪。",
+     "step": 1
+    },
+    {
+     "en": "Then dashboards, alerts and Genie Agents, and finally metric views and outside BI tools.",
+     "zh": "然后是仪表板、告警和 Genie Agents，最后是指标视图和外部 BI 工具。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "desk",
+   "kind": "table",
+   "title": {
+    "en": "Desk, filing cabinet, logbook",
+    "zh": "办公桌、文件柜、日志簿"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Item",
+      "zh": "项"
+     },
+     {
+      "en": "Is",
+      "zh": "是"
+     },
+     {
+      "en": "Use to",
+      "zh": "用来"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "SQL Editor",
+       "zh": "SQL Editor"
+      },
+      {
+       "en": "The desk",
+       "zh": "办公桌"
+      },
+      {
+       "en": "Write and run SQL",
+       "zh": "编写和运行 SQL"
+      }
+     ],
+     [
+      {
+       "en": "Queries",
+       "zh": "Queries"
+      },
+      {
+       "en": "The filing cabinet",
+       "zh": "文件柜"
+      },
+      {
+       "en": "Save and reuse queries",
+       "zh": "保存和复用查询"
+      }
+     ],
+     [
+      {
+       "en": "Query History",
+       "zh": "Query History"
+      },
+      {
+       "en": "The logbook",
+       "zh": "日志簿"
+      },
+      {
+       "en": "See and debug every statement",
+       "zh": "查看和调试每条语句"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Three items are easy to mix up, so use a picture: desk, filing cabinet, logbook.",
+     "zh": "有三项很容易混淆，所以用一幅图来记：办公桌、文件柜、日志簿。"
+    },
+    {
+     "en": "The SQL Editor is the desk, where you write and run SQL on a warehouse, with a schema browser, results, charts and parameters.",
+     "zh": "SQL Editor 是办公桌，你在这里于仓库上编写和运行 SQL，有结构浏览器、结果、图表和参数。",
+     "step": 0
+    },
+    {
+     "en": "Queries is the filing cabinet: saved queries you reuse in dashboards, alerts, jobs and Genie.",
+     "zh": "Queries 是文件柜：在仪表板、告警、作业和 Genie 中复用的已保存查询。",
+     "step": 1
+    },
+    {
+     "en": "Query History is the logbook: every SQL statement from every source, including dashboards, Genie, notebooks on serverless and Power BI.",
+     "zh": "Query History 是日志簿：来自各个来源的每条 SQL 语句，包括仪表板、Genie、无服务器上的 Notebook 和 Power BI。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "history",
+   "kind": "bullets",
+   "title": {
+    "en": "Reading Query History",
+    "zh": "阅读 Query History"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Status, duration, user, warehouse, source, query tags",
+      "zh": "状态、时长、用户、仓库、来源、查询标签"
+     },
+     {
+      "en": "Query profile: time and rows per operator",
+      "zh": "查询剖析：每个算子的耗时和行数"
+     },
+     {
+      "en": "Find what queued the warehouse; debug slow tiles",
+      "zh": "找出导致仓库排队的查询；调试慢图块"
+     },
+     {
+      "en": "system.query.history for account-wide analysis",
+      "zh": "用 system.query.history 做账户级分析"
+     },
+     {
+      "en": "Not Runs: Runs is jobs and pipelines",
+      "zh": "不是 Runs：Runs 是作业和管道"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Each Query History row shows status, duration, user, warehouse, source and query tags, which teams use for cost attribution.",
+     "zh": "Query History 的每一行显示状态、时长、用户、仓库、来源和查询标签，团队用标签来做成本归属。",
+     "step": 0
+    },
+    {
+     "en": "Click a row and open the query profile: a graph of operators with time and rows for each step. It tells you why a query is slow.",
+     "zh": "点击一行，打开查询剖析：一张标有每步耗时和行数的算子图。它告诉你查询为什么慢。",
+     "step": 1
+    },
+    {
+     "en": "Use it to find the query that queued the warehouse, or to debug a slow dashboard tile.",
+     "zh": "用它找出导致仓库排队的查询，或者调试慢的仪表板图块。",
+     "step": 2
+    },
+    {
+     "en": "The same data is in the system dot query dot history table. Since August 2026 its query text is masked by default for non-admins.",
+     "zh": "同样的数据也在 system 点 query 点 history 表中。自 2026 年 8 月起，非管理员看到的查询文本默认被遮蔽。",
+     "step": 3
+    },
+    {
+     "en": "And remember, Query History is SQL statements; Runs is jobs and pipelines.",
+     "zh": "记住，Query History 是 SQL 语句；Runs 是作业和管道。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "kind": "map",
+   "title": {
+    "en": "From gold table to every answer",
+    "zh": "从金层表到各种答案"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "From gold table to every kind of answer",
+      "zh": "从金层表到各种答案"
+     },
+     "nodes": [
+      {
+       "id": "gold",
+       "label": {
+        "en": "Gold tables (Unity Catalog)",
+        "zh": "金层表（Unity Catalog）"
+       },
+       "x": 100,
+       "y": 300,
+       "kind": "data",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "mv",
+       "label": {
+        "en": "Metric view: measures + dimensions",
+        "zh": "指标视图：度量 + 维度"
+       },
+       "x": 330,
+       "y": 300,
+       "kind": "data"
+      },
+      {
+       "id": "wh",
+       "label": {
+        "en": "SQL warehouse",
+        "zh": "SQL 仓库"
+       },
+       "x": 560,
+       "y": 300,
+       "kind": "service"
+      },
+      {
+       "id": "ed",
+       "label": {
+        "en": "SQL Editor → saved Queries",
+        "zh": "SQL Editor → 已保存查询"
+       },
+       "x": 800,
+       "y": 70,
+       "kind": "user"
+      },
+      {
+       "id": "db",
+       "label": {
+        "en": "AI/BI Dashboard (published)",
+        "zh": "AI/BI 仪表板（已发布）"
+       },
+       "x": 800,
+       "y": 190,
+       "kind": "user"
+      },
+      {
+       "id": "al",
+       "label": {
+        "en": "Alert: schedule + condition → Slack",
+        "zh": "告警：计划 + 条件 → Slack"
+       },
+       "x": 800,
+       "y": 310,
+       "kind": "service"
+      },
+      {
+       "id": "ga",
+       "label": {
+        "en": "Genie Agent: instructions, trusted SQL, benchmarks",
+        "zh": "Genie Agent：指令、可信 SQL、基准"
+       },
+       "x": 800,
+       "y": 430,
+       "kind": "service",
+       "service": "genie"
+      },
+      {
+       "id": "bi",
+       "label": {
+        "en": "Power BI / Tableau / Excel",
+        "zh": "Power BI / Tableau / Excel"
+       },
+       "x": 800,
+       "y": 550,
+       "kind": "external"
+      },
+      {
+       "id": "qh",
+       "label": {
+        "en": "Query History: every statement",
+        "zh": "Query History：每条语句"
+       },
+       "x": 560,
+       "y": 520,
+       "kind": "data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "gold",
+       "to": "mv"
+      },
+      {
+       "from": "mv",
+       "to": "wh"
+      },
+      {
+       "from": "wh",
+       "to": "ed"
+      },
+      {
+       "from": "wh",
+       "to": "db"
+      },
+      {
+       "from": "wh",
+       "to": "al"
+      },
+      {
+       "from": "wh",
+       "to": "ga"
+      },
+      {
+       "from": "wh",
+       "to": "bi",
+       "label": {
+        "en": "JDBC/ODBC",
+        "zh": "JDBC/ODBC"
+       }
+      },
+      {
+       "from": "wh",
+       "to": "qh",
+       "label": {
+        "en": "logs",
+        "zh": "记录"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "gold",
+      "mv"
+     ],
+     [
+      "wh"
+     ],
+     [
+      "ed",
+      "db",
+      "al"
+     ],
+     [
+      "ga",
+      "bi"
+     ],
+     [
+      "qh"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Here is the analytics flow. Gold tables feed a metric view that defines measures once.",
+     "zh": "这是分析流程。金层表为指标视图提供数据，指标视图一次性定义度量。",
+     "step": 0
+    },
+    {
+     "en": "A SQL warehouse runs every query.",
+     "zh": "SQL 仓库运行每一个查询。",
+     "step": 1
+    },
+    {
+     "en": "Analysts explore in the SQL editor, publish dashboards and set alerts.",
+     "zh": "分析师在 SQL 编辑器中探索，发布仪表板并设置告警。",
+     "step": 2
+    },
+    {
+     "en": "Business users ask a Genie Agent, or use Power BI, Tableau or Excel over JDBC and ODBC.",
+     "zh": "业务用户询问 Genie Agent，或者通过 JDBC 和 ODBC 使用 Power BI、Tableau 或 Excel。",
+     "step": 3
+    },
+    {
+     "en": "And Query History records every statement from all of them.",
+     "zh": "Query History 记录所有这些来源的每一条语句。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "dash",
+   "kind": "flow",
+   "title": {
+    "en": "Building an AI/BI dashboard",
+    "zh": "构建 AI/BI 仪表板"
+   },
+   "visual": {
+    "stages": [
+     {
+      "label": {
+       "en": "Datasets",
+       "zh": "数据集"
+      },
+      "detail": {
+       "en": "SQL queries, tables or metric views, with parameters.",
+       "zh": "SQL 查询、表或指标视图，可带参数。"
+      }
+     },
+     {
+      "label": {
+       "en": "Canvas",
+       "zh": "画布"
+      },
+      "detail": {
+       "en": "Charts, counters, tables, filters; Genie Code can draft.",
+       "zh": "图表、计数器、表格、筛选器；Genie Code 可以起草。"
+      }
+     },
+     {
+      "label": {
+       "en": "Publish",
+       "zh": "发布"
+      },
+      "detail": {
+       "en": "Embed credentials or not; share with users and groups.",
+       "zh": "选择是否嵌入凭据；共享给用户和组。"
+      }
+     },
+     {
+      "label": {
+       "en": "Schedule",
+       "zh": "定时"
+      },
+      "detail": {
+       "en": "Refresh and send snapshots by email or Slack.",
+       "zh": "刷新并通过邮件或 Slack 发送快照。"
+      }
+     },
+     {
+      "label": {
+       "en": "Ask Genie",
+       "zh": "询问 Genie"
+      },
+      "detail": {
+       "en": "Viewers ask follow-up questions on the same data.",
+       "zh": "查看者在同一数据上追问。"
+      }
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The Dashboards item lists AI BI dashboards. They were introduced as Lakeview dashboards and renamed in 2024.",
+     "zh": "Dashboards 项列出 AI BI 仪表板。它们以 Lakeview 仪表板之名推出，2024 年改名。"
+    },
+    {
+     "en": "You start on the data tab with datasets: SQL queries, tables or metric views.",
+     "zh": "你从数据标签页开始定义数据集：SQL 查询、表或指标视图。",
+     "step": 0
+    },
+    {
+     "en": "Then you place widgets on the canvas.",
+     "zh": "然后在画布上放置组件。",
+     "step": 1
+    },
+    {
+     "en": "Then you publish. The big choice is credentials. Embedded means viewers see data as the publisher, with no grants needed. Not embedded means each viewer queries as themselves, so row filters apply.",
+     "zh": "然后发布。关键选择是凭据。嵌入意味着查看者以发布者身份看数据，无需授权。不嵌入意味着每位查看者以自己身份查询，因此行过滤生效。",
+     "step": 2
+    },
+    {
+     "en": "You can schedule refreshes and snapshots.",
+     "zh": "你可以设定刷新和快照推送。",
+     "step": 3
+    },
+    {
+     "en": "And viewers can open Genie on the dashboard to ask follow-ups.",
+     "zh": "查看者还可以在仪表板上打开 Genie 进行追问。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "alert",
+   "kind": "code",
+   "title": {
+    "en": "An alert, step by step",
+    "zh": "逐步拆解一个告警"
+   },
+   "visual": {
+    "lang": "sql",
+    "code": "-- 1. Query (runs on a SQL warehouse)\nSELECT count(*) AS failures\nFROM hack.ops.mcp_probe_log\nWHERE status = 'error'\n  AND ts > now() - INTERVAL 1 HOUR;\n\n-- 2. Condition:   failures > 0\n-- 3. Schedule:    every 15 minutes\n-- 4. Notify:      #ops-alerts (Slack destination), on trigger and on resolve\n-- Or: add it as a \"SQL alert\" task right after the pipeline in a job",
+    "focus": [
+     [
+      1,
+      5
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      9,
+      10
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Here is an alert like the one in your workspace. It starts with a query that counts probe errors in the last hour.",
+     "zh": "这是一个和你工作区中类似的告警。它从一个统计过去一小时探测错误数的查询开始。",
+     "step": 0
+    },
+    {
+     "en": "Then a condition, failures greater than zero, and a schedule, every fifteen minutes.",
+     "zh": "然后是条件：失败数大于零；以及计划：每十五分钟一次。",
+     "step": 1
+    },
+    {
+     "en": "Then a notification destination such as Slack, on trigger and when resolved. SQL alerts were rebuilt and became generally available in May 2026, and can also run as a task inside a job.",
+     "zh": "然后是通知目标，比如 Slack，在触发和恢复时通知。SQL 告警经过重建，于 2026 年 5 月正式发布，也可以作为作业中的任务运行。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "genie",
+   "kind": "map",
+   "title": {
+    "en": "How a Genie Agent answers",
+    "zh": "Genie Agent 如何回答"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "How a Genie Agent answers",
+      "zh": "Genie Agent 如何回答"
+     },
+     "nodes": [
+      {
+       "id": "q",
+       "label": {
+        "en": "Question: \"on-time rate by carrier last month\"",
+        "zh": "问题：\"上月各航司准点率\""
+       },
+       "x": 110,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "ctx",
+       "label": {
+        "en": "Context: instructions, trusted SQL, metric views, Ontology",
+        "zh": "上下文：指令、可信 SQL、指标视图、Ontology"
+       },
+       "x": 380,
+       "y": 150,
+       "kind": "decision"
+      },
+      {
+       "id": "sql",
+       "label": {
+        "en": "Generated SQL (visible to user)",
+        "zh": "生成的 SQL（用户可见）"
+       },
+       "x": 380,
+       "y": 420,
+       "kind": "service"
+      },
+      {
+       "id": "wh",
+       "label": {
+        "en": "Runs on SQL warehouse as the user",
+        "zh": "以用户身份在 SQL 仓库上运行"
+       },
+       "x": 640,
+       "y": 420,
+       "kind": "service"
+      },
+      {
+       "id": "uc",
+       "label": {
+        "en": "UC permissions, filters, masks",
+        "zh": "UC 权限、过滤、掩码"
+       },
+       "x": 640,
+       "y": 160,
+       "kind": "decision",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "ans",
+       "label": {
+        "en": "Answer + chart + follow-ups",
+        "zh": "答案 + 图表 + 追问"
+       },
+       "x": 900,
+       "y": 300,
+       "kind": "user"
+      }
+     ],
+     "edges": [
+      {
+       "from": "q",
+       "to": "ctx"
+      },
+      {
+       "from": "ctx",
+       "to": "sql"
+      },
+      {
+       "from": "sql",
+       "to": "wh"
+      },
+      {
+       "from": "wh",
+       "to": "uc",
+       "label": {
+        "en": "checked",
+        "zh": "检查"
+       }
+      },
+      {
+       "from": "wh",
+       "to": "ans"
+      },
+      {
+       "from": "ans",
+       "to": "q",
+       "label": {
+        "en": "refine",
+        "zh": "细化"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "q"
+     ],
+     [
+      "ctx"
+     ],
+     [
+      "sql"
+     ],
+     [
+      "wh",
+      "uc"
+     ],
+     [
+      "ans"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Genie Agents, called Genie spaces until July 2026, let business users ask in plain language. A user asks for on-time rate by carrier last month.",
+     "zh": "Genie Agents 在 2026 年 7 月之前叫 Genie spaces，让业务用户用自然语言提问。一位用户询问上个月各航司的准点率。",
+     "step": 0
+    },
+    {
+     "en": "Genie uses the context an analyst curated: instructions, trusted example SQL, metric views, and the Genie Ontology.",
+     "zh": "Genie 使用分析师精心配置的上下文：指令、可信示例 SQL、指标视图以及 Genie Ontology。",
+     "step": 1
+    },
+    {
+     "en": "It generates SQL, which the user can see.",
+     "zh": "它生成 SQL，用户可以看到。",
+     "step": 2
+    },
+    {
+     "en": "That SQL runs on a warehouse as the user, so Unity Catalog permissions, filters and masks all apply.",
+     "zh": "该 SQL 以用户身份在仓库上运行，因此 Unity Catalog 的权限、过滤和掩码全部生效。",
+     "step": 3
+    },
+    {
+     "en": "The answer comes back with a chart and suggested follow-ups. Users meet Genie in the workspace, on dashboards, in Genie One, Slack, Teams and mobile.",
+     "zh": "答案连同图表和建议的追问一起返回。用户可以在工作区、仪表板、Genie One、Slack、Teams 和移动端使用 Genie。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "curate",
+   "kind": "bullets",
+   "title": {
+    "en": "Curating a good Genie Agent",
+    "zh": "配置一个好的 Genie Agent"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Few, focused tables or metric views",
+      "zh": "少而聚焦的表或指标视图"
+     },
+     {
+      "en": "Instructions in business language",
+      "zh": "用业务语言写的指令"
+     },
+     {
+      "en": "Trusted example SQL and functions",
+      "zh": "可信的示例 SQL 和函数"
+     },
+     {
+      "en": "Benchmarks to measure accuracy",
+      "zh": "用于衡量准确率的基准测试"
+     },
+     {
+      "en": "Late 2026: documents, subagents, actions",
+      "zh": "2026 年下半年：文档、子智能体、操作"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "What makes a Genie Agent good? First, few focused tables or metric views, not the whole catalog.",
+     "zh": "什么样的 Genie Agent 才好？首先，少而聚焦的表或指标视图，而不是整个目录。",
+     "step": 0
+    },
+    {
+     "en": "Second, instructions in business language, like on-time means arrival delay under fifteen minutes.",
+     "zh": "第二，用业务语言写的指令，比如准点指到达延误少于十五分钟。",
+     "step": 1
+    },
+    {
+     "en": "Third, trusted example SQL so common questions use vetted logic.",
+     "zh": "第三，可信的示例 SQL，让常见问题使用经过审核的逻辑。",
+     "step": 2
+    },
+    {
+     "en": "Fourth, benchmarks: test questions with expected answers, so you can measure accuracy after every change.",
+     "zh": "第四，基准测试：带预期答案的测试问题，让你在每次修改后都能衡量准确率。",
+     "step": 3
+    },
+    {
+     "en": "And since late 2026, Genie Agents can also read documents, use subagents and take actions in other systems.",
+     "zh": "自 2026 年下半年起，Genie Agents 还能读取文档、使用子智能体，并在其他系统中执行操作。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "metric",
+   "kind": "code",
+   "title": {
+    "en": "Metric views: one definition",
+    "zh": "指标视图：唯一口径"
+   },
+   "visual": {
+    "lang": "sql",
+    "code": "-- Defined once (YAML in Unity Catalog):\n--   source: prod.aviation.gold_flights\n--   dimensions: carrier, flight_date\n--   measures:\n--     on_time_rate: AVG(CASE WHEN arr_delay < 15 THEN 1 ELSE 0 END)\n\n-- Used everywhere: SQL, dashboards, Genie, Power BI, Excel\nSELECT carrier, MEASURE(on_time_rate)\nFROM prod.aviation.flight_metrics\nGROUP BY carrier;",
+    "focus": [
+     [
+      1,
+      5
+     ],
+     [
+      7,
+      10
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Behind good dashboards and good Genie answers is the metric view. You define dimensions and measures once, in YAML, as a Unity Catalog object.",
+     "zh": "好仪表板和好 Genie 答案的背后是指标视图。你以 YAML 一次性定义维度和度量，作为一个 Unity Catalog 对象。",
+     "step": 0
+    },
+    {
+     "en": "Then every tool queries it with MEASURE: the SQL editor, dashboards, Genie, Power BI and Excel. So on-time rate means exactly the same thing everywhere.",
+     "zh": "然后各工具都用 MEASURE 查询它：SQL 编辑器、仪表板、Genie、Power BI 和 Excel。这样准点率在各处的含义完全一致。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "compare",
+   "kind": "table",
+   "title": {
+    "en": "Dashboard, Genie Agent or alert?",
+    "zh": "仪表板、Genie Agent 还是告警？"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "",
+      "zh": ""
+     },
+     {
+      "en": "Answers",
+      "zh": "回答"
+     },
+     {
+      "en": "Delivered as",
+      "zh": "交付形式"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Dashboard",
+       "zh": "仪表板"
+      },
+      {
+       "en": "Questions you predicted",
+       "zh": "你预料到的问题"
+      },
+      {
+       "en": "Published pages, schedules",
+       "zh": "已发布页面、定时推送"
+      }
+     ],
+     [
+      {
+       "en": "Genie Agent",
+       "zh": "Genie Agent"
+      },
+      {
+       "en": "Follow-ups you did not",
+       "zh": "你没预料到的追问"
+      },
+      {
+       "en": "Chat in many places",
+       "zh": "多处可用的对话"
+      }
+     ],
+     [
+      {
+       "en": "Alert",
+       "zh": "告警"
+      },
+      {
+       "en": "Is something wrong now?",
+       "zh": "现在是否有问题？"
+      },
+      {
+       "en": "Notifications",
+       "zh": "通知"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Which should you build? A dashboard answers the questions you predicted.",
+     "zh": "应该建哪个？仪表板回答你预料到的问题。",
+     "step": 0
+    },
+    {
+     "en": "A Genie Agent answers the follow-ups you did not predict.",
+     "zh": "Genie Agent 回答你没预料到的追问。",
+     "step": 1
+    },
+    {
+     "en": "And an alert tells you when something is wrong right now. Most teams build all three on the same metric views.",
+     "zh": "告警告诉你现在是否有问题。大多数团队基于同一批指标视图同时构建这三者。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Common confusions",
+    "zh": "常见困惑"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Query History ≠ Runs",
+      "zh": "Query History ≠ Runs"
+     },
+     {
+      "en": "Embedded credentials ignore viewers' row filters",
+      "zh": "嵌入凭据会忽略查看者的行过滤"
+     },
+     {
+      "en": "Genie runs as the user; it cannot bypass UC",
+      "zh": "Genie 以用户身份运行；无法绕过 UC"
+     },
+     {
+      "en": "More tables make Genie worse, not better",
+      "zh": "表越多 Genie 越差，而不是越好"
+     }
+    ],
+    "tone": "warn"
+   },
+   "lines": [
+    {
+     "en": "Four confusions. Query History is SQL statements; Runs is jobs and pipelines.",
+     "zh": "四个困惑。Query History 是 SQL 语句；Runs 是作业和管道。",
+     "step": 0
+    },
+    {
+     "en": "A dashboard with embedded credentials shows the publisher's view of the data, so per-viewer row filters do not apply.",
+     "zh": "嵌入凭据的仪表板显示的是发布者视角的数据，因此按查看者的行过滤不会生效。",
+     "step": 1
+    },
+    {
+     "en": "Genie runs as the asking user, so it cannot bypass Unity Catalog.",
+     "zh": "Genie 以提问用户的身份运行，因此无法绕过 Unity Catalog。",
+     "step": 2
+    },
+    {
+     "en": "And adding every table to a Genie Agent makes answers worse. Curate.",
+     "zh": "把所有表都加进 Genie Agent 会让答案变差。要精选。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "quiz",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Regional managers must see only their region in one shared dashboard. How do you publish?",
+     "zh": "区域经理在同一个共享仪表板中只能看到自己的区域。如何发布？"
+    },
+    "options": [
+     {
+      "en": "Embed credentials",
+      "zh": "嵌入凭据"
+     },
+     {
+      "en": "Don't embed, plus a row filter",
+      "zh": "不嵌入，加行过滤"
+     },
+     {
+      "en": "Share the SQL editor",
+      "zh": "共享 SQL 编辑器"
+     },
+     {
+      "en": "Export CSVs",
+      "zh": "导出 CSV"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Check yourself. Regional managers must see only their region in one shared dashboard. How do you publish it?",
+     "zh": "自测一下。区域经理在同一个共享仪表板中只能看到自己的区域。如何发布？",
+     "step": 0
+    },
+    {
+     "en": "B. Put a row filter on the table and publish without embedded credentials, so each manager queries as themselves.",
+     "zh": "答案是 B。在表上设置行过滤，并以不嵌入凭据的方式发布，让每位经理以自己的身份查询。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Recap",
+    "zh": "回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Editor = desk, Queries = cabinet, Query History = logbook",
+      "zh": "编辑器 = 办公桌，Queries = 文件柜，Query History = 日志簿"
+     },
+     {
+      "en": "Dashboards: datasets, canvas, publish, credentials",
+      "zh": "仪表板：数据集、画布、发布、凭据"
+     },
+     {
+      "en": "Alerts: query + condition + schedule + notify",
+      "zh": "告警：查询 + 条件 + 计划 + 通知"
+     },
+     {
+      "en": "Genie Agents: curated context, run as the user",
+      "zh": "Genie Agents：精选上下文，以用户身份运行"
+     },
+     {
+      "en": "Metric views: one definition for every tool",
+      "zh": "指标视图：所有工具共用一个定义"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Recap. The editor is the desk, Queries the filing cabinet, Query History the logbook.",
+     "zh": "回顾。编辑器是办公桌，Queries 是文件柜，Query History 是日志簿。",
+     "step": 0
+    },
+    {
+     "en": "Dashboards are datasets plus canvas plus publish, with a credentials choice.",
+     "zh": "仪表板 = 数据集 + 画布 + 发布，外加凭据选择。",
+     "step": 1
+    },
+    {
+     "en": "Alerts are query, condition, schedule and notification.",
+     "zh": "告警 = 查询、条件、计划和通知。",
+     "step": 2
+    },
+    {
+     "en": "Genie Agents answer business users with curated context, as the user.",
+     "zh": "Genie Agents 用精选上下文、以用户身份回答业务用户。",
+     "step": 3
+    },
+    {
+     "en": "And metric views keep definitions consistent. Next lesson: the AI and ML group, from Playground to Serving.",
+     "zh": "指标视图保持口径一致。下一课：AI 与机器学习组，从 Playground 到 Serving。",
+     "step": 4
+    }
+   ]
+  }
+ ]
+}

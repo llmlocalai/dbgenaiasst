@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { Lesson, Task, VideoLesson as VL, VideoMedia } from '@/lib/types';
+import type { Bi, Lesson, Task, VideoLesson as VL, VideoMedia } from '@/lib/types';
 import { useGame } from '@/lib/store';
 import { useHydrated } from '@/lib/useHydrated';
 import { T, useLang, pick } from '@/lib/i18n';
 import { WORLDS } from '@/lib/worlds';
-import { track } from '@/lib/events';
+import { track as logEvent } from '@/lib/events';
 import { BiRich, Ring, LETTERS } from './ui';
 import Diagram from './Diagram';
 import AudioLesson from './AudioLesson';
@@ -29,15 +29,17 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
   { id: 'match', ico: '🧩', label: { en: 'Match game', zh: '配对游戏' } },
 ];
 
-export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media }: { lesson: Lesson; task: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia }) {
+export interface Track { base: string; label: Bi; icon: string; color: string; num: number; total: number }
+export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media, track }: { lesson: Lesson; task?: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia; track?: Track }) {
   const h = useHydrated();
   const lang = useLang();
   const s = useGame();
   const [tab, setTab] = useState<Tab>(video ? 'video' : 'learn');
   const prog = h ? s.lessons[lesson.id] : undefined;
   const read = prog?.read ?? [];
-  const w = WORLDS[lesson.domain];
-  useEffect(() => { s.setLesson(lesson.id, {}); track('lesson-open', lesson.id); }, [lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = track ? { ...WORLDS[lesson.domain], color: track.color } : WORLDS[lesson.domain];
+  const base = track?.base ?? '/learn';
+  useEffect(() => { s.setLesson(lesson.id, {}); logEvent('lesson-open', lesson.id); }, [lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = new URL(location.href).searchParams.get('tab') as Tab | null; if (t && TABS.some((x) => x.id === t)) setTab(t); }, []);
   const checksOk = Object.values(prog?.checks ?? {}).filter(Boolean).length;
   const pct = lesson.sections.length ? read.length / lesson.sections.length : 0;
@@ -46,14 +48,15 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
     <div className={`w-${lesson.domain}`} style={{ ['--c' as string]: w.color }}>
       <header className="world" style={{ minHeight: 0, marginBottom: 16 }}>
         <div className="w-orb" />
-        <div className="row tiny"><Link href={`/world/${lesson.domain}/`} className="chip dchip" style={{ ['--c' as string]: w.color }}>{w.icon} {lesson.domain} · <T v={w.name} /></Link><span className="chip"><T v={{ en: `Task ${lesson.id}`, zh: `任务 ${lesson.id}` }} /></span><span className="chip">{task.skills.length} <T v={{ en: 'skills', zh: '项技能' }} /></span></div>
+        {track ? <div className="row tiny"><Link href={`${track.base}/`} className="chip dchip" style={{ ['--c' as string]: w.color }}>{track.icon} <T v={track.label} /></Link><span className="chip"><T v={{ en: `Lesson ${track.num} of ${track.total}`, zh: `第 ${track.num} 课，共 ${track.total} 课` }} /></span><span className="chip">{lesson.sections.length} <T v={{ en: 'sections', zh: '个小节' }} /></span></div>
+        : task && <div className="row tiny"><Link href={`/world/${lesson.domain}/`} className="chip dchip" style={{ ['--c' as string]: w.color }}>{w.icon} {lesson.domain} · <T v={w.name} /></Link><span className="chip"><T v={{ en: `Task ${lesson.id}`, zh: `任务 ${lesson.id}` }} /></span><span className="chip">{task.skills.length} <T v={{ en: 'skills', zh: '项技能' }} /></span></div>}
         <h1 style={{ margin: '6px 0 0' }}><T v={lesson.title} /></h1>
         <div className="muted"><BiRich v={lesson.summary} /></div>
       </header>
 
       <div className="tabs" role="tablist">
         {TABS.filter((t) => (t.id !== 'video' || video) && (t.id !== 'demos' || (lesson.walkthroughs ?? []).length)).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.ico} <T v={t.label} /></button>)}
-        <Link className="tab" href={`/practice/?task=${lesson.id}`}>🎯 <T v={{ en: `Practice (${qCount})`, zh: `练习（${qCount}）` }} /></Link>
+        {!track && <Link className="tab" href={`/practice/?task=${lesson.id}`}>🎯 <T v={{ en: `Practice (${qCount})`, zh: `练习（${qCount}）` }} /></Link>}
       </div>
 
       <div className="lesson-layout" style={{ marginTop: 18 }}>
@@ -88,12 +91,12 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
                 <Diagram d={m} names={names} />
               </div>
             ))}
-            <p className="small muted" style={{ marginTop: 12 }}><Link href={`/map/?focus=${lesson.id}`} style={{ color: 'var(--accent)' }}><T v={{ en: 'See how this task connects to skills and services on the knowledge map →', zh: '在知识图谱中查看本任务与技能和服务的关系 →' }} /></Link></p>
+            {!track && <p className="small muted" style={{ marginTop: 12 }}><Link href={`/map/?focus=${lesson.id}`} style={{ color: 'var(--accent)' }}><T v={{ en: 'See how this task connects to skills and services on the knowledge map →', zh: '在知识图谱中查看本任务与技能和服务的关系 →' }} /></Link></p>}
           </div>}
 
           {tab === 'compare' && <>
             <div className="card">
-              <h2>🔑 <T v={{ en: 'Exam-critical key points', zh: '考试关键要点' }} /></h2>
+              <h2>🔑 <T v={track ? { en: 'Key points to remember', zh: '必须记住的要点' } : { en: 'Exam-critical key points', zh: '考试关键要点' }} /></h2>
               <div className="col" style={{ gap: 8 }}>{lesson.keyPoints.map((k, i) => <div key={i} className="kp"><span className="n">{i + 1}</span><span><T v={k} /></span></div>)}</div>
             </div>
             {lesson.comparisons.map((c, ci) => (
@@ -106,7 +109,7 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
               </div>
             ))}
             <div className="card">
-              <h2>⚠️ <T v={{ en: 'Traps and look-alike answers', zh: '常见陷阱与似是而非的选项' }} /></h2>
+              <h2>⚠️ <T v={track ? { en: 'Common confusions, cleared up', zh: '常见困惑与澄清' } : { en: 'Traps and look-alike answers', zh: '常见陷阱与似是而非的选项' }} /></h2>
               <div className="col" style={{ gap: 8 }}>{lesson.traps.map((t, i) => <div key={i} className="kp trap"><span className="n" style={{ ['--c' as string]: 'var(--bad)' }}>!</span><span><T v={t} /></span></div>)}</div>
             </div>
           </>}
@@ -128,8 +131,8 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
           {tab === 'match' && <div className="card pad-lg"><MatchGame pairs={lesson.match} onFinish={(sc) => s.setLesson(lesson.id, { match: Math.max(sc, prog?.match ?? 0) })} /></div>}
 
           <div className="row between" style={{ marginTop: 6 }}>
-            {prev ? <Link className="btn" href={`/learn/${prev}/`}>← <T v={{ en: `Task ${prev}`, zh: `任务 ${prev}` }} /></Link> : <span />}
-            {next ? <Link className="btn primary" href={`/learn/${next}/`}><T v={{ en: `Next: Task ${next}`, zh: `下一课：任务 ${next}` }} /> →</Link> : <Link className="btn primary" href="/exam/"><T v={{ en: 'Take a mock exam', zh: '参加模拟考试' }} /> →</Link>}
+            {prev ? <Link className="btn" href={`${base}/${prev}/`}>← <T v={track ? { en: 'Previous lesson', zh: '上一课' } : { en: `Task ${prev}`, zh: `任务 ${prev}` }} /></Link> : <span />}
+            {next ? <Link className="btn primary" href={`${base}/${next}/`}><T v={track ? { en: 'Next lesson', zh: '下一课' } : { en: `Next: Task ${next}`, zh: `下一课：任务 ${next}` }} /> →</Link> : track ? <Link className="btn primary" href="/learn/"><T v={{ en: 'Continue to the GenAI Engineer lessons', zh: '继续学习生成式 AI 工程师课程' }} /> →</Link> : <Link className="btn primary" href="/exam/"><T v={{ en: 'Take a mock exam', zh: '参加模拟考试' }} /> →</Link>}
           </div>
         </div>
 
@@ -147,19 +150,19 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
             <div className="eyebrow"><T v={{ en: 'Sections', zh: '小节' }} /></div>
             <div className="col" style={{ gap: 4, marginTop: 8 }}>{lesson.sections.map((sec, i) => <a key={sec.id} href={`#${sec.id}`} className="small" style={{ color: read.includes(sec.id) ? 'var(--ok)' : 'var(--text-2)' }}>{read.includes(sec.id) ? '✓' : `${i + 1}.`} {pick(sec.heading, lang)}</a>)}</div>
           </div>}
-          <details className="card">
+          {task && <details className="card">
             <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: 'Official skills (exam guide)', zh: '官方技能（考试指南）' }} /></summary>
             <div className="col" style={{ gap: 8, marginTop: 8 }}>{task.skills.map((k) => <div key={k.id} className="small"><b>{k.id}</b> <span className="muted"><T v={k.text} /></span></div>)}</div>
-          </details>
+          </details>}
           <div className="card">
-            <div className="eyebrow"><T v={{ en: 'Services in this task', zh: '本任务涉及的服务' }} /></div>
-            <div className="row" style={{ marginTop: 8, gap: 6 }}>{lesson.services.map((id) => <Link key={id} href={`/services/${id}/`} className="chip">{names[id] || id}</Link>)}</div>
+            <div className="eyebrow"><T v={track ? { en: 'Features in this lesson', zh: '本课涉及的功能' } : { en: 'Services in this task', zh: '本任务涉及的服务' }} /></div>
+            <div className="row" style={{ marginTop: 8, gap: 6 }}>{lesson.services.map((id) => names[id] ? <Link key={id} href={`/services/${id}/`} className="chip">{names[id]}</Link> : <span key={id} className="chip">{id}</span>)}</div>
           </div>
           <details className="card">
             <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: `Sources (${lesson.sources.length})`, zh: `来源（${lesson.sources.length}）` }} /></summary>
             <ul className="tiny" style={{ paddingLeft: 16, margin: '8px 0 0' }}>{lesson.sources.map((x, i) => <li key={i}><a href={x.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>{x.title}</a></li>)}</ul>
           </details>
-          <Link className="btn block" href={`/tutor/?task=${lesson.id}`}>🤖 <T v={{ en: 'Ask the tutor about this task', zh: '就本任务请教 AI 导师' }} /></Link>
+          <Link className="btn block" href={track ? '/tutor/' : `/tutor/?task=${lesson.id}`}>🤖 <T v={track ? { en: 'Ask the AI tutor', zh: '请教 AI 导师' } : { en: 'Ask the tutor about this task', zh: '就本任务请教 AI 导师' }} /></Link>
         </aside>
       </div>
     </div>

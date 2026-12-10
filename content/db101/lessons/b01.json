@@ -1,0 +1,1353 @@
+{
+ "id": "b01",
+ "domain": "D1",
+ "title": {
+  "en": "The big picture: how Databricks fits together",
+  "zh": "全景图：Databricks 是如何组合在一起的"
+ },
+ "summary": {
+  "en": "The lakehouse idea, the account → workspace → metastore containers, control vs compute plane, the five apps in the switcher, and a way to read the whole sidebar.",
+  "zh": "湖仓理念、账户 → 工作区 → 元存储三层容器、控制平面与计算平面、应用切换器中的五个应用，以及读懂整个侧边栏的方法。"
+ },
+ "objectives": [
+  {
+   "en": "Explain the lakehouse in one sentence and why one copy of data matters",
+   "zh": "用一句话解释湖仓，以及为什么'一份数据'很重要"
+  },
+  {
+   "en": "Distinguish account, workspace and metastore",
+   "zh": "区分账户、工作区和元存储"
+  },
+  {
+   "en": "Explain control plane, compute plane, classic vs serverless, and DBUs",
+   "zh": "解释控制平面、计算平面、经典与无服务器，以及 DBU"
+  },
+  {
+   "en": "Name the five app-switcher entries and their audiences",
+   "zh": "说出应用切换器的五个入口及其用户"
+  },
+  {
+   "en": "Group every sidebar item into its neighborhood",
+   "zh": "把每个侧边栏项归入其所属街区"
+  },
+  {
+   "en": "Tell workspace objects from catalog objects",
+   "zh": "区分工作区对象与目录对象"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-what",
+   "skills": [],
+   "heading": {
+    "en": "What Databricks actually is",
+    "zh": "Databricks 到底是什么"
+   },
+   "body": {
+    "en": "Databricks is easiest to understand as **one big building with many rooms, all sharing the same basement**. The basement is your data, stored as open files (Delta Lake or Iceberg) in cloud object storage such as Amazon S3. Every room upstairs (notebooks, SQL, dashboards, pipelines, machine learning, agents, apps) reads and writes that same basement, and one security desk (Unity Catalog) decides who can open which door.\n\nThat is what the marketing term **lakehouse** means: the cheap, open storage of a *data lake* plus the tables, transactions and governance of a *data warehouse*, in one place. Before lakehouses, companies copied data from a lake into a separate warehouse for BI and into yet another system for ML. Databricks' whole pitch is *one copy of the data, many ways to use it*.\n\nDatabricks now calls itself the **Data Intelligence Platform**: the lakehouse plus AI that understands your data (Genie, Genie Code, agents). You will see three layers everywhere:\n\n1. **Storage**: open files in your cloud account (Delta Lake / Iceberg), never locked in a proprietary format.\n2. **Governance**: Unity Catalog, the single list of every table, file, model, function and agent, with permissions and lineage.\n3. **Compute and experiences**: the engines (Spark, Photon, SQL warehouses, serverless) and the screens you see in the sidebar.\n\nAlmost every confusing menu item is just *one more experience on top of the same governed data*. Keep that picture and the sidebar stops looking random.",
+    "zh": "理解 Databricks 最简单的方法：把它想成**一栋有很多房间、但共用同一个地下室的大楼**。地下室就是你的数据，以开放文件格式（Delta Lake 或 Iceberg）存放在云对象存储（例如 Amazon S3）中。楼上的每个房间（Notebook、SQL、仪表板、管道、机器学习、智能体、应用）都读写同一个地下室，而一个安保前台（Unity Catalog）决定谁能打开哪扇门。\n\n这就是营销术语 **lakehouse（湖仓）** 的含义：*数据湖*的廉价开放存储，加上*数据仓库*的表、事务和治理，合二为一。在湖仓出现之前，企业要把数据从数据湖复制到单独的数据仓库做 BI，再复制到另一个系统做机器学习。Databricks 的核心主张就是：*一份数据，多种用法*。\n\nDatabricks 现在自称 **Data Intelligence Platform（数据智能平台）**：湖仓，再加上理解你数据的 AI（Genie、Genie Code、智能体）。你会处处看到三层结构：\n\n1. **存储**：放在你自己云账户里的开放文件（Delta Lake / Iceberg），不会被锁进专有格式。\n2. **治理**：Unity Catalog，记录每张表、每个文件、模型、函数和智能体的唯一清单，附带权限和血缘。\n3. **计算与体验**：各种引擎（Spark、Photon、SQL 仓库、无服务器）以及你在侧边栏里看到的各个界面。\n\n几乎每个让人困惑的菜单项，都只是*同一份受治理数据之上的又一种使用体验*。记住这幅图，侧边栏就不再显得杂乱无章。"
+   }
+  },
+  {
+   "id": "s-account",
+   "skills": [],
+   "heading": {
+    "en": "Account, workspace, metastore: the three containers",
+    "zh": "账户、工作区、元存储：三个容器"
+   },
+   "body": {
+    "en": "Before any menu makes sense you need the three containers that hold everything:\n\n| Container | What it is | Who manages it | Where you see it |\n|---|---|---|---|\n| **Account** | Your company's Databricks subscription. Holds users, groups, service principals, billing, budgets, and all workspaces. | Account admins | The account console (accounts.cloud.databricks.com) |\n| **Workspace** | One web environment with its own URL, folders, notebooks, jobs and compute. A company often has dev, test and prod workspaces. | Workspace admins | The URL you log in to. In your screenshot the workspace switcher at the top right says *gsa-mcp-hackathon*. |\n| **Metastore** | Unity Catalog's top container for data and AI objects, one per cloud region. Several workspaces in the same region attach to the same metastore and therefore *see the same catalogs*. | Metastore / account admins | Catalog Explorer (the Catalog sidebar item) |\n\nThe key insight: **workspaces hold work; the metastore holds data.** Notebooks, folders, jobs and clusters belong to one workspace. Tables, volumes, models and functions belong to the metastore and can be shared by many workspaces. That is why a table you create in the dev workspace can show up in the prod workspace (if both are bound to that catalog), but a notebook cannot.\n\nIdentities (users, groups, service principals) are defined once at the **account** level and then assigned to workspaces. Permissions on *data* are Unity Catalog grants; permissions on *workspace things* (a folder, a job, a cluster) are workspace access control lists.",
+    "zh": "在任何菜单变得好懂之前，你需要先认识容纳一切的三个容器：\n\n| 容器 | 它是什么 | 谁来管理 | 在哪里看到 |\n|---|---|---|---|\n| **账户（Account）** | 公司的 Databricks 订阅。包含用户、组、服务主体、计费、预算以及所有工作区。 | 账户管理员 | 账户控制台（accounts.cloud.databricks.com） |\n| **工作区（Workspace）** | 一个拥有独立 URL、文件夹、Notebook、作业和计算资源的 Web 环境。公司通常有开发、测试、生产等多个工作区。 | 工作区管理员 | 你登录的 URL。在你的截图中，右上角的工作区切换器显示 *gsa-mcp-hackathon*。 |\n| **元存储（Metastore）** | Unity Catalog 中数据与 AI 对象的最顶层容器，每个云区域一个。同一区域的多个工作区挂接同一个元存储，因此*看到相同的目录*。 | 元存储 / 账户管理员 | Catalog Explorer（侧边栏的 Catalog 项） |\n\n关键认识：**工作区存放\"工作\"，元存储存放\"数据\"。** Notebook、文件夹、作业和集群属于某一个工作区；表、卷、模型和函数属于元存储，可被多个工作区共享。所以你在开发工作区建的表可以出现在生产工作区（只要两者都绑定了该目录），而 Notebook 不会。\n\n身份（用户、组、服务主体）在**账户**层面统一定义，然后分配给各工作区。*数据*的权限是 Unity Catalog 授权；*工作区内事物*（文件夹、作业、集群）的权限是工作区访问控制列表（ACL）。"
+   }
+  },
+  {
+   "id": "s-planes",
+   "skills": [],
+   "heading": {
+    "en": "Control plane, compute plane, serverless",
+    "zh": "控制平面、计算平面与无服务器"
+   },
+   "body": {
+    "en": "When you click *Run*, two halves of Databricks cooperate:\n\n- **Control plane** (run by Databricks): the web UI, the notebook and job services, the REST APIs, Unity Catalog's metadata service, schedulers. It stores *instructions and metadata*, not your table data.\n- **Compute plane**: the machines that actually process data. There are two flavors:\n  - **Classic compute** runs virtual machines *in your own cloud account* (your VPC, your EC2 bill). You pick instance types, sizes, and wait a few minutes for startup.\n  - **Serverless compute** runs in a Databricks-managed pool of machines. It starts in seconds, scales automatically, and you never pick instance types. Databricks keeps it isolated and connected to your storage.\n\nYour data always lives in **cloud object storage** (your S3 bucket, or Databricks-managed *default storage* in serverless workspaces). Compute reads it, processes it, writes results back, and then can shut down. **Storage and compute are separate and billed separately**: you can keep petabytes of data and pay for compute only while something runs.\n\nDatabricks bills compute in **DBUs (Databricks Units)**, a normalized unit of processing per hour, priced differently per product (jobs, SQL, serverless, model serving). That is why the same work costs differently on an all-purpose cluster versus a job cluster versus serverless.\n\nSince 2025 the default direction is **serverless everything**: serverless notebooks, serverless jobs, serverless SQL warehouses, serverless pipelines, serverless model serving, and even fully *serverless workspaces* (GA January 2026) that need no cloud setup at all.",
+    "zh": "当你点击 *Run* 时，Databricks 的两个部分会协同工作：\n\n- **控制平面**（由 Databricks 运行）：Web 界面、Notebook 与作业服务、REST API、Unity Catalog 的元数据服务、调度器。它保存的是*指令和元数据*，而不是你的表数据。\n- **计算平面**：真正处理数据的机器，分两种：\n  - **经典计算（Classic）**：在*你自己的云账户*中运行虚拟机（你的 VPC、你的 EC2 账单）。你要选择实例类型、大小，并等待几分钟启动。\n  - **无服务器计算（Serverless）**：在 Databricks 托管的机器池中运行。几秒内启动，自动伸缩，你无需选实例类型。Databricks 负责隔离并把它连接到你的存储。\n\n你的数据始终存放在**云对象存储**中（你的 S3 存储桶，或无服务器工作区中由 Databricks 托管的*默认存储*）。计算资源读取数据、处理、写回结果，然后可以关闭。**存储与计算相互分离、分别计费**：你可以保存 PB 级数据，只在有任务运行时为计算付费。\n\nDatabricks 以 **DBU（Databricks Unit）** 计量计算费用，它是一种标准化的每小时处理单位，不同产品（作业、SQL、无服务器、模型服务）单价不同。这就是为什么同样的工作在通用集群、作业集群和无服务器上花费不同。\n\n自 2025 年起，默认方向是**一切无服务器化**：无服务器 Notebook、无服务器作业、无服务器 SQL 仓库、无服务器管道、无服务器模型服务，甚至还有完全*无服务器的工作区*（2026 年 1 月正式发布），根本不需要做云端配置。"
+   }
+  },
+  {
+   "id": "s-switcher",
+   "skills": [],
+   "heading": {
+    "en": "The app switcher: five products under one login",
+    "zh": "应用切换器：一次登录，五个产品"
+   },
+   "body": {
+    "en": "The grid icon at the top right (your first screenshot) is the **app switcher**. Each entry is a different *front door* to the same account and the same Unity Catalog:\n\n| Entry | Tagline in your UI | What it really is | Main users |\n|---|---|---|---|\n| **Analytics and AI** | Analyze & train on large-scale data | The classic workspace you see with the long sidebar. Until May 2026 this entry was called **Lakehouse**. | Engineers, analysts, data scientists |\n| **Genie One** | Data-smart AI coworker | A chat-first assistant for business users: asks questions of governed data, creates documents, runs scheduled tasks, works in Slack, Teams, mobile and desktop. Grew out of Databricks One (2025) → Genie (April 2026) → Genie One (June 2026). | Business users, executives |\n| **Lakebase Postgres** | Operational databases for applications | Fully managed PostgreSQL for apps that need fast row-by-row reads and writes (OLTP). Organized as *projects* with *branches* and autoscaling compute (your second screenshot). | App developers |\n| **Databricks Apps** | Create and manage your Databricks apps | Hosting for web apps (Streamlit, Dash, Gradio, React, Node) that run inside Databricks with single sign-on and governed data access. | App developers |\n| **Lakewatch** | Security and event management | An agentic SIEM: ingests security logs into Unity Catalog, runs detection rules, manages alerts and investigations. Launched March 2026, Beta. | Security teams |\n\nWhy split them? Each audience gets a focused home page instead of the 25-item sidebar. A sales manager opens Genie One and never sees Compute; a security analyst opens Lakewatch. Underneath, they all share identities, Unity Catalog permissions, and the same data.",
+    "zh": "右上角的九宫格图标（你的第一张截图）是**应用切换器**。每个入口都是通往同一账户、同一 Unity Catalog 的另一扇*前门*：\n\n| 入口 | 你界面中的标语 | 它实际是什么 | 主要用户 |\n|---|---|---|---|\n| **Analytics and AI** | 分析并训练大规模数据 | 你看到的带长侧边栏的经典工作区。2026 年 5 月之前这个入口叫 **Lakehouse**。 | 工程师、分析师、数据科学家 |\n| **Genie One** | 懂数据的 AI 同事 | 面向业务用户、以对话为先的助手：对受治理的数据提问、生成文档、运行定时任务，可在 Slack、Teams、手机和桌面端使用。演变路径：Databricks One（2025）→ Genie（2026 年 4 月）→ Genie One（2026 年 6 月）。 | 业务用户、高管 |\n| **Lakebase Postgres** | 面向应用的业务数据库 | 全托管 PostgreSQL，用于需要快速逐行读写（OLTP）的应用。按*项目*组织，带*分支*和自动伸缩计算（你的第二张截图）。 | 应用开发者 |\n| **Databricks Apps** | 创建和管理你的 Databricks 应用 | Web 应用托管（Streamlit、Dash、Gradio、React、Node），在 Databricks 内运行，自带单点登录和受治理的数据访问。 | 应用开发者 |\n| **Lakewatch** | 安全与事件管理 | 智能体化的 SIEM：把安全日志摄取进 Unity Catalog，运行检测规则，管理告警和调查。2026 年 3 月发布，目前为 Beta。 | 安全团队 |\n\n为什么要拆分？每类用户都能得到一个聚焦的首页，而不是面对 25 项的侧边栏。销售经理打开 Genie One，永远看不到 Compute；安全分析师打开 Lakewatch。在底层，它们共享身份、Unity Catalog 权限和同一份数据。"
+   }
+  },
+  {
+   "id": "s-sidebar",
+   "skills": [],
+   "heading": {
+    "en": "Reading the sidebar: six neighborhoods",
+    "zh": "读懂侧边栏：六个街区"
+   },
+   "body": {
+    "en": "Your sidebar is not random. It is grouped into neighborhoods, top to bottom:\n\n1. **Everyday (no heading)**: *+ New*, **Workspace** (your files and folders), **Recents**, **Catalog** (your data), **Jobs & Pipelines** (automation), **Compute** (engines), **Discover** (curated data browsing), **Marketplace** (data and apps from outside).\n2. **Analytics**: **Dashboards**, **Genie Agents** (formerly Genie spaces), **Alerts**, **Visual Data Prep** (Lakeflow Designer, no-code data prep).\n3. **Lakehouse** (called **SQL** until May 2026): **SQL Editor**, **Queries**, **Query History**, **SQL Warehouses**.\n4. **Data Engineering**: **Runs** (one list of every job and pipeline run), **Data Ingestion** (Lakeflow Connect: connectors, uploads).\n5. **AI/ML**: **Playground**, **Agents**, **AI Gateway** (now named Unity Gateway in docs), **Experiments**, **Features**, **Models**, **Serving**.\n\nA trick for remembering it: ask **three questions** about anything you do in Databricks.\n\n- **Where does my code or asset live?** → Workspace (files, notebooks, queries, dashboards are all workspace objects).\n- **Where does my data live and who can see it?** → Catalog (Unity Catalog).\n- **What machine runs it, and when?** → Compute or SQL Warehouses (the machine) plus Jobs & Pipelines (the *when*, on a schedule or trigger), with Runs and Query History as the logbooks.\n\nEvery other item is a *specialized experience* that still answers those same three questions under the hood. Dashboards live in the Workspace, read tables from the Catalog, and run on a SQL warehouse. A model lives in the Catalog, was trained in an Experiment on Compute, and runs on Serving. You will see this pattern in every lesson.",
+    "zh": "你的侧边栏并不杂乱，它自上而下分成几个\"街区\"：\n\n1. **日常区（无标题）**：*+ New*、**Workspace**（你的文件和文件夹）、**Recents**（最近使用）、**Catalog**（你的数据）、**Jobs & Pipelines**（自动化）、**Compute**（引擎）、**Discover**（精选数据浏览）、**Marketplace**（来自外部的数据和应用）。\n2. **Analytics（分析）**：**Dashboards**（仪表板）、**Genie Agents**（原 Genie spaces）、**Alerts**（告警）、**Visual Data Prep**（Lakeflow Designer，无代码数据准备）。\n3. **Lakehouse（湖仓）**（2026 年 5 月前叫 **SQL**）：**SQL Editor**、**Queries**、**Query History**、**SQL Warehouses**。\n4. **Data Engineering（数据工程）**：**Runs**（所有作业和管道运行的统一列表）、**Data Ingestion**（Lakeflow Connect：连接器、上传）。\n5. **AI/ML**：**Playground**、**Agents**、**AI Gateway**（文档中现名 Unity Gateway）、**Experiments**、**Features**、**Models**、**Serving**。\n\n一个记忆诀窍：对你在 Databricks 中做的任何事情，问**三个问题**。\n\n- **我的代码或资产放在哪？** → Workspace（文件、Notebook、查询、仪表板都是工作区对象）。\n- **我的数据放在哪、谁能看？** → Catalog（Unity Catalog）。\n- **哪台机器来运行、什么时候运行？** → Compute 或 SQL Warehouses（机器），加上 Jobs & Pipelines（*何时*：按计划或触发器），而 Runs 和 Query History 是运行日志。\n\n其他每一项都是*专门化的体验*，底层依然在回答这三个问题。仪表板存放在 Workspace 中，从 Catalog 读表，在 SQL 仓库上运行。模型存放在 Catalog 中，在 Compute 上的某个 Experiment 里训练，在 Serving 上运行。你会在每一课里看到这个规律。"
+   }
+  },
+  {
+   "id": "s-objects",
+   "skills": [],
+   "heading": {
+    "en": "Workspace objects vs catalog objects",
+    "zh": "工作区对象与目录对象"
+   },
+   "body": {
+    "en": "The single most common confusion is mixing up **things in the Workspace browser** and **things in the Catalog**. Your Workspace screenshot shows Folders, a Git folder, Notebooks, an Alert and Experiments. None of those are data.\n\n| Lives in **Workspace** (your folders) | Lives in **Unity Catalog** (Catalog Explorer) |\n|---|---|\n| Notebooks, Python/SQL files, folders, Git folders | Catalogs, schemas |\n| Queries, dashboards, alerts, Genie Agents | Tables, views, materialized views, streaming tables, metric views |\n| MLflow experiments (they show in Workspace, as in your screenshot) | Volumes (governed folders of files) |\n| Lakeflow Designer (visual data prep) files | Registered models (Models in UC), functions, skills |\n| Job and pipeline definitions (they are listed under Jobs & Pipelines) | Connections, external locations, storage credentials, shares, secrets |\n\nRules of thumb:\n\n- If it is **logic, code or a report**, it is a workspace object, it belongs to one workspace, and it is protected by workspace permissions (CAN VIEW, CAN RUN, CAN EDIT, CAN MANAGE).\n- If it is **data or a reusable AI asset**, it is a securable in Unity Catalog, has a three-part name like `main.sales.orders`, and is protected by grants (SELECT, MODIFY, EXECUTE...).\n- Workspace objects *point at* catalog objects. A dashboard's dataset says `SELECT ... FROM main.sales.orders`. Deleting the dashboard does not touch the table; dropping the table breaks the dashboard.",
+    "zh": "最常见的困惑，就是把 **Workspace 浏览器里的东西**和 **Catalog 里的东西**混为一谈。你的 Workspace 截图里有文件夹、一个 Git 文件夹、Notebook、一个告警和几个实验。这些都不是数据。\n\n| 存放在 **Workspace**（你的文件夹） | 存放在 **Unity Catalog**（Catalog Explorer） |\n|---|---|\n| Notebook、Python/SQL 文件、文件夹、Git 文件夹 | 目录（catalog）、模式（schema） |\n| 查询、仪表板、告警、Genie Agents | 表、视图、物化视图、流式表、指标视图 |\n| MLflow 实验（如你截图所示，显示在 Workspace 中） | 卷（Volume，受治理的文件夹） |\n| Lakeflow Designer（可视化数据准备）文件 | 注册模型（UC 中的模型）、函数、技能 |\n| 作业和管道定义（列在 Jobs & Pipelines 下） | 连接、外部位置、存储凭据、共享、密钥 |\n\n经验法则：\n\n- 如果它是**逻辑、代码或报表**，那就是工作区对象，属于某个工作区，由工作区权限保护（CAN VIEW、CAN RUN、CAN EDIT、CAN MANAGE）。\n- 如果它是**数据或可复用的 AI 资产**，那就是 Unity Catalog 中的可保护对象（securable），有形如 `main.sales.orders` 的三段式名称，由授权保护（SELECT、MODIFY、EXECUTE……）。\n- 工作区对象*指向*目录对象。仪表板的数据集写着 `SELECT ... FROM main.sales.orders`。删除仪表板不会影响表；删除表则会让仪表板失效。"
+   }
+  },
+  {
+   "id": "s-personas",
+   "skills": [],
+   "heading": {
+    "en": "Who uses what: five personas, one platform",
+    "zh": "谁用什么：五类角色，一个平台"
+   },
+   "body": {
+    "en": "Another way to tame the sidebar is to ask *who* each item is for:\n\n- **Data engineer**: Data Ingestion → Jobs & Pipelines → Runs → Catalog. Builds the bronze/silver/gold tables everyone else reads.\n- **Analyst**: SQL Editor → Queries → Dashboards → Alerts, all on SQL Warehouses; Visual Data Prep for no-code shaping; Genie Agents to let business users ask questions.\n- **Data scientist / ML engineer**: Notebooks on Compute → Experiments (MLflow) → Features → Models → Serving.\n- **GenAI / agent developer**: Playground → Agents (Agent Bricks) → AI Gateway (Unity Gateway) → Serving → Databricks Apps, with Lakebase for memory.\n- **Business user**: Genie One (chat), dashboards, Slack/Teams. Often never sees the workspace at all.\n\nPlus two cross-cutting roles: **admins** (account console, workspace settings, Previews page, budgets) and **security teams** (Lakewatch, audit logs in system tables).\n\nThe point is not to memorize this list. It is to notice that **each persona's path flows left-to-right through the same catalog**. The engineer's gold table is the analyst's dashboard source, the scientist's training set, the agent's tool, and Genie's answer.",
+    "zh": "驯服侧边栏的另一种方法，是问每一项*是给谁用的*：\n\n- **数据工程师**：Data Ingestion → Jobs & Pipelines → Runs → Catalog。构建所有人都会读取的铜/银/金（bronze/silver/gold）表。\n- **分析师**：SQL Editor → Queries → Dashboards → Alerts，全部跑在 SQL Warehouses 上；用 Visual Data Prep 做无代码数据整理；用 Genie Agents 让业务用户自助提问。\n- **数据科学家 / 机器学习工程师**：在 Compute 上用 Notebook → Experiments（MLflow）→ Features → Models → Serving。\n- **生成式 AI / 智能体开发者**：Playground → Agents（Agent Bricks）→ AI Gateway（Unity Gateway）→ Serving → Databricks Apps，并用 Lakebase 存放记忆。\n- **业务用户**：Genie One（对话）、仪表板、Slack/Teams。往往根本不进入工作区。\n\n再加上两个横向角色：**管理员**（账户控制台、工作区设置、Previews 页面、预算）和**安全团队**（Lakewatch、系统表中的审计日志）。\n\n重点不是背下这张清单，而是注意到：**每个角色的路径都从左到右流经同一个目录（catalog）**。工程师的金表，就是分析师仪表板的数据源、科学家的训练集、智能体的工具，以及 Genie 的答案来源。"
+   }
+  },
+  {
+   "id": "s-names",
+   "skills": [],
+   "heading": {
+    "en": "Why the names keep changing (and how to cope)",
+    "zh": "为什么名字总在变（以及如何应对）"
+   },
+   "body": {
+    "en": "Databricks renames things often, and the UI, docs, courses and blog posts rarely change on the same day. In 2026 alone:\n\n- Databricks Assistant → **Genie Code** (March)\n- Databricks Asset Bundles → **Declarative Automation Bundles** (March)\n- Databricks One → **Genie** (April) → **Genie One** (June)\n- Sidebar *SQL* → **Lakehouse**; app switcher *Lakehouse* → **Analytics and AI** (May)\n- Vector Search → **AI Search**; Delta Sharing → **OpenSharing** (June)\n- Genie spaces → **Genie Agents** (July)\n- AI Gateway → **Unity Gateway** (GA August; your sidebar still shows *AI Gateway*)\n- Agentic code converter → **Genie Migrate** (October)\n\nThree coping rules:\n\n1. **Trust the function, not the label.** If a page talks about \"vector indexes\", it is AI Search regardless of the title.\n2. **Look for the \"formerly\" note.** Databricks docs usually keep one line like \"Genie Agents (formerly Genie spaces)\" for a year.\n3. **Code names lag the most.** APIs, SDK packages and SKUs keep old names for compatibility: pipelines still bill as `DLT` SKUs, the Python package is still `databricks-vectorsearch`, YAML still says `bundle:`. Do not panic when code and UI disagree.\n\nLesson 10 is a full rename decoder with dates.",
+    "zh": "Databricks 经常改名，而且界面、文档、课程和博客很少在同一天更新。仅 2026 年就有：\n\n- Databricks Assistant → **Genie Code**（3 月）\n- Databricks Asset Bundles → **Declarative Automation Bundles**（3 月）\n- Databricks One → **Genie**（4 月）→ **Genie One**（6 月）\n- 侧边栏 *SQL* → **Lakehouse**；应用切换器 *Lakehouse* → **Analytics and AI**（5 月）\n- Vector Search → **AI Search**；Delta Sharing → **OpenSharing**（6 月）\n- Genie spaces → **Genie Agents**（7 月）\n- AI Gateway → **Unity Gateway**（8 月正式发布；你的侧边栏仍显示 *AI Gateway*）\n- 智能体代码转换器 → **Genie Migrate**（10 月）\n\n三条应对原则：\n\n1. **看功能，不看标签。** 如果某页讲的是\"向量索引\"，不管标题是什么，它就是 AI Search。\n2. **找\"formerly（曾用名）\"注释。** Databricks 文档通常会保留一年左右类似 \"Genie Agents (formerly Genie spaces)\" 的说明。\n3. **代码里的名字最滞后。** API、SDK 包和计费 SKU 为兼容会保留旧名：管道仍按 `DLT` SKU 计费，Python 包仍叫 `databricks-vectorsearch`，YAML 里仍写 `bundle:`。代码和界面不一致时不要慌。\n\n第 10 课是一份附带日期的完整改名对照表。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Lakehouse = one copy of open data (Delta/Iceberg in your cloud storage) used by every experience.",
+   "zh": "湖仓 = 一份开放数据（存于你云存储中的 Delta/Iceberg），供所有体验共同使用。"
+  },
+  {
+   "en": "Account holds identities and billing; workspaces hold work; the metastore holds data.",
+   "zh": "账户存放身份与计费；工作区存放工作；元存储存放数据。"
+  },
+  {
+   "en": "One Unity Catalog metastore per region can be shared by many workspaces.",
+   "zh": "每个区域一个 Unity Catalog 元存储，可被多个工作区共享。"
+  },
+  {
+   "en": "Control plane = Databricks-run services and metadata; compute plane = machines that touch data (classic in your cloud, or serverless).",
+   "zh": "控制平面 = Databricks 运行的服务与元数据；计算平面 = 接触数据的机器（经典计算在你的云中，或无服务器）。"
+  },
+  {
+   "en": "Storage and compute are separate; compute is billed in DBUs only while it runs.",
+   "zh": "存储与计算分离；计算只在运行时按 DBU 计费。"
+  },
+  {
+   "en": "The app switcher has five front doors: Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps, Lakewatch.",
+   "zh": "应用切换器有五扇前门：Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch。"
+  },
+  {
+   "en": "Ask three questions: where is my code (Workspace), where is my data (Catalog), what runs it and when (Compute / Warehouses + Jobs & Pipelines).",
+   "zh": "问三个问题：代码在哪（Workspace）、数据在哪（Catalog）、谁来运行以及何时运行（Compute / Warehouses + Jobs & Pipelines）。"
+  },
+  {
+   "en": "Labels change often; functions do not. Look for the 'formerly' note in docs.",
+   "zh": "标签常变，功能不变。在文档中找'formerly（曾用名）'注释。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "Workspace vs Catalog vs Compute",
+    "zh": "Workspace、Catalog 与 Compute 对比"
+   },
+   "columns": [
+    {
+     "en": "",
+     "zh": ""
+    },
+    {
+     "en": "Workspace",
+     "zh": "Workspace"
+    },
+    {
+     "en": "Catalog",
+     "zh": "Catalog"
+    },
+    {
+     "en": "Compute",
+     "zh": "Compute"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Answers",
+       "zh": "回答的问题"
+      },
+      {
+       "en": "Where is my code / report?",
+       "zh": "我的代码 / 报表在哪？"
+      },
+      {
+       "en": "Where is my data, who can see it?",
+       "zh": "我的数据在哪，谁能看？"
+      },
+      {
+       "en": "What machine runs it?",
+       "zh": "哪台机器运行它？"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Scope",
+       "zh": "作用范围"
+      },
+      {
+       "en": "One workspace",
+       "zh": "单个工作区"
+      },
+      {
+       "en": "Metastore: shared by many workspaces",
+       "zh": "元存储：多个工作区共享"
+      },
+      {
+       "en": "One workspace (serverless is pooled)",
+       "zh": "单个工作区（无服务器为池化）"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Examples",
+       "zh": "例子"
+      },
+      {
+       "en": "Notebooks, folders, dashboards, queries",
+       "zh": "Notebook、文件夹、仪表板、查询"
+      },
+      {
+       "en": "Tables, volumes, models, functions",
+       "zh": "表、卷、模型、函数"
+      },
+      {
+       "en": "Clusters, SQL warehouses, serverless",
+       "zh": "集群、SQL 仓库、无服务器"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Permissions",
+       "zh": "权限"
+      },
+      {
+       "en": "CAN VIEW / RUN / EDIT / MANAGE",
+       "zh": "CAN VIEW / RUN / EDIT / MANAGE"
+      },
+      {
+       "en": "GRANT SELECT, MODIFY, EXECUTE...",
+       "zh": "GRANT SELECT、MODIFY、EXECUTE……"
+      },
+      {
+       "en": "CAN ATTACH TO / RESTART / MANAGE",
+       "zh": "CAN ATTACH TO / RESTART / MANAGE"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Cost",
+       "zh": "成本"
+      },
+      {
+       "en": "Free (just metadata)",
+       "zh": "免费（仅元数据）"
+      },
+      {
+       "en": "Storage paid to your cloud",
+       "zh": "存储费付给云厂商"
+      },
+      {
+       "en": "DBUs while running",
+       "zh": "运行时按 DBU 计费"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "The five app-switcher entries",
+    "zh": "应用切换器的五个入口"
+   },
+   "columns": [
+    {
+     "en": "App",
+     "zh": "应用"
+    },
+    {
+     "en": "Best for",
+     "zh": "最适合"
+    },
+    {
+     "en": "Shares with the rest",
+     "zh": "与其他部分共享"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Analytics and AI",
+       "zh": "Analytics and AI"
+      },
+      {
+       "en": "Building pipelines, SQL, ML, agents",
+       "zh": "构建管道、SQL、机器学习、智能体"
+      },
+      {
+       "en": "Everything: it is the full workspace",
+       "zh": "全部：它就是完整工作区"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Genie One",
+       "zh": "Genie One"
+      },
+      {
+       "en": "Business users asking questions in plain language",
+       "zh": "业务用户用自然语言提问"
+      },
+      {
+       "en": "Unity Catalog data, Genie Agents, dashboards",
+       "zh": "Unity Catalog 数据、Genie Agents、仪表板"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Lakebase Postgres",
+       "zh": "Lakebase Postgres"
+      },
+      {
+       "en": "Low-latency app reads/writes (OLTP)",
+       "zh": "低延迟的应用读写（OLTP）"
+      },
+      {
+       "en": "Synced tables from UC; changes back to Delta",
+       "zh": "从 UC 同步表；变更回写 Delta"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Databricks Apps",
+       "zh": "Databricks Apps"
+      },
+      {
+       "en": "Hosting internal web apps and agent UIs",
+       "zh": "托管内部 Web 应用和智能体界面"
+      },
+      {
+       "en": "SSO, UC permissions, Lakebase, Serving",
+       "zh": "单点登录、UC 权限、Lakebase、Serving"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Lakewatch",
+       "zh": "Lakewatch"
+      },
+      {
+       "en": "Security detection and response (SIEM)",
+       "zh": "安全检测与响应（SIEM）"
+      },
+      {
+       "en": "Logs stored as UC tables; Genie for triage",
+       "zh": "日志以 UC 表存储；用 Genie 分诊"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'My table is in my Workspace folder.' No: tables live in Unity Catalog; the Workspace only holds code and reports that point at them.",
+   "zh": "\"我的表在 Workspace 文件夹里。\"不对：表存在 Unity Catalog 中；Workspace 只存放指向它们的代码和报表。"
+  },
+  {
+   "en": "'Each workspace has its own copy of the data.' No: workspaces attached to the same metastore read the same tables, subject to catalog-workspace bindings.",
+   "zh": "\"每个工作区都有自己的一份数据。\"不对：挂接同一元存储的工作区读取的是同一批表（受目录与工作区绑定约束）。"
+  },
+  {
+   "en": "'Databricks stores my data in its own database.' No: table files sit in cloud object storage you own (or managed default storage); Databricks keeps metadata.",
+   "zh": "\"Databricks 把我的数据存在它自己的数据库里。\"不对：表文件存放在你拥有的云对象存储（或托管的默认存储）中；Databricks 只保存元数据。"
+  },
+  {
+   "en": "'Stopping a notebook deletes my data.' No: compute is disposable; data persists in storage.",
+   "zh": "\"停止 Notebook 会删掉我的数据。\"不对：计算资源可随时丢弃，数据持久保存在存储中。"
+  },
+  {
+   "en": "'AI Gateway and Unity Gateway are two products.' No: same product, renamed when it became GA in August 2026; the sidebar label lagged.",
+   "zh": "\"AI Gateway 和 Unity Gateway 是两个产品。\"不对：同一产品，2026 年 8 月正式发布时改名，侧边栏标签尚未同步。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "The containers: account → workspaces → metastore → storage",
+   "zh": "容器层次：账户 → 工作区 → 元存储 → 存储"
+  },
+  "nodes": [
+   {
+    "id": "acct",
+    "label": {
+     "en": "Account: users, groups, billing",
+     "zh": "账户：用户、组、计费"
+    },
+    "x": 120,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "ws",
+    "label": {
+     "en": "Workspace: folders, notebooks, jobs, compute",
+     "zh": "工作区：文件夹、Notebook、作业、计算"
+    },
+    "x": 380,
+    "y": 150,
+    "kind": "service"
+   },
+   {
+    "id": "ws2",
+    "label": {
+     "en": "Other workspaces (dev / prod)",
+     "zh": "其他工作区（开发 / 生产）"
+    },
+    "x": 380,
+    "y": 450,
+    "kind": "service"
+   },
+   {
+    "id": "ms",
+    "label": {
+     "en": "Metastore (Unity Catalog), one per region",
+     "zh": "元存储（Unity Catalog），每区域一个"
+    },
+    "x": 640,
+    "y": 300,
+    "kind": "decision",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "cat",
+    "label": {
+     "en": "Catalogs → schemas → tables, volumes, models",
+     "zh": "目录 → 模式 → 表、卷、模型"
+    },
+    "x": 880,
+    "y": 180,
+    "kind": "data",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "store",
+    "label": {
+     "en": "Cloud object storage (S3): Delta / Iceberg files",
+     "zh": "云对象存储（S3）：Delta / Iceberg 文件"
+    },
+    "x": 880,
+    "y": 420,
+    "kind": "data",
+    "service": "delta-lake"
+   }
+  ],
+  "edges": [
+   {
+    "from": "acct",
+    "to": "ws",
+    "label": {
+     "en": "assigns users",
+     "zh": "分配用户"
+    }
+   },
+   {
+    "from": "acct",
+    "to": "ws2"
+   },
+   {
+    "from": "ws",
+    "to": "ms",
+    "label": {
+     "en": "attached",
+     "zh": "挂接"
+    }
+   },
+   {
+    "from": "ws2",
+    "to": "ms",
+    "label": {
+     "en": "attached",
+     "zh": "挂接"
+    }
+   },
+   {
+    "from": "ms",
+    "to": "cat",
+    "label": {
+     "en": "contains",
+     "zh": "包含"
+    }
+   },
+   {
+    "from": "cat",
+    "to": "store",
+    "label": {
+     "en": "data files in",
+     "zh": "数据文件位于"
+    }
+   }
+  ],
+  "caption": {
+   "en": "Workspaces hold work; the metastore holds data. Many workspaces can share one metastore.",
+   "zh": "工作区存放工作，元存储存放数据。多个工作区可共享一个元存储。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "acct"
+    ],
+    "text": {
+     "en": "The account owns identities and billing.",
+     "zh": "账户拥有身份与计费。"
+    }
+   },
+   {
+    "nodes": [
+     "ws",
+     "ws2"
+    ],
+    "text": {
+     "en": "Each workspace is a separate web environment with its own folders, jobs and compute.",
+     "zh": "每个工作区是独立的 Web 环境，有自己的文件夹、作业和计算。"
+    }
+   },
+   {
+    "nodes": [
+     "ms"
+    ],
+    "text": {
+     "en": "All workspaces in a region attach to one Unity Catalog metastore.",
+     "zh": "同一区域的所有工作区挂接同一个 Unity Catalog 元存储。"
+    }
+   },
+   {
+    "nodes": [
+     "cat",
+     "store"
+    ],
+    "text": {
+     "en": "Catalog objects describe data whose files sit in your cloud storage.",
+     "zh": "目录对象描述的数据，其文件存放在你的云存储中。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Your first hour in the gsa-mcp-hackathon workspace",
+   "zh": "你在 gsa-mcp-hackathon 工作区的第一个小时"
+  },
+  "context": {
+   "en": "You just joined a hackathon team. You see folders, a Git folder, notebooks, an alert and two MLflow experiments in your Workspace, and five apps in the switcher. You want to orient yourself without breaking anything.",
+   "zh": "你刚加入一个黑客松团队。你在 Workspace 中看到文件夹、一个 Git 文件夹、几个 Notebook、一个告警和两个 MLflow 实验，应用切换器里有五个应用。你想在不弄坏任何东西的前提下先熟悉环境。"
+  },
+  "walkthrough": [
+   {
+    "en": "Check the workspace switcher (top right) to confirm which workspace you are in, then open Catalog to see which catalogs this workspace can reach.",
+    "zh": "查看右上角的工作区切换器，确认你在哪个工作区，然后打开 Catalog，看这个工作区能访问哪些目录。"
+   },
+   {
+    "en": "Open the Git folder (the one with the 'main' branch badge): that is the team's code, versioned in GitHub.",
+    "zh": "打开 Git 文件夹（带 'main' 分支标记的那个）：那是团队的代码，在 GitHub 中做版本管理。"
+   },
+   {
+    "en": "Open the experiment aircarrier-llm-traces: it is an MLflow experiment holding traces from an LLM app, not data tables.",
+    "zh": "打开实验 aircarrier-llm-traces：它是一个保存 LLM 应用追踪记录的 MLflow 实验，而不是数据表。"
+   },
+   {
+    "en": "Open the alert 'Air Carrier MCP probe - failing or silent': it is a scheduled SQL check that runs on a SQL warehouse and notifies someone.",
+    "zh": "打开告警 'Air Carrier MCP probe - failing or silent'：它是一个在 SQL 仓库上按计划运行、并通知相关人员的 SQL 检查。"
+   },
+   {
+    "en": "Open Jobs & Pipelines and Runs to see what is automated and whether it succeeded recently.",
+    "zh": "打开 Jobs & Pipelines 和 Runs，看看哪些任务是自动化的、最近是否成功。"
+   },
+   {
+    "en": "Open the app switcher → Lakebase Postgres to see the team's Postgres projects (NFS Aviation PostGIS, ofac, agent-orchestrator...).",
+    "zh": "打开应用切换器 → Lakebase Postgres，查看团队的 Postgres 项目（NFS Aviation PostGIS、ofac、agent-orchestrator……）。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b01-1",
+   "front": {
+    "en": "What is a lakehouse?",
+    "zh": "什么是湖仓（lakehouse）？"
+   },
+   "back": {
+    "en": "Open data files in cheap cloud storage plus warehouse features (tables, ACID transactions, governance), used by BI, ML and AI from one copy.",
+    "zh": "廉价云存储中的开放数据文件，加上数据仓库特性（表、ACID 事务、治理），BI、机器学习和 AI 共用这一份数据。"
+   }
+  },
+  {
+   "id": "b01-2",
+   "front": {
+    "en": "Account vs workspace?",
+    "zh": "账户与工作区的区别？"
+   },
+   "back": {
+    "en": "Account = subscription with identities, billing and all workspaces. Workspace = one web environment with its own folders, jobs and compute.",
+    "zh": "账户 = 包含身份、计费和全部工作区的订阅。工作区 = 拥有独立文件夹、作业和计算的一个 Web 环境。"
+   }
+  },
+  {
+   "id": "b01-3",
+   "front": {
+    "en": "What is a metastore?",
+    "zh": "什么是元存储（metastore）？"
+   },
+   "back": {
+    "en": "Unity Catalog's top-level container for data and AI objects, one per region, shared by the workspaces attached to it.",
+    "zh": "Unity Catalog 中数据和 AI 对象的顶层容器，每个区域一个，被挂接的工作区共享。"
+   }
+  },
+  {
+   "id": "b01-4",
+   "front": {
+    "en": "Control plane vs compute plane?",
+    "zh": "控制平面与计算平面？"
+   },
+   "back": {
+    "en": "Control plane: Databricks-run UI, APIs, metadata. Compute plane: machines that process data (classic in your cloud, or serverless).",
+    "zh": "控制平面：Databricks 运行的界面、API、元数据。计算平面：处理数据的机器（经典在你的云中，或无服务器）。"
+   }
+  },
+  {
+   "id": "b01-5",
+   "front": {
+    "en": "What is a DBU?",
+    "zh": "什么是 DBU？"
+   },
+   "back": {
+    "en": "Databricks Unit: normalized processing capacity per hour, the billing unit for compute, priced per product.",
+    "zh": "Databricks Unit：每小时标准化处理能力，是计算的计费单位，按产品定价。"
+   }
+  },
+  {
+   "id": "b01-6",
+   "front": {
+    "en": "Five app-switcher entries?",
+    "zh": "应用切换器的五个入口？"
+   },
+   "back": {
+    "en": "Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps, Lakewatch.",
+    "zh": "Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch。"
+   }
+  },
+  {
+   "id": "b01-7",
+   "front": {
+    "en": "What was 'Analytics and AI' called before May 2026?",
+    "zh": "'Analytics and AI' 在 2026 年 5 月前叫什么？"
+   },
+   "back": {
+    "en": "Lakehouse (and the sidebar 'Lakehouse' section was called 'SQL').",
+    "zh": "Lakehouse（而侧边栏的 'Lakehouse' 区当时叫 'SQL'）。"
+   }
+  },
+  {
+   "id": "b01-8",
+   "front": {
+    "en": "Three orientation questions?",
+    "zh": "三个定位问题？"
+   },
+   "back": {
+    "en": "Where is my code (Workspace)? Where is my data (Catalog)? What runs it and when (Compute/Warehouses + Jobs & Pipelines)?",
+    "zh": "代码在哪（Workspace）？数据在哪（Catalog）？谁运行、何时运行（Compute/Warehouses + Jobs & Pipelines）？"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A teammate in the prod workspace can query your table but cannot see your notebook. Why?",
+    "zh": "生产工作区的同事能查询你的表，却看不到你的 Notebook。为什么？"
+   },
+   "options": [
+    {
+     "en": "Notebooks are private by default forever",
+     "zh": "Notebook 永远默认私有"
+    },
+    {
+     "en": "Tables live in the shared metastore; notebooks live in one workspace",
+     "zh": "表在共享元存储中；Notebook 在单个工作区中"
+    },
+    {
+     "en": "The prod workspace copies tables nightly",
+     "zh": "生产工作区每晚复制表"
+    },
+    {
+     "en": "Notebooks are stored in S3 only",
+     "zh": "Notebook 只存于 S3"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Both workspaces attach to the same Unity Catalog metastore, so they see the same tables. Notebooks are workspace objects.",
+    "zh": "两个工作区挂接同一个 Unity Catalog 元存储，因此看到相同的表。Notebook 是工作区对象。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which app-switcher entry is for business users who want to ask questions in plain English?",
+    "zh": "哪个应用切换器入口适合想用自然语言提问的业务用户？"
+   },
+   "options": [
+    {
+     "en": "Lakewatch",
+     "zh": "Lakewatch"
+    },
+    {
+     "en": "Lakebase Postgres",
+     "zh": "Lakebase Postgres"
+    },
+    {
+     "en": "Genie One",
+     "zh": "Genie One"
+    },
+    {
+     "en": "Databricks Apps",
+     "zh": "Databricks Apps"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Genie One is the chat-first AI coworker for business users.",
+    "zh": "Genie One 是面向业务用户、以对话为先的 AI 同事。"
+   }
+  },
+  {
+   "q": {
+    "en": "You stop all clusters over the weekend. What still costs money?",
+    "zh": "你在周末停掉了所有集群。什么仍在花钱？"
+   },
+   "options": [
+    {
+     "en": "Nothing",
+     "zh": "什么都不花"
+    },
+    {
+     "en": "Cloud storage for your data files",
+     "zh": "存放数据文件的云存储"
+    },
+    {
+     "en": "DBUs for idle notebooks",
+     "zh": "空闲 Notebook 的 DBU"
+    },
+    {
+     "en": "The workspace URL",
+     "zh": "工作区 URL"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Storage and compute are separate. Stopped compute bills no DBUs, but the files in object storage still cost storage fees.",
+    "zh": "存储与计算分离。停止的计算不产生 DBU，但对象存储中的文件仍产生存储费用。"
+   }
+  },
+  {
+   "q": {
+    "en": "Your sidebar says 'AI Gateway' but a blog says 'Unity Gateway'. What is true?",
+    "zh": "侧边栏写着 'AI Gateway'，博客却说 'Unity Gateway'。哪个对？"
+   },
+   "options": [
+    {
+     "en": "They are different products",
+     "zh": "它们是不同产品"
+    },
+    {
+     "en": "Unity Gateway is the new name for AI Gateway",
+     "zh": "Unity Gateway 是 AI Gateway 的新名字"
+    },
+    {
+     "en": "AI Gateway is deprecated with no replacement",
+     "zh": "AI Gateway 已废弃且无替代"
+    },
+    {
+     "en": "Unity Gateway is only for Unity Catalog admins",
+     "zh": "Unity Gateway 只给 Unity Catalog 管理员用"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Unity Gateway is the new name (GA August 2026); UI labels can lag behind docs.",
+    "zh": "Unity Gateway 是新名字（2026 年 8 月正式发布）；界面标签可能落后于文档。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Account",
+    "zh": "账户"
+   },
+   "def": {
+    "en": "Identities, billing, all workspaces",
+    "zh": "身份、计费、全部工作区"
+   }
+  },
+  {
+   "term": {
+    "en": "Workspace",
+    "zh": "工作区"
+   },
+   "def": {
+    "en": "Folders, notebooks, jobs, compute",
+    "zh": "文件夹、Notebook、作业、计算"
+   }
+  },
+  {
+   "term": {
+    "en": "Metastore",
+    "zh": "元存储"
+   },
+   "def": {
+    "en": "Top Unity Catalog container per region",
+    "zh": "每区域一个的 Unity Catalog 顶层容器"
+   }
+  },
+  {
+   "term": {
+    "en": "Control plane",
+    "zh": "控制平面"
+   },
+   "def": {
+    "en": "Databricks-run UI, APIs, metadata",
+    "zh": "Databricks 运行的界面、API、元数据"
+   }
+  },
+  {
+   "term": {
+    "en": "Serverless",
+    "zh": "无服务器"
+   },
+   "def": {
+    "en": "Compute in a Databricks-managed pool, starts in seconds",
+    "zh": "在 Databricks 托管池中的计算，秒级启动"
+   }
+  },
+  {
+   "term": {
+    "en": "DBU",
+    "zh": "DBU"
+   },
+   "def": {
+    "en": "Billing unit for compute",
+    "zh": "计算的计费单位"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Welcome to Databricks 101. Today is the big picture. I have to admit, when I first opened Databricks, the sidebar felt like twenty-five random buttons.",
+   "zh": "欢迎来到 Databricks 入门 101。今天讲全景图。我得承认，第一次打开 Databricks 时，侧边栏感觉像是二十五个随机按钮。"
+  },
+  {
+   "speaker": "B",
+   "en": "Everyone feels that. The trick is one picture: a building with many rooms sharing one basement. The basement is your data, as open files in cloud storage.",
+   "zh": "每个人都有这种感觉。诀窍是一幅图：一栋有很多房间、共用一个地下室的大楼。地下室就是你的数据，以开放文件形式存放在云存储中。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the rooms are notebooks, SQL, dashboards, machine learning, agents?",
+   "zh": "房间就是 Notebook、SQL、仪表板、机器学习、智能体？"
+  },
+  {
+   "speaker": "B",
+   "en": "Exactly. And there is one security desk for the whole building, called Unity Catalog. It decides who can open which door, and it remembers every table, file, model and agent.",
+   "zh": "没错。整栋楼只有一个安保前台，叫 Unity Catalog。它决定谁能开哪扇门，并记录每一张表、每个文件、模型和智能体。"
+  },
+  {
+   "speaker": "A",
+   "en": "That is the lakehouse idea, right? One copy of data instead of copying it into a warehouse and then into an ML system.",
+   "zh": "这就是湖仓的理念吧？一份数据，而不是先复制到数据仓库，再复制到机器学习系统。"
+  },
+  {
+   "speaker": "B",
+   "en": "Right. Now the containers. The account is your company's subscription: users, groups, billing. Inside it you have workspaces, each with its own URL, folders, jobs and compute.",
+   "zh": "对。接下来是容器。账户是公司的订阅：用户、组、计费。账户里有多个工作区，每个都有自己的 URL、文件夹、作业和计算资源。"
+  },
+  {
+   "speaker": "A",
+   "en": "And where does the data go? Into the workspace?",
+   "zh": "那数据放哪？放在工作区里？"
+  },
+  {
+   "speaker": "B",
+   "en": "No, and this is the big one. Data goes into the metastore, Unity Catalog's top container, one per region. Several workspaces attach to the same metastore, so they see the same tables. Workspaces hold work; the metastore holds data.",
+   "zh": "不，这是最关键的一点。数据进入元存储，也就是 Unity Catalog 的顶层容器，每个区域一个。多个工作区挂接同一个元存储，因此看到相同的表。工作区存放工作，元存储存放数据。"
+  },
+  {
+   "speaker": "A",
+   "en": "So my notebook lives in one workspace, but my table can be read from dev and prod.",
+   "zh": "所以我的 Notebook 只在一个工作区里，但我的表可以从开发和生产两边读取。"
+  },
+  {
+   "speaker": "B",
+   "en": "Yes. Next, two planes. The control plane is Databricks' own services: the web UI, APIs, schedulers, metadata. The compute plane is the machines that touch your data.",
+   "zh": "对。接下来是两个平面。控制平面是 Databricks 自己的服务：网页界面、API、调度器、元数据。计算平面是接触你数据的机器。"
+  },
+  {
+   "speaker": "A",
+   "en": "Classic versus serverless?",
+   "zh": "经典计算与无服务器？"
+  },
+  {
+   "speaker": "B",
+   "en": "Classic runs virtual machines in your own cloud account and takes minutes to start. Serverless runs in a Databricks-managed pool and starts in seconds. Either way, you pay in DBUs only while it runs, and storage is billed separately by your cloud.",
+   "zh": "经典计算在你自己的云账户中运行虚拟机，启动要几分钟。无服务器在 Databricks 托管池中运行，几秒就能启动。无论哪种，都只在运行时按 DBU 付费，存储则由云厂商另行计费。"
+  },
+  {
+   "speaker": "A",
+   "en": "Now the grid icon at the top right. I see Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch.",
+   "zh": "再看右上角的九宫格图标。我看到 Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps 和 Lakewatch。"
+  },
+  {
+   "speaker": "B",
+   "en": "Five front doors to the same account. Analytics and AI is the full workspace, renamed from Lakehouse in May 2026. Genie One is the chat coworker for business users. Lakebase is managed Postgres for apps. Databricks Apps hosts web apps. Lakewatch is the security SIEM.",
+   "zh": "同一账户的五扇前门。Analytics and AI 是完整工作区，2026 年 5 月由 Lakehouse 改名而来。Genie One 是面向业务用户的对话同事。Lakebase 是给应用用的托管 Postgres。Databricks Apps 托管 Web 应用。Lakewatch 是安全 SIEM。"
+  },
+  {
+   "speaker": "A",
+   "en": "Give me a way to remember the sidebar itself.",
+   "zh": "给我一个记住侧边栏的方法。"
+  },
+  {
+   "speaker": "B",
+   "en": "Three questions. Where is my code? Workspace. Where is my data and who can see it? Catalog. What machine runs it and when? Compute or SQL Warehouses, plus Jobs and Pipelines for the when. Runs and Query History are the logbooks.",
+   "zh": "三个问题。代码在哪？Workspace。数据在哪、谁能看？Catalog。哪台机器运行、何时运行？Compute 或 SQL Warehouses，再加上负责'何时'的 Jobs and Pipelines。Runs 和 Query History 是运行日志。"
+  },
+  {
+   "speaker": "A",
+   "en": "And everything else?",
+   "zh": "那其他的呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "Specialized experiences on the same answers. A dashboard lives in the Workspace, reads Catalog tables, runs on a SQL warehouse. A model lives in the Catalog, was trained in an Experiment, runs on Serving.",
+   "zh": "都是基于同样答案的专门化体验。仪表板存放在 Workspace，读取 Catalog 中的表，运行在 SQL 仓库上。模型存放在 Catalog，在某个 Experiment 中训练，在 Serving 上运行。"
+  },
+  {
+   "speaker": "A",
+   "en": "Last thing: names. My sidebar says AI Gateway, the docs say Unity Gateway.",
+   "zh": "最后一件事：名字。我的侧边栏写 AI Gateway，文档写 Unity Gateway。"
+  },
+  {
+   "speaker": "B",
+   "en": "Same product. Databricks renames often and the UI lags. Trust the function, look for the formerly note, and expect code names to change last. We will decode every rename in lesson ten.",
+   "zh": "同一个产品。Databricks 经常改名，界面会滞后。看功能，找曾用名注释，并预期代码里的名字最后才改。我们会在第十课逐一解读所有改名。"
+  }
+ ],
+ "services": [
+  "unity-catalog",
+  "delta-lake",
+  "databricks-apps",
+  "lakebase",
+  "genie",
+  "unity-gateway"
+ ],
+ "sources": [
+  {
+   "title": "Databricks release notes 2026 (monthly)",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/november"
+  },
+  {
+   "title": "May 2026 release notes: SQL → Lakehouse sidebar, Lakehouse → Analytics and AI",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/may"
+  },
+  {
+   "title": "Introducing Genie One, Genie Agents and Genie Ontology",
+   "url": "https://www.databricks.com/blog/introducing-genie-one-genie-ontology-and-genie-agents"
+  },
+  {
+   "title": "Introduction to Lakewatch",
+   "url": "https://docs.databricks.com/aws/en/lakewatch/introduction-to-lakewatch/"
+  },
+  {
+   "title": "Lakebase Autoscaling",
+   "url": "https://docs.databricks.com/aws/en/oltp/projects"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "The sidebar as one flow",
+    "zh": "把侧边栏看成一条流程"
+   },
+   "nodes": [
+    {
+     "id": "ing",
+     "label": {
+      "en": "Data Ingestion (Lakeflow Connect)",
+      "zh": "Data Ingestion（Lakeflow Connect）"
+     },
+     "x": 80,
+     "y": 300,
+     "kind": "external"
+    },
+    {
+     "id": "jp",
+     "label": {
+      "en": "Jobs & Pipelines (+ Runs log)",
+      "zh": "Jobs & Pipelines（+ Runs 日志）"
+     },
+     "x": 290,
+     "y": 300,
+     "kind": "service",
+     "service": "lakeflow-jobs"
+    },
+    {
+     "id": "cat",
+     "label": {
+      "en": "Catalog: governed tables",
+      "zh": "Catalog：受治理的表"
+     },
+     "x": 500,
+     "y": 300,
+     "kind": "data",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "sql",
+     "label": {
+      "en": "SQL Editor / Queries on SQL Warehouses",
+      "zh": "SQL Editor / Queries，运行于 SQL 仓库"
+     },
+     "x": 720,
+     "y": 110,
+     "kind": "service"
+    },
+    {
+     "id": "bi",
+     "label": {
+      "en": "Dashboards · Alerts · Genie Agents",
+      "zh": "Dashboards · Alerts · Genie Agents"
+     },
+     "x": 940,
+     "y": 110,
+     "kind": "user",
+     "service": "genie"
+    },
+    {
+     "id": "ml",
+     "label": {
+      "en": "Experiments → Features → Models",
+      "zh": "Experiments → Features → Models"
+     },
+     "x": 720,
+     "y": 300,
+     "kind": "service",
+     "service": "mlflow"
+    },
+    {
+     "id": "srv",
+     "label": {
+      "en": "Serving + AI Gateway",
+      "zh": "Serving + AI Gateway"
+     },
+     "x": 940,
+     "y": 300,
+     "kind": "service",
+     "service": "model-serving"
+    },
+    {
+     "id": "ag",
+     "label": {
+      "en": "Agents · Playground",
+      "zh": "Agents · Playground"
+     },
+     "x": 720,
+     "y": 490,
+     "kind": "service",
+     "service": "agent-bricks"
+    },
+    {
+     "id": "app",
+     "label": {
+      "en": "Databricks Apps · Genie One · Lakebase",
+      "zh": "Databricks Apps · Genie One · Lakebase"
+     },
+     "x": 940,
+     "y": 490,
+     "kind": "user",
+     "service": "databricks-apps"
+    }
+   ],
+   "edges": [
+    {
+     "from": "ing",
+     "to": "jp",
+     "label": {
+      "en": "raw data",
+      "zh": "原始数据"
+     }
+    },
+    {
+     "from": "jp",
+     "to": "cat",
+     "label": {
+      "en": "clean tables",
+      "zh": "清洗后的表"
+     }
+    },
+    {
+     "from": "cat",
+     "to": "sql"
+    },
+    {
+     "from": "sql",
+     "to": "bi"
+    },
+    {
+     "from": "cat",
+     "to": "ml"
+    },
+    {
+     "from": "ml",
+     "to": "srv",
+     "label": {
+      "en": "deploy",
+      "zh": "部署"
+     }
+    },
+    {
+     "from": "cat",
+     "to": "ag",
+     "label": {
+      "en": "tools / retrieval",
+      "zh": "工具 / 检索"
+     }
+    },
+    {
+     "from": "ag",
+     "to": "srv"
+    },
+    {
+     "from": "srv",
+     "to": "app"
+    },
+    {
+     "from": "bi",
+     "to": "app",
+     "label": {
+      "en": "business users",
+      "zh": "业务用户"
+     },
+     "dashed": true
+    }
+   ],
+   "caption": {
+    "en": "Data enters on the left, becomes governed tables in the middle, and fans out into BI, ML and AI experiences on the right.",
+    "zh": "数据从左侧进入，在中间变成受治理的表，再向右扩散到 BI、机器学习和 AI 体验。"
+   },
+   "steps": [
+    {
+     "nodes": [
+      "ing",
+      "jp"
+     ],
+     "text": {
+      "en": "Ingest and transform: the data engineering neighborhood.",
+      "zh": "摄取与转换：数据工程街区。"
+     }
+    },
+    {
+     "nodes": [
+      "cat"
+     ],
+     "text": {
+      "en": "Everything lands in Unity Catalog.",
+      "zh": "一切都落到 Unity Catalog。"
+     }
+    },
+    {
+     "nodes": [
+      "sql",
+      "bi"
+     ],
+     "text": {
+      "en": "Analytics path.",
+      "zh": "分析路径。"
+     }
+    },
+    {
+     "nodes": [
+      "ml",
+      "srv"
+     ],
+     "text": {
+      "en": "Machine learning path.",
+      "zh": "机器学习路径。"
+     }
+    },
+    {
+     "nodes": [
+      "ag",
+      "app"
+     ],
+     "text": {
+      "en": "GenAI and apps path.",
+      "zh": "生成式 AI 与应用路径。"
+     }
+    }
+   ]
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Tour your own workspace in ten clicks",
+    "zh": "十次点击，游览你自己的工作区"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Map each part of the big picture to something you can see in your workspace.",
+    "zh": "把全景图的每个部分对应到你在工作区中能看到的东西。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "Top right: the workspace switcher",
+      "zh": "右上角：工作区切换器"
+     },
+     "see": {
+      "en": "Shows the current workspace name (gsa-mcp-hackathon). Click it to list other workspaces your account gives you.",
+      "zh": "显示当前工作区名称（gsa-mcp-hackathon）。点击可列出账户授予你的其他工作区。"
+     },
+     "why": {
+      "en": "A workspace is a container for work, not data.",
+      "zh": "工作区是工作的容器，而不是数据的容器。"
+     }
+    },
+    {
+     "title": {
+      "en": "Top right: the 3×3 grid",
+      "zh": "右上角：3×3 九宫格"
+     },
+     "see": {
+      "en": "Opens the app switcher with Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps, Lakewatch.",
+      "zh": "打开应用切换器：Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps、Lakewatch。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Workspace",
+      "zh": "侧边栏 → Workspace"
+     },
+     "see": {
+      "en": "Your home folder Users/<you> with folders, Git folders, notebooks, alerts, experiments.",
+      "zh": "你的主文件夹 Users/<你>，包含文件夹、Git 文件夹、Notebook、告警、实验。"
+     },
+     "why": {
+      "en": "All workspace objects: code and reports.",
+      "zh": "全部是工作区对象：代码和报表。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Catalog",
+      "zh": "侧边栏 → Catalog"
+     },
+     "see": {
+      "en": "Catalog Explorer: catalogs, schemas, tables, volumes, models. Also External Data, Delta Sharing/OpenSharing, Clean Rooms.",
+      "zh": "Catalog Explorer：目录、模式、表、卷、模型，以及外部数据、Delta Sharing/OpenSharing、Clean Rooms。"
+     },
+     "why": {
+      "en": "This is the metastore's view.",
+      "zh": "这就是元存储的视图。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Compute",
+      "zh": "侧边栏 → Compute"
+     },
+     "see": {
+      "en": "Tabs for all-purpose compute, job compute, SQL warehouses, pools, policies, Apps.",
+      "zh": "包含通用计算、作业计算、SQL 仓库、池、策略、Apps 等标签页。"
+     },
+     "why": {
+      "en": "The engines.",
+      "zh": "引擎。"
+     }
+    },
+    {
+     "title": {
+      "en": "Sidebar → Jobs & Pipelines, then Runs",
+      "zh": "侧边栏 → Jobs & Pipelines，然后 Runs"
+     },
+     "see": {
+      "en": "Definitions of scheduled work, then the log of every run.",
+      "zh": "计划任务的定义，然后是每次运行的日志。"
+     }
+    },
+    {
+     "title": {
+      "en": "Account menu (your initial) → Settings",
+      "zh": "账户菜单（你的头像首字母）→ Settings"
+     },
+     "see": {
+      "en": "Workspace settings and, for admins, the Previews page where Beta features are switched on.",
+      "zh": "工作区设置；管理员还能看到 Previews 页面，用于开启 Beta 功能。"
+     }
+    }
+   ],
+   "takeaways": [
+    {
+     "en": "Everything you saw is either work (Workspace), data (Catalog), or an engine (Compute).",
+     "zh": "你看到的一切，要么是工作（Workspace），要么是数据（Catalog），要么是引擎（Compute）。"
+    }
+   ]
+  }
+ ]
+}

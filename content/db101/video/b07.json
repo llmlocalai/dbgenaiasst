@@ -1,0 +1,1185 @@
+{
+ "id": "b07",
+ "title": {
+  "en": "Databricks 101 · 7: AI and ML",
+  "zh": "Databricks 入门 101 · 第 7 课：AI 与机器学习"
+ },
+ "minutes": 7,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "AI and ML",
+    "zh": "AI 与机器学习"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Databricks 101 · Lesson 7 of 10",
+     "zh": "Databricks 入门 101 · 第 7 课，共 10 课"
+    },
+    "chips": [
+     {
+      "en": "Playground",
+      "zh": "Playground"
+     },
+     {
+      "en": "Agents",
+      "zh": "Agents"
+     },
+     {
+      "en": "AI Gateway = Unity Gateway",
+      "zh": "AI Gateway = Unity Gateway"
+     },
+     {
+      "en": "Experiments",
+      "zh": "Experiments"
+     },
+     {
+      "en": "Features",
+      "zh": "Features"
+     },
+     {
+      "en": "Models",
+      "zh": "Models"
+     },
+     {
+      "en": "Serving + AI Search",
+      "zh": "Serving + AI Search"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Lesson seven covers the AI and ML group at the bottom of your sidebar.",
+     "zh": "第七课讲侧边栏底部的 AI 与机器学习组。"
+    },
+    {
+     "en": "Seven items: Playground, Agents, AI Gateway, Experiments, Features, Models and Serving. Plus AI Search, which hides in Catalog.",
+     "zh": "七项：Playground、Agents、AI Gateway、Experiments、Features、Models 和 Serving。另外还有藏在 Catalog 里的 AI Search。",
+     "step": 6
+    },
+    {
+     "en": "The trick is to stop seeing seven tools and start seeing one assembly line.",
+     "zh": "诀窍是别把它们看成七个工具，而要看成一条装配线。"
+    }
+   ]
+  },
+  {
+   "id": "line",
+   "kind": "map",
+   "title": {
+    "en": "The AI/ML assembly line",
+    "zh": "AI/ML 装配线"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "The AI/ML assembly line",
+      "zh": "AI/ML 装配线"
+     },
+     "nodes": [
+      {
+       "id": "pg",
+       "label": {
+        "en": "Playground: try models and tools",
+        "zh": "Playground：试用模型和工具"
+       },
+       "x": 110,
+       "y": 90,
+       "kind": "user"
+      },
+      {
+       "id": "ft",
+       "label": {
+        "en": "Features: UC feature tables",
+        "zh": "Features：UC 特征表"
+       },
+       "x": 110,
+       "y": 330,
+       "kind": "data"
+      },
+      {
+       "id": "ai",
+       "label": {
+        "en": "AI Search index (docs)",
+        "zh": "AI Search 索引（文档）"
+       },
+       "x": 110,
+       "y": 520,
+       "kind": "data",
+       "service": "vector-search"
+      },
+      {
+       "id": "ag",
+       "label": {
+        "en": "Agents: Agent Bricks or code",
+        "zh": "Agents：Agent Bricks 或代码"
+       },
+       "x": 360,
+       "y": 150,
+       "kind": "service"
+      },
+      {
+       "id": "tr",
+       "label": {
+        "en": "Training (notebook / job)",
+        "zh": "训练（Notebook / 作业）"
+       },
+       "x": 360,
+       "y": 400,
+       "kind": "service"
+      },
+      {
+       "id": "ex",
+       "label": {
+        "en": "Experiments: runs, traces, evaluation",
+        "zh": "Experiments：运行、追踪、评估"
+       },
+       "x": 600,
+       "y": 270,
+       "kind": "service",
+       "service": "mlflow"
+      },
+      {
+       "id": "mo",
+       "label": {
+        "en": "Models in UC: versions + @champion",
+        "zh": "UC 中的模型：版本 + @champion"
+       },
+       "x": 820,
+       "y": 150,
+       "kind": "data",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "sv",
+       "label": {
+        "en": "Serving endpoint / App",
+        "zh": "服务端点 / 应用"
+       },
+       "x": 820,
+       "y": 400,
+       "kind": "service",
+       "service": "model-serving"
+      },
+      {
+       "id": "gw",
+       "label": {
+        "en": "Unity Gateway: permissions, limits, guardrails, usage",
+        "zh": "Unity Gateway：权限、限流、护栏、用量"
+       },
+       "x": 600,
+       "y": 530,
+       "kind": "decision"
+      }
+     ],
+     "edges": [
+      {
+       "from": "pg",
+       "to": "ag",
+       "label": {
+        "en": "export",
+        "zh": "导出"
+       }
+      },
+      {
+       "from": "ai",
+       "to": "ag",
+       "label": {
+        "en": "tool",
+        "zh": "工具"
+       }
+      },
+      {
+       "from": "ft",
+       "to": "tr"
+      },
+      {
+       "from": "ag",
+       "to": "ex",
+       "label": {
+        "en": "traces",
+        "zh": "追踪"
+       }
+      },
+      {
+       "from": "tr",
+       "to": "ex",
+       "label": {
+        "en": "runs",
+        "zh": "运行"
+       }
+      },
+      {
+       "from": "ex",
+       "to": "mo",
+       "label": {
+        "en": "register",
+        "zh": "注册"
+       }
+      },
+      {
+       "from": "mo",
+       "to": "sv",
+       "label": {
+        "en": "deploy",
+        "zh": "部署"
+       }
+      },
+      {
+       "from": "sv",
+       "to": "gw",
+       "label": {
+        "en": "LLM calls",
+        "zh": "LLM 调用"
+       },
+       "dashed": true
+      },
+      {
+       "from": "sv",
+       "to": "ex",
+       "label": {
+        "en": "prod traces",
+        "zh": "生产追踪"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "pg"
+     ],
+     [
+      "ag",
+      "ai",
+      "ft",
+      "tr"
+     ],
+     [
+      "ex"
+     ],
+     [
+      "mo"
+     ],
+     [
+      "sv",
+      "gw"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Here is the line. You try an idea in Playground: a model, a prompt, a tool.",
+     "zh": "这就是那条线。你在 Playground 里试一个想法：一个模型、一个提示词、一个工具。",
+     "step": 0
+    },
+    {
+     "en": "Then you build an agent, using tools such as an AI Search index, or you train a classic model from feature tables.",
+     "zh": "然后你构建一个智能体，使用 AI Search 索引之类的工具；或者用特征表训练一个经典模型。",
+     "step": 1
+    },
+    {
+     "en": "Every attempt lands in an Experiment: runs for training, traces and evaluations for agents.",
+     "zh": "每次尝试都落到一个实验里：训练对应运行，智能体对应追踪和评估。",
+     "step": 2
+    },
+    {
+     "en": "The winner is registered in Unity Catalog under Models, and the champion alias points at it.",
+     "zh": "胜出者注册到 Unity Catalog 的 Models 下，champion 别名指向它。",
+     "step": 3
+    },
+    {
+     "en": "Serving deploys it as an endpoint. The gateway governs every model call, and production traces flow back to the experiment.",
+     "zh": "Serving 把它部署为端点。网关治理每次模型调用，生产追踪回流到实验中。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "playground",
+   "kind": "bullets",
+   "title": {
+    "en": "Playground: try before you build",
+    "zh": "Playground：先试再建"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Chat with hosted, external or your own models",
+      "zh": "与托管、外部或你自己的模型对话"
+     },
+     {
+      "en": "Compare 2–3 models side by side",
+      "zh": "并排比较 2–3 个模型"
+     },
+     {
+      "en": "Add tools: UC functions, AI Search, Genie, MCP",
+      "zh": "添加工具：UC 函数、AI Search、Genie、MCP"
+     },
+     {
+      "en": "Export to code or an agent",
+      "zh": "导出为代码或智能体"
+     },
+     {
+      "en": "Not versioned, not evaluated",
+      "zh": "没有版本，没有评估"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Playground is a chat box for any model the workspace can reach: Databricks-hosted foundation models, external models, or your own endpoints.",
+     "zh": "Playground 是一个聊天框，可访问工作区能触及的任何模型：Databricks 托管的基础模型、外部模型或你自己的端点。",
+     "step": 0
+    },
+    {
+     "en": "You can compare two or three models side by side on the same prompt.",
+     "zh": "你可以用同一个提示词并排比较两到三个模型。",
+     "step": 1
+    },
+    {
+     "en": "You can add tools such as Unity Catalog functions, an AI Search index, a Genie Agent or an MCP server, and watch the model call them.",
+     "zh": "你可以添加 Unity Catalog 函数、AI Search 索引、Genie Agent 或 MCP 服务器等工具，并观察模型调用它们。",
+     "step": 2
+    },
+    {
+     "en": "When it works, export it to code or to an agent.",
+     "zh": "可行之后，把它导出为代码或智能体。",
+     "step": 3
+    },
+    {
+     "en": "But remember: nothing in Playground is versioned or evaluated. It proves an idea is possible, not that it is good.",
+     "zh": "但要记住：Playground 中的东西没有版本管理，也没有评估。它证明想法可行，而不是证明它好。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "agents",
+   "kind": "table",
+   "title": {
+    "en": "Three ways to build an agent",
+    "zh": "构建智能体的三种方式"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "",
+      "zh": ""
+     },
+     {
+      "en": "You provide",
+      "zh": "你提供"
+     },
+     {
+      "en": "Best for",
+      "zh": "最适合"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Agent Bricks",
+       "zh": "Agent Bricks"
+      },
+      {
+       "en": "Task description + data",
+       "zh": "任务描述 + 数据"
+      },
+      {
+       "en": "Extraction, classification, quick builds",
+       "zh": "抽取、分类、快速构建"
+      }
+     ],
+     [
+      {
+       "en": "Code agent",
+       "zh": "代码智能体"
+      },
+      {
+       "en": "Python + MLflow ResponsesAgent + tools",
+       "zh": "Python + MLflow ResponsesAgent + 工具"
+      },
+      {
+       "en": "Custom logic, full control",
+       "zh": "自定义逻辑，完全控制"
+      }
+     ],
+     [
+      {
+       "en": "Genie Agent",
+       "zh": "Genie Agent"
+      },
+      {
+       "en": "Tables, instructions, trusted SQL, docs",
+       "zh": "表、指令、可信 SQL、文档"
+      },
+      {
+       "en": "Business questions over data",
+       "zh": "针对数据的业务问题"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "The Agents page offers several roads. Agent Bricks is declarative: describe the task, point at data, and Databricks builds, evaluates and tunes the agent.",
+     "zh": "Agents 页面提供几条路。Agent Bricks 是声明式的：描述任务、指定数据，Databricks 负责构建、评估和调优智能体。",
+     "step": 0
+    },
+    {
+     "en": "Note that Knowledge Assistant and Supervisor Agent, two early bricks, became legacy in October 2026.",
+     "zh": "注意，早期的两个 bricks，Knowledge Assistant 和 Supervisor Agent，在 2026 年 10 月成为旧版。",
+     "step": 0
+    },
+    {
+     "en": "A code agent is Python, with any framework, wrapped in MLflow's ResponsesAgent interface, using tools from Unity Catalog functions and MCP servers, and memory in Lakebase.",
+     "zh": "代码智能体用 Python 编写，可用任意框架，封装在 MLflow 的 ResponsesAgent 接口中，工具来自 Unity Catalog 函数和 MCP 服务器，记忆存在 Lakebase 中。",
+     "step": 1
+    },
+    {
+     "en": "And for business questions over tables and documents, Databricks now recommends a Genie Agent.",
+     "zh": "对于针对表和文档的业务问题，Databricks 现在推荐使用 Genie Agent。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "gwhist",
+   "kind": "flow",
+   "title": {
+    "en": "AI Gateway's three names",
+    "zh": "AI Gateway 的三个名字"
+   },
+   "visual": {
+    "stages": [
+     {
+      "label": {
+       "en": "2024: Mosaic AI Gateway",
+       "zh": "2024：Mosaic AI Gateway"
+      },
+      "detail": {
+       "en": "Settings on serving endpoints: limits, usage, inference tables.",
+       "zh": "服务端点上的设置：限流、用量、推理表。"
+      }
+     },
+     {
+      "label": {
+       "en": "Jun 2025: AI Gateway",
+       "zh": "2025 年 6 月：AI Gateway"
+      },
+      "detail": {
+       "en": "Mosaic brand dropped; sidebar page added.",
+       "zh": "取消 Mosaic 品牌；新增侧边栏页面。"
+      }
+     },
+     {
+      "label": {
+       "en": "Apr 2026: Unity AI Gateway announced",
+       "zh": "2026 年 4 月：宣布 Unity AI Gateway"
+      },
+      "detail": {
+       "en": "Gateway joins Unity Catalog.",
+       "zh": "网关并入 Unity Catalog。"
+      }
+     },
+     {
+      "label": {
+       "en": "Aug 4 2026: Unity Gateway GA",
+       "zh": "2026 年 8 月 4 日：Unity Gateway 正式发布"
+      },
+      "detail": {
+       "en": "Model services, MCP services, coding agents, budgets.",
+       "zh": "模型服务、MCP 服务、编码智能体、预算。"
+      }
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Your sidebar says AI Gateway, but the product is now Unity Gateway. Here is how it got there.",
+     "zh": "你的侧边栏写着 AI Gateway，但产品现在叫 Unity Gateway。来看看它的演变。"
+    },
+    {
+     "en": "In 2024 it was Mosaic AI Gateway, a set of settings on serving endpoints: rate limits, usage tracking and inference tables.",
+     "zh": "2024 年它叫 Mosaic AI Gateway，是服务端点上的一组设置：限流、用量跟踪和推理表。",
+     "step": 0
+    },
+    {
+     "en": "In June 2025 Databricks dropped the Mosaic AI brand, and it became AI Gateway.",
+     "zh": "2025 年 6 月 Databricks 取消了 Mosaic AI 品牌，它变成了 AI Gateway。",
+     "step": 1
+    },
+    {
+     "en": "In April 2026 Databricks announced it was moving into Unity Catalog, briefly as Unity AI Gateway.",
+     "zh": "2026 年 4 月 Databricks 宣布它将并入 Unity Catalog，短暂叫做 Unity AI Gateway。",
+     "step": 2
+    },
+    {
+     "en": "And on August fourth 2026, Unity Gateway became generally available.",
+     "zh": "2026 年 8 月 4 日，Unity Gateway 正式发布。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "gw",
+   "kind": "map",
+   "title": {
+    "en": "Unity Gateway in the middle",
+    "zh": "居中的 Unity Gateway"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "Unity Gateway in the middle",
+      "zh": "居中的 Unity Gateway"
+     },
+     "nodes": [
+      {
+       "id": "u1",
+       "label": {
+        "en": "Agents and apps",
+        "zh": "智能体与应用"
+       },
+       "x": 120,
+       "y": 120,
+       "kind": "user"
+      },
+      {
+       "id": "u2",
+       "label": {
+        "en": "SQL ai_query(), notebooks",
+        "zh": "SQL ai_query()、Notebook"
+       },
+       "x": 120,
+       "y": 300,
+       "kind": "user"
+      },
+      {
+       "id": "u3",
+       "label": {
+        "en": "Coding agents (Claude Code, Cursor...)",
+        "zh": "编码智能体（Claude Code、Cursor……）"
+       },
+       "x": 120,
+       "y": 480,
+       "kind": "user"
+      },
+      {
+       "id": "gw",
+       "label": {
+        "en": "Unity Gateway",
+        "zh": "Unity Gateway"
+       },
+       "x": 480,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "pol",
+       "label": {
+        "en": "Grants · rate limits · budgets · guardrails",
+        "zh": "授权 · 限流 · 预算 · 护栏"
+       },
+       "x": 480,
+       "y": 90,
+       "kind": "decision",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "log",
+       "label": {
+        "en": "Usage + inference tables (system tables)",
+        "zh": "用量表 + 推理表（系统表）"
+       },
+       "x": 480,
+       "y": 520,
+       "kind": "data"
+      },
+      {
+       "id": "m1",
+       "label": {
+        "en": "Databricks-hosted models",
+        "zh": "Databricks 托管模型"
+       },
+       "x": 860,
+       "y": 130,
+       "kind": "service"
+      },
+      {
+       "id": "m2",
+       "label": {
+        "en": "External: OpenAI, Anthropic, Google, Bedrock",
+        "zh": "外部：OpenAI、Anthropic、Google、Bedrock"
+       },
+       "x": 860,
+       "y": 300,
+       "kind": "external"
+      },
+      {
+       "id": "m3",
+       "label": {
+        "en": "MCP services and skills",
+        "zh": "MCP 服务与技能"
+       },
+       "x": 860,
+       "y": 470,
+       "kind": "external"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u1",
+       "to": "gw"
+      },
+      {
+       "from": "u2",
+       "to": "gw"
+      },
+      {
+       "from": "u3",
+       "to": "gw"
+      },
+      {
+       "from": "pol",
+       "to": "gw",
+       "label": {
+        "en": "enforces",
+        "zh": "执行"
+       }
+      },
+      {
+       "from": "gw",
+       "to": "log",
+       "label": {
+        "en": "records",
+        "zh": "记录"
+       }
+      },
+      {
+       "from": "gw",
+       "to": "m1",
+       "label": {
+        "en": "route",
+        "zh": "路由"
+       }
+      },
+      {
+       "from": "gw",
+       "to": "m2",
+       "label": {
+        "en": "fallback",
+        "zh": "回退"
+       }
+      },
+      {
+       "from": "gw",
+       "to": "m3"
+      }
+     ]
+    },
+    "steps": [
+     [
+      "u1",
+      "u2",
+      "u3"
+     ],
+     [
+      "gw",
+      "pol"
+     ],
+     [
+      "m1",
+      "m2",
+      "m3"
+     ],
+     [
+      "log"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Think of it as a control tower. On the left, every caller: agents and apps, SQL ai query and notebooks, even coding agents like Claude Code and Cursor.",
+     "zh": "把它想成控制塔。左边是所有调用方：智能体和应用、SQL 的 ai query 和 Notebook，甚至 Claude Code 和 Cursor 这样的编码智能体。",
+     "step": 0
+    },
+    {
+     "en": "In the middle, one checkpoint that enforces Unity Catalog grants, rate limits, budgets and guardrails such as PII detection.",
+     "zh": "中间是一个检查点，执行 Unity Catalog 授权、限流、预算，以及 PII 检测等护栏。",
+     "step": 1
+    },
+    {
+     "en": "On the right, any model or tool: Databricks-hosted models, external providers with fallback, MCP services and skills.",
+     "zh": "右边是任意模型或工具：Databricks 托管模型、可回退的外部提供商、MCP 服务和技能。",
+     "step": 2
+    },
+    {
+     "en": "And below, usage and inference tables record who called what, how many tokens, and what was said. Unity Catalog governs data; Unity Gateway governs AI traffic.",
+     "zh": "下方的用量表和推理表记录谁调用了什么、用了多少 token、说了什么。Unity Catalog 治理数据；Unity Gateway 治理 AI 流量。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "exp",
+   "kind": "bullets",
+   "title": {
+    "en": "Experiments: MLflow remembers everything",
+    "zh": "Experiments：MLflow 记住一切"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Runs: params, metrics, artifacts (classic ML)",
+      "zh": "运行：参数、指标、制品（经典机器学习）"
+     },
+     {
+      "en": "Traces: every step of an agent call (MLflow 3)",
+      "zh": "追踪：智能体调用的每一步（MLflow 3）"
+     },
+     {
+      "en": "Evaluation: dataset + LLM judges",
+      "zh": "评估：数据集 + LLM 评审"
+     },
+     {
+      "en": "Review App and labeling: expert feedback",
+      "zh": "Review App 与标注：专家反馈"
+     },
+     {
+      "en": "Prompt Registry and production monitoring",
+      "zh": "Prompt Registry 与生产监控"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Experiments is managed MLflow. For classic ML, each training run logs parameters, metrics and artifacts, so you can compare and pick the best.",
+     "zh": "Experiments 是托管的 MLflow。对经典机器学习，每次训练运行都会记录参数、指标和制品，便于比较和挑选最好的。",
+     "step": 0
+    },
+    {
+     "en": "For GenAI, MLflow 3 records traces: the prompt, retrieval, each tool call, tokens, latency and cost.",
+     "zh": "对生成式 AI，MLflow 3 记录追踪：提示词、检索、每次工具调用、token、延迟和成本。",
+     "step": 1
+    },
+    {
+     "en": "Evaluation runs an evaluation dataset through the agent and lets LLM judges grade correctness, groundedness, safety and your own guidelines.",
+     "zh": "评估把评估数据集交给智能体运行，由 LLM 评审对正确性、有据性、安全性以及你自己的准则打分。",
+     "step": 2
+    },
+    {
+     "en": "Domain experts add feedback in the Review App, which becomes new test data.",
+     "zh": "领域专家在 Review App 中添加反馈，这些反馈会成为新的测试数据。",
+     "step": 3
+    },
+    {
+     "en": "And the same judges run continuously in production monitoring. One warning: an MLflow run is not the sidebar's Runs page, which is jobs and pipelines.",
+     "zh": "同样的评审还在生产监控中持续运行。提醒一句：MLflow 的运行不是侧边栏的 Runs 页面，后者是作业和管道。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "features",
+   "kind": "code",
+   "title": {
+    "en": "Features: reusable inputs",
+    "zh": "Features：可复用的输入"
+   },
+   "visual": {
+    "lang": "python",
+    "code": "from databricks.feature_engineering import FeatureEngineeringClient, FeatureLookup\nfe = FeatureEngineeringClient()\n\n# A feature table = a UC table with a primary key\nfe.create_table(name=\"prod.aviation.flight_features\",\n                primary_keys=[\"flight_id\"], df=features_df)\n\n# Point-in-time correct training set\nts = fe.create_training_set(df=labels_df,\n        feature_lookups=[FeatureLookup(\"prod.aviation.flight_features\",\n                                       lookup_key=\"flight_id\")],\n        label=\"delayed\")\n# At serving time, features are looked up automatically (online store on Lakebase)",
+    "focus": [
+     [
+      4,
+      6
+     ],
+     [
+      8,
+      12
+     ],
+     [
+      13,
+      13
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Features is Feature Engineering in Unity Catalog. A feature table is simply a Unity Catalog table with a primary key.",
+     "zh": "Features 就是 Unity Catalog 中的特征工程。特征表就是一张带主键的 Unity Catalog 表。",
+     "step": 0
+    },
+    {
+     "en": "To train, you build a training set that joins features to labels with point-in-time correctness, so the model never sees the future.",
+     "zh": "训练时，你构建一个训练集，以时间点正确性把特征关联到标签上，让模型永远看不到未来。",
+     "step": 1
+    },
+    {
+     "en": "At serving time, the model looks up its features automatically from an online store, now on Lakebase. The caller sends only the flight id. Feature Views, generally available in October 2026, keep features fresh declaratively.",
+     "zh": "服务时，模型会自动从在线存储中查找特征，现在在线存储基于 Lakebase。调用方只需发送航班 ID。2026 年 10 月正式发布的 Feature Views 以声明方式保持特征新鲜。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "models",
+   "kind": "code",
+   "title": {
+    "en": "Models in Unity Catalog",
+    "zh": "Unity Catalog 中的模型"
+   },
+   "visual": {
+    "lang": "python",
+    "code": "import mlflow\nmlflow.set_registry_uri(\"databricks-uc\")\n\n# Register the best run -> creates version N\nmlflow.register_model(\"runs:/<run_id>/model\", \"prod.aviation.delay_predictor\")\n\n# Promote = move an alias (stages are gone)\nfrom mlflow import MlflowClient\nMlflowClient().set_registered_model_alias(\n    \"prod.aviation.delay_predictor\", \"champion\", version=9)\n\n# Endpoints and jobs load:  models:/prod.aviation.delay_predictor@champion",
+    "focus": [
+     [
+      4,
+      5
+     ],
+     [
+      7,
+      10
+     ],
+     [
+      12,
+      12
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Models are registered in Unity Catalog with a three-level name, just like a table. Each registration creates a new version with lineage back to its run and data.",
+     "zh": "模型以三级名称注册在 Unity Catalog 中，和表一样。每次注册都会生成新版本，并可追溯到它的运行和数据。",
+     "step": 0
+    },
+    {
+     "en": "Promoting a model means moving an alias, such as champion, to the new version. The old Staging and Production stages are gone.",
+     "zh": "上线模型就是把别名，比如 champion，移到新版本上。旧的 Staging 和 Production 阶段已经不用了。",
+     "step": 1
+    },
+    {
+     "en": "Endpoints and batch jobs load the alias, so promotion needs no code change. Agents are registered the same way.",
+     "zh": "端点和批处理作业加载的是别名，所以上线不需要改代码。智能体也以同样方式注册。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "serving",
+   "kind": "table",
+   "title": {
+    "en": "What a serving endpoint can host",
+    "zh": "服务端点可以托管什么"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Type",
+      "zh": "类型"
+     },
+     {
+      "en": "Example",
+      "zh": "示例"
+     },
+     {
+      "en": "Notes",
+      "zh": "说明"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Custom model or agent",
+       "zh": "自定义模型或智能体"
+      },
+      {
+       "en": "delay_predictor@champion",
+       "zh": "delay_predictor@champion"
+      },
+      {
+       "en": "CPU/GPU, scale to zero",
+       "zh": "CPU/GPU，可缩到零"
+      }
+     ],
+     [
+      {
+       "en": "Foundation Model API",
+       "zh": "基础模型 API"
+      },
+      {
+       "en": "Claude, Llama, GPT, embeddings",
+       "zh": "Claude、Llama、GPT、嵌入模型"
+      },
+      {
+       "en": "Pay-per-token or provisioned",
+       "zh": "按 token 或预置吞吐量"
+      }
+     ],
+     [
+      {
+       "en": "External model",
+       "zh": "外部模型"
+      },
+      {
+       "en": "OpenAI, Anthropic, Google",
+       "zh": "OpenAI、Anthropic、Google"
+      },
+      {
+       "en": "Governed via Unity Gateway",
+       "zh": "经 Unity Gateway 治理"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Serving lists Model Serving endpoints: serverless REST APIs that scale and are billed per use.",
+     "zh": "Serving 列出 Model Serving 端点：可伸缩、按用量计费的无服务器 REST API。"
+    },
+    {
+     "en": "An endpoint can host your own model or agent, loaded by alias.",
+     "zh": "端点可以托管你自己的模型或智能体，按别名加载。",
+     "step": 0
+    },
+    {
+     "en": "It can host Databricks foundation models, either pay-per-token for exploring, or provisioned throughput for production.",
+     "zh": "它可以托管 Databricks 基础模型，探索用按 token 计费，生产用预置吞吐量。",
+     "step": 1
+    },
+    {
+     "en": "Or external models, called through Databricks so keys and usage are governed. Endpoints support traffic splitting, A B tests and inference tables. Remember: an endpoint is an API; a Databricks App is the UI.",
+     "zh": "也可以是外部模型，通过 Databricks 调用，使密钥和用量受到治理。端点支持流量拆分、A B 测试和推理表。记住：端点是 API；Databricks App 才是界面。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "search",
+   "kind": "bullets",
+   "title": {
+    "en": "AI Search (formerly Vector Search)",
+    "zh": "AI Search（原 Vector Search）"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Renamed June 1 2026",
+      "zh": "2026 年 6 月 1 日改名"
+     },
+     {
+      "en": "Endpoint = compute; indexes appear in Catalog",
+      "zh": "端点 = 计算；索引显示在 Catalog 中"
+     },
+     {
+      "en": "Delta Sync index: follows a Delta table",
+      "zh": "Delta Sync 索引：跟随 Delta 表"
+     },
+     {
+      "en": "Direct Access index: you write vectors",
+      "zh": "Direct Access 索引：你自己写入向量"
+     },
+     {
+      "en": "Hybrid search, filters, reranking; agent tool",
+      "zh": "混合检索、过滤、重排；智能体工具"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "AI Search is the retrieval engine for RAG. It was called Vector Search until June first 2026.",
+     "zh": "AI Search 是 RAG 的检索引擎。2026 年 6 月 1 日之前它叫 Vector Search。",
+     "step": 0
+    },
+    {
+     "en": "You create an endpoint, which is compute, and indexes, which show up in Catalog next to tables.",
+     "zh": "你创建一个端点，也就是计算资源，以及若干索引，索引显示在 Catalog 中，与表并列。",
+     "step": 1
+    },
+    {
+     "en": "A Delta Sync index follows a Delta table of document chunks automatically, and can compute embeddings for you.",
+     "zh": "Delta Sync 索引自动跟随文档分块 Delta 表，并可以替你计算嵌入。",
+     "step": 2
+    },
+    {
+     "en": "A Direct Access index is one you write vectors into yourself.",
+     "zh": "Direct Access 索引则由你自己写入向量。",
+     "step": 3
+    },
+    {
+     "en": "It supports hybrid keyword and vector search, filters and reranking, and agents call it as a tool.",
+     "zh": "它支持关键词与向量混合检索、过滤和重排，智能体把它当作工具调用。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "traps",
+   "kind": "callout",
+   "title": {
+    "en": "Common confusions",
+    "zh": "常见困惑"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "MLflow runs ≠ sidebar Runs",
+      "zh": "MLflow 运行 ≠ 侧边栏 Runs"
+     },
+     {
+      "en": "AI Gateway = Unity Gateway (renamed)",
+      "zh": "AI Gateway = Unity Gateway（改名）"
+     },
+     {
+      "en": "Vector Search = AI Search (renamed)",
+      "zh": "Vector Search = AI Search（改名）"
+     },
+     {
+      "en": "Promote with aliases, not stages",
+      "zh": "用别名上线，而不是阶段"
+     },
+     {
+      "en": "Playground ≠ evaluation; endpoint ≠ UI",
+      "zh": "Playground ≠ 评估；端点 ≠ 界面"
+     }
+    ],
+    "tone": "warn"
+   },
+   "lines": [
+    {
+     "en": "Five confusions to clear up. MLflow runs are training attempts; the sidebar's Runs page is jobs and pipelines.",
+     "zh": "要澄清五个困惑。MLflow 运行是训练尝试；侧边栏的 Runs 页面是作业和管道。",
+     "step": 0
+    },
+    {
+     "en": "AI Gateway and Unity Gateway are the same product, renamed.",
+     "zh": "AI Gateway 和 Unity Gateway 是同一个产品，只是改了名。",
+     "step": 1
+    },
+    {
+     "en": "Vector Search and AI Search are the same too.",
+     "zh": "Vector Search 和 AI Search 也是同一个。",
+     "step": 2
+    },
+    {
+     "en": "In Unity Catalog you promote with aliases, not stages.",
+     "zh": "在 Unity Catalog 中你用别名上线，而不是阶段。",
+     "step": 3
+    },
+    {
+     "en": "A good Playground chat is not an evaluation, and a serving endpoint is an API, not a user interface.",
+     "zh": "一次不错的 Playground 对话不等于评估，服务端点是 API，不是用户界面。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "quiz",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Finance wants a monthly LLM budget per team and a log of every prompt. Where?",
+     "zh": "财务希望每个团队有月度 LLM 预算，并记录每个提示词。在哪里设置？"
+    },
+    "options": [
+     {
+      "en": "Experiments",
+      "zh": "Experiments"
+     },
+     {
+      "en": "Unity Gateway (AI Gateway)",
+      "zh": "Unity Gateway（AI Gateway）"
+     },
+     {
+      "en": "Playground",
+      "zh": "Playground"
+     },
+     {
+      "en": "Compute policies",
+      "zh": "计算策略"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Check yourself. Finance wants a monthly LLM budget per team and a log of every prompt. Where do you set that up?",
+     "zh": "自测一下。财务希望每个团队有月度 LLM 预算，并记录每个提示词。在哪里设置？",
+     "step": 0
+    },
+    {
+     "en": "B, the gateway. Budgets, rate limits, guardrails, and usage and inference tables all live in Unity Gateway.",
+     "zh": "答案是 B，网关。预算、限流、护栏以及用量表和推理表都在 Unity Gateway 中。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Recap",
+    "zh": "回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "One line: try → build/train → record → register → serve",
+      "zh": "一条线：试用 → 构建/训练 → 记录 → 注册 → 服务"
+     },
+     {
+      "en": "Agents: Agent Bricks, code agents, Genie Agents",
+      "zh": "Agents：Agent Bricks、代码智能体、Genie Agents"
+     },
+     {
+      "en": "Unity Gateway governs all AI traffic",
+      "zh": "Unity Gateway 治理所有 AI 流量"
+     },
+     {
+      "en": "Experiments = MLflow runs, traces, judges",
+      "zh": "Experiments = MLflow 运行、追踪、评审"
+     },
+     {
+      "en": "Models in UC with @champion; Serving = APIs; AI Search = retrieval",
+      "zh": "UC 中的模型带 @champion；Serving = API；AI Search = 检索"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Recap. The AI and ML group is one line: try, build or train, record, register, serve.",
+     "zh": "回顾。AI 与机器学习组是一条线：试用、构建或训练、记录、注册、服务。",
+     "step": 0
+    },
+    {
+     "en": "Agents come as Agent Bricks, code agents, or Genie Agents.",
+     "zh": "智能体有三种：Agent Bricks、代码智能体或 Genie Agents。",
+     "step": 1
+    },
+    {
+     "en": "Unity Gateway, formerly AI Gateway, governs every model call.",
+     "zh": "Unity Gateway，原 AI Gateway，治理每一次模型调用。",
+     "step": 2
+    },
+    {
+     "en": "Experiments is MLflow, with runs, traces and judges.",
+     "zh": "Experiments 就是 MLflow，有运行、追踪和评审。",
+     "step": 3
+    },
+    {
+     "en": "Models live in Unity Catalog with aliases, Serving turns them into APIs, and AI Search handles retrieval. Next lesson: the app switcher, from Genie One to Lakebase and Lakewatch.",
+     "zh": "模型存放在 Unity Catalog 中并带别名，Serving 把它们变成 API，AI Search 负责检索。下一课：应用切换器，从 Genie One 到 Lakebase 和 Lakewatch。",
+     "step": 4
+    }
+   ]
+  }
+ ]
+}

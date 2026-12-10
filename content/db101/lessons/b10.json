@@ -1,0 +1,1041 @@
+{
+ "id": "b10",
+ "domain": "D1",
+ "title": {
+  "en": "History and the rename decoder",
+  "zh": "历史与改名解码器"
+ },
+ "summary": {
+  "en": "Thirteen years of Databricks in five eras, a complete decoder of old and new names (with dates), the name families behind the 2025–2026 renames, legacy features you will still meet, and habits to stay current.",
+  "zh": "用五个时代讲完 Databricks 的十三年，一份完整的新旧名称对照（附日期），2025–2026 年改名背后的名称家族，你仍会遇到的旧版功能，以及跟上变化的习惯。"
+ },
+ "objectives": [
+  {
+   "en": "Place features in the era that created them",
+   "zh": "把功能放回创造它们的时代"
+  },
+  {
+   "en": "Translate any old name to its current name",
+   "zh": "把任何旧名翻译成现名"
+  },
+  {
+   "en": "Use name families to guess where a feature lives",
+   "zh": "用名称家族推断功能所在位置"
+  },
+  {
+   "en": "Recognize and avoid legacy features",
+   "zh": "识别并避开旧版功能"
+  },
+  {
+   "en": "Keep current with release notes and Previews",
+   "zh": "通过发布说明和 Previews 跟上变化"
+  }
+ ],
+ "sections": [
+  {
+   "id": "s-eras",
+   "skills": [],
+   "heading": {
+    "en": "Five eras in thirteen years",
+    "zh": "十三年里的五个时代"
+   },
+   "body": {
+    "en": "Databricks is confusing partly because it grew in layers, and each layer brought new names. Five eras:\n\n1. **Spark in the cloud (2013–2017)**: founded by the creators of Apache Spark. The product was **notebooks + clusters**. *Workspace* and *Compute* in your sidebar come from here.\n2. **The lakehouse (2017–2021)**: **Delta Lake** (open-sourced 2019) adds transactions to files in cloud storage; **MLflow** (2018) tracks ML; **SQL Analytics** (2020, later **Databricks SQL**) and **SQL warehouses** (first called *SQL endpoints*) bring BI. The word *lakehouse* appears in 2020.\n3. **Governance and pipelines (2021–2023)**: **Unity Catalog** (GA 2022) replaces the per-workspace **Hive metastore**; **Delta Live Tables**, **Delta Sharing**, **Databricks Workflows**, **serverless** compute; **MosaicML** acquisition (2023) creates the **Mosaic AI** brand; **Lakeview** dashboards.\n4. **Data intelligence (2024–2025)**: **AI/BI** (dashboards + **Genie**), Tabular acquisition (Iceberg), **Neon** acquisition (2025) → **Lakebase**; June 2025 brings **Lakeflow** (Connect, Declarative Pipelines, Jobs), **Agent Bricks**, **Databricks One**, Lakeflow Designer, and the *Mosaic AI* prefix is dropped.\n5. **The agentic platform (2026)**: **Genie** becomes the umbrella for business AI (Genie Code, Genie Agents, Genie One, Genie Ontology, Genie Migrate); **Unity** becomes the umbrella for governance (Unity Gateway); renames everywhere (AI Search, OpenSharing, Analytics and AI, Lakehouse, Declarative Automation Bundles); **Lakewatch** joins.\n\nEach era kept the old pieces working, which is why you can still meet `hive_metastore`, *Shared* clusters or *legacy dashboards* in an older workspace.",
+    "zh": "Databricks 之所以让人困惑，部分原因是它是一层一层长出来的，每一层都带来新名字。五个时代：\n\n1. **云上的 Spark（2013–2017）**：由 Apache Spark 的创造者创立。产品就是 **Notebook + 集群**。侧边栏中的 *Workspace* 和 *Compute* 就来自这个时代。\n2. **湖仓（2017–2021）**：**Delta Lake**（2019 年开源）为云存储中的文件加上事务；**MLflow**（2018）跟踪机器学习；**SQL Analytics**（2020，后改名 **Databricks SQL**）和 **SQL 仓库**（最初叫 *SQL endpoints*）带来 BI。*湖仓（lakehouse）*一词出现于 2020 年。\n3. **治理与管道（2021–2023）**：**Unity Catalog**（2022 年正式发布）取代每个工作区各自的 **Hive 元存储**；**Delta Live Tables**、**Delta Sharing**、**Databricks Workflows**、**无服务器**计算；收购 **MosaicML**（2023）诞生了 **Mosaic AI** 品牌；**Lakeview** 仪表板。\n4. **数据智能（2024–2025）**：**AI/BI**（仪表板 + **Genie**），收购 Tabular（Iceberg），收购 **Neon**（2025）→ **Lakebase**；2025 年 6 月推出 **Lakeflow**（Connect、声明式管道、Jobs）、**Agent Bricks**、**Databricks One**、Lakeflow Designer，并取消 *Mosaic AI* 前缀。\n5. **智能体平台（2026）**：**Genie** 成为业务 AI 的总品牌（Genie Code、Genie Agents、Genie One、Genie Ontology、Genie Migrate）；**Unity** 成为治理的总品牌（Unity Gateway）；到处改名（AI Search、OpenSharing、Analytics and AI、Lakehouse、声明式自动化包）；**Lakewatch** 加入。\n\n每个时代都保留了旧组件继续可用，这就是为什么在较老的工作区里你仍会遇到 `hive_metastore`、*Shared* 集群或*旧版仪表板*。"
+   }
+  },
+  {
+   "id": "s-decoder",
+   "skills": [],
+   "heading": {
+    "en": "The rename decoder",
+    "zh": "改名解码器"
+   },
+   "body": {
+    "en": "| Old name | Current name | When |\n|---|---|---|\n| SQL endpoint | SQL warehouse | 2022 |\n| SQL Analytics | Databricks SQL → sidebar group *SQL* → **Lakehouse** | 2020 → May 21 2026 |\n| Lakehouse (app switcher) | **Analytics and AI** | May 21 2026 |\n| Lakeview dashboards | **AI/BI dashboards** | 2024 |\n| Genie spaces | **Genie Agents** | Jul 2026 |\n| Databricks One | Genie → **Genie One** | Apr 2026 → Jun 16 2026 |\n| Databricks Assistant | **Genie Code** | Mar 11 2026 |\n| Agentic code converter (Lakebridge) | **Genie Migrate** | Oct 2026 |\n| Delta Live Tables (DLT) | Lakeflow Declarative Pipelines → **Lakeflow Spark Declarative Pipelines** | Jun 2025 |\n| Databricks Jobs / Workflows | **Lakeflow Jobs**; nav *Workflows* → **Jobs & Pipelines** | Jun 2025 |\n| Databricks Asset Bundles (DABs) | **Declarative Automation Bundles** | Mar 16 2026 |\n| Mosaic AI Gateway | AI Gateway → **Unity Gateway** | Jun 2025 → GA Aug 4 2026 |\n| Mosaic AI Vector Search | Vector Search → **AI Search** | Jun 2025 → Jun 1 2026 |\n| Delta Sharing | **OpenSharing** | Jun 10 2026 |\n| Multi-Agent Supervisor | Supervisor Agent (legacy since Oct 2026) | Feb 2026 |\n| Lakebase database instances | **Lakebase Autoscaling projects** | Mar–Jul 2026 |\n| Shared / Single user access mode | **Standard / Dedicated** | 2024–2025 |\n| Simba Spark ODBC driver | **Databricks ODBC Driver** | Feb 2026 |\n| Workspace Feature Store | **Feature Engineering in UC** (+ Feature Views GA Oct 2026) | 2023+ |\n| Workspace Model Registry + stages | **Models in UC** + aliases | 2023+ |\n| Hive metastore | **Unity Catalog** | 2022+ |\n\nTip: the docs usually say *\"(formerly X)\"* the first time a renamed product appears; search for \"formerly\" when a name puzzles you.",
+    "zh": "| 旧名称 | 现名称 | 时间 |\n|---|---|---|\n| SQL endpoint | SQL 仓库（SQL warehouse） | 2022 |\n| SQL Analytics | Databricks SQL → 侧边栏组 *SQL* → **Lakehouse** | 2020 → 2026 年 5 月 21 日 |\n| Lakehouse（应用切换器） | **Analytics and AI** | 2026 年 5 月 21 日 |\n| Lakeview 仪表板 | **AI/BI 仪表板** | 2024 |\n| Genie spaces | **Genie Agents** | 2026 年 7 月 |\n| Databricks One | Genie → **Genie One** | 2026 年 4 月 → 2026 年 6 月 16 日 |\n| Databricks Assistant | **Genie Code** | 2026 年 3 月 11 日 |\n| 智能体代码转换器（Lakebridge） | **Genie Migrate** | 2026 年 10 月 |\n| Delta Live Tables（DLT） | Lakeflow 声明式管道 → **Lakeflow Spark 声明式管道** | 2025 年 6 月 |\n| Databricks Jobs / Workflows | **Lakeflow Jobs**；导航 *Workflows* → **Jobs & Pipelines** | 2025 年 6 月 |\n| Databricks Asset Bundles（DABs） | **声明式自动化包（Declarative Automation Bundles）** | 2026 年 3 月 16 日 |\n| Mosaic AI Gateway | AI Gateway → **Unity Gateway** | 2025 年 6 月 → 2026 年 8 月 4 日正式发布 |\n| Mosaic AI Vector Search | Vector Search → **AI Search** | 2025 年 6 月 → 2026 年 6 月 1 日 |\n| Delta Sharing | **OpenSharing** | 2026 年 6 月 10 日 |\n| Multi-Agent Supervisor | Supervisor Agent（2026 年 10 月起为旧版） | 2026 年 2 月 |\n| Lakebase 数据库实例 | **Lakebase Autoscaling 项目** | 2026 年 3–7 月 |\n| Shared / Single user 访问模式 | **Standard / Dedicated** | 2024–2025 |\n| Simba Spark ODBC 驱动 | **Databricks ODBC Driver** | 2026 年 2 月 |\n| 工作区特征存储 | **UC 中的特征工程**（+ Feature Views，2026 年 10 月正式发布） | 2023 起 |\n| 工作区模型注册表 + 阶段 | **UC 中的模型** + 别名 | 2023 起 |\n| Hive 元存储 | **Unity Catalog** | 2022 起 |\n\n提示：文档通常在改名产品首次出现时写 *\"(formerly X)\"*（原名 X）；遇到让你困惑的名字时，搜索 \"formerly\"。"
+   }
+  },
+  {
+   "id": "s-families",
+   "skills": [],
+   "heading": {
+    "en": "Name families: read the prefix",
+    "zh": "名称家族：看前缀"
+   },
+   "body": {
+    "en": "The 2025–2026 renames were not random. Databricks grouped products into a few **families**, so the prefix tells you the job:\n\n- **Lake-** = the data platform itself: **Lakehouse** (SQL area), **Lakeflow** (ingest, pipelines, jobs, Designer), **Lakebase** (Postgres), **Lakewatch** (security), Lakebridge (migration tooling).\n- **Unity** = governance: **Unity Catalog** (data and AI assets), **Unity Gateway** (AI traffic), Unity Catalog metrics (metric views), ABAC policies.\n- **Genie** = AI for people: **Genie Agents** (ask data), **Genie One** (business home), **Genie Code** (coding assistant), **Genie Ontology** (business context), **Genie Migrate** (code conversion).\n- **Agent** = building AI: **Agent Bricks**, Agent Framework, **Agent Runtime**, Agent Bricks CLI.\n- **Open** = interoperability: **OpenSharing**, plus open formats Delta and Iceberg.\n\nSo when a new name appears, ask: *is it a Lake (platform), Unity (governance), Genie (AI for people) or Agent (building AI) thing?* That usually tells you which sidebar group it lives in.",
+    "zh": "2025–2026 年的改名并不是随意的。Databricks 把产品归成几个**家族**，前缀就告诉你它的职责：\n\n- **Lake-** = 数据平台本身：**Lakehouse**（SQL 区域）、**Lakeflow**（摄取、管道、作业、Designer）、**Lakebase**（Postgres）、**Lakewatch**（安全）、Lakebridge（迁移工具）。\n- **Unity** = 治理：**Unity Catalog**（数据与 AI 资产）、**Unity Gateway**（AI 流量）、Unity Catalog 指标（指标视图）、ABAC 策略。\n- **Genie** = 面向人的 AI：**Genie Agents**（询问数据）、**Genie One**（业务主页）、**Genie Code**（编码助手）、**Genie Ontology**（业务上下文）、**Genie Migrate**（代码转换）。\n- **Agent** = 构建 AI：**Agent Bricks**、Agent Framework、**Agent Runtime**、Agent Bricks CLI。\n- **Open** = 互操作：**OpenSharing**，以及开放格式 Delta 和 Iceberg。\n\n所以出现新名字时，问一问：*它属于 Lake（平台）、Unity（治理）、Genie（面向人的 AI）还是 Agent（构建 AI）？*这通常就能告诉你它在哪个侧边栏组里。"
+   }
+  },
+  {
+   "id": "s-legacy",
+   "skills": [],
+   "heading": {
+    "en": "Legacy things you will still meet",
+    "zh": "你仍会遇到的旧版组件"
+   },
+   "body": {
+    "en": "Old pieces keep working for a while after their replacement ships. Recognize them so you do not build new things on them:\n\n- **`hive_metastore` catalog**: the pre-UC per-workspace metastore. Visible in Catalog; migrate tables to UC (SYNC, CTAS, or **UCX**).\n- **DBFS root and mounts** (`/mnt/...`, `dbfs:/`): replaced by **UC volumes** and external locations.\n- **No isolation shared** clusters and init scripts on DBFS: not UC-compatible.\n- **Legacy dashboards** (from saved queries) and **legacy alerts**: replaced by AI/BI dashboards and the new alerts (GA May 2026).\n- **Workspace Model Registry**, **model stages**, **Workspace Feature Store**: replaced by UC models, aliases and UC feature tables.\n- **Knowledge Assistant** and **Supervisor Agent** bricks (legacy Oct 12 2026): Genie Agents / Agent Bricks CLI recommended.\n- **Lakebase Provisioned instances**: migrated to Autoscaling projects.\n- **MLflow AgentServer**: mapped to DurableAgentServer / Agent Runtime (Oct 2026).\n- **Repos** (the old name of Git folders) and **`dbx`**/**DABs** naming in old blog posts.\n\nRule: if a page or blog shows one of these, check the date; anything before 2025 probably uses at least one old name.",
+    "zh": "替代品上线后，旧组件还会继续工作一段时间。认出它们，就不会在它们之上构建新东西：\n\n- **`hive_metastore` 目录**：UC 之前、每个工作区各自的元存储。在 Catalog 中可见；把表迁移到 UC（SYNC、CTAS 或 **UCX**）。\n- **DBFS 根目录和挂载点**（`/mnt/...`、`dbfs:/`）：被 **UC 卷**和外部位置取代。\n- **No isolation shared（无隔离共享）**集群以及 DBFS 上的初始化脚本：与 UC 不兼容。\n- **旧版仪表板**（基于已保存查询）和**旧版告警**：被 AI/BI 仪表板和新告警（2026 年 5 月正式发布）取代。\n- **工作区模型注册表**、**模型阶段**、**工作区特征存储**：被 UC 模型、别名和 UC 特征表取代。\n- **Knowledge Assistant** 和 **Supervisor Agent** bricks（2026 年 10 月 12 日成为旧版）：推荐使用 Genie Agents / Agent Bricks CLI。\n- **Lakebase Provisioned 实例**：已迁移到 Autoscaling 项目。\n- **MLflow AgentServer**：对应到 DurableAgentServer / Agent Runtime（2026 年 10 月）。\n- **Repos**（Git 文件夹的旧称），以及旧博客文章中的 **`dbx`**/**DABs** 等名称。\n\n规则：如果某个页面或博客出现了这些名字，先看日期；2025 年之前的内容很可能至少用了一个旧名字。"
+   }
+  },
+  {
+   "id": "s-stay",
+   "skills": [],
+   "heading": {
+    "en": "How to stay current",
+    "zh": "如何跟上变化"
+   },
+   "body": {
+    "en": "Databricks ships weekly. Four habits keep you oriented:\n\n1. **Release notes** (docs → Release notes → Platform, monthly pages): skim the headings once a month; renames are usually announced there with \"is now\" or \"formerly\".\n2. **Previews page** (your user menu → Previews): turn on Beta/Preview features in your workspace and see what is coming (Lakewatch and many Lakeflow features started here).\n3. **Docs \"formerly\" notes** and the **glossary**: search an old name and the docs redirect to the new one.\n4. **Data + AI Summit (June)** and other big events: most renames land around them (June 2025, June 2026).\n\nAnd when in doubt, the **feature finder** on this track's home page maps every sidebar and app-switcher item to the lesson that explains it, with its former names.",
+    "zh": "Databricks 每周都在发布。四个习惯让你保持方向感：\n\n1. **发布说明**（文档 → Release notes → Platform，按月分页）：每月浏览一次标题；改名通常在那里以 \"is now\" 或 \"formerly\" 宣布。\n2. **Previews 页面**（用户菜单 → Previews）：在你的工作区中开启 Beta/预览功能，看看即将到来的东西（Lakewatch 和许多 Lakeflow 功能都是从这里开始的）。\n3. **文档中的 \"formerly\" 注释**和**术语表**：搜索旧名字，文档会重定向到新名字。\n4. **Data + AI Summit（6 月）**和其他大型活动：大多数改名都集中在这些活动前后（2025 年 6 月、2026 年 6 月）。\n\n拿不准时，本课程主页上的**功能查找器**把每个侧边栏和应用切换器项目对应到讲解它的课程，并标注曾用名。"
+   }
+  }
+ ],
+ "keyPoints": [
+  {
+   "en": "Five eras: Spark cloud → lakehouse → governance/pipelines → data intelligence → agentic platform (2026).",
+   "zh": "五个时代：云上 Spark → 湖仓 → 治理/管道 → 数据智能 → 智能体平台（2026）。"
+  },
+  {
+   "en": "Big 2026 renames: Genie Code, Declarative Automation Bundles, Analytics and AI, Lakehouse group, AI Search, OpenSharing, Genie One, Genie Agents, Unity Gateway, Genie Migrate.",
+   "zh": "2026 年的重大改名：Genie Code、声明式自动化包、Analytics and AI、Lakehouse 组、AI Search、OpenSharing、Genie One、Genie Agents、Unity Gateway、Genie Migrate。"
+  },
+  {
+   "en": "June 2025: DLT → Lakeflow Declarative Pipelines, Jobs → Lakeflow Jobs, Workflows → Jobs & Pipelines, Mosaic AI prefix dropped.",
+   "zh": "2025 年 6 月：DLT → Lakeflow 声明式管道，Jobs → Lakeflow Jobs，Workflows → Jobs & Pipelines，取消 Mosaic AI 前缀。"
+  },
+  {
+   "en": "Prefix families: Lake- (platform), Unity (governance), Genie (AI for people), Agent (building AI), Open (interop).",
+   "zh": "前缀家族：Lake-（平台）、Unity（治理）、Genie（面向人的 AI）、Agent（构建 AI）、Open（互操作）。"
+  },
+  {
+   "en": "Legacy still visible: hive_metastore, DBFS mounts, legacy dashboards, model stages, KA/Supervisor bricks.",
+   "zh": "仍可见的旧版：hive_metastore、DBFS 挂载、旧版仪表板、模型阶段、KA/Supervisor bricks。"
+  },
+  {
+   "en": "Stay current with monthly release notes, the Previews page, docs 'formerly' notes and the June summit.",
+   "zh": "通过每月发布说明、Previews 页面、文档中的 'formerly' 注释和 6 月峰会跟上变化。"
+  }
+ ],
+ "comparisons": [
+  {
+   "title": {
+    "en": "2026 renames by month",
+    "zh": "2026 年按月改名"
+   },
+   "columns": [
+    {
+     "en": "Month",
+     "zh": "月份"
+    },
+    {
+     "en": "Rename",
+     "zh": "改名"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "Feb",
+       "zh": "2 月"
+      },
+      {
+       "en": "Simba ODBC → Databricks ODBC; Multi-Agent Supervisor → Supervisor Agent",
+       "zh": "Simba ODBC → Databricks ODBC；Multi-Agent Supervisor → Supervisor Agent"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Mar",
+       "zh": "3 月"
+      },
+      {
+       "en": "Databricks Assistant → Genie Code; DABs → Declarative Automation Bundles; Lakewatch launched",
+       "zh": "Databricks Assistant → Genie Code；DABs → 声明式自动化包；Lakewatch 推出"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Apr",
+       "zh": "4 月"
+      },
+      {
+       "en": "Databricks One → Genie; Unity AI Gateway announced",
+       "zh": "Databricks One → Genie；宣布 Unity AI Gateway"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "May",
+       "zh": "5 月"
+      },
+      {
+       "en": "Sidebar SQL → Lakehouse; switcher Lakehouse → Analytics and AI",
+       "zh": "侧边栏 SQL → Lakehouse；切换器 Lakehouse → Analytics and AI"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Jun",
+       "zh": "6 月"
+      },
+      {
+       "en": "Vector Search → AI Search; Delta Sharing → OpenSharing; Genie → Genie One",
+       "zh": "Vector Search → AI Search；Delta Sharing → OpenSharing；Genie → Genie One"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Jul",
+       "zh": "7 月"
+      },
+      {
+       "en": "Genie spaces → Genie Agents; Lakebase Autoscaling migration completes",
+       "zh": "Genie spaces → Genie Agents；Lakebase Autoscaling 迁移完成"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Aug",
+       "zh": "8 月"
+      },
+      {
+       "en": "Unity Gateway GA",
+       "zh": "Unity Gateway 正式发布"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Oct",
+       "zh": "10 月"
+      },
+      {
+       "en": "Code converter → Genie Migrate; KA & Supervisor legacy; AgentServer → Agent Runtime",
+       "zh": "代码转换器 → Genie Migrate；KA 与 Supervisor 成为旧版；AgentServer → Agent Runtime"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": {
+    "en": "Legacy → modern replacement",
+    "zh": "旧版 → 现代替代"
+   },
+   "columns": [
+    {
+     "en": "Legacy",
+     "zh": "旧版"
+    },
+    {
+     "en": "Use instead",
+     "zh": "改用"
+    }
+   ],
+   "rows": [
+    {
+     "cells": [
+      {
+       "en": "hive_metastore",
+       "zh": "hive_metastore"
+      },
+      {
+       "en": "Unity Catalog catalogs",
+       "zh": "Unity Catalog 目录"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "DBFS mounts",
+       "zh": "DBFS 挂载"
+      },
+      {
+       "en": "UC volumes / external locations",
+       "zh": "UC 卷 / 外部位置"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Legacy dashboards / alerts",
+       "zh": "旧版仪表板 / 告警"
+      },
+      {
+       "en": "AI/BI dashboards / new alerts",
+       "zh": "AI/BI 仪表板 / 新告警"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Model stages",
+       "zh": "模型阶段"
+      },
+      {
+       "en": "UC model aliases",
+       "zh": "UC 模型别名"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Workspace Feature Store",
+       "zh": "工作区特征存储"
+      },
+      {
+       "en": "UC feature tables, Feature Views",
+       "zh": "UC 特征表、Feature Views"
+      }
+     ]
+    },
+    {
+     "cells": [
+      {
+       "en": "Knowledge Assistant / Supervisor Agent",
+       "zh": "Knowledge Assistant / Supervisor Agent"
+      },
+      {
+       "en": "Genie Agents, Agent Bricks CLI",
+       "zh": "Genie Agents、Agent Bricks CLI"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traps": [
+  {
+   "en": "'A renamed product is a new product.' Almost always the same feature with a new name (AI Search, OpenSharing, Genie Agents).",
+   "zh": "\"改了名的产品就是新产品。\"几乎总是同一个功能换了新名字（AI Search、OpenSharing、Genie Agents）。"
+  },
+  {
+   "en": "'Lakehouse means the same thing everywhere.' It is the architecture, the sidebar SQL group (since May 2026), and the old switcher name (until May 2026).",
+   "zh": "\"Lakehouse 在各处含义相同。\"它既是架构名、又是侧边栏 SQL 组的名字（2026 年 5 月起），还是切换器的旧名（2026 年 5 月前）。"
+  },
+  {
+   "en": "'Genie is one product.' Genie is a family: Agents, One, Code, Ontology, Migrate.",
+   "zh": "\"Genie 是一个产品。\"Genie 是一个家族：Agents、One、Code、Ontology、Migrate。"
+  },
+  {
+   "en": "'An old blog post's steps still apply.' Check the date; names and defaults likely changed.",
+   "zh": "\"旧博客文章里的步骤依然适用。\"先看日期；名称和默认值很可能已经变了。"
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Thirteen years of layers",
+   "zh": "十三年的层层叠加"
+  },
+  "nodes": [
+   {
+    "id": "e1",
+    "label": {
+     "en": "2013–17: notebooks + clusters (Spark)",
+     "zh": "2013–17：Notebook + 集群（Spark）"
+    },
+    "x": 120,
+    "y": 520,
+    "kind": "service"
+   },
+   {
+    "id": "e2",
+    "label": {
+     "en": "2017–21: Delta Lake, MLflow, SQL warehouses",
+     "zh": "2017–21：Delta Lake、MLflow、SQL 仓库"
+    },
+    "x": 330,
+    "y": 420,
+    "kind": "data"
+   },
+   {
+    "id": "e3",
+    "label": {
+     "en": "2021–23: Unity Catalog, DLT, Sharing, Mosaic AI",
+     "zh": "2021–23：Unity Catalog、DLT、Sharing、Mosaic AI"
+    },
+    "x": 540,
+    "y": 320,
+    "kind": "decision",
+    "service": "unity-catalog"
+   },
+   {
+    "id": "e4",
+    "label": {
+     "en": "2024–25: AI/BI, Genie, Lakeflow, Lakebase, Agent Bricks",
+     "zh": "2024–25：AI/BI、Genie、Lakeflow、Lakebase、Agent Bricks"
+    },
+    "x": 750,
+    "y": 220,
+    "kind": "service",
+    "service": "genie"
+   },
+   {
+    "id": "e5",
+    "label": {
+     "en": "2026: Genie family, Unity Gateway, AI Search, OpenSharing, Lakewatch",
+     "zh": "2026：Genie 家族、Unity Gateway、AI Search、OpenSharing、Lakewatch"
+    },
+    "x": 880,
+    "y": 90,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "e1",
+    "to": "e2"
+   },
+   {
+    "from": "e2",
+    "to": "e3"
+   },
+   {
+    "from": "e3",
+    "to": "e4"
+   },
+   {
+    "from": "e4",
+    "to": "e5"
+   }
+  ],
+  "caption": {
+   "en": "Each era adds a layer and keeps the old one running.",
+   "zh": "每个时代都加一层，同时让旧的一层继续运行。"
+  },
+  "steps": [
+   {
+    "nodes": [
+     "e1"
+    ],
+    "text": {
+     "en": "Spark in the cloud: workspace and compute.",
+     "zh": "云上的 Spark：工作区和计算。"
+    }
+   },
+   {
+    "nodes": [
+     "e2"
+    ],
+    "text": {
+     "en": "The lakehouse: Delta, MLflow, SQL.",
+     "zh": "湖仓：Delta、MLflow、SQL。"
+    }
+   },
+   {
+    "nodes": [
+     "e3"
+    ],
+    "text": {
+     "en": "Governance and pipelines.",
+     "zh": "治理与管道。"
+    }
+   },
+   {
+    "nodes": [
+     "e4"
+    ],
+    "text": {
+     "en": "Data intelligence: AI/BI, Lakeflow, Lakebase.",
+     "zh": "数据智能：AI/BI、Lakeflow、Lakebase。"
+    }
+   },
+   {
+    "nodes": [
+     "e5"
+    ],
+    "text": {
+     "en": "2026: the agentic platform and its renames.",
+     "zh": "2026：智能体平台及其改名。"
+    }
+   }
+  ]
+ },
+ "scenario": {
+  "title": {
+   "en": "Decode an old runbook",
+   "zh": "解读一份旧的操作手册"
+  },
+  "context": {
+   "en": "You inherit a 2023 runbook: 'Create a DLT pipeline, mount the bucket to /mnt/raw, register the model to Production stage, use Vector Search, share via Delta Sharing, ask the Assistant.'",
+   "zh": "你接手了一份 2023 年的操作手册：'创建 DLT 管道，把存储桶挂载到 /mnt/raw，把模型注册到 Production 阶段，使用 Vector Search，通过 Delta Sharing 共享，问问 Assistant。'"
+  },
+  "walkthrough": [
+   {
+    "en": "DLT pipeline → Lakeflow Spark Declarative Pipeline in Jobs & Pipelines.",
+    "zh": "DLT 管道 → Jobs & Pipelines 中的 Lakeflow Spark 声明式管道。"
+   },
+   {
+    "en": "Mount /mnt/raw → create a UC external location and volume instead.",
+    "zh": "挂载 /mnt/raw → 改为创建 UC 外部位置和卷。"
+   },
+   {
+    "en": "Production stage → register in UC and set the @champion alias.",
+    "zh": "Production 阶段 → 在 UC 中注册并设置 @champion 别名。"
+   },
+   {
+    "en": "Vector Search → AI Search (same API family, new name).",
+    "zh": "Vector Search → AI Search（同一 API 家族，新名字）。"
+   },
+   {
+    "en": "Delta Sharing → OpenSharing (Catalog → Sharing).",
+    "zh": "Delta Sharing → OpenSharing（Catalog → Sharing）。"
+   },
+   {
+    "en": "Assistant → Genie Code (the sparkle icon in notebooks and editors).",
+    "zh": "Assistant → Genie Code（Notebook 和编辑器中的闪光图标）。"
+   }
+  ]
+ },
+ "flashcards": [
+  {
+   "id": "b10-1",
+   "front": {
+    "en": "Delta Live Tables is now?",
+    "zh": "Delta Live Tables 现在叫？"
+   },
+   "back": {
+    "en": "Lakeflow Spark Declarative Pipelines.",
+    "zh": "Lakeflow Spark 声明式管道。"
+   }
+  },
+  {
+   "id": "b10-2",
+   "front": {
+    "en": "Databricks Asset Bundles is now?",
+    "zh": "Databricks Asset Bundles 现在叫？"
+   },
+   "back": {
+    "en": "Declarative Automation Bundles (Mar 16 2026).",
+    "zh": "声明式自动化包（2026 年 3 月 16 日）。"
+   }
+  },
+  {
+   "id": "b10-3",
+   "front": {
+    "en": "Databricks Assistant is now?",
+    "zh": "Databricks Assistant 现在叫？"
+   },
+   "back": {
+    "en": "Genie Code (Mar 11 2026).",
+    "zh": "Genie Code（2026 年 3 月 11 日）。"
+   }
+  },
+  {
+   "id": "b10-4",
+   "front": {
+    "en": "Delta Sharing is now?",
+    "zh": "Delta Sharing 现在叫？"
+   },
+   "back": {
+    "en": "OpenSharing (Jun 10 2026).",
+    "zh": "OpenSharing（2026 年 6 月 10 日）。"
+   }
+  },
+  {
+   "id": "b10-5",
+   "front": {
+    "en": "SQL endpoint is now?",
+    "zh": "SQL endpoint 现在叫？"
+   },
+   "back": {
+    "en": "SQL warehouse.",
+    "zh": "SQL 仓库。"
+   }
+  },
+  {
+   "id": "b10-6",
+   "front": {
+    "en": "Shared / Single user access modes are now?",
+    "zh": "Shared / Single user 访问模式现在叫？"
+   },
+   "back": {
+    "en": "Standard / Dedicated.",
+    "zh": "Standard / Dedicated。"
+   }
+  },
+  {
+   "id": "b10-7",
+   "front": {
+    "en": "What does the Genie prefix signal?",
+    "zh": "Genie 前缀代表什么？"
+   },
+   "back": {
+    "en": "AI for people: Agents, One, Code, Ontology, Migrate.",
+    "zh": "面向人的 AI：Agents、One、Code、Ontology、Migrate。"
+   }
+  },
+  {
+   "id": "b10-8",
+   "front": {
+    "en": "Where are renames announced?",
+    "zh": "改名在哪里宣布？"
+   },
+   "back": {
+    "en": "Monthly release notes ('is now', 'formerly'), often around the June summit.",
+    "zh": "每月发布说明（'is now'、'formerly'），通常在 6 月峰会前后。"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A 2024 tutorial says 'create a Genie space'. What do you click today?",
+    "zh": "一篇 2024 年的教程说'创建一个 Genie space'。今天你点什么？"
+   },
+   "options": [
+    {
+     "en": "Genie One",
+     "zh": "Genie One"
+    },
+    {
+     "en": "Genie Agents → New",
+     "zh": "Genie Agents → New"
+    },
+    {
+     "en": "Genie Code",
+     "zh": "Genie Code"
+    },
+    {
+     "en": "Agents → Agent Bricks",
+     "zh": "Agents → Agent Bricks"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Genie spaces were renamed Genie Agents in July 2026.",
+    "zh": "Genie spaces 于 2026 年 7 月改名为 Genie Agents。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which is NOT a rename of an existing feature?",
+    "zh": "下列哪一项不是对现有功能的改名？"
+   },
+   "options": [
+    {
+     "en": "AI Search",
+     "zh": "AI Search"
+    },
+    {
+     "en": "OpenSharing",
+     "zh": "OpenSharing"
+    },
+    {
+     "en": "Lakewatch",
+     "zh": "Lakewatch"
+    },
+    {
+     "en": "Unity Gateway",
+     "zh": "Unity Gateway"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Lakewatch is a new product (Mar 2026); the others are renames.",
+    "zh": "Lakewatch 是新产品（2026 年 3 月）；其他都是改名。"
+   }
+  },
+  {
+   "q": {
+    "en": "An old notebook writes to /mnt/raw. What is the modern replacement?",
+    "zh": "一个旧 Notebook 写入 /mnt/raw。现代的替代方案是什么？"
+   },
+   "options": [
+    {
+     "en": "A bigger cluster",
+     "zh": "更大的集群"
+    },
+    {
+     "en": "A UC volume on an external location",
+     "zh": "建在外部位置上的 UC 卷"
+    },
+    {
+     "en": "Lakebase",
+     "zh": "Lakebase"
+    },
+    {
+     "en": "A metric view",
+     "zh": "指标视图"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Volumes replace DBFS mounts with governed paths.",
+    "zh": "卷以受治理的路径取代 DBFS 挂载。"
+   }
+  }
+ ],
+ "match": [
+  {
+   "term": {
+    "en": "Genie spaces",
+    "zh": "Genie spaces"
+   },
+   "def": {
+    "en": "Genie Agents",
+    "zh": "Genie Agents"
+   }
+  },
+  {
+   "term": {
+    "en": "Vector Search",
+    "zh": "Vector Search"
+   },
+   "def": {
+    "en": "AI Search",
+    "zh": "AI Search"
+   }
+  },
+  {
+   "term": {
+    "en": "Delta Sharing",
+    "zh": "Delta Sharing"
+   },
+   "def": {
+    "en": "OpenSharing",
+    "zh": "OpenSharing"
+   }
+  },
+  {
+   "term": {
+    "en": "Databricks Assistant",
+    "zh": "Databricks Assistant"
+   },
+   "def": {
+    "en": "Genie Code",
+    "zh": "Genie Code"
+   }
+  },
+  {
+   "term": {
+    "en": "AI Gateway",
+    "zh": "AI Gateway"
+   },
+   "def": {
+    "en": "Unity Gateway",
+    "zh": "Unity Gateway"
+   }
+  },
+  {
+   "term": {
+    "en": "Delta Live Tables",
+    "zh": "Delta Live Tables"
+   },
+   "def": {
+    "en": "Lakeflow Spark Declarative Pipelines",
+    "zh": "Lakeflow Spark 声明式管道"
+   }
+  },
+  {
+   "term": {
+    "en": "Databricks One",
+    "zh": "Databricks One"
+   },
+   "def": {
+    "en": "Genie One",
+    "zh": "Genie One"
+   }
+  }
+ ],
+ "podcast": [
+  {
+   "speaker": "A",
+   "en": "Final lesson. Honestly the names are half of my confusion. Why does Databricks rename so much?",
+   "zh": "最后一课。说实话，名字占了我困惑的一半。Databricks 为什么改这么多名？"
+  },
+  {
+   "speaker": "B",
+   "en": "It grew in layers. Spark notebooks first, then Delta Lake and SQL, then Unity Catalog and pipelines, then AI. Each layer had its own branding. In 2025 and 2026 they tidied everything into families.",
+   "zh": "因为它是一层层长出来的。先是 Spark Notebook，然后是 Delta Lake 和 SQL，再是 Unity Catalog 和管道，然后是 AI。每一层都有自己的品牌。2025 和 2026 年，他们把一切整理成了几个家族。"
+  },
+  {
+   "speaker": "A",
+   "en": "What families?",
+   "zh": "什么家族？"
+  },
+  {
+   "speaker": "B",
+   "en": "Lake for the platform: Lakehouse, Lakeflow, Lakebase, Lakewatch. Unity for governance: Unity Catalog, Unity Gateway. Genie for AI that people use: Genie Agents, Genie One, Genie Code. Agent for building AI: Agent Bricks, Agent Runtime.",
+   "zh": "Lake 代表平台：Lakehouse、Lakeflow、Lakebase、Lakewatch。Unity 代表治理：Unity Catalog、Unity Gateway。Genie 代表人用的 AI：Genie Agents、Genie One、Genie Code。Agent 代表构建 AI：Agent Bricks、Agent Runtime。"
+  },
+  {
+   "speaker": "A",
+   "en": "Give me the renames I'll hit most.",
+   "zh": "告诉我最常碰到的改名。"
+  },
+  {
+   "speaker": "B",
+   "en": "Delta Live Tables became Lakeflow Declarative Pipelines. Workflows became Jobs and Pipelines. Asset Bundles became Declarative Automation Bundles. The Assistant became Genie Code. Vector Search became AI Search. Delta Sharing became OpenSharing. Genie spaces became Genie Agents. AI Gateway became Unity Gateway.",
+   "zh": "Delta Live Tables 变成了 Lakeflow 声明式管道。Workflows 变成了 Jobs and Pipelines。Asset Bundles 变成了声明式自动化包。Assistant 变成了 Genie Code。Vector Search 变成了 AI Search。Delta Sharing 变成了 OpenSharing。Genie spaces 变成了 Genie Agents。AI Gateway 变成了 Unity Gateway。"
+  },
+  {
+   "speaker": "A",
+   "en": "And the Lakehouse confusion?",
+   "zh": "那 Lakehouse 的混乱呢？"
+  },
+  {
+   "speaker": "B",
+   "en": "In May 2026 two things happened at once. The app switcher's Lakehouse became Analytics and AI, and the sidebar's SQL group became Lakehouse. Plus lakehouse is still the name of the architecture.",
+   "zh": "2026 年 5 月同时发生了两件事。应用切换器中的 Lakehouse 变成了 Analytics and AI，而侧边栏的 SQL 组变成了 Lakehouse。另外，lakehouse 仍然是架构的名字。"
+  },
+  {
+   "speaker": "A",
+   "en": "What old stuff might I still see?",
+   "zh": "我还可能看到哪些旧东西？"
+  },
+  {
+   "speaker": "B",
+   "en": "The hive metastore catalog, DBFS mounts, legacy dashboards, model stages, and the Knowledge Assistant and Supervisor Agent bricks, which went legacy in October 2026. Don't build new things on them.",
+   "zh": "hive 元存储目录、DBFS 挂载、旧版仪表板、模型阶段，以及在 2026 年 10 月成为旧版的 Knowledge Assistant 和 Supervisor Agent bricks。不要在它们之上构建新东西。"
+  },
+  {
+   "speaker": "A",
+   "en": "How do I keep up?",
+   "zh": "我怎么跟上？"
+  },
+  {
+   "speaker": "B",
+   "en": "Skim the monthly release notes, look at the Previews page, search the docs for 'formerly', and expect a wave of changes every June around the summit. And use this track's feature finder.",
+   "zh": "每月浏览发布说明，看看 Previews 页面，在文档中搜索 'formerly'，并预期每年 6 月峰会前后会有一波变化。还有，用好本课程的功能查找器。"
+  },
+  {
+   "speaker": "A",
+   "en": "So the takeaway for the whole course?",
+   "zh": "那整个课程的要点是？"
+  },
+  {
+   "speaker": "B",
+   "en": "Databricks is one platform: land, govern, transform, use, operate, with Unity Catalog checking every step. The names change; that skeleton doesn't.",
+   "zh": "Databricks 是一个平台：落地、治理、转换、使用、运维，Unity Catalog 检查每一步。名字会变；这个骨架不变。"
+  }
+ ],
+ "services": [
+  "unity-catalog",
+  "lakeflow",
+  "genie",
+  "vector-search",
+  "ai-gateway"
+ ],
+ "sources": [
+  {
+   "title": "Databricks platform release notes 2026",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/"
+  },
+  {
+   "title": "June 2025 release notes: Lakeflow, Mosaic AI rename",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2025/june"
+  },
+  {
+   "title": "March 2026 release notes: Genie Code, Declarative Automation Bundles",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/march"
+  },
+  {
+   "title": "June 2026 release notes: AI Search, OpenSharing, Genie One",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/june"
+  },
+  {
+   "title": "October 2026 release notes: Genie Migrate, legacy Agent Bricks",
+   "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/october"
+  }
+ ],
+ "courseMaps": [
+  {
+   "title": {
+    "en": "Name families",
+    "zh": "名称家族"
+   },
+   "nodes": [
+    {
+     "id": "lake",
+     "label": {
+      "en": "Lake-: Lakehouse, Lakeflow, Lakebase, Lakewatch",
+      "zh": "Lake-：Lakehouse、Lakeflow、Lakebase、Lakewatch"
+     },
+     "x": 200,
+     "y": 120,
+     "kind": "data"
+    },
+    {
+     "id": "unity",
+     "label": {
+      "en": "Unity: Catalog, Gateway, metrics, ABAC",
+      "zh": "Unity：Catalog、Gateway、指标、ABAC"
+     },
+     "x": 200,
+     "y": 460,
+     "kind": "decision",
+     "service": "unity-catalog"
+    },
+    {
+     "id": "genie",
+     "label": {
+      "en": "Genie: Agents, One, Code, Ontology, Migrate",
+      "zh": "Genie：Agents、One、Code、Ontology、Migrate"
+     },
+     "x": 800,
+     "y": 120,
+     "kind": "user",
+     "service": "genie"
+    },
+    {
+     "id": "agent",
+     "label": {
+      "en": "Agent: Bricks, Framework, Runtime, CLI",
+      "zh": "Agent：Bricks、Framework、Runtime、CLI"
+     },
+     "x": 800,
+     "y": 460,
+     "kind": "service"
+    },
+    {
+     "id": "open",
+     "label": {
+      "en": "Open: OpenSharing, Delta, Iceberg",
+      "zh": "Open：OpenSharing、Delta、Iceberg"
+     },
+     "x": 500,
+     "y": 290,
+     "kind": "external"
+    }
+   ],
+   "edges": [
+    {
+     "from": "lake",
+     "to": "open",
+     "label": {
+      "en": "formats",
+      "zh": "格式"
+     }
+    },
+    {
+     "from": "unity",
+     "to": "lake",
+     "label": {
+      "en": "governs",
+      "zh": "治理"
+     }
+    },
+    {
+     "from": "unity",
+     "to": "agent",
+     "label": {
+      "en": "governs",
+      "zh": "治理"
+     }
+    },
+    {
+     "from": "genie",
+     "to": "lake",
+     "label": {
+      "en": "reads",
+      "zh": "读取"
+     }
+    },
+    {
+     "from": "agent",
+     "to": "genie",
+     "label": {
+      "en": "powers",
+      "zh": "驱动"
+     }
+    }
+   ],
+   "caption": {
+    "en": "The prefix tells you the job: platform, governance, AI for people, building AI, interoperability.",
+    "zh": "前缀告诉你职责：平台、治理、面向人的 AI、构建 AI、互操作。"
+   }
+  }
+ ],
+ "walkthroughs": [
+  {
+   "title": {
+    "en": "Find renames yourself",
+    "zh": "自己发现改名"
+   },
+   "source": "Databricks workspace (December 2026 UI)",
+   "goal": {
+    "en": "Practice the habits that keep you current.",
+    "zh": "练习让你跟上变化的习惯。"
+   },
+   "steps": [
+    {
+     "title": {
+      "en": "docs.databricks.com → Release notes → Platform → latest month",
+      "zh": "docs.databricks.com → Release notes → Platform → 最新月份"
+     },
+     "see": {
+      "en": "Skim headings; look for 'is now' and 'formerly'.",
+      "zh": "浏览标题；寻找 'is now' 和 'formerly'。"
+     }
+    },
+    {
+     "title": {
+      "en": "User menu (top right) → Previews",
+      "zh": "用户菜单（右上角）→ Previews"
+     },
+     "see": {
+      "en": "See Beta and Preview features you can turn on.",
+      "zh": "查看可以开启的 Beta 和预览功能。"
+     }
+    },
+    {
+     "title": {
+      "en": "Docs search: 'formerly Delta Live Tables'",
+      "zh": "文档搜索：'formerly Delta Live Tables'"
+     },
+     "see": {
+      "en": "The new page names the old product.",
+      "zh": "新页面会提到旧产品名。"
+     }
+    },
+    {
+     "title": {
+      "en": "Catalog → hive_metastore (if present)",
+      "zh": "Catalog → hive_metastore（如果有）"
+     },
+     "see": {
+      "en": "Legacy tables to migrate to UC.",
+      "zh": "需要迁移到 UC 的旧版表。"
+     },
+     "why": {
+      "en": "Never create new tables there.",
+      "zh": "永远不要在那里新建表。"
+     }
+    },
+    {
+     "title": {
+      "en": "This app → Databricks 101 → Feature finder",
+      "zh": "本应用 → Databricks 入门 101 → 功能查找器"
+     },
+     "see": {
+      "en": "Every sidebar item with its former names.",
+      "zh": "每个侧边栏项及其曾用名。"
+     }
+    }
+   ],
+   "takeaways": []
+  }
+ ]
+}

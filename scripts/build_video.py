@@ -31,6 +31,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
+TRACK = ""  # set by --track (e.g. "db101"): changes source folder, on-screen branding and YouTube titles
 OUT = ROOT / "video-out"
 W, H = 1920, 1080
 VOICE = {"en": ("en-US-AndrewNeural", "+0%"), "zh": ("zh-CN-XiaoxiaoNeural", "+0%")}
@@ -351,8 +352,40 @@ def paint_quiz(d, sc, step, L):
         y += hgt + 14
 
 
+def _flow(d, stages, step, L, size):
+    """Numbered stages top to bottom with arrows between them; the current step is highlighted."""
+    y = 185
+    for i, stg in enumerate(stages):
+        cur = step == i; shown = step is None or i <= step
+        col = TEXT if shown else FAINT
+        h1 = bt(None, (0, 0), stg["label"], "bold", size + 4, col, 1440, L)
+        h2 = bt(None, (0, h1), stg["detail"], "sans", size, DIM, 1440, L)
+        hgt = max(h2, 60) + 26
+        if d is not None:
+            rr(d, (110, y, 1810, y + hgt), 16, fill=PANEL2 if cur else PANEL, outline=ACCENT if cur else LINE, width=3 if cur else 1)
+            cx, cy = 175, y + hgt / 2
+            d.ellipse((cx - 30, cy - 30, cx + 30, cy + 30), fill=ACCENT if shown else LINE)
+            n = str(i + 1); fb = font("bold", 32)
+            d.text((cx - fb.getlength(n) / 2, cy - 20), n, font=fb, fill=(10, 14, 24))
+            yy = bt(d, (240, y + 13), stg["label"], "bold", size + 4, col, 1440, L)
+            bt(d, (240, yy), stg["detail"], "sans", size, DIM if shown else FAINT, 1440, L)
+        y += hgt
+        if i < len(stages) - 1:
+            if d is not None:
+                d.polygon(((165, y + 4), (185, y + 4), (175, y + 18)), fill=ACCENT if (step is None or i < step) else LINE)
+            y += 22
+    return y
+
+
+def paint_flow(d, sc, step, L):
+    stages = sc["visual"]["stages"]
+    lim = BOTTOM["bi" if L == "bi" else "sub"]
+    size = fit(32, lambda s: _flow(None, stages, step, L, s), lim, low=18)
+    _flow(d, stages, step, L, size)
+
+
 PAINT = {"title": paint_title, "bullets": paint_bullets, "callout": lambda d, s, st, L: paint_bullets(d, s, st, L, warn=True),
-         "table": paint_table, "code": paint_code, "map": paint_map, "quiz": paint_quiz}
+         "table": paint_table, "code": paint_code, "map": paint_map, "quiz": paint_quiz, "flow": paint_flow}
 
 
 def frame(lesson, si, line, L, path: Path, sub_text=None):
@@ -360,7 +393,7 @@ def frame(lesson, si, line, L, path: Path, sub_text=None):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     if L == "bi":
-        d.text((100, 46), f"{lesson['id']}  ·  {lesson['title']['en']}  ·  {lesson['title']['zh']}", font=font("sans", 24), fill=DIM)
+        d.text((100, 46), (f"{lesson['title']['en']}  ·  {lesson['title']['zh']}" if TRACK else f"{lesson['id']}  ·  {lesson['title']['en']}  ·  {lesson['title']['zh']}"), font=font("sans", 24), fill=DIM)
         if sc["kind"] != "title":
             fb = font("bold", 42); d.text((100, 80), sc["title"]["en"], font=fb, fill=TEXT)
             x = 100 + fb.getlength(sc["title"]["en"]) + 28
@@ -368,7 +401,7 @@ def frame(lesson, si, line, L, path: Path, sub_text=None):
             if x + fz.getlength(sc["title"]["zh"]) < W - 100: d.text((x, 90), sc["title"]["zh"], font=fz, fill=ZH_SOFT)
             else: d.text((100, 128), sc["title"]["zh"], font=font("sans", 26), fill=ZH_SOFT)
     else:
-        d.text((100, 52), f"{lesson['id']}  ·  {lesson['title'][L]}", font=font("sans", 28), fill=DIM)
+        d.text((100, 52), lesson['title'][L] if TRACK else f"{lesson['id']}  ·  {lesson['title'][L]}", font=font("sans", 28), fill=DIM)
         if sc["kind"] != "title":
             d.text((100, 92), sc["title"][L], font=font("bold", 46), fill=TEXT)
     n = len(lesson["scenes"]); seg = (W - 200) / n
@@ -385,7 +418,7 @@ def frame(lesson, si, line, L, path: Path, sub_text=None):
         y = H - 60 - bh + 15
         for ln in sub:
             tw = fs.getlength(ln); d.text(((W - tw) / 2, y), ln, font=fs, fill=(250, 250, 250)); y += int(fs.size * 1.35)
-    d.text((W - 470, H - 44), "Databricks GenAI Engineer Quest", font=font("sans", 22), fill=FAINT)
+    d.text((W - 470, H - 44), "Databricks 101 · DB GenAI Quest" if TRACK else "Databricks GenAI Engineer Quest", font=font("sans", 22), fill=FAINT)
     img.save(path)
 
 
@@ -491,7 +524,7 @@ def build(lesson, L, preview: bool, save_audio: bool = True):
                     "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-tune", "stillimage", "-crf", "20",
                     "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(mp4)], check=True, cwd=tmp)
     # YouTube text: chapters must start at 0:00
-    title = f"Databricks GenAI Engineer · Lesson {lesson['id']}: {lesson['title'][L]}" if L == "en" else f"Databricks 生成式 AI 工程师 · 第 {lesson['id']} 课：{lesson['title'][L]}"
+    title = lesson['title'][L] if TRACK else (f"Databricks GenAI Engineer · Lesson {lesson['id']}: {lesson['title'][L]}" if L == "en" else f"Databricks 生成式 AI 工程师 · 第 {lesson['id']} 课：{lesson['title'][L]}")
     desc = [title, "", "Chapters:" if L == "en" else "章节："] + [f"{ts(c[0])} {c[1]}" for c in chapters]
     (OUT / f"{lesson['id']}.{L}.youtube.txt").write_text("\n".join(desc) + "\n", encoding="utf-8")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -611,7 +644,7 @@ def build_dual(lesson, preview: bool, save_audio: bool = True):
     allc[lid]["video"] = {"seconds": round(total, 1), "chapters": [[round(c[0], 1), c[1]["en"] + " · " + c[1]["zh"]] for c in chapters]}
     if not preview:
         cj.write_text(json.dumps(allc, ensure_ascii=False, indent=1), encoding="utf-8")
-    title = f"Databricks GenAI Engineer · Lesson {lid}: {lesson['title']['en']} | 第 {lid} 课：{lesson['title']['zh']}"
+    title = f"{lesson['title']['en']} | {lesson['title']['zh']}" if TRACK else f"Databricks GenAI Engineer · Lesson {lid}: {lesson['title']['en']} | 第 {lid} 课：{lesson['title']['zh']}"
     desc = [title[:100], "", "English + 中文 audio: ⚙ Settings → Audio track. Subtitles: CC (English / 中文).", "",
             "Chapters / 章节:"] + [f"{ts(c[0])} {c[1]['en']} · {c[1]['zh']}" for c in chapters]
     (OUT / f"{lid}.youtube.txt").write_text("\n".join(desc) + "\n", encoding="utf-8")
@@ -626,8 +659,10 @@ def main():
     ap.add_argument("--preview", action="store_true", help="skip TTS; silent audio with estimated timing")
     ap.add_argument("--no-audio", action="store_true", help="do not write public/audio/deep/<id>.<lang>.mp3")
     ap.add_argument("--separate", action="store_true", help="old mode: one video per language with burned-in subtitles")
+    ap.add_argument("--track", default="", help="'db101' renders the Databricks 101 videos in content/db101/video")
     a = ap.parse_args()
-    files = sorted((ROOT / "content" / "video").glob("*.json"))
+    global TRACK; TRACK = a.track
+    files = sorted((ROOT / "content" / a.track / "video").glob("*.json"))
     want = set(x for x in a.only.split(",") if x)
     for f in files:
         lesson = json.loads(f.read_text(encoding="utf-8"))

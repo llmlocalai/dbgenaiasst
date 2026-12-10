@@ -26,6 +26,8 @@ function SceneVisual({ sc }: { sc: VideoScene }) {
     const name = Object.fromEntries(d.nodes.map((n) => [n.id, n.label]));
     return <ol className="small">{d.edges.map((e, i) => <li key={i}><T v={name[e.from]} /> → <T v={name[e.to]} />{e.label && <span className="muted"> (<T v={e.label} />)</span>}</li>)}</ol>;
   }
+  if (sc.kind === 'flow')
+    return <ol className="small">{(v.stages as { label: Bi; detail: Bi }[]).map((st, i) => <li key={i}><b><T v={st.label} /></b> <span className="muted">· <T v={st.detail} /></span></li>)}</ol>;
   if (sc.kind === 'quiz')
     return <div className="col" style={{ gap: 6 }}><b><T v={v.q as Bi} /></b>{(v.options as Bi[]).map((o, i) => <div key={i} className="small">{'ABCD'[i]}. <T v={o} />{i === v.answer && ' ✓'}</div>)}</div>;
   return null;

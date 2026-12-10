@@ -354,3 +354,8 @@ pre.code { overflow-x: auto; max-width: 100%; }
 /* Small screens: keep map text readable and let the map scroll sideways inside its own box. */
 .dg-scroll { max-width: 100%; }
 @media (max-width: 700px) { .dg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; } .dg-scroll > svg.diagram { min-width: min(var(--dg-min, 100%), 760px); } }
+
+/* Databricks 101 feature finder */
+.finder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; margin-top: 12px; }
+.finder-item { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-decoration: none; color: inherit; }
+.finder-item:hover { border-color: var(--accent); }

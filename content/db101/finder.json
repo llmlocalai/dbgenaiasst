@@ -1,0 +1,480 @@
+[
+ {
+  "group": {
+   "en": "Top of the sidebar",
+   "zh": "侧边栏顶部"
+  },
+  "items": [
+   {
+    "name": "+ New",
+    "zh": "新建",
+    "lesson": "b02",
+    "anchor": "s-new",
+    "what": {
+     "en": "One menu to create any object: notebook, query, dashboard, job, pipeline, cluster, app, Genie Agent…",
+     "zh": "一个菜单创建任何对象：Notebook、查询、仪表板、作业、管道、集群、应用、Genie Agent……"
+    }
+   },
+   {
+    "name": "Workspace",
+    "zh": "工作区",
+    "lesson": "b02",
+    "anchor": "s-workspace",
+    "what": {
+     "en": "Your folders of code and objects: notebooks, files, queries, dashboards, Git folders.",
+     "zh": "存放代码和对象的文件夹：Notebook、文件、查询、仪表板、Git 文件夹。"
+    }
+   },
+   {
+    "name": "Recents",
+    "zh": "最近使用",
+    "lesson": "b02",
+    "anchor": "s-workspace",
+    "what": {
+     "en": "Objects you opened recently, across every type.",
+     "zh": "你最近打开的各类对象。"
+    }
+   },
+   {
+    "name": "Catalog",
+    "zh": "目录",
+    "lesson": "b03",
+    "anchor": "s-explorer",
+    "what": {
+     "en": "Unity Catalog explorer: catalogs, schemas, tables, volumes, models, functions, permissions, lineage.",
+     "zh": "Unity Catalog 浏览器：目录、模式、表、卷、模型、函数、权限、血缘。"
+    },
+    "formerly": "Data Explorer"
+   },
+   {
+    "name": "Jobs & Pipelines",
+    "zh": "作业与管道",
+    "lesson": "b05",
+    "anchor": "s-jobs",
+    "what": {
+     "en": "Lakeflow Jobs (schedules of tasks) and Lakeflow pipelines (declarative ETL).",
+     "zh": "Lakeflow Jobs（任务调度）和 Lakeflow 管道（声明式 ETL）。"
+    },
+    "formerly": "Workflows; Delta Live Tables"
+   },
+   {
+    "name": "Compute",
+    "zh": "计算",
+    "lesson": "b04",
+    "anchor": "s-cluster",
+    "what": {
+     "en": "All-purpose and job clusters, pools, policies, Apps compute.",
+     "zh": "通用集群和作业集群、池、策略、应用计算。"
+    },
+    "formerly": "Clusters"
+   },
+   {
+    "name": "Discover",
+    "zh": "发现",
+    "lesson": "b02",
+    "anchor": "s-discover",
+    "what": {
+     "en": "Curated, searchable home for trusted data, dashboards and agents by business domain.",
+     "zh": "按业务领域整理的可信数据、仪表板和智能体的搜索主页。"
+    }
+   },
+   {
+    "name": "Marketplace",
+    "zh": "市场",
+    "lesson": "b02",
+    "anchor": "s-market",
+    "what": {
+     "en": "Free and paid datasets, models and apps from providers, delivered by OpenSharing.",
+     "zh": "来自提供商的免费和付费数据集、模型和应用，通过 OpenSharing 交付。"
+    }
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "Analytics",
+   "zh": "Analytics（分析）"
+  },
+  "items": [
+   {
+    "name": "Dashboards",
+    "zh": "仪表板",
+    "lesson": "b06",
+    "anchor": "s-dash",
+    "what": {
+     "en": "AI/BI dashboards: datasets + canvas + publish, with embedded-credentials choice.",
+     "zh": "AI/BI 仪表板：数据集 + 画布 + 发布，可选是否嵌入凭据。"
+    },
+    "formerly": "Lakeview dashboards"
+   },
+   {
+    "name": "Genie Agents",
+    "zh": "Genie 智能体",
+    "lesson": "b06",
+    "anchor": "s-genie",
+    "what": {
+     "en": "Curated natural-language Q&A over tables, metric views and documents.",
+     "zh": "基于表、指标视图和文档、经过精选配置的自然语言问答。"
+    },
+    "formerly": "Genie spaces (until Jul 2026)"
+   },
+   {
+    "name": "Alerts",
+    "zh": "告警",
+    "lesson": "b06",
+    "anchor": "s-alerts",
+    "what": {
+     "en": "Scheduled SQL + condition + notification; can run as a job task.",
+     "zh": "定时 SQL + 条件 + 通知；可作为作业任务运行。"
+    }
+   },
+   {
+    "name": "Visual Data Prep",
+    "zh": "可视化数据准备",
+    "lesson": "b05",
+    "anchor": "s-designer",
+    "what": {
+     "en": "No-code drag-and-drop data prep (Lakeflow Designer) that generates pipelines.",
+     "zh": "生成管道的无代码拖放式数据准备（Lakeflow Designer）。"
+    },
+    "formerly": "Lakeflow Designer"
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "Lakehouse (SQL)",
+   "zh": "Lakehouse（SQL）"
+  },
+  "items": [
+   {
+    "name": "SQL Editor",
+    "zh": "SQL 编辑器",
+    "lesson": "b06",
+    "anchor": "s-editor",
+    "what": {
+     "en": "Write and run SQL on a warehouse; the analyst's desk.",
+     "zh": "在仓库上编写和运行 SQL；分析师的办公桌。"
+    }
+   },
+   {
+    "name": "Queries",
+    "zh": "查询",
+    "lesson": "b06",
+    "anchor": "s-editor",
+    "what": {
+     "en": "Saved queries you reuse in dashboards, alerts, jobs and Genie.",
+     "zh": "在仪表板、告警、作业和 Genie 中复用的已保存查询。"
+    }
+   },
+   {
+    "name": "Query History",
+    "zh": "查询历史",
+    "lesson": "b06",
+    "anchor": "s-history",
+    "what": {
+     "en": "Every SQL statement from every source, with query profiles.",
+     "zh": "来自各来源的每条 SQL 语句，带查询剖析。"
+    }
+   },
+   {
+    "name": "SQL Warehouses",
+    "zh": "SQL 仓库",
+    "lesson": "b04",
+    "anchor": "s-warehouse",
+    "what": {
+     "en": "Compute for SQL: serverless, pro or classic; sizes and scaling.",
+     "zh": "SQL 的计算：无服务器、Pro 或 Classic；规格与伸缩。"
+    },
+    "formerly": "SQL endpoints"
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "Data Engineering",
+   "zh": "数据工程"
+  },
+  "items": [
+   {
+    "name": "Runs",
+    "zh": "运行",
+    "lesson": "b05",
+    "anchor": "s-runs",
+    "what": {
+     "en": "Unified list of job runs and pipeline updates; repair failures here.",
+     "zh": "作业运行和管道更新的统一列表；在这里修复失败。"
+    },
+    "formerly": "Job runs"
+   },
+   {
+    "name": "Data Ingestion",
+    "zh": "数据摄取",
+    "lesson": "b05",
+    "anchor": "s-ingest",
+    "what": {
+     "en": "Lakeflow Connect connectors, file upload, Auto Loader starting points.",
+     "zh": "Lakeflow Connect 连接器、文件上传、Auto Loader 入口。"
+    }
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "AI/ML",
+   "zh": "AI/ML"
+  },
+  "items": [
+   {
+    "name": "Playground",
+    "zh": "游乐场",
+    "lesson": "b07",
+    "anchor": "s-playground",
+    "what": {
+     "en": "Chat with and compare models; add tools; export to code.",
+     "zh": "与模型对话并比较；添加工具；导出为代码。"
+    },
+    "formerly": "AI Playground"
+   },
+   {
+    "name": "Agents",
+    "zh": "智能体",
+    "lesson": "b07",
+    "anchor": "s-agents",
+    "what": {
+     "en": "Agent Bricks and code agents: build, evaluate, deploy.",
+     "zh": "Agent Bricks 和代码智能体：构建、评估、部署。"
+    },
+    "formerly": "Agent Bricks; Knowledge Assistant/Supervisor legacy"
+   },
+   {
+    "name": "AI Gateway",
+    "zh": "AI 网关",
+    "lesson": "b07",
+    "anchor": "s-gateway",
+    "what": {
+     "en": "Unity Gateway: permissions, budgets, guardrails and logs for all AI traffic.",
+     "zh": "Unity Gateway：所有 AI 流量的权限、预算、护栏和日志。"
+    },
+    "formerly": "Mosaic AI Gateway; now Unity Gateway"
+   },
+   {
+    "name": "Experiments",
+    "zh": "实验",
+    "lesson": "b07",
+    "anchor": "s-experiments",
+    "what": {
+     "en": "MLflow: runs, traces, evaluations, LLM judges.",
+     "zh": "MLflow：运行、追踪、评估、LLM 评审。"
+    }
+   },
+   {
+    "name": "Features",
+    "zh": "特征",
+    "lesson": "b07",
+    "anchor": "s-features",
+    "what": {
+     "en": "Feature tables and Feature Views in Unity Catalog; online store on Lakebase.",
+     "zh": "Unity Catalog 中的特征表和 Feature Views；在线存储基于 Lakebase。"
+    },
+    "formerly": "Workspace Feature Store"
+   },
+   {
+    "name": "Models",
+    "zh": "模型",
+    "lesson": "b07",
+    "anchor": "s-models",
+    "what": {
+     "en": "Registered models in UC with versions and aliases (@champion).",
+     "zh": "UC 中带版本和别名（@champion）的注册模型。"
+    },
+    "formerly": "Workspace Model Registry"
+   },
+   {
+    "name": "Serving",
+    "zh": "服务",
+    "lesson": "b07",
+    "anchor": "s-serving",
+    "what": {
+     "en": "Model Serving endpoints: custom models, agents, foundation and external models.",
+     "zh": "Model Serving 端点：自定义模型、智能体、基础模型和外部模型。"
+    }
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "App switcher (grid icon)",
+   "zh": "应用切换器（九宫格图标）"
+  },
+  "items": [
+   {
+    "name": "Analytics and AI",
+    "zh": "Analytics and AI",
+    "lesson": "b08",
+    "anchor": "s-switcher",
+    "what": {
+     "en": "The full builder workspace with this sidebar.",
+     "zh": "带这个侧边栏的完整构建者工作区。"
+    },
+    "formerly": "Lakehouse (until May 2026)"
+   },
+   {
+    "name": "Genie One",
+    "zh": "Genie One",
+    "lesson": "b08",
+    "anchor": "s-genie-one",
+    "what": {
+     "en": "Business-user home: Genie chat, shared dashboards and apps.",
+     "zh": "业务用户主页：Genie 对话、共享的仪表板和应用。"
+    },
+    "formerly": "Databricks One → Genie"
+   },
+   {
+    "name": "Lakebase Postgres",
+    "zh": "Lakebase Postgres",
+    "lesson": "b08",
+    "anchor": "s-lakebase",
+    "what": {
+     "en": "Serverless Postgres for apps: projects, branches, computes, synced tables.",
+     "zh": "面向应用的无服务器 Postgres：项目、分支、计算、同步表。"
+    },
+    "formerly": "Database instances (Provisioned)"
+   },
+   {
+    "name": "Database Projects",
+    "zh": "数据库项目",
+    "lesson": "b08",
+    "anchor": "s-projects",
+    "what": {
+     "en": "Your Lakebase projects page; how to read project → branch → compute.",
+     "zh": "你的 Lakebase 项目页面；如何读懂 项目 → 分支 → 计算。"
+    }
+   },
+   {
+    "name": "Databricks Apps",
+    "zh": "Databricks 应用",
+    "lesson": "b08",
+    "anchor": "s-apps",
+    "what": {
+     "en": "Host Python/Node web apps and agents with SSO and attached resources.",
+     "zh": "托管带单点登录和挂接资源的 Python/Node 网页应用和智能体。"
+    }
+   },
+   {
+    "name": "Lakewatch",
+    "zh": "Lakewatch",
+    "lesson": "b08",
+    "anchor": "s-lakewatch",
+    "what": {
+     "en": "Agentic SIEM (Beta): detections, alerts and AI investigations on security logs.",
+     "zh": "智能体化 SIEM（Beta）：对安全日志做检测、告警和 AI 调查。"
+    }
+   }
+  ]
+ },
+ {
+  "group": {
+   "en": "Hidden in other places",
+   "zh": "藏在别处的功能"
+  },
+  "items": [
+   {
+    "name": "AI Search",
+    "zh": "AI 搜索",
+    "lesson": "b07",
+    "anchor": "s-serving",
+    "what": {
+     "en": "Vector + keyword retrieval indexes (in Catalog) for RAG agents.",
+     "zh": "供 RAG 智能体使用的向量 + 关键词检索索引（在 Catalog 中）。"
+    },
+    "formerly": "Vector Search (until Jun 2026)"
+   },
+   {
+    "name": "Genie Code",
+    "zh": "Genie Code",
+    "lesson": "b02",
+    "anchor": "s-genie-code",
+    "what": {
+     "en": "The AI coding assistant in notebooks, SQL editor and everywhere.",
+     "zh": "Notebook、SQL 编辑器等处的 AI 编码助手。"
+    },
+    "formerly": "Databricks Assistant"
+   },
+   {
+    "name": "OpenSharing",
+    "zh": "OpenSharing",
+    "lesson": "b02",
+    "anchor": "s-market",
+    "what": {
+     "en": "Share live tables, models and more with other accounts or companies.",
+     "zh": "与其他账户或公司共享实时表、模型等。"
+    },
+    "formerly": "Delta Sharing (until Jun 2026)"
+   },
+   {
+    "name": "Volumes",
+    "zh": "卷",
+    "lesson": "b03",
+    "anchor": "s-managed",
+    "what": {
+     "en": "Governed folders for files (CSV, PDF, images) inside a schema.",
+     "zh": "模式内用于存放文件（CSV、PDF、图片）的受治理文件夹。"
+    },
+    "formerly": "DBFS mounts"
+   },
+   {
+    "name": "Metric views",
+    "zh": "指标视图",
+    "lesson": "b06",
+    "anchor": "s-metric",
+    "what": {
+     "en": "One governed definition of each business metric for every tool.",
+     "zh": "为所有工具提供每个业务指标唯一的受治理定义。"
+    }
+   },
+   {
+    "name": "Git folders",
+    "zh": "Git 文件夹",
+    "lesson": "b02",
+    "anchor": "s-git",
+    "what": {
+     "en": "Clone a Git repo into the workspace; branch, commit, pull.",
+     "zh": "把 Git 仓库克隆到工作区；分支、提交、拉取。"
+    },
+    "formerly": "Repos"
+   },
+   {
+    "name": "Declarative Automation Bundles",
+    "zh": "声明式自动化包",
+    "lesson": "b05",
+    "anchor": "s-bundles",
+    "what": {
+     "en": "Define jobs, pipelines, apps as YAML and deploy per environment.",
+     "zh": "以 YAML 定义作业、管道、应用，并按环境部署。"
+    },
+    "formerly": "Databricks Asset Bundles"
+   },
+   {
+    "name": "Account console",
+    "zh": "账户控制台",
+    "lesson": "b01",
+    "anchor": "s-account",
+    "what": {
+     "en": "Where admins manage workspaces, metastores, users and billing.",
+     "zh": "管理员管理工作区、元存储、用户和计费的地方。"
+    }
+   },
+   {
+    "name": "Rename decoder",
+    "zh": "改名解码器",
+    "lesson": "b10",
+    "anchor": "s-decoder",
+    "what": {
+     "en": "Every old name and its current name, with dates.",
+     "zh": "每个旧名称及其现名，附日期。"
+    }
+   }
+  ]
+ }
+]

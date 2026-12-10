@@ -1,0 +1,754 @@
+{
+ "id": "b02",
+ "title": {
+  "en": "Databricks 101 · 2: Finding things",
+  "zh": "Databricks 入门 101 · 第 2 课：找东西"
+ },
+ "minutes": 5,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Finding things: Workspace, Recents, Discover, Marketplace",
+    "zh": "找东西：Workspace、Recents、Discover、Marketplace"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Databricks 101 · Lesson 2 of 10",
+     "zh": "Databricks 入门 101 · 第 2 课，共 10 课"
+    },
+    "chips": [
+     {
+      "en": "Workspace browser",
+      "zh": "工作区浏览器"
+     },
+     {
+      "en": "+ New, Recents, search",
+      "zh": "+ New、Recents、搜索"
+     },
+     {
+      "en": "Git folders",
+      "zh": "Git 文件夹"
+     },
+     {
+      "en": "Discover",
+      "zh": "Discover"
+     },
+     {
+      "en": "Marketplace and sharing",
+      "zh": "Marketplace 与共享"
+     },
+     {
+      "en": "Genie Code",
+      "zh": "Genie Code"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Welcome to lesson two. Today is about where things live and how to find them.",
+     "zh": "欢迎来到第二课。今天讲东西放在哪里，以及如何找到它们。"
+    },
+    {
+     "en": "We start with the Workspace browser, then the quick helpers: plus New, Recents and search.",
+     "zh": "我们先从工作区浏览器开始，然后是快捷工具：+ New、Recents 和搜索。",
+     "step": 0
+    },
+    {
+     "en": "Then Git folders, where real code should live.",
+     "zh": "接着是 Git 文件夹，真正的代码应该放在那里。",
+     "step": 2
+    },
+    {
+     "en": "Then Discover, Marketplace and sharing, and finally Genie Code, the assistant you see on almost every page.",
+     "zh": "然后是 Discover、Marketplace 与共享，最后是 Genie Code，也就是几乎每个页面上都能看到的助手。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "ws",
+   "kind": "bullets",
+   "title": {
+    "en": "Workspace: a file system for work",
+    "zh": "Workspace：存放工作的文件系统"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Home: /Workspace/Users/you, private by default",
+      "zh": "Home：/Workspace/Users/你，默认私有"
+     },
+     {
+      "en": "Shared: visible to everyone in the workspace",
+      "zh": "Shared：工作区内所有人可见"
+     },
+     {
+      "en": "Objects: folders, Git folders, notebooks, files",
+      "zh": "对象：文件夹、Git 文件夹、Notebook、文件"
+     },
+     {
+      "en": "Also queries, dashboards, alerts, Genie Agents, experiments",
+      "zh": "还有查询、仪表板、告警、Genie Agents、实验"
+     },
+     {
+      "en": "Permissions: can view, can run, can edit, can manage",
+      "zh": "权限：can view、can run、can edit、can manage"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Click Workspace in the sidebar and you get a file system, but a file system for work, not for data.",
+     "zh": "点击侧边栏的 Workspace，你会看到一个文件系统，但它存放的是工作，而不是数据。"
+    },
+    {
+     "en": "Home is your personal folder, under Workspace slash Users slash your name. It is private by default.",
+     "zh": "Home 是你的个人文件夹，路径是 Workspace 斜杠 Users 斜杠你的名字，默认私有。",
+     "step": 0
+    },
+    {
+     "en": "Shared is a folder everyone in the workspace can see, good for team assets.",
+     "zh": "Shared 是工作区所有人都能看到的文件夹，适合存放团队资产。",
+     "step": 1
+    },
+    {
+     "en": "Inside you can keep folders, Git folders, notebooks and plain files such as Python modules or YAML.",
+     "zh": "里面可以存放文件夹、Git 文件夹、Notebook，以及 Python 模块、YAML 这类普通文件。",
+     "step": 2
+    },
+    {
+     "en": "And BI and ML objects too: queries, dashboards, alerts, Genie Agents and MLflow experiments. Your screenshot shows an alert and two experiments right next to notebooks.",
+     "zh": "还有 BI 和机器学习对象：查询、仪表板、告警、Genie Agents 和 MLflow 实验。你的截图里，一个告警和两个实验就紧挨着 Notebook。",
+     "step": 3
+    },
+    {
+     "en": "Each object has workspace permissions: can view, can run, can edit and can manage. Remember, sharing a dashboard does not grant access to the tables underneath.",
+     "zh": "每个对象都有工作区权限：can view、can run、can edit 和 can manage。记住，共享仪表板并不会授予其底层表的访问权。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "nav",
+   "kind": "bullets",
+   "title": {
+    "en": "Getting around fast",
+    "zh": "快速导航"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "+ New: the universal create button",
+      "zh": "+ New：通用创建按钮"
+     },
+     {
+      "en": "Recents: what you opened lately",
+      "zh": "Recents：你最近打开的东西"
+     },
+     {
+      "en": "Search, Ctrl+P: workspace and catalog objects",
+      "zh": "搜索，Ctrl+P：工作区与目录对象"
+     },
+     {
+      "en": "Favorites, Spaces, tree view",
+      "zh": "收藏、Spaces、树状视图"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Three helpers make navigation fast. Plus New creates anything: notebooks, queries, dashboards, jobs, pipelines, visual data prep, compute, models, apps.",
+     "zh": "三个工具让导航变快。+ New 可以创建任何东西：Notebook、查询、仪表板、作业、管道、可视化数据准备、计算、模型、应用。",
+     "step": 0
+    },
+    {
+     "en": "Recents lists what you opened lately, across every type.",
+     "zh": "Recents 列出你最近打开的各类对象。",
+     "step": 1
+    },
+    {
+     "en": "Search, with Control P or Command P, finds both workspace objects and Unity Catalog objects by name, comment, tag or column.",
+     "zh": "搜索，按 Control P 或 Command P，可以按名称、注释、标签或列名，同时找到工作区对象和 Unity Catalog 对象。",
+     "step": 2
+    },
+    {
+     "en": "And stars, editor Spaces and the new tree view help you keep your place.",
+     "zh": "星标收藏、编辑器 Spaces 和新的树状视图帮你随时找到位置。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "git",
+   "kind": "flow",
+   "title": {
+    "en": "Git folders: from notebook to production",
+    "zh": "Git 文件夹：从 Notebook 到生产"
+   },
+   "visual": {
+    "stages": [
+     {
+      "label": {
+       "en": "Clone repo into a Git folder",
+       "zh": "把仓库克隆到 Git 文件夹"
+      },
+      "detail": {
+       "en": "The folder mirrors GitHub, GitLab or Azure DevOps.",
+       "zh": "该文件夹镜像 GitHub、GitLab 或 Azure DevOps。"
+      }
+     },
+     {
+      "label": {
+       "en": "Branch and edit",
+       "zh": "建分支并编辑"
+      },
+      "detail": {
+       "en": "Notebooks plus importable .py modules and tests.",
+       "zh": "Notebook 加上可导入的 .py 模块和测试。"
+      }
+     },
+     {
+      "label": {
+       "en": "Commit, push, pull request",
+       "zh": "提交、推送、拉取请求"
+      },
+      "detail": {
+       "en": "Review happens in Git, not in a shared folder.",
+       "zh": "评审在 Git 中进行，而不是在共享文件夹里。"
+      }
+     },
+     {
+      "label": {
+       "en": "CI deploys the bundle",
+       "zh": "CI 部署 Bundle"
+      },
+      "detail": {
+       "en": "Declarative Automation Bundles define jobs and pipelines as YAML.",
+       "zh": "Declarative Automation Bundles 以 YAML 定义作业和管道。"
+      }
+     },
+     {
+      "label": {
+       "en": "Job runs reviewed code",
+       "zh": "作业运行经评审的代码"
+      },
+      "detail": {
+       "en": "Production points at the main branch or a tag.",
+       "zh": "生产环境指向 main 分支或某个标签。"
+      }
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Your list shows a folder with a main badge. That is a Git folder, formerly called Repos, and it is where production code should live.",
+     "zh": "你的列表里有个带 main 标记的文件夹。那是 Git 文件夹，以前叫 Repos，生产代码应该放在那里。"
+    },
+    {
+     "en": "You clone a repository into a Git folder. It mirrors the remote repository.",
+     "zh": "你把仓库克隆到一个 Git 文件夹中，它镜像远程仓库。",
+     "step": 0
+    },
+    {
+     "en": "You create a branch and edit notebooks, plus Python modules that notebooks can import, plus unit tests.",
+     "zh": "你新建分支，编辑 Notebook、可被 Notebook 导入的 Python 模块以及单元测试。",
+     "step": 1
+    },
+    {
+     "en": "You commit, push and open a pull request, so changes are reviewed.",
+     "zh": "你提交、推送并发起拉取请求，让修改得到评审。",
+     "step": 2
+    },
+    {
+     "en": "Continuous integration deploys a Declarative Automation Bundle, formerly called Databricks Asset Bundles, which defines jobs and pipelines in YAML.",
+     "zh": "持续集成部署一个 Declarative Automation Bundle，它原名 Databricks Asset Bundles，以 YAML 定义作业和管道。",
+     "step": 3
+    },
+    {
+     "en": "And the production job runs reviewed code from the main branch.",
+     "zh": "生产作业运行来自 main 分支的经评审代码。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "discover",
+   "kind": "bullets",
+   "title": {
+    "en": "Discover: a curated shop window",
+    "zh": "Discover：精选橱窗"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Domains and subdomains, like Finance → Revenue",
+      "zh": "领域和子领域，如 财务 → 收入"
+     },
+     {
+      "en": "Certified tables, metric views, dashboards, Genie Agents",
+      "zh": "认证的表、指标视图、仪表板、Genie Agents"
+     },
+     {
+      "en": "Pages: governed business definitions (Nov 2026)",
+      "zh": "Pages：受治理的业务定义（2026 年 11 月）"
+     },
+     {
+      "en": "Same Unity Catalog, no copies",
+      "zh": "同一个 Unity Catalog，不复制"
+     },
+     {
+      "en": "GA October 2026",
+      "zh": "2026 年 10 月正式发布"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Discover is for people who do not know table names. Data stewards organize assets into business domains and subdomains, such as Finance, then Revenue.",
+     "zh": "Discover 是为不知道表名的人准备的。数据管理员把资产组织进业务领域和子领域，比如先是财务，再是收入。",
+     "step": 0
+    },
+    {
+     "en": "It highlights certified, popular assets: tables, metric views, dashboards and Genie Agents, with owners and descriptions.",
+     "zh": "它突出展示认证过的热门资产：表、指标视图、仪表板和 Genie Agents，附带负责人和描述。",
+     "step": 1
+    },
+    {
+     "en": "Since November 2026 it also hosts Pages, governed definitions of business concepts like active customer.",
+     "zh": "自 2026 年 11 月起，它还承载 Pages，也就是对'活跃客户'这类业务概念的受治理定义。",
+     "step": 2
+    },
+    {
+     "en": "It is not a separate store. It is a curated view over the same Unity Catalog. Catalog Explorer is the complete technical view; Discover is the business view.",
+     "zh": "它不是独立的存储，而是同一个 Unity Catalog 之上的精选视图。Catalog Explorer 是完整的技术视图；Discover 是业务视图。",
+     "step": 3
+    },
+    {
+     "en": "Discover went from Beta in February to generally available in October 2026.",
+     "zh": "Discover 在 2026 年从 2 月的 Beta 发展到 10 月正式发布。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "sharing",
+   "kind": "map",
+   "title": {
+    "en": "Marketplace and OpenSharing",
+    "zh": "Marketplace 与 OpenSharing"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "OpenSharing: provider to recipient",
+      "zh": "OpenSharing：从提供方到接收方"
+     },
+     "nodes": [
+      {
+       "id": "t",
+       "label": {
+        "en": "Provider tables, views, volumes, models",
+        "zh": "提供方的表、视图、卷、模型"
+       },
+       "x": 120,
+       "y": 200,
+       "kind": "data"
+      },
+      {
+       "id": "sh",
+       "label": {
+        "en": "Share (list of objects)",
+        "zh": "共享（对象清单）"
+       },
+       "x": 380,
+       "y": 200,
+       "kind": "service"
+      },
+      {
+       "id": "r1",
+       "label": {
+        "en": "Recipient on Databricks",
+        "zh": "Databricks 上的接收方"
+       },
+       "x": 660,
+       "y": 110,
+       "kind": "user"
+      },
+      {
+       "id": "r2",
+       "label": {
+        "en": "Open recipient (pandas, Power BI)",
+        "zh": "开放接收方（pandas、Power BI）"
+       },
+       "x": 660,
+       "y": 300,
+       "kind": "external"
+      },
+      {
+       "id": "c",
+       "label": {
+        "en": "Read-only catalog in their metastore",
+        "zh": "其元存储中的只读目录"
+       },
+       "x": 900,
+       "y": 110,
+       "kind": "data"
+      },
+      {
+       "id": "cr",
+       "label": {
+        "en": "Clean Room: joint analysis, no raw rows",
+        "zh": "洁净室：联合分析，不见原始行"
+       },
+       "x": 380,
+       "y": 450,
+       "kind": "decision"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t",
+       "to": "sh",
+       "label": {
+        "en": "add",
+        "zh": "添加"
+       }
+      },
+      {
+       "from": "sh",
+       "to": "r1",
+       "label": {
+        "en": "D2D",
+        "zh": "D2D"
+       }
+      },
+      {
+       "from": "sh",
+       "to": "r2",
+       "label": {
+        "en": "token",
+        "zh": "令牌"
+       }
+      },
+      {
+       "from": "r1",
+       "to": "c",
+       "label": {
+        "en": "mount",
+        "zh": "挂载"
+       }
+      },
+      {
+       "from": "t",
+       "to": "cr",
+       "label": {
+        "en": "or",
+        "zh": "或"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "t",
+      "sh"
+     ],
+     [
+      "r1",
+      "c"
+     ],
+     [
+      "r2"
+     ],
+     [
+      "cr"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Marketplace is the store for outside data, models, notebooks and apps. Underneath it is OpenSharing, which was called Delta Sharing until June 2026. A provider puts tables, views, volumes or models into a share.",
+     "zh": "Marketplace 是外部数据、模型、Notebook 和应用的商店。它底层是 OpenSharing，2026 年 6 月前叫 Delta Sharing。提供方把表、视图、卷或模型放进一个共享。",
+     "step": 0
+    },
+    {
+     "en": "A recipient on Databricks mounts that share as a read-only catalog in its own metastore. Nothing is copied, and the data stays live.",
+     "zh": "Databricks 上的接收方把这个共享挂载为自己元存储中的只读目录。不复制任何东西，数据保持实时。",
+     "step": 1
+    },
+    {
+     "en": "Recipients without Databricks can read with a token from pandas, Spark or Power BI. That is open sharing.",
+     "zh": "没有 Databricks 的接收方可以用令牌，通过 pandas、Spark 或 Power BI 读取。这就是开放共享。",
+     "step": 2
+    },
+    {
+     "en": "And when two parties must combine data without revealing raw rows, they use a Clean Room: approved code runs on the combination, and only results come out.",
+     "zh": "当双方必须合并数据又不能暴露原始行时，就用洁净室：经批准的代码在合并数据上运行，只输出结果。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "genie-family",
+   "kind": "table",
+   "title": {
+    "en": "The Genie family",
+    "zh": "Genie 家族"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Name",
+      "zh": "名称"
+     },
+     {
+      "en": "For",
+      "zh": "面向"
+     },
+     {
+      "en": "Does",
+      "zh": "作用"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Genie Code",
+       "zh": "Genie Code"
+      },
+      {
+       "en": "Builders",
+       "zh": "构建者"
+      },
+      {
+       "en": "Writes, runs, fixes code; was Databricks Assistant",
+       "zh": "编写、运行、修复代码；原 Databricks Assistant"
+      }
+     ],
+     [
+      {
+       "en": "Genie Agents",
+       "zh": "Genie Agents"
+      },
+      {
+       "en": "Business users",
+       "zh": "业务用户"
+      },
+      {
+       "en": "Governed chat over curated tables; was Genie spaces",
+       "zh": "针对精选表的受治理对话；原 Genie spaces"
+      }
+     ],
+     [
+      {
+       "en": "Genie One",
+       "zh": "Genie One"
+      },
+      {
+       "en": "Business users",
+       "zh": "业务用户"
+      },
+      {
+       "en": "AI coworker app; was Databricks One",
+       "zh": "AI 同事应用；原 Databricks One"
+      }
+     ],
+     [
+      {
+       "en": "Genie Migrate",
+       "zh": "Genie Migrate"
+      },
+      {
+       "en": "Migration teams",
+       "zh": "迁移团队"
+      },
+      {
+       "en": "Converts legacy SQL and jobs",
+       "zh": "转换旧版 SQL 和作业"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Finally, the assistant panel on almost every page. Its name is Genie Code. Until March 2026 it was Databricks Assistant, and since June it only runs in agent mode, so it can read, write and run code for you.",
+     "zh": "最后说说几乎每个页面都有的助手面板。它叫 Genie Code。2026 年 3 月之前叫 Databricks Assistant，自 6 月起只以 Agent 模式运行，因此可以替你读取、编写和运行代码。",
+     "step": 0
+    },
+    {
+     "en": "Do not confuse it with Genie Agents, which were Genie spaces: governed chats that analysts build for business users.",
+     "zh": "不要把它和 Genie Agents 混淆。Genie Agents 原名 Genie spaces，是分析师为业务用户构建的受治理对话。",
+     "step": 1
+    },
+    {
+     "en": "Genie One is the coworker app for business users, which grew out of Databricks One.",
+     "zh": "Genie One 是面向业务用户的同事应用，由 Databricks One 演变而来。",
+     "step": 2
+    },
+    {
+     "en": "And Genie Migrate converts legacy SQL and jobs. Same family name, four different jobs.",
+     "zh": "Genie Migrate 用于转换旧版 SQL 和作业。同一个家族名，四种不同的工作。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "confusions",
+   "kind": "callout",
+   "title": {
+    "en": "Common confusions",
+    "zh": "常见困惑"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Sharing a dashboard ≠ sharing its data",
+      "zh": "共享仪表板 ≠ 共享其数据"
+     },
+     {
+      "en": "Marketplace does not copy files into your bucket",
+      "zh": "Marketplace 不会把文件复制到你的存储桶"
+     },
+     {
+      "en": "Discover is a view, not a store",
+      "zh": "Discover 是视图，不是存储"
+     },
+     {
+      "en": "Keep .databricks and .assistant folders",
+      "zh": "保留 .databricks 和 .assistant 文件夹"
+     }
+    ],
+    "tone": "warn"
+   },
+   "lines": [
+    {
+     "en": "Four confusions to avoid. Sharing a dashboard does not share its data unless the dashboard uses embedded credentials or the viewer already has access.",
+     "zh": "要避免四个困惑。共享仪表板并不等于共享其数据，除非仪表板使用嵌入凭据，或者查看者已有访问权限。",
+     "step": 0
+    },
+    {
+     "en": "Marketplace never copies files into your bucket. It mounts a shared catalog.",
+     "zh": "Marketplace 从不把文件复制到你的存储桶，它挂载的是共享目录。",
+     "step": 1
+    },
+    {
+     "en": "Discover is a curated view of Unity Catalog, not a separate store.",
+     "zh": "Discover 是 Unity Catalog 的精选视图，不是独立的存储。",
+     "step": 2
+    },
+    {
+     "en": "And the hidden dot databricks and dot assistant folders hold bundle state and Genie Code instructions. Leave them alone.",
+     "zh": "隐藏的 .databricks 和 .assistant 文件夹保存 Bundle 状态和 Genie Code 指令，不要动它们。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "quiz",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "A partner wants to give you live access to their table without sending files. What do they use?",
+     "zh": "合作伙伴想让你实时访问他们的表，又不发送文件。他们应该用什么？"
+    },
+    "options": [
+     {
+      "en": "A Git folder",
+      "zh": "Git 文件夹"
+     },
+     {
+      "en": "OpenSharing (formerly Delta Sharing)",
+      "zh": "OpenSharing（原 Delta Sharing）"
+     },
+     {
+      "en": "Recents",
+      "zh": "Recents"
+     },
+     {
+      "en": "Genie Code",
+      "zh": "Genie Code"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Check yourself. A partner wants to give you live access to their table without sending files. What do they use?",
+     "zh": "自测一下。合作伙伴想让你实时访问他们的表，又不发送文件。他们应该用什么？",
+     "step": 0
+    },
+    {
+     "en": "B, OpenSharing. They add the table to a share, you become a recipient, and it appears as a read-only catalog in your metastore.",
+     "zh": "答案是 B，OpenSharing。他们把表加入一个共享，你成为接收方，表就会作为只读目录出现在你的元存储中。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Recap",
+    "zh": "回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Workspace holds work; permissions are can view to can manage",
+      "zh": "Workspace 存放工作；权限从 can view 到 can manage"
+     },
+     {
+      "en": "+ New creates, Recents and Ctrl+P find",
+      "zh": "+ New 负责创建，Recents 和 Ctrl+P 负责查找"
+     },
+     {
+      "en": "Git folders + bundles take code to production",
+      "zh": "Git 文件夹 + Bundle 把代码带到生产"
+     },
+     {
+      "en": "Discover = curated; Marketplace + OpenSharing = outside data",
+      "zh": "Discover = 精选；Marketplace + OpenSharing = 外部数据"
+     },
+     {
+      "en": "Genie Code is the builder's agent",
+      "zh": "Genie Code 是构建者的智能体"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Recap. The Workspace holds work, protected by workspace permissions.",
+     "zh": "回顾一下。Workspace 存放工作，受工作区权限保护。",
+     "step": 0
+    },
+    {
+     "en": "Plus New creates, Recents and search find.",
+     "zh": "+ New 负责创建，Recents 和搜索负责查找。",
+     "step": 1
+    },
+    {
+     "en": "Git folders and bundles take code to production.",
+     "zh": "Git 文件夹和 Bundle 把代码带到生产。",
+     "step": 2
+    },
+    {
+     "en": "Discover curates trusted data, and Marketplace with OpenSharing brings data in without copies.",
+     "zh": "Discover 精选可信数据，Marketplace 配合 OpenSharing 无需复制即可引入数据。",
+     "step": 3
+    },
+    {
+     "en": "Next lesson is the big one: Unity Catalog, catalogs, schemas and tables.",
+     "zh": "下一课是重头戏：Unity Catalog、目录、模式和表。",
+     "step": 4
+    }
+   ]
+  }
+ ]
+}

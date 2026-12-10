@@ -1,0 +1,1153 @@
+{
+ "id": "b04",
+ "title": {
+  "en": "Databricks 101 · 4: Compute and SQL warehouses",
+  "zh": "Databricks 入门 101 · 第 4 课：Compute 与 SQL 仓库"
+ },
+ "minutes": 5,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "title",
+   "title": {
+    "en": "Compute and SQL warehouses: the engines",
+    "zh": "Compute 与 SQL 仓库：引擎"
+   },
+   "visual": {
+    "subtitle": {
+     "en": "Databricks 101 · Lesson 4 of 10",
+     "zh": "Databricks 入门 101 · 第 4 课，共 10 课"
+    },
+    "chips": [
+     {
+      "en": "Three questions",
+      "zh": "三个问题"
+     },
+     {
+      "en": "Clusters",
+      "zh": "集群"
+     },
+     {
+      "en": "All-purpose vs job",
+      "zh": "通用与作业"
+     },
+     {
+      "en": "Access modes",
+      "zh": "访问模式"
+     },
+     {
+      "en": "SQL warehouses",
+      "zh": "SQL 仓库"
+     },
+     {
+      "en": "Cost and choosing",
+      "zh": "成本与选择"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Lesson four is about the engines that do the work. Compute is where many people get lost, so we will use three questions to sort every option.",
+     "zh": "第四课讲干活的引擎。很多人在计算资源上迷路，所以我们用三个问题来理清每一个选项。",
+     "step": 0
+    },
+    {
+     "en": "Then clusters and runtimes, the costly all-purpose versus job mistake, access modes and their old names.",
+     "zh": "接着是集群与运行时、通用计算与作业计算这个代价高昂的错误，以及访问模式和它们的旧名。",
+     "step": 2
+    },
+    {
+     "en": "Then SQL warehouses, cost control, and a simple decision guide.",
+     "zh": "然后是 SQL 仓库、成本控制和一份简单的决策指南。",
+     "step": 5
+    }
+   ]
+  },
+  {
+   "id": "kinds",
+   "kind": "table",
+   "title": {
+    "en": "Every kind of compute",
+    "zh": "每一种计算资源"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Kind",
+      "zh": "类型"
+     },
+     {
+      "en": "Managed by",
+      "zh": "管理者"
+     },
+     {
+      "en": "Work",
+      "zh": "工作"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Serverless notebooks, jobs, pipelines",
+       "zh": "无服务器 Notebook、作业、管道"
+      },
+      {
+       "en": "Databricks",
+       "zh": "Databricks"
+      },
+      {
+       "en": "Interactive and automated",
+       "zh": "交互式与自动化"
+      }
+     ],
+     [
+      {
+       "en": "All-purpose cluster",
+       "zh": "通用集群"
+      },
+      {
+       "en": "You",
+       "zh": "你"
+      },
+      {
+       "en": "Interactive, shared",
+       "zh": "交互式、共享"
+      }
+     ],
+     [
+      {
+       "en": "Job compute",
+       "zh": "作业计算"
+      },
+      {
+       "en": "You",
+       "zh": "你"
+      },
+      {
+       "en": "One automated run",
+       "zh": "一次自动化运行"
+      }
+     ],
+     [
+      {
+       "en": "SQL warehouse",
+       "zh": "SQL 仓库"
+      },
+      {
+       "en": "Databricks or you",
+       "zh": "Databricks 或你"
+      },
+      {
+       "en": "SQL and BI",
+       "zh": "SQL 与 BI"
+      }
+     ],
+     [
+      {
+       "en": "Serving, Apps, Lakebase",
+       "zh": "Serving、Apps、Lakebase"
+      },
+      {
+       "en": "Databricks",
+       "zh": "Databricks"
+      },
+      {
+       "en": "Endpoints, web apps, Postgres",
+       "zh": "端点、Web 应用、Postgres"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Every compute option answers three questions: who manages the machines, what kind of work, and who shares it.",
+     "zh": "每个计算选项都在回答三个问题：谁管理机器，做什么工作，谁来共享。"
+    },
+    {
+     "en": "Serverless compute for notebooks, jobs and pipelines is managed by Databricks and starts in seconds. It is the default since 2025.",
+     "zh": "Notebook、作业和管道的无服务器计算由 Databricks 管理，秒级启动。自 2025 年起它就是默认选择。",
+     "step": 0
+    },
+    {
+     "en": "An all-purpose cluster is classic compute in your cloud account, for people working interactively.",
+     "zh": "通用集群是你云账户中的经典计算，供人交互式工作。",
+     "step": 1
+    },
+    {
+     "en": "Job compute is a classic cluster created for one job run and destroyed after.",
+     "zh": "作业计算是为一次作业运行而创建、运行后销毁的经典集群。",
+     "step": 2
+    },
+    {
+     "en": "SQL warehouses serve SQL and BI to many people.",
+     "zh": "SQL 仓库向众多用户提供 SQL 和 BI 服务。",
+     "step": 3
+    },
+    {
+     "en": "And Model Serving, Apps and Lakebase each have their own managed compute for endpoints, web apps and Postgres.",
+     "zh": "Model Serving、Apps 和 Lakebase 各自有托管计算，分别用于端点、Web 应用和 Postgres。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "cluster",
+   "kind": "bullets",
+   "title": {
+    "en": "Inside a cluster",
+    "zh": "集群内部"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Driver: runs your notebook process, plans work",
+      "zh": "驱动节点：运行 Notebook 进程，规划工作"
+     },
+     {
+      "en": "Workers: process partitions in parallel; autoscale",
+      "zh": "工作节点：并行处理分区；自动伸缩"
+     },
+     {
+      "en": "Databricks Runtime: Spark, Delta, Photon, libraries",
+      "zh": "Databricks Runtime：Spark、Delta、Photon、库"
+     },
+     {
+      "en": "LTS versions for production; ML runtimes add ML libraries",
+      "zh": "生产用 LTS 版本；ML 运行时附加机器学习库"
+     },
+     {
+      "en": "Serverless: pick an environment version instead",
+      "zh": "无服务器：改为选择环境版本"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "What is inside a classic cluster? A driver node runs your notebook's process and plans the work.",
+     "zh": "经典集群里面有什么？驱动节点运行 Notebook 进程并规划工作。",
+     "step": 0
+    },
+    {
+     "en": "Worker nodes process partitions of data in parallel, and autoscaling adds or removes workers between a minimum and a maximum.",
+     "zh": "工作节点并行处理数据分区，自动伸缩会在最小值和最大值之间增减工作节点。",
+     "step": 1
+    },
+    {
+     "en": "The cluster runs a Databricks Runtime, a tested bundle of Spark, Delta, Photon and libraries. Photon is Databricks' fast vectorized engine.",
+     "zh": "集群运行 Databricks Runtime，一套经过测试的 Spark、Delta、Photon 和库的组合。Photon 是 Databricks 的高速向量化引擎。",
+     "step": 2
+    },
+    {
+     "en": "Use long-term-support versions for production. ML runtimes add PyTorch, XGBoost and MLflow. Runtime 19, on Spark 4.2, arrived in July 2026.",
+     "zh": "生产环境用长期支持版本。ML 运行时增加了 PyTorch、XGBoost 和 MLflow。基于 Spark 4.2 的 Runtime 19 于 2026 年 7 月推出。",
+     "step": 3
+    },
+    {
+     "en": "With serverless you skip all of this and just choose an environment version.",
+     "zh": "使用无服务器时，这些都可以跳过，只需选择一个环境版本。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "ap-vs-job",
+   "kind": "table",
+   "title": {
+    "en": "All-purpose vs job compute",
+    "zh": "通用计算与作业计算"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "",
+      "zh": ""
+     },
+     {
+      "en": "All-purpose",
+      "zh": "通用"
+     },
+     {
+      "en": "Job compute",
+      "zh": "作业计算"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "For",
+       "zh": "用途"
+      },
+      {
+       "en": "People, interactive",
+       "zh": "人，交互式"
+      },
+      {
+       "en": "One job run",
+       "zh": "一次作业运行"
+      }
+     ],
+     [
+      {
+       "en": "Lifetime",
+       "zh": "生命周期"
+      },
+      {
+       "en": "Until auto-terminate",
+       "zh": "直到自动终止"
+      },
+      {
+       "en": "Exactly the run",
+       "zh": "恰好是运行时长"
+      }
+     ],
+     [
+      {
+       "en": "DBU price",
+       "zh": "DBU 单价"
+      },
+      {
+       "en": "Higher",
+       "zh": "较高"
+      },
+      {
+       "en": "Lower",
+       "zh": "较低"
+      }
+     ],
+     [
+      {
+       "en": "Isolation",
+       "zh": "隔离性"
+      },
+      {
+       "en": "Shared, noisy",
+       "zh": "共享、互相干扰"
+      },
+      {
+       "en": "Clean per run",
+       "zh": "每次运行都干净"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Here is the most expensive beginner mistake: running scheduled production jobs on an all-purpose cluster.",
+     "zh": "新手最昂贵的错误是：在通用集群上跑定时的生产作业。"
+    },
+    {
+     "en": "All-purpose clusters are for people developing interactively. Job compute is created for exactly one job run.",
+     "zh": "通用集群供人交互式开发。作业计算恰好为一次作业运行而创建。",
+     "step": 0
+    },
+    {
+     "en": "All-purpose lives until it auto-terminates, often idling. Job compute exists only for the run.",
+     "zh": "通用集群一直存在直到自动终止，经常处于空转。作业计算只在运行期间存在。",
+     "step": 1
+    },
+    {
+     "en": "All-purpose DBUs cost more than jobs DBUs.",
+     "zh": "通用计算的 DBU 比作业 DBU 更贵。",
+     "step": 2
+    },
+    {
+     "en": "And job compute gives each run a clean, reproducible environment. So develop interactively, run production on job compute or serverless jobs.",
+     "zh": "作业计算还给每次运行一个干净、可复现的环境。所以，交互式开发，生产任务用作业计算或无服务器作业。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "access",
+   "kind": "table",
+   "title": {
+    "en": "Access modes and their old names",
+    "zh": "访问模式及其旧名"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Mode",
+      "zh": "模式"
+     },
+     {
+      "en": "Formerly",
+      "zh": "曾用名"
+     },
+     {
+      "en": "Unity Catalog",
+      "zh": "Unity Catalog"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Standard",
+       "zh": "标准"
+      },
+      {
+       "en": "Shared",
+       "zh": "共享"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ],
+     [
+      {
+       "en": "Dedicated",
+       "zh": "专用"
+      },
+      {
+       "en": "Single user",
+       "zh": "单用户"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ],
+     [
+      {
+       "en": "Auto",
+       "zh": "自动"
+      },
+      {
+       "en": "New, 2026",
+       "zh": "2026 新增"
+      },
+      {
+       "en": "Yes",
+       "zh": "是"
+      }
+     ],
+     [
+      {
+       "en": "No isolation shared",
+       "zh": "无隔离共享"
+      },
+      {
+       "en": "—",
+       "zh": "—"
+      },
+      {
+       "en": "No",
+       "zh": "否"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Classic clusters have an access mode, and the names changed in 2025.",
+     "zh": "经典集群有访问模式，名称在 2025 年改过。"
+    },
+    {
+     "en": "Standard, formerly shared, lets many users attach while isolating them from each other.",
+     "zh": "标准模式（原共享）允许多个用户挂接，同时彼此隔离。",
+     "step": 0
+    },
+    {
+     "en": "Dedicated, formerly single user, belongs to one user or group and supports every language and API.",
+     "zh": "专用模式（原单用户）属于一个用户或组，支持所有语言和 API。",
+     "step": 1
+    },
+    {
+     "en": "Auto lets Databricks decide, and became the default for new job compute in November 2026.",
+     "zh": "自动模式由 Databricks 决定，并在 2026 年 11 月成为新作业计算的默认值。",
+     "step": 2
+    },
+    {
+     "en": "No isolation shared is legacy and cannot read Unity Catalog. If a cluster cannot see your table, check this first.",
+     "zh": "无隔离共享是旧版，不能读取 Unity Catalog。如果集群看不到你的表，先检查这一项。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "wh-types",
+   "kind": "table",
+   "title": {
+    "en": "SQL warehouse types",
+    "zh": "SQL 仓库类型"
+   },
+   "visual": {
+    "columns": [
+     {
+      "en": "Type",
+      "zh": "类型"
+     },
+     {
+      "en": "Starts",
+      "zh": "启动"
+     },
+     {
+      "en": "Runs in",
+      "zh": "运行于"
+     }
+    ],
+    "rows": [
+     [
+      {
+       "en": "Serverless",
+       "zh": "无服务器"
+      },
+      {
+       "en": "Seconds",
+       "zh": "秒级"
+      },
+      {
+       "en": "Databricks",
+       "zh": "Databricks"
+      }
+     ],
+     [
+      {
+       "en": "Pro",
+       "zh": "Pro"
+      },
+      {
+       "en": "Minutes",
+       "zh": "分钟级"
+      },
+      {
+       "en": "Your cloud",
+       "zh": "你的云"
+      }
+     ],
+     [
+      {
+       "en": "Classic",
+       "zh": "经典"
+      },
+      {
+       "en": "Minutes",
+       "zh": "分钟级"
+      },
+      {
+       "en": "Your cloud",
+       "zh": "你的云"
+      }
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "SQL warehouses are compute built for SQL. They power the SQL editor, queries, dashboards, alerts, Genie Agents, and BI tools like Power BI and Tableau.",
+     "zh": "SQL 仓库是为 SQL 打造的计算。它们驱动 SQL 编辑器、查询、仪表板、告警、Genie Agents，以及 Power BI、Tableau 这类 BI 工具。"
+    },
+    {
+     "en": "Serverless warehouses start in seconds and are recommended.",
+     "zh": "无服务器仓库秒级启动，是推荐选择。",
+     "step": 0
+    },
+    {
+     "en": "Pro warehouses run in your cloud account for networks that cannot use serverless.",
+     "zh": "Pro 仓库在你的云账户中运行，用于无法使用无服务器的网络环境。",
+     "step": 1
+    },
+    {
+     "en": "Classic is the basic legacy type. Before 2022 warehouses were called SQL endpoints, so you may see that name in old posts.",
+     "zh": "经典是基础的旧版类型。2022 年之前仓库叫 SQL endpoint，所以你可能在旧文章中看到这个名字。",
+     "step": 2
+    }
+   ]
+  },
+  {
+   "id": "wh-size",
+   "kind": "bullets",
+   "title": {
+    "en": "Sizing a warehouse",
+    "zh": "设置仓库规格"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Size (2X-Small to 5X-Large): speed of one heavy query",
+      "zh": "规格（2X-Small 到 5X-Large）：单个重查询的速度"
+     },
+     {
+      "en": "Min/max clusters: concurrency for many users",
+      "zh": "最小/最大集群数：多用户的并发能力"
+     },
+     {
+      "en": "Auto stop: minutes idle before shutdown",
+      "zh": "自动停止：空闲多少分钟后关闭"
+     },
+     {
+      "en": "Statement timeouts, query tags, default warehouse",
+      "zh": "语句超时、查询标签、默认仓库"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Warehouses have two sizing knobs. The T-shirt size makes one heavy query faster.",
+     "zh": "仓库有两个规格旋钮。T 恤尺码让单个重查询更快。",
+     "step": 0
+    },
+    {
+     "en": "Min and max clusters add whole clusters when many users query at once. If sixty analysts queue at nine a.m., raise max clusters.",
+     "zh": "最小和最大集群数在多人同时查询时增加整个集群。如果六十位分析师在早上九点排队，就提高最大集群数。",
+     "step": 1
+    },
+    {
+     "en": "Auto stop shuts the warehouse down after idle minutes, so you stop paying.",
+     "zh": "自动停止会在空闲若干分钟后关闭仓库，让你停止付费。",
+     "step": 2
+    },
+    {
+     "en": "And 2026 added per-warehouse statement timeouts, query tags for cost attribution, and a default warehouse picked automatically.",
+     "zh": "2026 年还新增了按仓库设置的语句超时、用于成本归属的查询标签，以及自动选用的默认仓库。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "cost",
+   "kind": "bullets",
+   "title": {
+    "en": "Pools, policies and cost",
+    "zh": "池、策略与成本"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Pools: warm VMs for faster classic starts",
+      "zh": "池：预热虚拟机，加快经典集群启动"
+     },
+     {
+      "en": "Policies: limit node types, workers, tags, auto-termination",
+      "zh": "策略：限制节点类型、工作节点、标签、自动终止"
+     },
+     {
+      "en": "Budgets and usage dashboards in the account console",
+      "zh": "账户控制台中的预算和用量仪表板"
+     },
+     {
+      "en": "system.billing.usage: DBUs by SKU, job, warehouse, tag",
+      "zh": "system.billing.usage：按 SKU、作业、仓库、标签统计的 DBU"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "The last Compute tabs are for admins. Pools keep warm virtual machines so classic clusters start faster.",
+     "zh": "Compute 最后几个标签页是给管理员的。池保留预热的虚拟机，让经典集群启动更快。",
+     "step": 0
+    },
+    {
+     "en": "Policies limit what users can create: node types, maximum workers, required tags and auto-termination.",
+     "zh": "策略限制用户能创建什么：节点类型、最大工作节点数、必填标签和自动终止。",
+     "step": 1
+    },
+    {
+     "en": "Budgets and usage dashboards in the account console alert you when spending crosses a threshold.",
+     "zh": "账户控制台中的预算和用量仪表板会在支出越过阈值时提醒你。",
+     "step": 2
+    },
+    {
+     "en": "And the system dot billing dot usage table shows exactly where DBUs went. Tag everything by team and project.",
+     "zh": "system 点 billing 点 usage 表准确显示 DBU 花在哪里。按团队和项目给所有东西打标签。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "decide",
+   "kind": "map",
+   "title": {
+    "en": "Decision tree",
+    "zh": "决策树"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "Decision tree: pick your compute",
+      "zh": "决策树：选择你的计算"
+     },
+     "nodes": [
+      {
+       "id": "q1",
+       "label": {
+        "en": "Is it SQL / BI?",
+        "zh": "是 SQL / BI 吗？"
+       },
+       "x": 120,
+       "y": 120,
+       "kind": "decision"
+      },
+      {
+       "id": "wh",
+       "label": {
+        "en": "Serverless SQL warehouse",
+        "zh": "无服务器 SQL 仓库"
+       },
+       "x": 420,
+       "y": 60,
+       "kind": "service"
+      },
+      {
+       "id": "q2",
+       "label": {
+        "en": "Is a person waiting (interactive)?",
+        "zh": "有人在等吗（交互式）？"
+       },
+       "x": 120,
+       "y": 300,
+       "kind": "decision"
+      },
+      {
+       "id": "nb",
+       "label": {
+        "en": "Serverless notebook compute (or all-purpose if special needs)",
+        "zh": "Notebook 无服务器计算（特殊需求时用通用集群）"
+       },
+       "x": 440,
+       "y": 240,
+       "kind": "service"
+      },
+      {
+       "id": "q3",
+       "label": {
+        "en": "Declarative table building?",
+        "zh": "声明式构建表？"
+       },
+       "x": 120,
+       "y": 480,
+       "kind": "decision"
+      },
+      {
+       "id": "sdp",
+       "label": {
+        "en": "Serverless pipeline",
+        "zh": "无服务器管道"
+       },
+       "x": 440,
+       "y": 420,
+       "kind": "service"
+      },
+      {
+       "id": "job",
+       "label": {
+        "en": "Serverless job / job cluster",
+        "zh": "无服务器作业 / 作业集群"
+       },
+       "x": 440,
+       "y": 560,
+       "kind": "service",
+       "service": "lakeflow-jobs"
+      }
+     ],
+     "edges": [
+      {
+       "from": "q1",
+       "to": "wh",
+       "label": {
+        "en": "yes",
+        "zh": "是"
+       }
+      },
+      {
+       "from": "q1",
+       "to": "q2",
+       "label": {
+        "en": "no",
+        "zh": "否"
+       }
+      },
+      {
+       "from": "q2",
+       "to": "nb",
+       "label": {
+        "en": "yes",
+        "zh": "是"
+       }
+      },
+      {
+       "from": "q2",
+       "to": "q3",
+       "label": {
+        "en": "no",
+        "zh": "否"
+       }
+      },
+      {
+       "from": "q3",
+       "to": "sdp",
+       "label": {
+        "en": "yes",
+        "zh": "是"
+       }
+      },
+      {
+       "from": "q3",
+       "to": "job",
+       "label": {
+        "en": "no",
+        "zh": "否"
+       }
+      }
+     ]
+    },
+    "steps": [
+     [
+      "q1",
+      "wh"
+     ],
+     [
+      "q2",
+      "nb"
+     ],
+     [
+      "q3",
+      "sdp"
+     ],
+     [
+      "job"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Here is a decision tree. Is it SQL or BI? Use a serverless SQL warehouse.",
+     "zh": "这是一棵决策树。是 SQL 或 BI 吗？用无服务器 SQL 仓库。",
+     "step": 0
+    },
+    {
+     "en": "Otherwise, is a person waiting, working interactively? Use serverless notebook compute, or an all-purpose cluster only for special needs.",
+     "zh": "否则，是否有人在等、在交互式工作？用 Notebook 无服务器计算，只有特殊需求才用通用集群。",
+     "step": 1
+    },
+    {
+     "en": "Otherwise, are you building tables declaratively from sources? Use a serverless pipeline.",
+     "zh": "否则，你是在从数据源声明式地构建表吗？用无服务器管道。",
+     "step": 2
+    },
+    {
+     "en": "And everything else automated goes to a serverless job or a job cluster.",
+     "zh": "其他所有自动化工作都交给无服务器作业或作业集群。",
+     "step": 3
+    }
+   ]
+  },
+  {
+   "id": "engines",
+   "kind": "map",
+   "title": {
+    "en": "Many engines, one data layer",
+    "zh": "多种引擎，一个数据层"
+   },
+   "visual": {
+    "diagram": {
+     "title": {
+      "en": "Which compute runs which work",
+      "zh": "哪种计算运行哪种工作"
+     },
+     "nodes": [
+      {
+       "id": "uc",
+       "label": {
+        "en": "Unity Catalog tables & volumes",
+        "zh": "Unity Catalog 表与卷"
+       },
+       "x": 500,
+       "y": 300,
+       "kind": "data",
+       "service": "unity-catalog"
+      },
+      {
+       "id": "nb",
+       "label": {
+        "en": "Notebooks: serverless or all-purpose cluster",
+        "zh": "Notebook：无服务器或通用集群"
+       },
+       "x": 160,
+       "y": 110,
+       "kind": "user"
+      },
+      {
+       "id": "job",
+       "label": {
+        "en": "Jobs: serverless or job cluster",
+        "zh": "作业：无服务器或作业集群"
+       },
+       "x": 160,
+       "y": 300,
+       "kind": "service",
+       "service": "lakeflow-jobs"
+      },
+      {
+       "id": "pipe",
+       "label": {
+        "en": "Pipelines: serverless SDP",
+        "zh": "管道：无服务器 SDP"
+       },
+       "x": 160,
+       "y": 490,
+       "kind": "service"
+      },
+      {
+       "id": "wh",
+       "label": {
+        "en": "SQL warehouse: SQL, dashboards, Genie, BI tools",
+        "zh": "SQL 仓库：SQL、仪表板、Genie、BI 工具"
+       },
+       "x": 840,
+       "y": 110,
+       "kind": "service"
+      },
+      {
+       "id": "ms",
+       "label": {
+        "en": "Model Serving endpoints",
+        "zh": "Model Serving 端点"
+       },
+       "x": 840,
+       "y": 300,
+       "kind": "service",
+       "service": "model-serving"
+      },
+      {
+       "id": "app",
+       "label": {
+        "en": "Apps compute",
+        "zh": "Apps 计算"
+       },
+       "x": 840,
+       "y": 430,
+       "kind": "service",
+       "service": "databricks-apps"
+      },
+      {
+       "id": "lb",
+       "label": {
+        "en": "Lakebase compute (Postgres)",
+        "zh": "Lakebase 计算（Postgres）"
+       },
+       "x": 840,
+       "y": 540,
+       "kind": "data",
+       "service": "lakebase"
+      }
+     ],
+     "edges": [
+      {
+       "from": "nb",
+       "to": "uc",
+       "label": {
+        "en": "read / write",
+        "zh": "读 / 写"
+       }
+      },
+      {
+       "from": "job",
+       "to": "uc"
+      },
+      {
+       "from": "pipe",
+       "to": "uc",
+       "label": {
+        "en": "build tables",
+        "zh": "构建表"
+       }
+      },
+      {
+       "from": "wh",
+       "to": "uc",
+       "label": {
+        "en": "query",
+        "zh": "查询"
+       }
+      },
+      {
+       "from": "ms",
+       "to": "uc",
+       "label": {
+        "en": "features, logs",
+        "zh": "特征、日志"
+       }
+      },
+      {
+       "from": "app",
+       "to": "ms",
+       "label": {
+        "en": "calls",
+        "zh": "调用"
+       }
+      },
+      {
+       "from": "app",
+       "to": "lb",
+       "label": {
+        "en": "rows",
+        "zh": "行数据"
+       }
+      },
+      {
+       "from": "lb",
+       "to": "uc",
+       "label": {
+        "en": "synced tables",
+        "zh": "同步表"
+       },
+       "dashed": true
+      }
+     ]
+    },
+    "steps": [
+     [
+      "nb"
+     ],
+     [
+      "job",
+      "pipe"
+     ],
+     [
+      "wh"
+     ],
+     [
+      "ms",
+      "app",
+      "lb"
+     ],
+     [
+      "uc"
+     ]
+    ]
+   },
+   "lines": [
+    {
+     "en": "Zoom out. Notebooks for interactive work.",
+     "zh": "拉远来看。Notebook 用于交互式工作。",
+     "step": 0
+    },
+    {
+     "en": "Jobs and pipelines for automated work.",
+     "zh": "作业和管道用于自动化工作。",
+     "step": 1
+    },
+    {
+     "en": "Warehouses for SQL and BI.",
+     "zh": "仓库用于 SQL 和 BI。",
+     "step": 2
+    },
+    {
+     "en": "Serving, Apps and Lakebase for applications.",
+     "zh": "Serving、Apps 和 Lakebase 用于应用。",
+     "step": 3
+    },
+    {
+     "en": "And all of them read and write the same Unity Catalog in the middle, so you can mix engines freely in one workflow.",
+     "zh": "所有这些都读写中间同一个 Unity Catalog，因此你可以在一个工作流中自由混用各种引擎。",
+     "step": 4
+    }
+   ]
+  },
+  {
+   "id": "quiz",
+   "kind": "quiz",
+   "title": {
+    "en": "Check yourself",
+    "zh": "自我检测"
+   },
+   "visual": {
+    "q": {
+     "en": "Sixty analysts queue on one dashboard at 9 a.m. Best fix?",
+     "zh": "早上 9 点，六十位分析师在同一个仪表板上排队。最佳修复？"
+    },
+    "options": [
+     {
+      "en": "Bigger warehouse size",
+      "zh": "更大的仓库规格"
+     },
+     {
+      "en": "Raise max clusters",
+      "zh": "提高最大集群数"
+     },
+     {
+      "en": "Use an all-purpose cluster",
+      "zh": "改用通用集群"
+     },
+     {
+      "en": "Add a pool",
+      "zh": "增加一个池"
+     }
+    ],
+    "answer": 1
+   },
+   "lines": [
+    {
+     "en": "Check yourself. Sixty analysts queue on one dashboard at nine a.m. What is the best fix?",
+     "zh": "自测一下。早上九点，六十位分析师在同一个仪表板上排队。最佳修复是什么？",
+     "step": 0
+    },
+    {
+     "en": "B, raise max clusters. Queueing from many users is concurrency, solved by scaling out, not up.",
+     "zh": "答案是 B，提高最大集群数。多用户排队是并发问题，要靠横向扩展解决，而不是纵向扩容。",
+     "step": 1
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "kind": "bullets",
+   "title": {
+    "en": "Recap",
+    "zh": "回顾"
+   },
+   "visual": {
+    "items": [
+     {
+      "en": "Three questions: who manages, what work, who shares",
+      "zh": "三个问题：谁管理、什么工作、谁共享"
+     },
+     {
+      "en": "Serverless by default; classic for special needs",
+      "zh": "默认无服务器；特殊需求用经典"
+     },
+     {
+      "en": "Develop interactive, run production on job compute",
+      "zh": "交互式开发，生产用作业计算"
+     },
+     {
+      "en": "Standard, Dedicated, Auto; avoid No isolation",
+      "zh": "标准、专用、自动；避免无隔离"
+     },
+     {
+      "en": "Warehouses for SQL: size for speed, clusters for concurrency",
+      "zh": "仓库用于 SQL：规格管速度，集群数管并发"
+     }
+    ]
+   },
+   "lines": [
+    {
+     "en": "Recap. Three questions classify every compute option.",
+     "zh": "回顾。三个问题可以给每个计算选项分类。",
+     "step": 0
+    },
+    {
+     "en": "Serverless is the default; classic is for special needs.",
+     "zh": "无服务器是默认选择；经典用于特殊需求。",
+     "step": 1
+    },
+    {
+     "en": "Develop interactively, but run production on job compute or serverless jobs.",
+     "zh": "交互式开发，但生产任务要用作业计算或无服务器作业。",
+     "step": 2
+    },
+    {
+     "en": "Choose standard, dedicated or auto access modes.",
+     "zh": "选择标准、专用或自动访问模式。",
+     "step": 3
+    },
+    {
+     "en": "And SQL goes to warehouses. Next lesson: data engineering, from Data Ingestion through Jobs and Pipelines to Runs.",
+     "zh": "SQL 交给仓库。下一课：数据工程，从 Data Ingestion 到 Jobs and Pipelines，再到 Runs。",
+     "step": 4
+    }
+   ]
+  }
+ ]
+}

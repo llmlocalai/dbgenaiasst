@@ -54,6 +54,6 @@ export interface LessonMeta { id: string; domain: DomainId; title: Bi; summary: 
 
 // Narrated video lessons (content/video/<id>.json), rendered to MP4 by scripts/build_video.py.
 export interface VideoLine { en: string; zh: string; step?: number }
-export interface VideoScene { id: string; kind: 'title' | 'bullets' | 'callout' | 'table' | 'code' | 'map' | 'quiz'; title: Bi; visual: Record<string, unknown>; lines: VideoLine[] }
+export interface VideoScene { id: string; kind: 'title' | 'bullets' | 'callout' | 'table' | 'code' | 'map' | 'quiz' | 'flow'; title: Bi; visual: Record<string, unknown>; lines: VideoLine[] }
 export interface VideoLesson { id: string; title: Bi; minutes: number; scenes: VideoScene[] }
 export interface VideoMedia { youtube?: { en?: string; zh?: string; both?: string }; chapters?: { en?: { seconds: number; chapters: [number, string][] }; zh?: { seconds: number; chapters: [number, string][] } } }
