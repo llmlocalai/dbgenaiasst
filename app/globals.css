@@ -86,7 +86,7 @@ code { font-family: var(--mono); font-size: .88em; background: var(--surface-2);
 .drawer { position: fixed; top: var(--top-h); left: 0; right: 0; z-index: 39; max-height: calc(100vh - var(--top-h)); overflow-y: auto; padding: 10px clamp(12px, 3vw, 28px) 18px; background: var(--bg-2); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; animation: rise .2s ease both; }
 .drawer-items { display: flex; flex-direction: column; gap: 2px; }
 .nav-group { font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; color: var(--text-3); padding: 12px 10px 4px; font-weight: 700; }
-.content { padding: 28px clamp(16px, 3vw, 40px) 40px; max-width: 1280px; width: 100%; margin: 0 auto; flex: 1; }
+.content { padding: 24px clamp(12px, 2vw, 28px) 40px; max-width: 1600px; width: 100%; margin: 0 auto; flex: 1; }
 .foot { text-align: center; padding: 14px 16px 24px; border-top: 1px solid var(--border); }
 .bottomnav { display: none; }
 @media (max-width: 1240px) { .hide-md { display: none !important; } }
@@ -399,3 +399,6 @@ a.chip.academy-chip.related { opacity: .85; }
 .nb-toc { max-height: 60vh; overflow-y: auto; }
 .nb-md img[src*="db-academy"] { max-width: 220px; }
 .nb-frame { width: 100%; border: 0; border-radius: 10px; background: #fff; display: block; }
+/* Lesson tab bar: wrap onto a second row on wider screens so every tab is visible; swipe with an edge fade on phones. */
+@media (min-width: 761px) { .tabs { flex-wrap: wrap; overflow-x: visible; } .tab { padding: 7px 11px; } }
+@media (max-width: 760px) { .tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); } }

@@ -151,7 +151,7 @@ function TopBar({ path, drawer, onMenu }: { path: string; drawer: boolean; onMen
       <button className="btn ghost sm menu-toggle" onClick={onMenu} aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer}>{drawer ? '✕' : '☰'}</button>
       <Link href="/" className="brand" aria-label="DB GenAI Quest home">
         <img src="/logo.svg" alt="" width={32} height={32} className="brand-logo" />
-        <span className="brand-name">DB GenAI Quest<small>Databricks GenAI Engineer · Associate</small></span>
+        <span className="brand-name">DB GenAI Quest<small>Databricks GenAI Engineer</small></span>
       </Link>
       <NavMenus path={path} />
       <div className="spacer" />

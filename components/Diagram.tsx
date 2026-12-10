@@ -23,12 +23,12 @@ function chunk(t: string, cap: number): string[] {
 }
 
 function wrap(s: string, max: number, maxLines = 5) {
-  const isCjk = /[一-鿿]/.test(s);
+  const isCjk = /[一-鿿　-〿＀-￯]/.test(s);
   const lines: string[] = [];
   if (isCjk) {
     // CJK: a Chinese character is about twice as wide as a Latin letter at this size.
     const cap = Math.floor(max * 0.5);
-    const width = (t: string) => (/[一-鿿　-〿＀-￯]/.test(t) ? t.length : t.length * 0.6);
+    const width = (t: string) => (/[一-鿿　-〿＀-￯]/.test(t) ? t.length : t.length * 0.62 + (t.match(/[A-Z]/g)?.length ?? 0) * 0.1);
     const raw = s.match(/[A-Za-z0-9_.()/:@\-]+|\s+|./g) ?? [];
     const toks = raw.flatMap((t) => (width(t) > cap ? chunk(t, Math.floor(cap / 0.6)) : [t]));
     let cur = ''; let w = 0;
