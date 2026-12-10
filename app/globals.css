@@ -384,3 +384,18 @@ table.lab-matrix th a { color: var(--accent); text-decoration: none; }
 a.chip.academy-chip { text-decoration: none; white-space: normal; text-align: left; }
 a.chip.academy-chip.source { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
 a.chip.academy-chip.related { opacity: .85; }
+
+/* Private course viewer (/course): original notebooks cell by cell */
+.nb-cell { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; scroll-margin-top: 130px; }
+.nb-gutter { text-align: right; padding-top: 6px; font-family: ui-monospace, monospace; }
+.nb-md-cell > div:last-child { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+.nb-md { overflow-x: auto; }
+.nb-md img { max-width: 100%; height: auto; }
+.nb-md table { border-collapse: collapse; margin: 8px 0; font-size: .88rem; }
+.nb-md th, .nb-md td { border: 1px solid var(--border); padding: 6px 10px; vertical-align: top; }
+.nb-md pre { background: #0f1422; color: #e6ebf5; padding: 12px; border-radius: 10px; overflow-x: auto; }
+.nb-md svg { max-width: 100%; height: auto; }
+.nb-code-cell .lab-code { margin-top: 0; }
+.nb-toc { max-height: 60vh; overflow-y: auto; }
+.nb-md img[src*="db-academy"] { max-width: 220px; }
+.nb-frame { width: 100%; border: 0; border-radius: 10px; background: #fff; display: block; }

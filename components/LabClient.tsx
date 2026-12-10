@@ -28,7 +28,7 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
 const COLOR = 'var(--d3, #34d399)';
 
 export type AcademyRef = { key: string; title: Bi; kind: string; url: string; course: string; courseTitle: Bi; courseUrl: string };
-export default function LabClient({ lab, titles, names, prev, next, num, total, academy }: { lab: Lab; titles: LinkTitles; names: Record<string, string>; prev?: string; next?: string; num: number; total: number; academy: AcademyRef[] }) {
+export default function LabClient({ lab, titles, names, prev, next, num, total, academy, originals }: { lab: Lab; titles: LinkTitles; names: Record<string, string>; prev?: string; next?: string; num: number; total: number; academy: AcademyRef[]; originals: { name: string; href: string }[] }) {
   const h = useHydrated(); const lang = useLang(); const s = useGame();
   const [tab, setTab] = useState<Tab>('overview');
   const prog = h ? s.lessons[lab.id] : undefined;
@@ -177,10 +177,11 @@ export default function LabClient({ lab, titles, names, prev, next, num, total, 
             <div className="eyebrow">🎓 <T v={{ en: 'Open the original course', zh: '打开原始课程' }} /></div>
             <div style={{ marginTop: 8 }}><AcademyList items={academy} compact /></div>
           </div>}
-          <details className="card">
-            <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: 'Course notebooks', zh: '课程笔记本' }} /></summary>
+          <details className="card" open>
+            <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: 'Original notebooks', zh: '原始笔记本' }} /></summary>
             <div className="tiny muted" style={{ marginTop: 6 }}><T v={lab.course.title} /></div>
-            <ul className="tiny" style={{ paddingLeft: 16, margin: '6px 0 0' }}>{lab.course.notebooks.map((n) => <li key={n}>{n}</li>)}</ul>
+            <ul className="tiny" style={{ paddingLeft: 16, margin: '6px 0 0' }}>{originals.map((n) => <li key={n.name}><Link href={n.href} style={{ color: 'var(--accent)' }}>📄 {n.name}</Link></li>)}</ul>
+            <div className="tiny muted" style={{ marginTop: 6 }}><T v={{ en: 'Opens the original notebook (private, sign-in required).', zh: '打开原始笔记本（私有，需要登录）。' }} /></div>
           </details>
           <details className="card">
             <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: `Docs (${lab.sources.length})`, zh: `文档（${lab.sources.length}）` }} /></summary>
