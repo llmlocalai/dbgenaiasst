@@ -1,0 +1,1239 @@
+{
+ "id": "h03",
+ "course": {
+  "id": "5857",
+  "title": {
+   "en": "Building RAG Agents with Agent Bricks",
+   "zh": "Building RAG Agents with Agent Bricks（使用 Agent Bricks 构建 RAG 智能体）"
+  },
+  "notebooks": [
+   "04 Lecture - Document Parsing and Chunking Strategies",
+   "05 Demo - Transforming PDFs to Structured Data",
+   ".conversations (learner troubleshooting notes)"
+  ]
+ },
+ "title": {
+  "en": "PDFs to structured data: ai_parse_document, ai_classify, ai_extract and VARIANT",
+  "zh": "PDF 转结构化数据：ai_parse_document、ai_classify、ai_extract 与 VARIANT"
+ },
+ "summary": {
+  "en": "Turn a PDF into a queryable Delta table with SQL alone: parse it into a VARIANT, explode its elements, label each block with ai_classify, pull fields with ai_extract, and store the result. Then work through the VARIANT extraction errors the learner actually hit, and fix them for good.",
+  "zh": "只用 SQL 把一个 PDF 变成可查询的 Delta 表：把它解析为 VARIANT，展开其中的元素，用 ai_classify 为每个文本块打标签，用 ai_extract 抽取字段，然后保存结果。接着逐一排查学习者实际遇到的 VARIANT 取值错误，并彻底修复它们。"
+ },
+ "minutes": 50,
+ "level": 2,
+ "objectives": [
+  {
+   "en": "Parse a PDF with ai_parse_document and pin the output version",
+   "zh": "用 ai_parse_document 解析 PDF 并固定输出版本"
+  },
+  {
+   "en": "Flatten a VARIANT array into rows with LATERAL variant_explode and the : and :: operators",
+   "zh": "用 LATERAL variant_explode 以及 : 和 :: 运算符把 VARIANT 数组展开成行"
+  },
+  {
+   "en": "Label text blocks with ai_classify and pull named fields with ai_extract",
+   "zh": "用 ai_classify 为文本块打标签，用 ai_extract 抽取指定字段"
+  },
+  {
+   "en": "Store parse, classify and extract results in one CREATE TABLE AS statement",
+   "zh": "用一条 CREATE TABLE AS 语句保存解析、分类和抽取的结果"
+  },
+  {
+   "en": "Diagnose and fix VARIANT extraction errors with variant_get, try_variant_get and casts",
+   "zh": "用 variant_get、try_variant_get 和类型转换诊断并修复 VARIANT 取值错误"
+  }
+ ],
+ "setup": {
+  "en": "- **Compute**: Serverless, environment version 6 (AI Functions also run on a SQL warehouse).\n- **Classroom setup**: `%run ./Includes/Classroom-Setup-05` sets `catalog_name` and `schema_name` (your `<catalog>.rag_schema`).\n- **Source file**: the shared PDF `/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf`. In your own workspace use any PDF in a volume you can read, written below as `<listings_pdf>`.\n- **Cost note**: every query that calls `ai_parse_document`, `ai_classify` or `ai_extract` runs a model. Parse once into a table when you iterate, as the exercises do.",
+  "zh": "- **计算资源**：Serverless，环境版本 6（AI Functions 也可以在 SQL 仓库上运行）。\n- **课堂初始化**：`%run ./Includes/Classroom-Setup-05` 会设置 `catalog_name` 和 `schema_name`（即你的 `<catalog>.rag_schema`）。\n- **源文件**：共享 PDF `/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf`。在你自己的工作区中，可以用任意一个你有读权限的卷中的 PDF，下文写作 `<listings_pdf>`。\n- **成本提示**：每条调用 `ai_parse_document`、`ai_classify` 或 `ai_extract` 的查询都会运行模型。反复调试时，先解析一次并存成表，就像练习中那样。"
+ },
+ "concepts": [
+  {
+   "id": "c-pipeline",
+   "heading": {
+    "en": "Two pipelines from one parse",
+    "zh": "同一次解析引出的两条管道"
+   },
+   "body": {
+    "en": "Everything starts with `ai_parse_document`, which reads PDF or image bytes and returns one **VARIANT** with layout-aware content. From that parsed document, the course draws two pipelines:\n- **Parse, classify, extract**: `ai_classify` answers \"what kind of block is this?\" and `ai_extract` answers \"which facts does it contain?\". The result is a structured table. This lab.\n- **Parse, chunk, index**: `ai_prep_search` splits the document into retrieval chunks for AI Search. Lab h04.\n\nClassify, extract and chunk can run side by side on the same parsed VARIANT, and labels and fields can be joined onto chunks as metadata for filtering.",
+    "zh": "一切都从 `ai_parse_document` 开始：它读取 PDF 或图片的字节，返回一个带版面信息的 **VARIANT**。从这个解析结果出发，课程引出两条管道：\n- **解析、分类、抽取**：`ai_classify` 回答“这是哪种文本块？”，`ai_extract` 回答“它包含哪些事实？”。结果是一张结构化表。即本实验。\n- **解析、分块、索引**：`ai_prep_search` 把文档切成供 AI Search 使用的检索分块。即实验 h04。\n\n分类、抽取和分块可以在同一个解析后的 VARIANT 上并行运行，标签和字段还可以作为元数据关联到分块上，用于过滤。"
+   }
+  },
+  {
+   "id": "c-variant",
+   "heading": {
+    "en": "Reading VARIANT values",
+    "zh": "读取 VARIANT 值"
+   },
+   "body": {
+    "en": "VARIANT holds semi-structured data without a fixed schema. Four tools cover almost everything:\n- `v:a.b[0]` navigates a path and returns another **VARIANT** (or NULL when the path is missing).\n- `v:a::STRING` navigates and then **casts** to a SQL type. Same as `variant_get(v, '$.a', 'STRING')`. Both raise an error if the value cannot be cast.\n- `try_variant_get(v, '$.a', 'INT')` returns NULL instead of failing on a bad cast.\n- `variant_explode(v)` is a table function that turns an array or object into rows with `pos`, `key` (NULL for arrays) and `value`. NULL input produces **no rows**; `variant_explode_outer` keeps the row.\n\nOne rule explains most errors: a VARIANT column cannot be used for **grouping, ordering or comparison**. Extract a scalar first.",
+    "zh": "VARIANT 用于保存没有固定 schema 的半结构化数据。四个工具几乎能覆盖所有情况：\n- `v:a.b[0]` 按路径导航，返回另一个 **VARIANT**（路径不存在时返回 NULL）。\n- `v:a::STRING` 先导航再**转换**为 SQL 类型。与 `variant_get(v, '$.a', 'STRING')` 等价。值无法转换时两者都会报错。\n- `try_variant_get(v, '$.a', 'INT')` 在转换失败时返回 NULL 而不是报错。\n- `variant_explode(v)` 是一个表函数，把数组或对象变成若干行，列为 `pos`、`key`（数组时为 NULL）和 `value`。输入为 NULL 时**不产生任何行**；`variant_explode_outer` 会保留该行。\n\n有一条规则能解释大多数错误：VARIANT 列不能用于**分组、排序或比较**。要先取出标量值。"
+   }
+  },
+  {
+   "id": "c-shapes",
+   "heading": {
+    "en": "What each AI Function returns",
+    "zh": "每个 AI Function 返回什么"
+   },
+   "body": {
+    "en": "| Function | Returns | How the course reads it |\n|---|---|---|\n| `ai_parse_document(content, MAP('version','2.0'))` | VARIANT with `document:elements`, `document:pages`, error status and metadata | `parsed:document:elements`, then per element `value:type`, `value:content` |\n| `ai_classify(text, '[\"a\",\"b\",...]')` | VARIANT with a `response` array | `cls:response[0]` is the top label |\n| `ai_extract(text, '[\"f1\",\"f2\"]')` | VARIANT with a `response` object | `ext:response.f1`; in the course run each field came back wrapped as `{\"value\": ...}` |\n\nPinning `'version', '2.0'` keeps the parse schema stable if the default version changes later. Notice that none of these results is a plain string: that is where the troubleshooting in Part 4 comes from.",
+    "zh": "| 函数 | 返回值 | 课程中的读取方式 |\n|---|---|---|\n| `ai_parse_document(content, MAP('version','2.0'))` | 包含 `document:elements`、`document:pages`、错误状态和元数据的 VARIANT | `parsed:document:elements`，再对每个元素读取 `value:type`、`value:content` |\n| `ai_classify(text, '[\"a\",\"b\",...]')` | 带 `response` 数组的 VARIANT | `cls:response[0]` 是排名第一的标签 |\n| `ai_extract(text, '[\"f1\",\"f2\"]')` | 带 `response` 对象的 VARIANT | `ext:response.f1`；在课程运行中，每个字段都被包装成 `{\"value\": ...}` |\n\n固定 `'version', '2.0'` 能在将来默认版本变化时保持解析 schema 稳定。注意这些结果都不是普通字符串：第 4 部分的排错正是由此而来。"
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "p-parse",
+   "title": {
+    "en": "Parse the PDF and flatten it",
+    "zh": "解析 PDF 并展开"
+   },
+   "intro": {
+    "en": "Get from raw bytes to one row per content block.",
+    "zh": "从原始字节得到每个内容块一行。"
+   },
+   "steps": [
+    {
+     "id": "s-parse",
+     "title": {
+      "en": "Parse with a pinned version",
+      "zh": "以固定版本解析"
+     },
+     "explain": {
+      "en": "`READ_FILES(..., format => 'binaryFile')` returns one row per file with a binary `content` column. `ai_parse_document` turns those bytes into a VARIANT. Expand the `parsed` cell in the result grid to see the nested structure.",
+      "zh": "`READ_FILES(..., format => 'binaryFile')` 为每个文件返回一行，带一个二进制 `content` 列。`ai_parse_document` 把这些字节转换为 VARIANT。在结果表格中展开 `parsed` 单元格，即可看到嵌套结构。"
+     },
+     "code": {
+      "en": "LISTINGS_PDF = \"/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf\"\n\nparsed_df = spark.sql(f\"\"\"\n  SELECT path,\n         ai_parse_document(content, MAP('version', '2.0')) AS parsed  -- pin the schema\n  FROM READ_FILES('{LISTINGS_PDF}', format => 'binaryFile')\n\"\"\")\ndisplay(parsed_df)",
+      "zh": "LISTINGS_PDF = \"/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf\"\n\nparsed_df = spark.sql(f\"\"\"\n  SELECT path,\n         ai_parse_document(content, MAP('version', '2.0')) AS parsed  -- 固定输出 schema\n  FROM READ_FILES('{LISTINGS_PDF}', format => 'binaryFile')\n\"\"\")\ndisplay(parsed_df)"
+     },
+     "lang": "python",
+     "output": " path                           | parsed\n--------------------------------+------------------------------------------------------------\n dbfs:/Volumes/.../airbnb_li... | {\"document\":{\"elements\":[{\"type\":\"section_header\",\"content\":\n                                |  \"Bright, Modern Garden Unit - 1BR/1B\",\"page_id\":0,\"bbox\":...},\n                                |  ...],\"pages\":[...]},\"metadata\":{...}}",
+     "why": {
+      "en": "One call gives you OCR, layout and element types (titles, section headers, text, tables as HTML) with page ids and bounding boxes. No Python PDF library, and it runs where your data already is.",
+      "zh": "一次调用就能得到 OCR、版面和元素类型（标题、章节标题、正文、以 HTML 表示的表格），并带有页码和边界框。无需 Python PDF 库，而且直接在数据所在之处运行。"
+     },
+     "pitfall": {
+      "en": "Forgetting format => binaryFile makes READ_FILES try to infer a text format and fail or return garbage. And without the version map, the output shape can change when the default parser version moves.",
+      "zh": "忘记 format => binaryFile 会让 READ_FILES 尝试推断文本格式，从而失败或返回乱码。不写版本参数时，默认解析器版本一旦变化，输出结构也可能随之改变。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.1",
+       "anchor": "ac1",
+       "why": {
+        "en": "The AI Functions pipeline as the exam lesson summarizes it.",
+        "zh": "考试课程对 AI Functions 管道的总结。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-explode",
+     "title": {
+      "en": "Explode the elements array into rows",
+      "zh": "把 elements 数组展开成行"
+     },
+     "explain": {
+      "en": "`parsed:document:elements` navigates to the array. `LATERAL variant_explode(...)` produces one row per element, and `element.value:type::STRING` reads a field and casts it to a string.",
+      "zh": "`parsed:document:elements` 导航到该数组。`LATERAL variant_explode(...)` 为每个元素生成一行，`element.value:type::STRING` 读取字段并转换为字符串。"
+     },
+     "code": {
+      "en": "WITH parsed_docs AS (\n  SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n  FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n)\nSELECT path,\n       element.value:type::STRING    AS element_type,\n       element.value:content::STRING AS content\nFROM parsed_docs,\n     LATERAL variant_explode(parsed_docs.parsed:document:elements) AS element  -- one row per block\nWHERE element.value:content IS NOT NULL;",
+      "zh": "WITH parsed_docs AS (\n  SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n  FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n)\nSELECT path,\n       element.value:type::STRING    AS element_type,\n       element.value:content::STRING AS content\nFROM parsed_docs,\n     LATERAL variant_explode(parsed_docs.parsed:document:elements) AS element  -- 每个内容块一行\nWHERE element.value:content IS NOT NULL;"
+     },
+     "lang": "sql",
+     "output": " element_type   | content\n----------------+--------------------------------------------------------------\n title          | Airbnb Listings\n section_header | Bright, Modern Garden Unit - 1BR/1B\n text           | New update: the house next door is under construction ...\n ...",
+     "why": {
+      "en": "Rows of plain strings are what the downstream functions and filters work on. LATERAL is what lets variant_explode reference the parsed column from the same FROM clause.",
+      "zh": "由普通字符串组成的行，才是下游函数和过滤条件能处理的对象。LATERAL 使 variant_explode 能引用同一 FROM 子句中的 parsed 列。"
+     },
+     "pitfall": {
+      "en": "If the parse failed for a file, the elements path is NULL and variant_explode silently produces no rows for it. Use variant_explode_outer when you need to keep and inspect those files.",
+      "zh": "如果某个文件解析失败，elements 路径为 NULL，variant_explode 会悄悄地不为它生成任何行。需要保留并检查这些文件时，请用 variant_explode_outer。"
+     }
+    },
+    {
+     "id": "s-profile",
+     "title": {
+      "en": "Profile the blocks before spending model calls",
+      "zh": "在消耗模型调用之前先剖析内容块"
+     },
+     "explain": {
+      "en": "Count elements by type and see how many are long enough to be worth classifying. The demo keeps blocks longer than 50 characters for classification and longer than 100 for extraction.",
+      "zh": "按类型统计元素数量，并看看有多少块足够长、值得分类。演示中分类保留长度超过 50 个字符的块，抽取保留长度超过 100 个字符的块。"
+     },
+     "code": {
+      "en": "-- parsed_elements: the result of the previous step saved as a table\nSELECT element_type,\n       COUNT(*)                                   AS blocks,\n       SUM(CASE WHEN LENGTH(content) > 50  THEN 1 ELSE 0 END) AS gt_50,\n       SUM(CASE WHEN LENGTH(content) > 100 THEN 1 ELSE 0 END) AS gt_100\nFROM parsed_elements\nGROUP BY element_type          -- fine: element_type is already a STRING\nORDER BY blocks DESC;",
+      "zh": "-- parsed_elements：上一步结果保存成的表\nSELECT element_type,\n       COUNT(*)                                   AS blocks,\n       SUM(CASE WHEN LENGTH(content) > 50  THEN 1 ELSE 0 END) AS gt_50,\n       SUM(CASE WHEN LENGTH(content) > 100 THEN 1 ELSE 0 END) AS gt_100\nFROM parsed_elements\nGROUP BY element_type          -- 没问题：element_type 已经是 STRING\nORDER BY blocks DESC;"
+     },
+     "lang": "sql",
+     "output": " element_type   | blocks | gt_50 | gt_100\n----------------+--------+-------+--------\n text           |    96  |   81  |   64\n section_header |    43  |    2  |    0\n ...",
+     "why": {
+      "en": "Short blocks such as headers and page numbers carry no facts. Filtering them out first saves model calls and removes noise from the labels.",
+      "zh": "标题、页码这类短块不包含事实。先把它们过滤掉，既能节省模型调用，又能减少标签中的噪声。"
+     },
+     "pitfall": {
+      "en": "This GROUP BY works only because element_type was cast with ::STRING in the previous step. Keep that habit: you will see in Part 4 what happens when a VARIANT reaches a GROUP BY.",
+      "zh": "这里的 GROUP BY 之所以能运行，只是因为上一步用 ::STRING 转换了 element_type。保持这个习惯：在第 4 部分你会看到 VARIANT 进入 GROUP BY 时会发生什么。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-ai",
+   "title": {
+    "en": "Classify and extract",
+    "zh": "分类与抽取"
+   },
+   "intro": {
+    "en": "Label each block, then pull named facts out of the longer ones.",
+    "zh": "为每个块打标签，再从较长的块中抽取指定事实。"
+   },
+   "steps": [
+    {
+     "id": "s-classify",
+     "title": {
+      "en": "Label blocks with ai_classify",
+      "zh": "用 ai_classify 给块打标签"
+     },
+     "explain": {
+      "en": "The second argument is a JSON array of candidate labels. The model picks the best match per block, and `cls:response[0]` reads the top label.",
+      "zh": "第二个参数是候选标签组成的 JSON 数组。模型为每个块选出最匹配的标签，`cls:response[0]` 读取排名第一的标签。"
+     },
+     "code": {
+      "en": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 50   -- skip headers and page numbers\n),\nclassified AS (\n  SELECT content,\n         ai_classify(content,\n           '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]'\n         ) AS cls\n  FROM elements\n)\nSELECT content, cls:response[0] AS category\nFROM classified\nLIMIT 20;",
+      "zh": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 50   -- 跳过标题和页码\n),\nclassified AS (\n  SELECT content,\n         ai_classify(content,\n           '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]'\n         ) AS cls\n  FROM elements\n)\nSELECT content, cls:response[0] AS category\nFROM classified\nLIMIT 20;"
+     },
+     "lang": "sql",
+     "output": " content                                                        | category\n-----------------------------------------------------------------+------------------------\n New update: the house next door is under construction ...       | \"property_description\"\n Our rates are discounted during this time period ...            | \"pricing_information\"\n Located on a cul de sac street that ends at Duboce Park ...     | \"location_details\"\n ...",
+     "why": {
+      "en": "Labels let you route or filter: keep only pricing_information blocks for a pricing extractor, or store the label as a metadata column on chunks for filtered retrieval.",
+      "zh": "标签可以用来路由或过滤：例如只把 pricing_information 块交给价格抽取器，或者把标签作为分块的元数据列，用于带过滤的检索。"
+     },
+     "pitfall": {
+      "en": "The category values print with quotes because cls:response[0] is still a VARIANT. That looks harmless here, but it is the same root cause as the errors in Part 4. Add ::STRING when you plan to filter or group on it.",
+      "zh": "类别值带着引号显示，是因为 cls:response[0] 仍然是 VARIANT。这里看起来无害，但它与第 4 部分的错误同根同源。打算在它上面过滤或分组时，请加上 ::STRING。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.1",
+       "anchor": "s3",
+       "why": {
+        "en": "Filtering extraneous content before it reaches the model or the index.",
+        "zh": "在内容进入模型或索引之前过滤掉无关内容。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-extract",
+     "title": {
+      "en": "Pull fields with ai_extract",
+      "zh": "用 ai_extract 抽取字段"
+     },
+     "explain": {
+      "en": "List the field names you want. The model returns a VARIANT whose `response` object has one entry per field. The demo uses a higher length threshold here because extraction needs more surrounding text.",
+      "zh": "列出你想要的字段名。模型返回一个 VARIANT，其 `response` 对象中每个字段对应一项。演示在这里使用更高的长度阈值，因为抽取需要更多的上下文。"
+     },
+     "code": {
+      "en": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 100  -- extraction needs more context\n),\nextracted AS (\n  SELECT content,\n         ai_extract(content,\n           '[\"property_name\", \"neighborhood\", \"property_type\", \"key_amenities\"]') AS ext\n  FROM elements\n)\nSELECT content,\n       ext:response.property_name AS property_name,\n       ext:response.neighborhood  AS neighborhood,\n       ext:response.property_type AS property_type,\n       ext:response.key_amenities AS key_amenities\nFROM extracted\nLIMIT 15;",
+      "zh": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 100  -- 抽取需要更多上下文\n),\nextracted AS (\n  SELECT content,\n         ai_extract(content,\n           '[\"property_name\", \"neighborhood\", \"property_type\", \"key_amenities\"]') AS ext\n  FROM elements\n)\nSELECT content,\n       ext:response.property_name AS property_name,\n       ext:response.neighborhood  AS neighborhood,\n       ext:response.property_type AS property_type,\n       ext:response.key_amenities AS key_amenities\nFROM extracted\nLIMIT 15;"
+     },
+     "lang": "sql",
+     "output": " property_name                         | neighborhood              | property_type\n---------------------------------------+---------------------------+--------------------------\n {\"value\":\"Bright, Modern Garden Unit\"} | {\"value\":\"Duboce Triangle\"} | {\"value\":\"apartment\"}\n {\"value\":\"Sunny Victorian\"}            | {\"value\":\"Hayes Valley\"}    | {\"value\":\"house\"}\n {\"value\":null}                         | {\"value\":null}              | {\"value\":null}\n ...",
+     "why": {
+      "en": "Classification says what a block is; extraction says what it contains. Together they turn prose into columns you can filter, join and aggregate.",
+      "zh": "分类说明一个块是什么；抽取说明它包含什么。两者结合，就能把文字变成可过滤、可 JOIN、可聚合的列。"
+     },
+     "pitfall": {
+      "en": "Look closely at the output: each field is an object with a value key, and blocks that do not mention a field come back as {\"value\":null}. These columns are VARIANT objects, not strings.",
+      "zh": "仔细看输出：每个字段都是带 value 键的对象，没有提到某字段的块会返回 {\"value\":null}。这些列是 VARIANT 对象，不是字符串。"
+     }
+    },
+    {
+     "id": "s-raw",
+     "title": {
+      "en": "Inspect the raw ai_extract result",
+      "zh": "查看 ai_extract 的原始结果"
+     },
+     "explain": {
+      "en": "Before deciding how to unpack, look at the whole VARIANT and ask Databricks for its inferred schema. `schema_of_variant` describes the shape of a value.",
+      "zh": "在决定如何拆解之前，先看完整的 VARIANT，并让 Databricks 推断它的 schema。`schema_of_variant` 描述一个值的结构。"
+     },
+     "code": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 100\n)\nSELECT ext, schema_of_variant(ext) AS shape\nFROM (SELECT ai_extract(content, '[\"property_name\", \"neighborhood\"]') AS ext\n      FROM elements)\nLIMIT 3;",
+     "lang": "sql",
+     "output": " ext                                                                  | shape\n----------------------------------------------------------------------+------------------------------------------\n {\"response\":{\"neighborhood\":{\"value\":\"Hayes Valley\"},                 | OBJECT<response: OBJECT<neighborhood:\n   \"property_name\":{\"value\":\"Sunny Victorian\"}}, ...}                  |   OBJECT<value: STRING>, ...>, ...>\n ...",
+     "why": {
+      "en": "Reading the shape first tells you the exact path to the scalar: response, then the field name, then value. That one look prevents most extraction bugs.",
+      "zh": "先看结构，就能知道取到标量值的准确路径：response，然后是字段名，再是 value。这一眼能避免大多数取值错误。"
+     },
+     "pitfall": {
+      "en": "Do not hard-code a path you guessed from another function or another version. ai_classify returns an array, ai_extract returns an object of wrapped values, and versions can differ; check the shape in your workspace.",
+      "zh": "不要把从别的函数或别的版本猜来的路径写死。ai_classify 返回数组，ai_extract 返回由包装值组成的对象，而且不同版本可能不同；请在你的工作区中检查实际结构。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-store",
+   "title": {
+    "en": "Store the results",
+    "zh": "保存结果"
+   },
+   "intro": {
+    "en": "Run parse, classify and extract once and write a Delta table you can query cheaply.",
+    "zh": "解析、分类和抽取只运行一次，写成一张可以低成本查询的 Delta 表。"
+   },
+   "steps": [
+    {
+     "id": "s-ctas",
+     "title": {
+      "en": "Write the structured table in one statement",
+      "zh": "用一条语句写出结构化表"
+     },
+     "explain": {
+      "en": "Both functions sit in the same SELECT, so Databricks can run them in parallel per row. The final SELECT unpacks the results into named columns.",
+      "zh": "两个函数位于同一个 SELECT 中，所以 Databricks 可以对每一行并行运行它们。最后的 SELECT 把结果拆解成命名列。"
+     },
+     "code": {
+      "en": "CREATE OR REPLACE TABLE <catalog>.<schema>.airbnb_structured_listings AS\nWITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 100\n),\nclassified_extracted AS (\n  SELECT content,\n         ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]') AS cls,\n         ai_extract(content, '[\"property_name\",\"neighborhood\",\"property_type\",\"key_amenities\"]') AS ext\n  FROM elements\n)\nSELECT content,\n       cls:response[0]            AS category,       -- still VARIANT\n       ext:response.property_name AS property_name,  -- still VARIANT\n       ext:response.neighborhood  AS neighborhood,   -- still VARIANT\n       ext:response.property_type AS property_type,\n       ext:response.key_amenities AS key_amenities\nFROM classified_extracted;",
+      "zh": "CREATE OR REPLACE TABLE <catalog>.<schema>.airbnb_structured_listings AS\nWITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (\n    SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('<listings_pdf>', format => 'binaryFile')\n  ) t,\n  LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 100\n),\nclassified_extracted AS (\n  SELECT content,\n         ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]') AS cls,\n         ai_extract(content, '[\"property_name\",\"neighborhood\",\"property_type\",\"key_amenities\"]') AS ext\n  FROM elements\n)\nSELECT content,\n       cls:response[0]            AS category,       -- 仍是 VARIANT\n       ext:response.property_name AS property_name,  -- 仍是 VARIANT\n       ext:response.neighborhood  AS neighborhood,   -- 仍是 VARIANT\n       ext:response.property_type AS property_type,\n       ext:response.key_amenities AS key_amenities\nFROM classified_extracted;"
+     },
+     "lang": "sql",
+     "output": "num_affected_rows | num_inserted_rows\n------------------+------------------\n 64               | 64",
+     "why": {
+      "en": "The models run once at write time. Every later query reads the stored table and costs nothing extra in model calls.",
+      "zh": "模型只在写入时运行一次。之后的每次查询都读取已存储的表，不再产生额外的模型调用成本。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b03",
+       "anchor": "s-delta",
+       "why": {
+        "en": "What a Delta table is and why results land in one.",
+        "zh": "Delta 表是什么，以及为什么结果要写进 Delta 表。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-describe",
+     "title": {
+      "en": "Check the column types",
+      "zh": "检查列类型"
+     },
+     "explain": {
+      "en": "Describe the table you just wrote. This is the moment to notice that the course table keeps the AI results as VARIANT.",
+      "zh": "描述刚刚写好的表。正是此时你应该注意到：课程中的表把 AI 结果保留为 VARIANT。"
+     },
+     "code": "DESCRIBE TABLE <catalog>.<schema>.airbnb_structured_listings;",
+     "lang": "sql",
+     "output": " col_name       | data_type\n----------------+-----------\n content        | string\n category       | variant\n property_name  | variant\n neighborhood   | variant\n property_type  | variant\n key_amenities  | variant",
+     "why": {
+      "en": "VARIANT keeps the full answer, including nulls and nested lists such as key_amenities. That flexibility is useful, but analysts who query the table expect strings.",
+      "zh": "VARIANT 保留了完整的回答，包括空值和 key_amenities 这类嵌套列表。这种灵活性有用，但查询这张表的分析人员期望的是字符串。"
+     },
+     "pitfall": {
+      "en": "A column named neighborhood that holds {\"value\":\"Hayes Valley\"} looks like text in the grid, so people write GROUP BY neighborhood and get an error. Part 4 is that exact story.",
+      "zh": "一个名为 neighborhood、实际存放 {\"value\":\"Hayes Valley\"} 的列，在表格里看起来像文本，于是人们写下 GROUP BY neighborhood，然后得到一个错误。第 4 部分讲的正是这个故事。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-trouble",
+   "title": {
+    "en": "Troubleshooting VARIANT extraction (from the learner notes)",
+    "zh": "VARIANT 取值排错（来自学习者笔记）"
+   },
+   "intro": {
+    "en": "The learner asked \"which neighborhoods have the most listings?\" against airbnb_structured_listings and hit errors. The saved notes keep the queries, not the error text, so the steps below reproduce the usual causes and the fixes that worked.",
+    "zh": "学习者针对 airbnb_structured_listings 提问“哪些街区的房源最多？”，并遇到了错误。保存下来的笔记只保留了查询语句，没有保留错误文本，因此下面的步骤重现了常见原因以及最终奏效的修复方法。"
+   },
+   "steps": [
+    {
+     "id": "s-fail",
+     "title": {
+      "en": "Reproduce the failures",
+      "zh": "重现失败"
+     },
+     "explain": {
+      "en": "Three natural first attempts, and why each one breaks or misleads.",
+      "zh": "三种很自然的初次尝试，以及它们各自为何出错或产生误导。"
+     },
+     "code": {
+      "en": "-- A: group by the VARIANT column itself\nSELECT neighborhood, COUNT(*) AS listing_count\nFROM airbnb_structured_listings GROUP BY neighborhood;\n\n-- B: cast the whole object to text\nSELECT neighborhood::STRING AS n, COUNT(*) FROM airbnb_structured_listings GROUP BY 1;\n\n-- C: borrow a JSON function from another SQL dialect\nSELECT json_extract_scalar(neighborhood, '$.value') FROM airbnb_structured_listings;",
+      "zh": "-- A：直接按 VARIANT 列分组\nSELECT neighborhood, COUNT(*) AS listing_count\nFROM airbnb_structured_listings GROUP BY neighborhood;\n\n-- B：把整个对象转换为文本\nSELECT neighborhood::STRING AS n, COUNT(*) FROM airbnb_structured_listings GROUP BY 1;\n\n-- C：借用其他 SQL 方言里的 JSON 函数\nSELECT json_extract_scalar(neighborhood, '$.value') FROM airbnb_structured_listings;"
+     },
+     "lang": "sql",
+     "output": "A: [GROUP_EXPRESSION_TYPE_IS_NOT_ORDERABLE] ... \"neighborhood\" cannot be used as a\n   grouping expression because its data type \"VARIANT\" is not an orderable data type.\nB: n = {\"value\":\"Hayes Valley\"}   (runs, but the group key is the JSON text, nulls become {\"value\":null})\nC: [UNRESOLVED_ROUTINE] Cannot resolve routine json_extract_scalar ...",
+     "why": {
+      "en": "A fails because VARIANT cannot be grouped, ordered or compared. B runs but groups on the wrapper text instead of the name, so the labels are ugly and the null bucket is wrong. C uses a Presto or Trino style function that Databricks SQL does not provide; JSON string functions such as get_json_object also expect STRING, not VARIANT.",
+      "zh": "A 失败，是因为 VARIANT 不能分组、排序或比较。B 能运行，但分组键是包装后的文本而不是名称，所以标签很难看，空值分组也不对。C 使用的是 Presto 或 Trino 风格的函数，Databricks SQL 并不提供；get_json_object 这类 JSON 字符串函数也要求输入 STRING，而不是 VARIANT。"
+     },
+     "pitfall": {
+      "en": "The notes title mentions a \"JSON extract scalar\" error, but the exact message was not saved. Treat C as the most likely cause, and remember the general lesson: use VARIANT functions on VARIANT columns.",
+      "zh": "笔记标题提到了一个 \"JSON extract scalar\" 错误，但确切的错误信息没有保存。把 C 视为最可能的原因，并记住通用的教训：对 VARIANT 列使用 VARIANT 函数。"
+     }
+    },
+    {
+     "id": "s-fix",
+     "title": {
+      "en": "The two correct forms, side by side",
+      "zh": "两种正确写法并排对比"
+     },
+     "explain": {
+      "en": "These are the learner's two saved queries. `variant_get(neighborhood, '$.value', 'STRING')` is the function form with a JSONPath; `neighborhood:value::STRING` is the operator shorthand. They return the same string, and NULL where the value is null or missing.",
+      "zh": "这是学习者保存的两条查询。`variant_get(neighborhood, '$.value', 'STRING')` 是带 JSONPath 的函数写法；`neighborhood:value::STRING` 是运算符简写。两者返回相同的字符串，在值为 null 或缺失时返回 NULL。"
+     },
+     "code": {
+      "en": "-- Function form (learner query 1)\nSELECT variant_get(neighborhood, '$.value', 'STRING') AS neighborhood,\n       COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_structured_listings\nWHERE variant_get(neighborhood, '$.value', 'STRING') IS NOT NULL\nGROUP BY 1\nORDER BY listing_count DESC\nLIMIT 5;\n\n-- Operator form (learner query 2): same result\nSELECT neighborhood:value::STRING AS neighborhood, COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_structured_listings\nWHERE neighborhood:value::STRING IS NOT NULL\nGROUP BY neighborhood:value::STRING\nORDER BY listing_count DESC\nLIMIT 5;",
+      "zh": "-- 函数写法（学习者查询 1）\nSELECT variant_get(neighborhood, '$.value', 'STRING') AS neighborhood,\n       COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_structured_listings\nWHERE variant_get(neighborhood, '$.value', 'STRING') IS NOT NULL\nGROUP BY 1\nORDER BY listing_count DESC\nLIMIT 5;\n\n-- 运算符写法（学习者查询 2）：结果相同\nSELECT neighborhood:value::STRING AS neighborhood, COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_structured_listings\nWHERE neighborhood:value::STRING IS NOT NULL\nGROUP BY neighborhood:value::STRING\nORDER BY listing_count DESC\nLIMIT 5;"
+     },
+     "lang": "sql",
+     "output": " neighborhood      | listing_count\n-------------------+---------------\n Hayes Valley      | 6\n Mission District  | 5\n Duboce Triangle   | 4\n ...",
+     "why": {
+      "en": "Both reach inside the wrapper and cast to a scalar, and a STRING can be grouped. Pick one style per team. Use try_variant_get(neighborhood, '$.value', 'STRING') when some rows may hold a value that cannot be cast, so one bad row does not fail the query.",
+      "zh": "两种写法都深入包装对象内部并转换为标量，而 STRING 可以分组。每个团队选定一种风格即可。当部分行的值可能无法转换时，请用 try_variant_get(neighborhood, '$.value', 'STRING')，以免一行坏数据让整个查询失败。"
+     },
+     "pitfall": {
+      "en": "Paths are case-sensitive and must match the real shape. neighborhood:Value or variant_get(neighborhood, '$', ...) return NULL or the wrapper, not an error, so a wrong path often shows up as \"no rows\" rather than a message.",
+      "zh": "路径区分大小写，并且必须与真实结构一致。neighborhood:Value 或 variant_get(neighborhood, '$', ...) 会返回 NULL 或包装对象，而不是报错，所以错误的路径常常表现为“没有结果”，而不是一条错误信息。"
+     }
+    },
+    {
+     "id": "s-fixwrite",
+     "title": {
+      "en": "Fix it at write time",
+      "zh": "在写入时就修好"
+     },
+     "explain": {
+      "en": "The durable fix is to cast while you write the table, so nobody downstream needs to know the wrapper exists. Keep the raw VARIANT in one column in case you need it later.",
+      "zh": "持久的修复方法是在写表时就完成转换，这样下游任何人都不必知道包装对象的存在。另外保留一列原始 VARIANT，以备日后需要。"
+     },
+     "code": {
+      "en": "CREATE OR REPLACE TABLE <catalog>.<schema>.airbnb_listings_clean AS\nSELECT content,\n       cls:response[0]::STRING                 AS category,\n       ext:response.property_name.value::STRING AS property_name,\n       ext:response.neighborhood.value::STRING  AS neighborhood,\n       ext:response.property_type.value::STRING AS property_type,\n       ext:response.key_amenities.value         AS key_amenities,  -- keep list as VARIANT\n       ext                                       AS ext_raw         -- full answer for audits\nFROM classified_extracted;   -- same CTEs as the CREATE TABLE AS step\n\nSELECT neighborhood, COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_listings_clean\nWHERE neighborhood IS NOT NULL\nGROUP BY neighborhood ORDER BY listing_count DESC LIMIT 5;",
+      "zh": "CREATE OR REPLACE TABLE <catalog>.<schema>.airbnb_listings_clean AS\nSELECT content,\n       cls:response[0]::STRING                 AS category,\n       ext:response.property_name.value::STRING AS property_name,\n       ext:response.neighborhood.value::STRING  AS neighborhood,\n       ext:response.property_type.value::STRING AS property_type,\n       ext:response.key_amenities.value         AS key_amenities,  -- 列表保留为 VARIANT\n       ext                                       AS ext_raw         -- 完整回答，便于审计\nFROM classified_extracted;   -- 与 CREATE TABLE AS 步骤相同的 CTE\n\nSELECT neighborhood, COUNT(*) AS listing_count\nFROM <catalog>.<schema>.airbnb_listings_clean\nWHERE neighborhood IS NOT NULL\nGROUP BY neighborhood ORDER BY listing_count DESC LIMIT 5;"
+     },
+     "lang": "sql",
+     "output": " neighborhood      | listing_count\n-------------------+---------------\n Hayes Valley      | 6\n Mission District  | 5\n ...",
+     "why": {
+      "en": "Now the obvious query just works, Genie Agents and dashboards see clean STRING columns, and the raw VARIANT is still there if a field turns out to need a different path.",
+      "zh": "现在最直观的查询就能直接运行，Genie Agents 和仪表板看到的是干净的 STRING 列，而且如果某个字段需要换一条路径，原始 VARIANT 依然还在。"
+     },
+     "pitfall": {
+      "en": "Do not cast a list such as key_amenities to STRING if you plan to explode or filter on its items; you would get JSON text. Keep it as VARIANT or cast it to ARRAY<STRING> with variant_get.",
+      "zh": "如果打算对 key_amenities 这类列表中的条目做展开或过滤，就不要把它转换为 STRING；那样得到的只是 JSON 文本。请保留为 VARIANT，或用 variant_get 转换为 ARRAY<STRING>。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b06",
+       "anchor": "s-editor",
+       "why": {
+        "en": "The SQL editor where you run and iterate on these queries.",
+        "zh": "运行并反复调试这些查询的 SQL 编辑器。"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "exercises": [
+  {
+   "id": "x-rules-classify",
+   "level": 1,
+   "title": {
+    "en": "Classify the house rules PDF",
+    "zh": "对住房规则 PDF 进行分类"
+   },
+   "task": {
+    "en": "Parse /Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf, classify blocks longer than 50 characters into [\"check_in_out\",\"pets\",\"noise\",\"safety\",\"fees\",\"other\"], and count blocks per label.",
+    "zh": "解析 /Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf，把长度超过 50 个字符的块分类到 [\"check_in_out\",\"pets\",\"noise\",\"safety\",\"fees\",\"other\"]，并统计每个标签的块数。"
+   },
+   "hints": [
+    {
+     "en": "Reuse the elements CTE with the new path.",
+     "zh": "用新路径复用 elements CTE。"
+    },
+    {
+     "en": "You will GROUP BY the label, so what must you do to cls:response[0]?",
+     "zh": "你要按标签 GROUP BY，那么必须对 cls:response[0] 做什么？"
+    },
+    {
+     "en": "Cast it: cls:response[0]::STRING.",
+     "zh": "转换它：cls:response[0]::STRING。"
+    }
+   ],
+   "solution": "WITH elements AS (\n  SELECT element.value:content::STRING AS content\n  FROM (SELECT ai_parse_document(content, MAP('version', '2.0')) AS parsed\n        FROM READ_FILES('/Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf',\n                        format => 'binaryFile')) t,\n       LATERAL variant_explode(parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n    AND LENGTH(element.value:content::STRING) > 50\n),\nlabeled AS (\n  SELECT ai_classify(content, '[\"check_in_out\",\"pets\",\"noise\",\"safety\",\"fees\",\"other\"]') AS cls\n  FROM elements\n)\nSELECT cls:response[0]::STRING AS label, COUNT(*) AS blocks\nFROM labeled\nGROUP BY 1\nORDER BY blocks DESC;",
+   "lang": "sql",
+   "explain": {
+    "en": "The cast to STRING is what makes the GROUP BY legal. A large \"other\" bucket is a hint that your label set misses a real topic in the document.",
+    "zh": "正是转换为 STRING 才让 GROUP BY 合法。如果 \"other\" 分组很大，说明你的标签集漏掉了文档中的某个真实主题。"
+   }
+  },
+  {
+   "id": "x-price",
+   "level": 2,
+   "title": {
+    "en": "Extract prices and filter on them",
+    "zh": "抽取价格并据此过滤"
+   },
+   "task": {
+    "en": "From blocks labeled pricing_information, extract nightly_price and minimum_nights, then return listings under 200 per night. Prices may come back as text like \"$185\".",
+    "zh": "从标签为 pricing_information 的块中抽取 nightly_price 和 minimum_nights，然后返回每晚低于 200 的房源。价格可能以 \"$185\" 这样的文本返回。"
+   },
+   "hints": [
+    {
+     "en": "Classify first, keep pricing_information rows, then extract.",
+     "zh": "先分类，保留 pricing_information 行，再抽取。"
+    },
+    {
+     "en": "Read the field with :value::STRING, then strip non-digits with regexp_replace.",
+     "zh": "用 :value::STRING 读取字段，再用 regexp_replace 去掉非数字字符。"
+    },
+    {
+     "en": "Use try_cast(... AS DOUBLE) so unparseable prices become NULL instead of failing.",
+     "zh": "使用 try_cast(... AS DOUBLE)，让无法解析的价格变成 NULL 而不是报错。"
+    }
+   ],
+   "solution": {
+    "en": "WITH classified AS (\n  SELECT content,\n         ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]') AS cls\n  FROM parsed_elements                      -- elements saved once as a table\n  WHERE LENGTH(content) > 100\n),\nlabeled AS (SELECT content, cls:response[0]::STRING AS category FROM classified),\npriced AS (\n  SELECT content, ai_extract(content, '[\"nightly_price\", \"minimum_nights\"]') AS ext\n  FROM labeled WHERE category = 'pricing_information'\n)\nSELECT content,\n       try_cast(regexp_replace(ext:response.nightly_price.value::STRING, '[^0-9.]', '') AS DOUBLE) AS nightly_price,\n       try_variant_get(ext, '$.response.minimum_nights.value', 'INT') AS minimum_nights\nFROM priced\nWHERE try_cast(regexp_replace(ext:response.nightly_price.value::STRING, '[^0-9.]', '') AS DOUBLE) < 200;",
+    "zh": "WITH classified AS (\n  SELECT content,\n         ai_classify(content, '[\"property_description\",\"pricing_information\",\"location_details\",\"amenities\",\"host_information\",\"other\"]') AS cls\n  FROM parsed_elements                      -- 元素已一次性存成表\n  WHERE LENGTH(content) > 100\n),\nlabeled AS (SELECT content, cls:response[0]::STRING AS category FROM classified),\npriced AS (\n  SELECT content, ai_extract(content, '[\"nightly_price\", \"minimum_nights\"]') AS ext\n  FROM labeled WHERE category = 'pricing_information'\n)\nSELECT content,\n       try_cast(regexp_replace(ext:response.nightly_price.value::STRING, '[^0-9.]', '') AS DOUBLE) AS nightly_price,\n       try_variant_get(ext, '$.response.minimum_nights.value', 'INT') AS minimum_nights\nFROM priced\nWHERE try_cast(regexp_replace(ext:response.nightly_price.value::STRING, '[^0-9.]', '') AS DOUBLE) < 200;"
+   },
+   "lang": "sql",
+   "explain": {
+    "en": "Classify-then-extract sends only relevant blocks to the extractor. try_cast and try_variant_get turn messy values into NULLs, so one odd price cannot fail the whole query.",
+    "zh": "先分类再抽取，只把相关的块交给抽取器。try_cast 和 try_variant_get 把杂乱的值变成 NULL，这样一个奇怪的价格就不会让整个查询失败。"
+   }
+  },
+  {
+   "id": "x-invoices",
+   "level": 2,
+   "title": {
+    "en": "Whole-document classify and extract for invoices",
+    "zh": "对发票做整篇文档的分类与抽取"
+   },
+   "task": {
+    "en": "For every PDF in /Volumes/<catalog>/rag_schema/listings_vol/invoices/ (from lab h02), produce one row per file with doc_type from [\"invoice\",\"receipt\",\"contract\",\"report\"] plus invoice_id, date and total as strings.",
+    "zh": "对 /Volumes/<catalog>/rag_schema/listings_vol/invoices/（来自实验 h02）中的每个 PDF，每个文件输出一行：doc_type 取自 [\"invoice\",\"receipt\",\"contract\",\"report\"]，另加字符串形式的 invoice_id、date 和 total。"
+   },
+   "hints": [
+    {
+     "en": "READ_FILES accepts a folder path and returns one row per file.",
+     "zh": "READ_FILES 接受文件夹路径，每个文件返回一行。"
+    },
+    {
+     "en": "Rebuild the document text per file with concat_ws and collect_list over the exploded elements, grouped by path.",
+     "zh": "在展开后的元素上按 path 分组，用 concat_ws 和 collect_list 重建每个文件的全文。"
+    },
+    {
+     "en": "Unwrap every extracted field with .value::STRING.",
+     "zh": "用 .value::STRING 拆开每个抽取出来的字段。"
+    }
+   ],
+   "solution": "WITH docs AS (\n  SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n  FROM READ_FILES('/Volumes/<catalog>/rag_schema/listings_vol/invoices/', format => 'binaryFile')\n),\ndoc_text AS (\n  SELECT path, concat_ws('\\n', collect_list(e.value:content::STRING)) AS full_text\n  FROM docs, LATERAL variant_explode(parsed:document:elements) AS e\n  WHERE e.value:content IS NOT NULL\n  GROUP BY path\n),\nenriched AS (\n  SELECT path,\n         ai_classify(full_text, '[\"invoice\",\"receipt\",\"contract\",\"report\"]') AS cls,\n         ai_extract(full_text, '[\"invoice_id\", \"date\", \"total\"]') AS ext\n  FROM doc_text\n)\nSELECT path,\n       cls:response[0]::STRING             AS doc_type,\n       ext:response.invoice_id.value::STRING AS invoice_id,\n       ext:response.date.value::STRING       AS invoice_date,\n       ext:response.total.value::STRING      AS total\nFROM enriched;",
+   "lang": "sql",
+   "explain": {
+    "en": "Element-level calls fit long documents with many facts; document-level calls fit short forms where the fields are scattered across blocks. Grouping by path, which is a STRING, is allowed; the VARIANT results are unwrapped only at the end.",
+    "zh": "元素级调用适合包含很多事实的长文档；文档级调用适合字段分散在多个块中的短表单。按 path（STRING 类型）分组是允许的；VARIANT 结果只在最后才拆开。"
+   }
+  },
+  {
+   "id": "x-view",
+   "level": 3,
+   "title": {
+    "en": "A safe view plus a data-quality check",
+    "zh": "一个安全视图加一次数据质量检查"
+   },
+   "task": {
+    "en": "Without rewriting the course table, create a view listings_v that exposes category, property_name, neighborhood and property_type as STRING using try_variant_get, then report, per category, how many rows are missing a neighborhood.",
+    "zh": "在不重写课程表的前提下，创建视图 listings_v，用 try_variant_get 把 category、property_name、neighborhood 和 property_type 以 STRING 形式暴露出来，然后按类别统计有多少行缺少 neighborhood。"
+   },
+   "hints": [
+    {
+     "en": "category is an array element already selected, so its path is just $.",
+     "zh": "category 已经是选出来的数组元素，所以它的路径就是 $。"
+    },
+    {
+     "en": "The extracted fields need the path $.value.",
+     "zh": "抽取出的字段需要路径 $.value。"
+    },
+    {
+     "en": "Count missing values with COUNT_IF(neighborhood IS NULL).",
+     "zh": "用 COUNT_IF(neighborhood IS NULL) 统计缺失值。"
+    }
+   ],
+   "solution": {
+    "en": "CREATE OR REPLACE VIEW <catalog>.<schema>.listings_v AS\nSELECT content,\n       try_variant_get(category,      '$',       'STRING') AS category,\n       try_variant_get(property_name, '$.value', 'STRING') AS property_name,\n       try_variant_get(neighborhood,  '$.value', 'STRING') AS neighborhood,\n       try_variant_get(property_type, '$.value', 'STRING') AS property_type\nFROM <catalog>.<schema>.airbnb_structured_listings;\n\n-- Which kinds of blocks rarely mention a neighborhood?\nSELECT category,\n       COUNT(*)                         AS blocks,\n       COUNT_IF(neighborhood IS NULL)   AS missing_neighborhood\nFROM <catalog>.<schema>.listings_v\nGROUP BY category\nORDER BY missing_neighborhood DESC;",
+    "zh": "CREATE OR REPLACE VIEW <catalog>.<schema>.listings_v AS\nSELECT content,\n       try_variant_get(category,      '$',       'STRING') AS category,\n       try_variant_get(property_name, '$.value', 'STRING') AS property_name,\n       try_variant_get(neighborhood,  '$.value', 'STRING') AS neighborhood,\n       try_variant_get(property_type, '$.value', 'STRING') AS property_type\nFROM <catalog>.<schema>.airbnb_structured_listings;\n\n-- 哪类块很少提及街区？\nSELECT category,\n       COUNT(*)                         AS blocks,\n       COUNT_IF(neighborhood IS NULL)   AS missing_neighborhood\nFROM <catalog>.<schema>.listings_v\nGROUP BY category\nORDER BY missing_neighborhood DESC;"
+   },
+   "lang": "sql",
+   "explain": {
+    "en": "A view gives every consumer clean STRING columns without paying for the models again. The quality report usually shows that host_information and amenities blocks lack a neighborhood, which is expected, while missing values in location_details point to an extraction problem.",
+    "zh": "视图让所有使用者都能拿到干净的 STRING 列，而无需再次为模型付费。质量报告通常会显示 host_information 和 amenities 类块缺少街区，这是正常的；而 location_details 中出现缺失值，则说明抽取有问题。"
+   }
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "From PDF bytes to a clean, queryable table",
+   "zh": "从 PDF 字节到干净、可查询的表"
+  },
+  "nodes": [
+   {
+    "id": "pdf",
+    "label": {
+     "en": "PDF in a UC volume",
+     "zh": "UC 卷中的 PDF"
+    },
+    "x": 100,
+    "y": 120,
+    "kind": "data",
+    "service": "uc-volumes"
+   },
+   {
+    "id": "parse",
+    "label": {
+     "en": "READ_FILES + ai_parse_document v2.0",
+     "zh": "READ_FILES + ai_parse_document v2.0"
+    },
+    "x": 330,
+    "y": 120,
+    "kind": "service",
+    "service": "ai-parse-document",
+    "note": {
+     "en": "Returns one VARIANT per file.",
+     "zh": "每个文件返回一个 VARIANT。"
+    }
+   },
+   {
+    "id": "explode",
+    "label": {
+     "en": "LATERAL variant_explode(elements)",
+     "zh": "LATERAL variant_explode(elements)"
+    },
+    "x": 570,
+    "y": 120,
+    "kind": "decision"
+   },
+   {
+    "id": "filter",
+    "label": {
+     "en": "Filter short blocks (>50 / >100)",
+     "zh": "过滤短块（>50 / >100）"
+    },
+    "x": 810,
+    "y": 120,
+    "kind": "decision"
+   },
+   {
+    "id": "cls",
+    "label": {
+     "en": "ai_classify: response[0]",
+     "zh": "ai_classify：response[0]"
+    },
+    "x": 690,
+    "y": 300,
+    "kind": "service",
+    "service": "ai-functions"
+   },
+   {
+    "id": "ext",
+    "label": {
+     "en": "ai_extract: response.field",
+     "zh": "ai_extract：response.field"
+    },
+    "x": 900,
+    "y": 300,
+    "kind": "service",
+    "service": "ai-functions"
+   },
+   {
+    "id": "tbl",
+    "label": {
+     "en": "Delta table, VARIANT columns",
+     "zh": "Delta 表，VARIANT 列"
+    },
+    "x": 690,
+    "y": 480,
+    "kind": "data",
+    "service": "delta-lake"
+   },
+   {
+    "id": "cast",
+    "label": {
+     "en": "Unwrap: :value::STRING or variant_get",
+     "zh": "拆开：:value::STRING 或 variant_get"
+    },
+    "x": 420,
+    "y": 480,
+    "kind": "decision",
+    "note": {
+     "en": "VARIANT cannot be grouped, ordered or compared.",
+     "zh": "VARIANT 不能分组、排序或比较。"
+    }
+   },
+   {
+    "id": "use",
+    "label": {
+     "en": "GROUP BY, dashboards, Genie",
+     "zh": "GROUP BY、仪表板、Genie"
+    },
+    "x": 150,
+    "y": 480,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "pdf",
+    "to": "parse",
+    "label": {
+     "en": "binaryFile",
+     "zh": "binaryFile"
+    }
+   },
+   {
+    "from": "parse",
+    "to": "explode"
+   },
+   {
+    "from": "explode",
+    "to": "filter"
+   },
+   {
+    "from": "filter",
+    "to": "cls"
+   },
+   {
+    "from": "filter",
+    "to": "ext"
+   },
+   {
+    "from": "cls",
+    "to": "tbl"
+   },
+   {
+    "from": "ext",
+    "to": "tbl"
+   },
+   {
+    "from": "tbl",
+    "to": "cast"
+   },
+   {
+    "from": "cast",
+    "to": "use"
+   }
+  ],
+  "caption": {
+   "en": "The AI Functions do the hard part; the step that most often breaks is the last unwrap from VARIANT to a scalar.",
+   "zh": "AI Functions 完成了最难的部分；最常出问题的反而是最后一步：从 VARIANT 拆出标量。"
+  },
+  "source": "5857 04 Lecture, 05 Demo, learner notes",
+  "steps": [
+   {
+    "nodes": [
+     "pdf",
+     "parse"
+    ],
+    "text": {
+     "en": "READ_FILES reads the PDF as bytes and ai_parse_document returns a VARIANT with elements and pages.",
+     "zh": "READ_FILES 以字节形式读取 PDF，ai_parse_document 返回包含 elements 和 pages 的 VARIANT。"
+    }
+   },
+   {
+    "nodes": [
+     "parse",
+     "explode"
+    ],
+    "text": {
+     "en": "variant_explode turns the elements array into one row per block, and :: casts type and content to strings.",
+     "zh": "variant_explode 把 elements 数组变成每块一行，:: 把 type 和 content 转换为字符串。"
+    }
+   },
+   {
+    "nodes": [
+     "explode",
+     "filter"
+    ],
+    "text": {
+     "en": "Short blocks such as headers are dropped before any model call.",
+     "zh": "标题等短块在任何模型调用之前就被丢弃。"
+    }
+   },
+   {
+    "nodes": [
+     "filter",
+     "cls",
+     "ext"
+    ],
+    "text": {
+     "en": "ai_classify labels each block and ai_extract pulls named fields, side by side in one SELECT.",
+     "zh": "ai_classify 为每个块打标签，ai_extract 抽取指定字段，二者在同一个 SELECT 中并行运行。"
+    }
+   },
+   {
+    "nodes": [
+     "cls",
+     "ext",
+     "tbl"
+    ],
+    "text": {
+     "en": "Results are written once to a Delta table; the course keeps them as VARIANT columns.",
+     "zh": "结果一次性写入 Delta 表；课程把它们保留为 VARIANT 列。"
+    }
+   },
+   {
+    "nodes": [
+     "tbl",
+     "cast",
+     "use"
+    ],
+    "text": {
+     "en": "Before grouping or filtering, unwrap with :value::STRING or variant_get, or cast at write time so consumers never see the wrapper.",
+     "zh": "在分组或过滤之前，用 :value::STRING 或 variant_get 拆开；或者在写入时就转换，让使用者永远看不到包装对象。"
+    }
+   }
+  ]
+ },
+ "keyPoints": [
+  {
+   "en": "ai_parse_document(content, MAP('version', '2.0')) over READ_FILES(..., format => 'binaryFile') returns one VARIANT per file; pin the version.",
+   "zh": "在 READ_FILES(..., format => 'binaryFile') 上调用 ai_parse_document(content, MAP('version', '2.0'))，每个文件返回一个 VARIANT；记得固定版本。"
+  },
+  {
+   "en": "LATERAL variant_explode(parsed:document:elements) gives one row per block; NULL input gives no rows, variant_explode_outer keeps them.",
+   "zh": "LATERAL variant_explode(parsed:document:elements) 为每个块生成一行；输入为 NULL 时不产生行，variant_explode_outer 会保留它们。"
+  },
+  {
+   "en": ": navigates a VARIANT and returns VARIANT; :: casts to a SQL type; v:a::STRING equals variant_get(v, '$.a', 'STRING').",
+   "zh": ": 导航 VARIANT 并返回 VARIANT；:: 转换为 SQL 类型；v:a::STRING 等价于 variant_get(v, '$.a', 'STRING')。"
+  },
+  {
+   "en": "ai_classify returns a response array (top label at response[0]); ai_extract returns a response object whose fields came back wrapped as {\"value\": ...}.",
+   "zh": "ai_classify 返回 response 数组（排名第一的标签在 response[0]）；ai_extract 返回 response 对象，其字段被包装成 {\"value\": ...}。"
+  },
+  {
+   "en": "VARIANT columns cannot be used in GROUP BY, ORDER BY or comparisons; extract a scalar first.",
+   "zh": "VARIANT 列不能用于 GROUP BY、ORDER BY 或比较；要先取出标量。"
+  },
+  {
+   "en": "Use try_variant_get or try_cast when some values may not cast, and cast at write time so consumers get clean STRING columns.",
+   "zh": "当部分值可能无法转换时，使用 try_variant_get 或 try_cast；并在写入时就完成转换，让使用者拿到干净的 STRING 列。"
+  },
+  {
+   "en": "Filter short blocks before calling models, and run the models once into a table rather than in every query.",
+   "zh": "在调用模型之前过滤短块，并让模型只运行一次写成表，而不是在每次查询中都运行。"
+  }
+ ],
+ "traps": [
+  {
+   "en": "GROUP BY on a VARIANT column: it fails with a \"not an orderable data type\" error.",
+   "zh": "对 VARIANT 列做 GROUP BY：会以“不是可排序的数据类型”错误失败。"
+  },
+  {
+   "en": "Casting a wrapped object with ::STRING and grouping on the JSON text {\"value\":\"...\"} instead of the value.",
+   "zh": "用 ::STRING 转换包装对象，结果按 JSON 文本 {\"value\":\"...\"} 而不是值本身分组。"
+  },
+  {
+   "en": "Using functions from other SQL dialects, such as json_extract_scalar, or JSON string functions on VARIANT columns.",
+   "zh": "对 VARIANT 列使用其他 SQL 方言的函数（例如 json_extract_scalar），或使用 JSON 字符串函数。"
+  },
+  {
+   "en": "Passing the flattened elements table to ai_prep_search. Chunking needs the full parsed VARIANT per document (lab h04).",
+   "zh": "把展开后的元素表传给 ai_prep_search。分块需要每个文档完整的解析 VARIANT（见实验 h04）。"
+  },
+  {
+   "en": "Leaving out the version map and being surprised when the parse output shape changes.",
+   "zh": "不写版本参数，结果在解析输出结构变化时措手不及。"
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "`SELECT neighborhood, COUNT(*) FROM t GROUP BY neighborhood` fails. neighborhood is VARIANT holding {\"value\":\"Hayes Valley\"}. Which fix is correct?",
+    "zh": "`SELECT neighborhood, COUNT(*) FROM t GROUP BY neighborhood` 失败。neighborhood 是 VARIANT，内容为 {\"value\":\"Hayes Valley\"}。哪种修复正确？"
+   },
+   "options": [
+    {
+     "en": "GROUP BY neighborhood::STRING",
+     "zh": "GROUP BY neighborhood::STRING"
+    },
+    {
+     "en": "GROUP BY get_json_object(neighborhood, '$.value')",
+     "zh": "GROUP BY get_json_object(neighborhood, '$.value')"
+    },
+    {
+     "en": "GROUP BY neighborhood:value::STRING",
+     "zh": "GROUP BY neighborhood:value::STRING"
+    },
+    {
+     "en": "GROUP BY CAST(neighborhood AS VARIANT)",
+     "zh": "GROUP BY CAST(neighborhood AS VARIANT)"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "You must reach the value inside the wrapper and cast it to a scalar. ::STRING on the whole object groups on JSON text, and get_json_object expects a STRING input.",
+    "zh": "必须取到包装对象内部的值并转换为标量。对整个对象用 ::STRING 会按 JSON 文本分组，而 get_json_object 要求输入为 STRING。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which pair of expressions returns the same result on a VARIANT column v?",
+    "zh": "在 VARIANT 列 v 上，哪一对表达式返回相同结果？"
+   },
+   "options": [
+    {
+     "en": "v:value::STRING and variant_get(v, '$.value', 'STRING')",
+     "zh": "v:value::STRING 与 variant_get(v, '$.value', 'STRING')"
+    },
+    {
+     "en": "v:value and variant_get(v, '$.value', 'STRING')",
+     "zh": "v:value 与 variant_get(v, '$.value', 'STRING')"
+    },
+    {
+     "en": "v::STRING and v:value::STRING",
+     "zh": "v::STRING 与 v:value::STRING"
+    },
+    {
+     "en": "try_variant_get(v, '$', 'INT') and v:value::INT",
+     "zh": "try_variant_get(v, '$', 'INT') 与 v:value::INT"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "The colon path plus a cast is the operator shorthand for variant_get with the same JSONPath and type. v:value alone stays a VARIANT.",
+    "zh": "冒号路径加类型转换，正是带相同 JSONPath 和类型的 variant_get 的运算符简写。单独的 v:value 仍然是 VARIANT。"
+   }
+  },
+  {
+   "q": {
+    "en": "Some files failed to parse and their elements path is NULL. You need to keep those files in the output to investigate. What do you use?",
+    "zh": "部分文件解析失败，其 elements 路径为 NULL。你需要在输出中保留这些文件以便排查。应该用什么？"
+   },
+   "options": [
+    {
+     "en": "variant_explode",
+     "zh": "variant_explode"
+    },
+    {
+     "en": "explode_outer on a STRING column",
+     "zh": "对 STRING 列使用 explode_outer"
+    },
+    {
+     "en": "try_variant_get",
+     "zh": "try_variant_get"
+    },
+    {
+     "en": "variant_explode_outer",
+     "zh": "variant_explode_outer"
+    }
+   ],
+   "answer": 3,
+   "why": {
+    "en": "variant_explode produces no rows for NULL input; the _outer variant keeps the row with NULL values.",
+    "zh": "variant_explode 对 NULL 输入不产生行；_outer 版本会保留该行并填充 NULL 值。"
+   }
+  },
+  {
+   "q": {
+    "en": "Why does the demo add MAP('version', '2.0') to ai_parse_document?",
+    "zh": "演示为什么要给 ai_parse_document 加上 MAP('version', '2.0')？"
+   },
+   "options": [
+    {
+     "en": "It enables OCR for scanned pages",
+     "zh": "它为扫描页启用 OCR"
+    },
+    {
+     "en": "It pins the output schema instead of relying on the current default",
+     "zh": "它固定输出 schema，而不是依赖当前的默认版本"
+    },
+    {
+     "en": "It doubles the parsing speed",
+     "zh": "它让解析速度翻倍"
+    },
+    {
+     "en": "It is required for READ_FILES to work",
+     "zh": "READ_FILES 必须有它才能工作"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Pinning the version keeps the elements and pages structure stable, so downstream paths do not break when the default changes.",
+    "zh": "固定版本能让 elements 和 pages 的结构保持稳定，这样默认版本变化时，下游路径不会失效。"
+   }
+  },
+  {
+   "q": {
+    "en": "Where should ai_classify and ai_extract run to keep cost down in this pipeline?",
+    "zh": "在这条管道中，ai_classify 和 ai_extract 应该在哪里运行才能控制成本？"
+   },
+   "options": [
+    {
+     "en": "Once, in the CREATE TABLE AS that writes the structured table",
+     "zh": "只运行一次，放在写入结构化表的 CREATE TABLE AS 中"
+    },
+    {
+     "en": "In every dashboard query, so results stay fresh",
+     "zh": "放在每个仪表板查询中，以保证结果最新"
+    },
+    {
+     "en": "On every element, including page numbers",
+     "zh": "对每个元素都运行，包括页码"
+    },
+    {
+     "en": "Inside a view, so they recompute on read",
+     "zh": "放在视图里，在读取时重新计算"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Model calls are the expensive part. Run them once at write time over filtered blocks, then query the stored table as often as you like.",
+    "zh": "模型调用是最昂贵的部分。在写入时对过滤后的块只运行一次，然后就可以随意查询已存储的表。"
+   }
+  },
+  {
+   "q": {
+    "en": "A query uses json_extract_scalar(neighborhood, '$.value') and fails. What is the best explanation?",
+    "zh": "一条查询使用 json_extract_scalar(neighborhood, '$.value') 并失败。最好的解释是什么？"
+   },
+   "options": [
+    {
+     "en": "The JSONPath needs a leading $$",
+     "zh": "JSONPath 需要以 $$ 开头"
+    },
+    {
+     "en": "The table needs Change Data Feed",
+     "zh": "该表需要启用 Change Data Feed"
+    },
+    {
+     "en": "json_extract_scalar is not a Databricks SQL function; use VARIANT functions such as variant_get on VARIANT columns",
+     "zh": "json_extract_scalar 不是 Databricks SQL 函数；对 VARIANT 列应使用 variant_get 等 VARIANT 函数"
+    },
+    {
+     "en": "The column must first be cast to BINARY",
+     "zh": "该列必须先转换为 BINARY"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "That name comes from Presto and Trino. On Databricks, VARIANT columns are read with :, ::, variant_get and try_variant_get.",
+    "zh": "这个函数名来自 Presto 和 Trino。在 Databricks 上，读取 VARIANT 列用的是 :、::、variant_get 和 try_variant_get。"
+   }
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "h03-1",
+   "front": {
+    "en": "Read a PDF as bytes for parsing?",
+    "zh": "如何以字节形式读取 PDF 以供解析？"
+   },
+   "back": {
+    "en": "READ_FILES('<path>', format => 'binaryFile') gives a binary content column.",
+    "zh": "READ_FILES('<path>', format => 'binaryFile') 提供一个二进制 content 列。"
+   }
+  },
+  {
+   "id": "h03-2",
+   "front": {
+    "en": "Top label from ai_classify?",
+    "zh": "如何取得 ai_classify 排名第一的标签？"
+   },
+   "back": {
+    "en": "cls:response[0], and add ::STRING before grouping or filtering.",
+    "zh": "cls:response[0]，在分组或过滤前加上 ::STRING。"
+   }
+  },
+  {
+   "id": "h03-3",
+   "front": {
+    "en": "Read an ai_extract field as text?",
+    "zh": "如何以文本读取 ai_extract 的字段？"
+   },
+   "back": {
+    "en": "ext:response.field.value::STRING, or variant_get(ext, '$.response.field.value', 'STRING').",
+    "zh": "ext:response.field.value::STRING，或 variant_get(ext, '$.response.field.value', 'STRING')。"
+   }
+  },
+  {
+   "id": "h03-4",
+   "front": {
+    "en": "Three columns of variant_explode?",
+    "zh": "variant_explode 的三列？"
+   },
+   "back": {
+    "en": "pos, key (NULL for arrays) and value (VARIANT).",
+    "zh": "pos、key（数组时为 NULL）和 value（VARIANT）。"
+   }
+  },
+  {
+   "id": "h03-5",
+   "front": {
+    "en": "variant_get versus try_variant_get?",
+    "zh": "variant_get 与 try_variant_get 的区别？"
+   },
+   "back": {
+    "en": "Same path and type arguments; variant_get errors on a bad cast, try_variant_get returns NULL.",
+    "zh": "路径和类型参数相同；variant_get 在转换失败时报错，try_variant_get 返回 NULL。"
+   }
+  },
+  {
+   "id": "h03-6",
+   "front": {
+    "en": "Can you GROUP BY or ORDER BY a VARIANT column?",
+    "zh": "能对 VARIANT 列做 GROUP BY 或 ORDER BY 吗？"
+   },
+   "back": {
+    "en": "No. VARIANT is not orderable or comparable; extract a scalar first.",
+    "zh": "不能。VARIANT 不可排序也不可比较；要先取出标量。"
+   }
+  },
+  {
+   "id": "h03-7",
+   "front": {
+    "en": "Why different length filters for classify and extract?",
+    "zh": "为什么分类和抽取使用不同的长度过滤？"
+   },
+   "back": {
+    "en": ">50 characters is enough to label a block; extraction needs more surrounding text, so the demo uses >100.",
+    "zh": ">50 个字符足以给块打标签；抽取需要更多上下文，所以演示使用 >100。"
+   }
+  },
+  {
+   "id": "h03-8",
+   "front": {
+    "en": "Inspect the shape of a VARIANT value?",
+    "zh": "如何查看 VARIANT 值的结构？"
+   },
+   "back": {
+    "en": "schema_of_variant(v) returns its inferred schema, for example OBJECT<response: OBJECT<...>>.",
+    "zh": "schema_of_variant(v) 返回推断出的 schema，例如 OBJECT<response: OBJECT<...>>。"
+   }
+  }
+ ],
+ "links": [
+  {
+   "kind": "101",
+   "id": "b03",
+   "anchor": "s-hierarchy",
+   "why": {
+    "en": "Volumes as Unity Catalog objects next to the tables you write.",
+    "zh": "卷是与你写入的表并列的 Unity Catalog 对象。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b03",
+   "anchor": "s-delta",
+   "why": {
+    "en": "The Delta table that stores the parsed and extracted results.",
+    "zh": "存放解析和抽取结果的 Delta 表。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b06",
+   "anchor": "s-editor",
+   "why": {
+    "en": "Running and iterating on SQL in the SQL editor.",
+    "zh": "在 SQL 编辑器中运行并反复调试 SQL。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.1",
+   "anchor": "ac1",
+   "why": {
+    "en": "The parse, classify, extract pipeline as the exam lesson teaches it.",
+    "zh": "考试课程所讲的解析、分类、抽取管道。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.1",
+   "anchor": "s2",
+   "why": {
+    "en": "Choosing extraction tools by document format.",
+    "zh": "根据文档格式选择抽取工具。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.1",
+   "anchor": "s3",
+   "why": {
+    "en": "Filtering extraneous content such as headers and page numbers.",
+    "zh": "过滤标题、页码等无关内容。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.2",
+   "anchor": "ac1",
+   "why": {
+    "en": "The other branch from the same parse: ai_prep_search chunking.",
+    "zh": "同一次解析的另一分支：ai_prep_search 分块。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h04",
+   "why": {
+    "en": "Continue from the parsed document to chunks and an AI Search index.",
+    "zh": "从解析后的文档继续，生成分块和 AI Search 索引。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h02",
+   "why": {
+    "en": "The managed path that parses and indexes the same PDFs for you.",
+    "zh": "替你解析并索引同样这些 PDF 的托管路径。"
+   }
+  }
+ ],
+ "services": [
+  "ai-parse-document",
+  "ai-functions",
+  "uc-volumes",
+  "delta-lake"
+ ],
+ "sources": [
+  {
+   "title": "ai_parse_document function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document"
+  },
+  {
+   "title": "ai_classify function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_classify"
+  },
+  {
+   "title": "ai_extract function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract"
+  },
+  {
+   "title": "variant_explode table-valued function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/variant_explode"
+  },
+  {
+   "title": "variant_get function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/variant_get"
+  },
+  {
+   "title": "AI Functions on Databricks",
+   "url": "https://docs.databricks.com/aws/en/large-language-models/ai-functions"
+  }
+ ]
+}

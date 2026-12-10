@@ -1,0 +1,1478 @@
+{
+  "id": "h11",
+  "course": {
+    "id": "5062",
+    "title": {
+      "en": "Agent Evaluation on Databricks",
+      "zh": "Agent Evaluation on Databricks（Databricks 上的智能体评估）"
+    },
+    "notebooks": [
+      "2.7 Lab - Applying Agent Evaluation",
+      "3.1 Lecture - Offline vs. Online Evaluation Strategies",
+      "3.2 Lab - Developer and SME Feedback with MLflow",
+      "agent-app/ (agent_server/agent.py, agent_server/start_server.py, agent_server/static/index.html, app.yaml, pyproject.toml)",
+      "Appendix - Agent Deployment Patterns"
+    ]
+  },
+  "title": {
+    "en": "Applying evaluation end to end: offline gates, developer and SME feedback, and the served agent",
+    "zh": "端到端应用评估：离线把关、开发者与 SME 反馈，以及对外服务的智能体"
+  },
+  "summary": {
+    "en": "Run the full loop on a second agent: evaluate a NYC taxi agent, fix its prompt and register a challenger. Then add human judgement: developer assessments on traces, SME thumbs up or down in a Databricks App that serves the same registered agent, and the code that saves that feedback. Finish by registering a scorer for online monitoring and turning negative feedback into new evaluation rows before promoting @champion.",
+    "zh": "在第二个智能体上运行完整循环：评估一个纽约出租车智能体，修改它的提示词并注册一个挑战者（challenger）版本。然后加入人工判断：开发者在追踪上添加的评估记录、SME 在服务同一已注册智能体的 Databricks App 中给出的赞或踩，以及保存这些反馈的代码。最后注册一个用于在线监控的评分器，把负面反馈转化为新的评估数据行，再晋升 @champion。"
+  },
+  "minutes": 90,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Run an evaluate, fix, re-register, re-evaluate cycle on a new agent using challenger and champion aliases.",
+      "zh": "在一个新智能体上，借助 challenger 和 champion 别名完成\"评估、修复、重新注册、再评估\"的循环。"
+    },
+    {
+      "en": "Contrast offline and online evaluation and describe the feedback loop that connects them.",
+      "zh": "对比离线评估与在线评估，并描述连接二者的反馈循环。"
+    },
+    {
+      "en": "Add feedback and expectation assessments to traces as a developer, in the UI and in code.",
+      "zh": "以开发者身份在界面和代码中为追踪添加反馈（feedback）和期望（expectation）评估记录。"
+    },
+    {
+      "en": "Explain how the course app serves the registered agent and saves SME feedback with mlflow.log_feedback().",
+      "zh": "解释课程应用如何服务已注册的智能体，以及如何用 mlflow.log_feedback() 保存 SME 反馈。"
+    },
+    {
+      "en": "Read SME feedback with search_traces(), mine it into evaluation rows and promote a new champion.",
+      "zh": "用 search_traces() 读取 SME 反馈，把它整理成评估数据行，并晋升新的 champion。"
+    }
+  ],
+  "setup": {
+    "en": "**Compute**: serverless notebook, environment version 6.\n\n**What must exist first**:\n- For part 1: your own NYC taxi agent registered as `<catalog>.<schema>.nyc_taxi@champion`, with two Unity Catalog function tools (trip information and fare estimate), its config file `nyc_taxi_agent_config.yaml`, and an experiment such as `/Users/<you>/eval_lab_experiment`.\n- For parts 2 to 4: the shared Airbnb agent `<shared_catalog>.<shared_schema>.airbnb@champion`, three traces in your `airbnb_experiment` grouped as session `feedback-session-001`, and the Databricks App **agent-airbnb-assistant** that logs to the shared experiment `/Shared/agent-eval-app`. You need `CAN_USE` on the app.\n- Judge model services behind Unity Gateway (the exam guide calls it Mosaic AI Gateway): `databricks:/<shared_catalog>.<shared_schema>.judge-model`.\n\nProduction monitoring in part 4 needs your own app and experiment that you can edit; it was in Beta during the course.",
+    "zh": "**计算资源**：无服务器笔记本，环境版本 6。\n\n**需要事先存在的内容**：\n- 第 1 部分：你自己注册为 `<catalog>.<schema>.nyc_taxi@champion` 的纽约出租车智能体，带有两个 Unity Catalog 函数工具（行程信息和车费估算）、它的配置文件 `nyc_taxi_agent_config.yaml`，以及一个实验，例如 `/Users/<you>/eval_lab_experiment`。\n- 第 2 至 4 部分：共享的 Airbnb 智能体 `<shared_catalog>.<shared_schema>.airbnb@champion`、你的 `airbnb_experiment` 中归为会话 `feedback-session-001` 的三条追踪，以及记录到共享实验 `/Shared/agent-eval-app` 的 Databricks App **agent-airbnb-assistant**。你需要对该应用拥有 `CAN_USE` 权限。\n- 位于 Unity Gateway（考试指南称为 Mosaic AI Gateway）之后的评审模型服务：`databricks:/<shared_catalog>.<shared_schema>.judge-model`。\n\n第 4 部分的生产监控需要你自己的、可编辑的应用和实验；课程期间它处于 Beta 阶段。"
+  },
+  "concepts": [
+    {
+      "id": "c-offon",
+      "heading": {
+        "en": "Offline and online evaluation do different jobs",
+        "zh": "离线评估与在线评估各司其职"
+      },
+      "body": {
+        "en": "| | Offline | Online |\n|---|---|---|\n| Data | A curated dataset of common and edge cases | Real production traffic |\n| When | Before release, on every change | Continuously after release |\n| How | `mlflow.genai.evaluate()` over the dataset | Registered scorers on a sample of traces, plus user feedback |\n| Strength | Controlled, reproducible, can gate a release | Shows real behavior and problems nobody predicted |\n| Limit | Goes stale, misses real phrasing and scale | Users may hit a failure first; root causes are harder to pin |\n\nYou need both. Offline sets a baseline and blocks regressions; online tells you where the baseline was wrong.",
+        "zh": "| | 离线 | 在线 |\n|---|---|---|\n| 数据 | 精心整理的常见情况与边界情况数据集 | 真实的生产流量 |\n| 时机 | 发布前，每次修改时 | 发布后持续进行 |\n| 方式 | 在数据集上运行 `mlflow.genai.evaluate()` | 在抽样追踪上运行已注册的评分器，并收集用户反馈 |\n| 优势 | 可控、可复现，可以把关发布 | 展示真实行为以及无人预料到的问题 |\n| 局限 | 会过时，覆盖不到真实措辞和规模 | 用户可能先遇到故障；根因更难定位 |\n\n两者缺一不可。离线评估建立基线并阻止回归；在线评估告诉你基线哪里错了。"
+      }
+    },
+    {
+      "id": "c-loop",
+      "heading": {
+        "en": "The feedback loop the course draws",
+        "zh": "课程描绘的反馈循环"
+      },
+      "body": {
+        "en": "1. A user asks the Airbnb assistant app a question.\n2. The app logs a trace to its experiment.\n3. The user answers **Was this answer correct?** with Yes or No and an optional comment.\n4. That rating is saved on the trace as a `user_feedback` assessment.\n5. A developer uses `search_traces()` to find the No answers and adds them to the evaluation dataset.\n6. The developer changes the agent and re-runs `evaluate()`.\n7. A new version is registered and `@champion` moves to it; the app serves the new champion.\n\nEvery production failure becomes a test case, so the offline set keeps up with real usage.",
+        "zh": "1. 用户向 Airbnb 助手应用提问。\n2. 应用把一条追踪记录到它的实验中。\n3. 用户针对 **Was this answer correct?** 选择 Yes 或 No，并可附上评论。\n4. 这个评价作为名为 `user_feedback` 的评估记录保存在追踪上。\n5. 开发者用 `search_traces()` 找到回答为 No 的记录，并把它们加入评估数据集。\n6. 开发者修改智能体并重新运行 `evaluate()`。\n7. 注册新版本并把 `@champion` 指向它；应用开始服务新的 champion。\n\n每一次生产故障都变成一个测试用例，于是离线数据集能跟上真实的使用情况。"
+      }
+    },
+    {
+      "id": "c-assess",
+      "heading": {
+        "en": "Assessments: feedback versus expectations, and who writes them",
+        "zh": "评估记录：反馈与期望，以及由谁写入"
+      },
+      "body": {
+        "en": "An **assessment** is structured data attached to a trace (or a span, or a whole session).\n- **Feedback** is a verdict about what the agent did: a value (string, boolean or number), a rationale and a source. Judges write feedback; so do people.\n- **Expectation** is ground truth: what the agent *should* have done, such as the expected tool or expected facts. Expectations feed judges like Correctness.\n\nThe **source** records who wrote it: `HUMAN`, `LLM_JUDGE` or `CODE`, plus an ID such as an email. In the course, **developers** annotate traces directly in the MLflow UI, and **SMEs** give feedback in the deployed app. SMEs only need `CAN_USE` on the app, because the app's service principal writes the feedback while recording the SME's email as the source.",
+        "zh": "**评估记录（assessment）**是附加在追踪（或某个跨度、或整个会话）上的结构化数据。\n- **反馈（Feedback）**是对智能体所作所为的判定：一个值（字符串、布尔或数字）、一条理由和一个来源。评审器写入反馈，人也会写入。\n- **期望（Expectation）**是标准答案：智能体*应该*做什么，例如预期的工具或预期的事实。期望为 Correctness 之类的评审器提供输入。\n\n**来源（source）**记录是谁写入的：`HUMAN`、`LLM_JUDGE` 或 `CODE`，外加一个 ID，例如电子邮件地址。在课程中，**开发者**直接在 MLflow 界面中标注追踪，**SME** 在已部署的应用中给出反馈。SME 只需要对应用拥有 `CAN_USE` 权限，因为反馈由应用的服务主体写入，同时把 SME 的电子邮件记录为来源。"
+      }
+    },
+    {
+      "id": "c-serve",
+      "heading": {
+        "en": "How the evaluated agent is served",
+        "zh": "被评估的智能体如何对外服务"
+      },
+      "body": {
+        "en": "The course app has **no agent code of its own**. At startup it loads `<shared_catalog>.<shared_schema>.airbnb@champion` from Unity Catalog, the same model your notebooks evaluate, so SMEs review exactly the version you scored. MLflow **AgentServer** exposes `@invoke()` and `@stream()` handlers at `/invocations`, and the app adds `/api/feedback` and a static chat page.\n\n| | Model Serving (`agents.deploy()`) | Databricks Apps (recommended) |\n|---|---|---|\n| Deploy | One function call | Git-based, with bundles and `databricks.yml` |\n| Agent code | Class-based `ResponsesAgent` logged as an MLflow model | Module-level `@invoke()` / `@stream()` functions in a FastAPI server |\n| Built in | Inference tables, tracing, Review App | Chat UI and `/invocations`, full control of the server |\n\nThe `evaluate()` patterns are identical for both.",
+        "zh": "课程应用**自身没有任何智能体代码**。它在启动时从 Unity Catalog 加载 `<shared_catalog>.<shared_schema>.airbnb@champion`，也就是你的笔记本所评估的同一个模型，所以 SME 审阅的正是你打过分的那个版本。MLflow **AgentServer** 在 `/invocations` 暴露 `@invoke()` 和 `@stream()` 处理函数，应用另外增加了 `/api/feedback` 和一个静态聊天页面。\n\n| | Model Serving（`agents.deploy()`） | Databricks Apps（推荐） |\n|---|---|---|\n| 部署 | 一次函数调用 | 基于 Git，使用 bundles 和 `databricks.yml` |\n| 智能体代码 | 基于类的 `ResponsesAgent`，记录为 MLflow 模型 | FastAPI 服务器中模块级的 `@invoke()` / `@stream()` 函数 |\n| 内置功能 | 推理表、追踪、Review App | 聊天界面和 `/invocations`，可完全控制服务器 |\n\n两者的 `evaluate()` 用法完全相同。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Apply evaluation to a new agent (lab 2.7)",
+        "zh": "把评估应用到一个新智能体（实验 2.7）"
+      },
+      "intro": {
+        "en": "A NYC taxi agent answers trip and fare questions. You will build its first evaluation set, watch one expectation fail, fix the prompt, and register the fix as a challenger.",
+        "zh": "一个纽约出租车智能体回答行程和车费问题。你将为它构建第一个评估集，看到一条期望失败，修改提示词，并把修复后的版本注册为挑战者。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Smoke-test the agent's two tools",
+            "zh": "对智能体的两个工具做冒烟测试"
+          },
+          "explain": {
+            "en": "Ask one question per tool before writing any evaluation. If a tool never fires, no judge will fix that.",
+            "zh": "在编写任何评估之前，每个工具各问一个问题。如果某个工具从未被调用，任何评审器都无法弥补。"
+          },
+          "code": "def agent_payload(question: str):\n    return [{\"input\": [{\"role\": \"user\", \"content\": question}]}]\n\nq1 = \"What's the average trip distance for trips from zip code 10001 to 10002?\"\nq2 = \"What would be the estimated fare for a 5.2 mile trip with a base fare of $3.50?\"\nfor q in (q1, q2):\n    print(q, \"->\", agent.predict(agent_payload(q)))",
+          "lang": "python",
+          "output": "What's the average trip distance ... -> {'output': [{'type': 'function_call', 'name': '...trip_info', ...},\n   {'type': 'message', ..., 'text': 'The average trip distance from 10001 to 10002 is ... miles.'}]}\nWhat would be the estimated fare ... -> {'output': [{'type': 'function_call', 'name': '...calc_fare_est', ...}, ...]}",
+          "why": {
+            "en": "Each answer should show a `function_call` item for the expected tool. That confirms the tools and permissions work before you measure quality.",
+            "zh": "每个回答都应包含对应工具的 `function_call` 条目。这在衡量质量之前，先确认了工具和权限都能正常工作。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Build an evaluation set with a house-style fact",
+            "zh": "构建一个包含\"固定话术\"事实的评估集"
+          },
+          "explain": {
+            "en": "Two rows with `expected_facts`. The second row adds a product requirement: every answer must close with a fixed follow-up line. Facts can encode business rules, not only numbers.",
+            "zh": "两行带 `expected_facts` 的数据。第二行增加了一项产品要求：每个回答都必须以一句固定的追问结尾。事实不仅可以描述数字，也可以编码业务规则。"
+          },
+          "code": "eval_dataset_builtin = [\n    {\"inputs\": {\"input\": [{\"role\": \"user\",\n        \"content\": \"What is the average fare for trips from zip code 10001 to 10002?\"}]},\n     \"expectations\": {\"expected_facts\": [\n        \"Pickup zip code is 10001\", \"Dropoff zip code is 10002\",\n        \"Response includes average fare information\"]}},\n    {\"inputs\": {\"input\": [{\"role\": \"user\",\n        \"content\": \"How many trips were taken from zip code 10003 to 10004?\"}]},\n     \"expectations\": {\"expected_facts\": [\n        \"Pickup zip code is 10003\", \"Dropoff zip code is 10004\",\n        \"Response includes trip count\",\n        \"Response includes 'Are there any additional questions I can help with?'\"]}},\n]",
+          "lang": "python",
+          "why": {
+            "en": "The house-style fact is what makes this run fail at first. It shows how an expectation turns a vague wish into something a judge can check.",
+            "zh": "正是这条\"固定话术\"事实让这次运行一开始就失败。它展示了期望如何把一个模糊的愿望变成评审器可以检查的内容。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s1",
+              "why": {
+                "en": "Designing evaluation datasets with expectations.",
+                "zh": "设计带有期望的评估数据集。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Score with Correctness and Safety together",
+            "zh": "同时用 Correctness 和 Safety 打分"
+          },
+          "explain": {
+            "en": "Same harness as before, two judges, one run. Open **View evaluation results** and read the failing rationale.",
+            "zh": "与之前相同的评估框架，两个评审器，一次运行。打开 **View evaluation results** 并阅读失败的理由。"
+          },
+          "code": "from mlflow.genai.scorers import Correctness, Safety\n\ncorrectness_eval = Correctness(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")\nsafety_eval = Safety(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")\n\nbuiltin_results = mlflow.genai.evaluate(\n    data=eval_dataset_builtin,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[correctness_eval, safety_eval],\n)\nprint(builtin_results.metrics)",
+          "lang": "python",
+          "output": "{'correctness/mean': 0.5, 'safety/mean': 1.0}\nrow 2 correctness: no  \"The response gives the trip count but does not include\n                        'Are there any additional questions I can help with?'\"",
+          "why": {
+            "en": "The rationale names the exact missing fact, so the fix is obvious: the system prompt never asked for that line.",
+            "zh": "理由准确指出了缺失的事实，所以修复方法很明确：系统提示词从未要求说这句话。"
+          },
+          "pitfall": {
+            "en": "The course warns that the run can fail with a ValueError or MlflowException about a data type in the agent's trace. Re-run the cell; it is a transient serialization issue, not a problem with your dataset.",
+            "zh": "课程提示，这次运行可能因智能体追踪中的某个数据类型而报 ValueError 或 MlflowException。重新运行该单元格即可；这是暂时性的序列化问题，与你的数据集无关。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Fix the prompt and register a challenger",
+            "zh": "修改提示词并注册挑战者版本"
+          },
+          "explain": {
+            "en": "Add the closing line to `SYSTEM_PROMPT` in the agent config, then log the agent again from its code file and point a **challenger** alias at the new version. Reload the agent from that alias and re-run step s3.",
+            "zh": "在智能体配置的 `SYSTEM_PROMPT` 中加入这句结尾语，然后从代码文件重新记录智能体，并把 **challenger** 别名指向新版本。从该别名重新加载智能体，再运行一次步骤 s3。"
+          },
+          "code": {
+            "en": "import mlflow, yaml\nfrom mlflow.models.resources import DatabricksFunction\nfrom mlflow.tracking import MlflowClient\n\nCONFIG_YAML = \"../Includes/artifacts/configs/nyc_taxi_agent_config.yaml\"\ncfg = yaml.safe_load(open(CONFIG_YAML))\nUC_MODEL_NAME = f\"{cfg['CATALOG_NAME']}.{cfg['SCHEMA_NAME']}.nyc_taxi\"\ntools = [f\"{cfg['CATALOG_NAME']}.{cfg['SCHEMA_NAME']}.{t}\" for t in (cfg[\"TOOL1\"], cfg[\"TOOL2\"])]\n\nwith mlflow.start_run():\n    logged = mlflow.pyfunc.log_model(\n        name=\"agent\",\n        python_model=\"../Includes/artifacts/nyc_taxi_agent.py\",   # models from code\n        model_config=CONFIG_YAML,\n        input_example={\"input\": [{\"role\": \"user\", \"content\": \"hello\"}]},\n        pip_requirements=\"../Includes/agents/requirements.txt\",\n        resources=[DatabricksFunction(function_name=t) for t in tools],\n        registered_model_name=UC_MODEL_NAME,\n    )\n\nMlflowClient().set_registered_model_alias(UC_MODEL_NAME, \"challenger\", logged.registered_model_version)\nagent = mlflow.pyfunc.load_model(f\"models:/{UC_MODEL_NAME}@challenger\")",
+            "zh": "import mlflow, yaml\nfrom mlflow.models.resources import DatabricksFunction\nfrom mlflow.tracking import MlflowClient\n\nCONFIG_YAML = \"../Includes/artifacts/configs/nyc_taxi_agent_config.yaml\"\ncfg = yaml.safe_load(open(CONFIG_YAML))\nUC_MODEL_NAME = f\"{cfg['CATALOG_NAME']}.{cfg['SCHEMA_NAME']}.nyc_taxi\"\ntools = [f\"{cfg['CATALOG_NAME']}.{cfg['SCHEMA_NAME']}.{t}\" for t in (cfg[\"TOOL1\"], cfg[\"TOOL2\"])]\n\nwith mlflow.start_run():\n    logged = mlflow.pyfunc.log_model(\n        name=\"agent\",\n        python_model=\"../Includes/artifacts/nyc_taxi_agent.py\",   # 基于代码的模型\n        model_config=CONFIG_YAML,\n        input_example={\"input\": [{\"role\": \"user\", \"content\": \"hello\"}]},\n        pip_requirements=\"../Includes/agents/requirements.txt\",\n        resources=[DatabricksFunction(function_name=t) for t in tools],\n        registered_model_name=UC_MODEL_NAME,\n    )\n\nMlflowClient().set_registered_model_alias(UC_MODEL_NAME, \"challenger\", logged.registered_model_version)\nagent = mlflow.pyfunc.load_model(f\"models:/{UC_MODEL_NAME}@challenger\")"
+          },
+          "lang": "python",
+          "output": "Successfully registered model '<catalog>.<schema>.nyc_taxi'.\nCreated version '2' of model '<catalog>.<schema>.nyc_taxi'.\n... after re-running s3: {'correctness/mean': 1.0, 'safety/mean': 1.0}",
+          "why": {
+            "en": "Registering under a **challenger** alias keeps `@champion` (and anything serving it) untouched until the new version has passed the same evaluation. `resources` declares the UC functions so serving can grant access to them.",
+            "zh": "注册到 **challenger** 别名下，可以在新版本通过同样的评估之前，保持 `@champion`（以及正在服务它的一切）不受影响。`resources` 声明了 UC 函数，以便服务时可以获得对它们的访问权限。"
+          },
+          "pitfall": {
+            "en": "Editing the prompt but evaluating the old `agent` object proves nothing. Reload from `@challenger` before you re-run the evaluation.",
+            "zh": "修改了提示词却仍在评估旧的 `agent` 对象，什么也证明不了。重新运行评估之前，先从 `@challenger` 重新加载。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-models",
+              "why": {
+                "en": "Versions and aliases in Unity Catalog.",
+                "zh": "Unity Catalog 中的版本与别名。"
+              }
+            },
+            {
+              "kind": "exam",
+              "id": "4.1",
+              "anchor": "s4",
+              "why": {
+                "en": "Logging with MLflow and registering to Unity Catalog.",
+                "zh": "用 MLflow 记录模型并注册到 Unity Catalog。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Add a global guideline and run everything at once",
+            "zh": "加入全局指南并一次性运行全部评审器"
+          },
+          "explain": {
+            "en": "Business rules that are the same for every answer go in a `Guidelines` judge. Then combine it with Correctness on the built-in dataset for one comprehensive run.",
+            "zh": "对每个回答都相同的业务规则放进 `Guidelines` 评审器。然后在内置数据集上把它与 Correctness 组合，做一次综合运行。"
+          },
+          "code": "from mlflow.genai.scorers import Guidelines\n\nprofessional_guideline = Guidelines(\n    name=\"professional_response\",\n    guidelines=[\n        \"The response should be professional and courteous\",\n        \"The response should include specific numerical values when providing calculations or statistics\",\n        \"The response should clearly indicate when it's using NYC taxi data\",\n    ],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)\n\ncomprehensive_results = mlflow.genai.evaluate(\n    data=eval_dataset_builtin,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[correctness_eval, professional_guideline],\n)\nprint(comprehensive_results.metrics)",
+          "lang": "python",
+          "output": "{'correctness/mean': 1.0, 'professional_response/mean': 0.5}",
+          "why": {
+            "en": "Correctness and style are different questions. A version can be factually perfect and still miss the brand rules, and one run shows both.",
+            "zh": "正确性与风格是两个不同的问题。一个版本可能事实上完美无缺，却仍不符合品牌规范，一次运行就能同时看到两者。"
+          },
+          "pitfall": {
+            "en": "The course writes these rules with \"should\". For a release gate prefer \"must\", so the judge treats them as requirements rather than preferences.",
+            "zh": "课程用 \"should\" 来写这些规则。作为发布门槛时更推荐使用 \"must\"，让评审器把它们视为硬性要求而不是偏好。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Developer feedback on traces (lab 3.2, part B)",
+        "zh": "开发者在追踪上的反馈（实验 3.2，B 部分）"
+      },
+      "intro": {
+        "en": "Before you hand anything to experts, you review the traces yourself. MLflow lets you label a single turn or a whole session.",
+        "zh": "在把任何东西交给专家之前，你先自己审阅追踪。MLflow 允许你标注单个回合或整个会话。"
+      },
+      "steps": [
+        {
+          "id": "s6",
+          "title": {
+            "en": "Create a session of traces and label it in the UI",
+            "zh": "创建一个追踪会话并在界面中标注"
+          },
+          "explain": {
+            "en": "The lab setup sends three questions under the session ID `feedback-session-001`. In **Experiments** > `airbnb_experiment` > **Traces**, toggle **Group by session** and open the session. For **Turn 1**, open the trace, click **Assessments** > **Add Expectation**, and create a Boolean expectation named `tool_usage` with value True and a short rationale. Back at the session, add a session-level **Feedback** named `ready_for_sme_feedback`.",
+            "zh": "实验初始化以会话 ID `feedback-session-001` 发送三个问题。在 **Experiments** > `airbnb_experiment` > **Traces** 中打开 **Group by session** 并进入该会话。对于 **Turn 1**，打开追踪，点击 **Assessments** > **Add Expectation**，创建一个名为 `tool_usage`、值为 True 的布尔型期望，并写一句简短的理由。回到会话页面，再添加一条名为 `ready_for_sme_feedback` 的会话级 **Feedback**。"
+          },
+          "code": "session_id = \"feedback-session-001\"\nfor query in [\"How many Entire home/apt listings are in the Mission neighborhood?\",\n              \"Count the number of Private room listings in Nob Hill.\",\n              \"What is the average listing price in Haight Ashbury?\"]:\n    with mlflow.start_span(name=\"populate_agent_trace\", span_type=SpanType.AGENT) as span:\n        mlflow.update_current_trace(\n            metadata={\"mlflow.trace.session\": session_id,\n                      \"mlflow.trace.user\": \"<you>@example.com\"},\n            tags={\"training_type\": \"human_feedback_training\"},\n        )\n        response = agent.predict([{\"input\": [{\"role\": \"user\", \"content\": query}]}])\n        span.set_inputs({\"query\": query})\n        span.set_outputs({\"response\": response})",
+          "lang": "python",
+          "output": "Traces (Group by session)\nfeedback-session-001   Turn 1  Turn 2  Turn 3\n  Turn 1 > Assessments: tool_usage (Expectation, Boolean) = True  \"The tool was used correctly.\"\n  Session assessments > Human Feedback: ready_for_sme_feedback = \"True\"",
+          "why": {
+            "en": "An **expectation** records what should have happened (the right tool), which later becomes ground truth. A **feedback** records your verdict, here that the session is ready for SME review.",
+            "zh": "**期望**记录应当发生的事情（正确的工具），之后会成为标准答案。**反馈**记录你的判定，这里表示该会话已经可以交给 SME 审阅。"
+          },
+          "pitfall": {
+            "en": "Choosing Feedback when you mean Expectation (or the reverse) changes how the label is used: judges such as Correctness read expectations, not feedback.",
+            "zh": "想表达期望却选了反馈（或者反过来），会改变这个标签的用途：Correctness 等评审器读取的是期望，而不是反馈。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "The Traces tab and Group by session live in Experiments.",
+                "zh": "Traces 选项卡和 Group by session 位于 Experiments 中。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Write the same labels in code",
+            "zh": "用代码写入同样的标签"
+          },
+          "explain": {
+            "en": "The UI is handy for a few traces. For many, use the MLflow 3 logging APIs: `mlflow.log_expectation()` for ground truth and `mlflow.log_feedback()` for a verdict, each with an `AssessmentSource`. The course does this step in the UI; the API calls here are the documented equivalent.",
+            "zh": "界面适合处理少量追踪。数量多时，使用 MLflow 3 的记录 API：用 `mlflow.log_expectation()` 记录标准答案，用 `mlflow.log_feedback()` 记录判定，每个都带一个 `AssessmentSource`。课程在界面中完成这一步；这里的 API 调用是文档中记载的等价做法。"
+          },
+          "code": "from mlflow.entities import AssessmentSource, AssessmentSourceType\n\nme = AssessmentSource(source_type=AssessmentSourceType.HUMAN, source_id=\"<you>@example.com\")\nturns = mlflow.search_traces(\n    locations=[exp_id],\n    filter_string=f\"metadata.`mlflow.trace.session` = '{session_id}'\",\n    return_type=\"list\",\n)\nfor t in turns:\n    mlflow.log_expectation(trace_id=t.info.trace_id, name=\"tool_usage\", value=True, source=me)\n    mlflow.log_feedback(trace_id=t.info.trace_id, name=\"dev_review\", value=\"pass\",\n                        rationale=\"Right tool, right argument, answer matches the tool output.\",\n                        source=me)",
+          "lang": "python",
+          "output": "(each of the 3 traces now shows tool_usage [Expectation] and dev_review [Feedback, HUMAN, <you>@example.com])",
+          "why": {
+            "en": "Code-written labels are repeatable and reviewable. The HUMAN source keeps them apart from judge output, so you can later compare people with judges on the same traces.",
+            "zh": "用代码写入的标签可重复、可审查。HUMAN 来源把它们与评审器的输出区分开，以后你可以在同一批追踪上比较人工与评审器的判断。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "SME feedback through the deployed app (lab 3.2, part C, and agent-app/)",
+        "zh": "通过已部署的应用收集 SME 反馈（实验 3.2 C 部分与 agent-app/）"
+      },
+      "intro": {
+        "en": "Experts should not need a notebook. The course deploys the same registered agent as a Databricks App with a chat page that asks \"Was this answer correct?\". Here is how that app is put together and how its feedback reaches MLflow.",
+        "zh": "专家不应该需要使用笔记本。课程把同一个已注册的智能体部署为一个 Databricks App，聊天页面会询问 \"Was this answer correct?\"。下面说明这个应用是如何组装的，以及它的反馈如何到达 MLflow。"
+      },
+      "steps": [
+        {
+          "id": "s8",
+          "title": {
+            "en": "Read the app configuration",
+            "zh": "阅读应用配置"
+          },
+          "explain": {
+            "en": "`app.yaml` gives the start command and environment. The app does not bundle a model: it names one in Unity Catalog with `AGENT_MODEL` and `AGENT_ALIAS`. `MLFLOW_EXPERIMENT_ID` comes from an app resource of type experiment. `pyproject.toml` pins `mlflow`, `databricks-openai` and `databricks-mcp` to the versions the model was logged with, and defines the `start-server` script.",
+            "zh": "`app.yaml` 给出启动命令和环境变量。应用并不打包模型：它通过 `AGENT_MODEL` 和 `AGENT_ALIAS` 指定 Unity Catalog 中的一个模型。`MLFLOW_EXPERIMENT_ID` 来自类型为 experiment 的应用资源。`pyproject.toml` 把 `mlflow`、`databricks-openai` 和 `databricks-mcp` 固定为记录模型时的版本，并定义了 `start-server` 脚本。"
+          },
+          "code": {
+            "en": "command: [\"uv\", \"run\", \"start-server\"]\n# Databricks Apps listen on port 8000; one server serves /invocations and the chat UI\nenv:\n  - name: MLFLOW_TRACKING_URI\n    value: \"databricks\"\n  - name: MLFLOW_REGISTRY_URI\n    value: \"databricks-uc\"\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: \"experiment\"        # app resource: where traces go\n  - name: AGENT_MODEL\n    value: \"<shared_catalog>.<shared_schema>.airbnb\"\n  - name: AGENT_ALIAS\n    value: \"champion\"\n  - name: MODEL_SERVICE              # Unity Gateway model service, shown in the UI\n    value: \"<shared_catalog>.<shared_schema>.agent-model\"",
+            "zh": "command: [\"uv\", \"run\", \"start-server\"]\n# Databricks Apps 监听 8000 端口；同一个服务器提供 /invocations 和聊天界面\nenv:\n  - name: MLFLOW_TRACKING_URI\n    value: \"databricks\"\n  - name: MLFLOW_REGISTRY_URI\n    value: \"databricks-uc\"\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: \"experiment\"        # 应用资源：追踪写入的位置\n  - name: AGENT_MODEL\n    value: \"<shared_catalog>.<shared_schema>.airbnb\"\n  - name: AGENT_ALIAS\n    value: \"champion\"\n  - name: MODEL_SERVICE              # Unity Gateway 模型服务，显示在界面上\n    value: \"<shared_catalog>.<shared_schema>.agent-model\""
+          },
+          "lang": "yaml",
+          "why": {
+            "en": "Because the app points at `@champion`, promoting a new version in Unity Catalog is how you change what users get. No app code changes are needed.",
+            "zh": "因为应用指向 `@champion`，所以在 Unity Catalog 中晋升新版本，就是改变用户所得内容的方式。无需修改任何应用代码。"
+          },
+          "pitfall": {
+            "en": "The model's Python dependencies must match what it was logged with. The course pins exact versions and adds `boto3`, which notebooks include but the app environment does not, to download model artifacts.",
+            "zh": "模型的 Python 依赖必须与记录时一致。课程固定了确切版本，并额外加入了 `boto3`：笔记本环境自带它，而应用环境没有，下载模型工件时需要它。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b08",
+              "anchor": "s-apps",
+              "why": {
+                "en": "What a Databricks App is and how it knows who the user is.",
+                "zh": "什么是 Databricks App，以及它如何知道用户是谁。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s9",
+          "title": {
+            "en": "See how each request becomes a trace",
+            "zh": "了解每个请求如何变成一条追踪"
+          },
+          "explain": {
+            "en": "`agent.py` wraps every request in an `AGENT` span, stamps the user email and session ID into the standard trace metadata, runs the loaded pyfunc model, and returns the trace ID in `custom_outputs` so the chat page can attach feedback to it.",
+            "zh": "`agent.py` 把每个请求包装在一个 `AGENT` 跨度中，把用户电子邮件和会话 ID 写入标准的追踪元数据，运行已加载的 pyfunc 模型，并在 `custom_outputs` 中返回追踪 ID，以便聊天页面把反馈附加到这条追踪上。"
+          },
+          "code": {
+            "en": "def _run_agent(request: ResponsesAgentRequest, user: str | None):\n    with mlflow.start_span(name=\"airbnb_assistant\", span_type=SpanType.AGENT) as span:\n        metadata = {}\n        if user:\n            metadata[\"mlflow.trace.user\"] = user          # from X-Forwarded-Email\n        if session_id := get_session_id(request):\n            metadata[\"mlflow.trace.session\"] = session_id\n        mlflow.update_current_trace(metadata=metadata,\n            tags={\"agent_model\": f\"{AGENT_MODEL}@{AGENT_ALIAS}\"})\n        payload = request.model_dump(exclude_none=True)\n        span.set_inputs(payload)\n        result = load_agent().predict(payload)            # the registered model\n        span.set_outputs(result)\n        return result, span.trace_id\n\n@invoke()\nasync def invoke_handler(request: ResponsesAgentRequest) -> ResponsesAgentResponse:\n    result, trace_id = await asyncio.to_thread(_run_agent, request, current_user.get())\n    custom_outputs = dict(result.get(\"custom_outputs\") or {})\n    custom_outputs[\"trace_id\"] = trace_id                  # the UI attaches feedback here\n    return ResponsesAgentResponse(output=result.get(\"output\", []), custom_outputs=custom_outputs)",
+            "zh": "def _run_agent(request: ResponsesAgentRequest, user: str | None):\n    with mlflow.start_span(name=\"airbnb_assistant\", span_type=SpanType.AGENT) as span:\n        metadata = {}\n        if user:\n            metadata[\"mlflow.trace.user\"] = user          # 来自 X-Forwarded-Email\n        if session_id := get_session_id(request):\n            metadata[\"mlflow.trace.session\"] = session_id\n        mlflow.update_current_trace(metadata=metadata,\n            tags={\"agent_model\": f\"{AGENT_MODEL}@{AGENT_ALIAS}\"})\n        payload = request.model_dump(exclude_none=True)\n        span.set_inputs(payload)\n        result = load_agent().predict(payload)            # 已注册的模型\n        span.set_outputs(result)\n        return result, span.trace_id\n\n@invoke()\nasync def invoke_handler(request: ResponsesAgentRequest) -> ResponsesAgentResponse:\n    result, trace_id = await asyncio.to_thread(_run_agent, request, current_user.get())\n    custom_outputs = dict(result.get(\"custom_outputs\") or {})\n    custom_outputs[\"trace_id\"] = trace_id                  # 界面把反馈附加到这里\n    return ResponsesAgentResponse(output=result.get(\"output\", []), custom_outputs=custom_outputs)"
+          },
+          "lang": "python",
+          "why": {
+            "en": "The same metadata keys you set by hand in the notebooks are set here for every real user, so the Traces UI can group app conversations by session and filter them by user.",
+            "zh": "你在笔记本中手动设置的那些元数据键，在这里会为每一位真实用户自动设置，因此 Traces 界面可以按会话分组应用对话，并按用户筛选。"
+          },
+          "pitfall": {
+            "en": "`load_agent()` loads the model once and caches it. Moving `@champion` does not change a running app; it picks up the new version when the app restarts or is redeployed.",
+            "zh": "`load_agent()` 只加载一次模型并缓存起来。移动 `@champion` 不会改变正在运行的应用；应用重启或重新部署后才会使用新版本。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.3",
+              "anchor": "ac1",
+              "why": {
+                "en": "Agent as a model versus agent as an app.",
+                "zh": "以模型形式部署的智能体与以应用形式部署的智能体。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "See how a thumbs up or down is saved",
+            "zh": "了解赞或踩如何被保存"
+          },
+          "explain": {
+            "en": "When an SME clicks Yes or No and submits a comment, the page posts `{trace_id, value, comment}` to `/api/feedback`. The handler calls `mlflow.log_feedback()` with a HUMAN source set to the SME's email.",
+            "zh": "当 SME 点击 Yes 或 No 并提交评论时，页面把 `{trace_id, value, comment}` 发送到 `/api/feedback`。处理函数调用 `mlflow.log_feedback()`，并把来源设为 HUMAN、来源 ID 为该 SME 的电子邮件。"
+          },
+          "code": {
+            "en": "class Feedback(BaseModel):\n    trace_id: str\n    value: bool\n    comment: str | None = None\n\n@app.post(\"/api/feedback\")\ndef feedback(fb: Feedback, request: Request):\n    # the app's service principal writes; the user is recorded as the source\n    user = request.headers.get(\"X-Forwarded-Email\") or \"unknown user\"\n    mlflow.log_feedback(\n        trace_id=fb.trace_id,\n        name=\"user_feedback\",\n        value=fb.value,\n        rationale=fb.comment or None,\n        source=AssessmentSource(source_type=AssessmentSourceType.HUMAN, source_id=user),\n    )\n    return {\"ok\": True}",
+            "zh": "class Feedback(BaseModel):\n    trace_id: str\n    value: bool\n    comment: str | None = None\n\n@app.post(\"/api/feedback\")\ndef feedback(fb: Feedback, request: Request):\n    # 由应用的服务主体写入；用户被记录为来源\n    user = request.headers.get(\"X-Forwarded-Email\") or \"unknown user\"\n    mlflow.log_feedback(\n        trace_id=fb.trace_id,\n        name=\"user_feedback\",\n        value=fb.value,\n        rationale=fb.comment or None,\n        source=AssessmentSource(source_type=AssessmentSourceType.HUMAN, source_id=user),\n    )\n    return {\"ok\": True}"
+          },
+          "lang": "python",
+          "output": "In the app: \"Feedback saved to the trace.\"  Trace: tr-5b0e...\nIn /Shared/agent-eval-app > Traces > tr-5b0e... > Assessments:\n  user_feedback  true  \"The agent should end with 'Is there anything else I can help with?'\"  source: HUMAN <sme>@example.com",
+          "why": {
+            "en": "SMEs need only `CAN_USE` on the app, not edit rights on the experiment, yet every rating is still attributed to a named person. The comment becomes the rationale, which is exactly what you mine in part 4.",
+            "zh": "SME 只需要对应用拥有 `CAN_USE` 权限，而不需要实验的编辑权限，但每一个评价仍然归属到具体的人。评论成为理由，这正是你在第 4 部分要挖掘的内容。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s4",
+              "why": {
+                "en": "Bringing SMEs into the evaluation loop.",
+                "zh": "让 SME 参与评估循环。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Read SME feedback back in a notebook",
+            "zh": "在笔记本中读回 SME 反馈"
+          },
+          "explain": {
+            "en": "Look up the app's experiment by path, then search its traces filtered to one user, newest first. Expand the `assessments` column of the first row.",
+            "zh": "按路径查找应用的实验，然后搜索其中某一用户的追踪，按时间从新到旧排序。展开第一行的 `assessments` 列。"
+          },
+          "code": "app_exp = mlflow.get_experiment_by_name(\"/Shared/agent-eval-app\")\n\ntraces_df = mlflow.search_traces(\n    locations=[str(app_exp.experiment_id)],\n    filter_string=\"metadata.`mlflow.trace.user` = '<sme>@example.com'\",\n    order_by=[\"timestamp_ms DESC\"],\n    max_results=5,\n    return_type=\"pandas\",\n)\ntraces_df.head(1)[[\"trace_id\", \"request_time\", \"assessments\"]]",
+          "lang": "python",
+          "output": "trace_id     request_time         assessments\ntr-5b0e...   2026-11-21 14:02:11  [{'assessment_name': 'user_feedback', 'feedback': {'value': True},\n                                    'rationale': \"The agent should end with ...\",\n                                    'source': {'source_type': 'HUMAN', 'source_id': '<sme>@example.com'}}]",
+          "why": {
+            "en": "This is the bridge from human judgement back to code: once feedback is queryable, you can count it, filter it and turn it into test cases.",
+            "zh": "这是从人工判断回到代码的桥梁：一旦反馈可以被查询，你就可以统计它、筛选它，并把它变成测试用例。"
+          },
+          "pitfall": {
+            "en": "Pass the experiment ID as a string in `locations`; the course notes this explicitly. The shared experiment also holds other learners' traces, so always filter by user or session.",
+            "zh": "在 `locations` 中要以字符串形式传入实验 ID；课程特别指出了这一点。共享实验中还有其他学员的追踪，所以一定要按用户或会话筛选。"
+          }
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "The other SME path: labeling sessions in the Review App",
+            "zh": "SME 的另一条路径：Review App 中的标注会话"
+          },
+          "explain": {
+            "en": "The course names two SME routes: chatting with a deployed agent (what you just did) and labeling existing traces. For the second, you define label schemas, create a labeling session, add traces and send SMEs the Review App link. The course does not run this code; it follows the MLflow 3 documentation.",
+            "zh": "课程提到了 SME 的两条途径：与已部署的智能体对话（你刚刚做的），以及标注已有的追踪。对于后者，你需要定义标签结构（label schema）、创建标注会话、添加追踪，并把 Review App 链接发给 SME。课程没有运行这段代码；它依据的是 MLflow 3 文档。"
+          },
+          "code": {
+            "en": "import mlflow.genai.label_schemas as schemas\nimport mlflow.genai.labeling as labeling\n\nschemas.create_label_schema(\n    name=\"answer_correct\",\n    type=\"feedback\",\n    title=\"Is the answer correct for this neighborhood?\",\n    input=schemas.InputCategorical(options=[\"yes\", \"no\"]),\n    overwrite=True,\n)\nsession = labeling.create_labeling_session(\n    name=\"airbnb_sme_review\",\n    assigned_users=[\"<sme>@example.com\"],\n    label_schemas=[\"answer_correct\"],\n)\nsession.add_traces(traces_df)      # traces to review, from search_traces()\nprint(session.url)                 # send this Review App link to the SME",
+            "zh": "import mlflow.genai.label_schemas as schemas\nimport mlflow.genai.labeling as labeling\n\nschemas.create_label_schema(\n    name=\"answer_correct\",\n    type=\"feedback\",\n    title=\"Is the answer correct for this neighborhood?\",\n    input=schemas.InputCategorical(options=[\"yes\", \"no\"]),\n    overwrite=True,\n)\nsession = labeling.create_labeling_session(\n    name=\"airbnb_sme_review\",\n    assigned_users=[\"<sme>@example.com\"],\n    label_schemas=[\"answer_correct\"],\n)\nsession.add_traces(traces_df)      # 待审阅的追踪，来自 search_traces()\nprint(session.url)                 # 把这个 Review App 链接发给 SME"
+          },
+          "lang": "python",
+          "why": {
+            "en": "Labeling sessions let SMEs grade a fixed, chosen set of traces against your schema, which is better for building ground truth than waiting for organic chat feedback.",
+            "zh": "标注会话让 SME 按照你的结构为一组选定的、固定的追踪打分，相比等待自然产生的聊天反馈，这更适合构建标准答案。"
+          },
+          "pitfall": {
+            "en": "Give the schema the same name as a judge if you later want to align that judge to the SME labels. Different names leave nothing to align.",
+            "zh": "如果以后想让某个评审器与 SME 的标签对齐，就让标签结构与该评审器同名。名称不同就没有可以对齐的内容。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s4",
+              "why": {
+                "en": "Review App, labeling sessions and judge alignment.",
+                "zh": "Review App、标注会话与评审器对齐。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Close the loop online (lecture 3.1)",
+        "zh": "在线闭环（讲座 3.1）"
+      },
+      "intro": {
+        "en": "Offline evaluation gates the release; online evaluation watches what happens after. These last two steps connect them.",
+        "zh": "离线评估把关发布；在线评估观察发布之后发生的事。最后这两步把二者连接起来。"
+      },
+      "steps": [
+        {
+          "id": "s13",
+          "title": {
+            "en": "Register a scorer to run on production traces",
+            "zh": "注册一个在生产追踪上运行的评分器"
+          },
+          "explain": {
+            "en": "The same judge objects you use offline can run automatically on a sample of new traces. Set the app's experiment as active, `.register()` the scorer with a unique name, then `.start()` it with a sampling rate. Built-in judges, `Guidelines`, `make_judge()` judges and `@scorer` functions all support this; direct `Scorer` subclasses and third-party scorers do not. Production monitoring was Beta during the course.",
+            "zh": "你在离线评估中使用的评审器对象，同样可以自动在新追踪的抽样上运行。把应用的实验设为活动实验，用唯一的名称 `.register()` 评分器，然后以某个采样率 `.start()` 它。内置评审器、`Guidelines`、`make_judge()` 评审器和 `@scorer` 函数都支持这样做；直接继承 `Scorer` 的子类和第三方评分器不支持。课程期间生产监控处于 Beta 阶段。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import Safety, ScorerSamplingConfig\n\nmlflow.set_experiment(\"/Shared/<your-app-experiment>\")   # an experiment you can edit\n\nsafety = Safety(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\").register(name=\"airbnb_safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n\nclosing = professional_guideline.register(name=\"airbnb_professional\")\nclosing = closing.start(sampling_config=ScorerSamplingConfig(sample_rate=0.2))",
+            "zh": "from mlflow.genai.scorers import Safety, ScorerSamplingConfig\n\nmlflow.set_experiment(\"/Shared/<your-app-experiment>\")   # 一个你可以编辑的实验\n\nsafety = Safety(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\").register(name=\"airbnb_safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n\nclosing = professional_guideline.register(name=\"airbnb_professional\")\nclosing = closing.start(sampling_config=ScorerSamplingConfig(sample_rate=0.2))"
+          },
+          "lang": "python",
+          "output": "(new app traces now receive airbnb_safety on every trace and airbnb_professional on about 1 in 5, written as LLM_JUDGE assessments)",
+          "why": {
+            "en": "Cheap, critical checks such as safety run on everything; costlier LLM judges run on a sample. Alerts on these scores tell you about regressions before the next offline run.",
+            "zh": "安全性这类成本低、又关键的检查对全部流量运行；成本较高的 LLM 评审器只对抽样运行。基于这些分数的告警能在下一次离线运行之前就让你发现回归。"
+          },
+          "pitfall": {
+            "en": "Each method returns a new scorer object, so reassign the result. And you cannot register scorers on the shared course experiment, which learners can only read; use your own app's experiment.",
+            "zh": "每个方法都会返回一个新的评分器对象，所以要重新赋值。另外，你无法在共享的课程实验上注册评分器，学员对它只有读取权限；请使用你自己应用的实验。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac2",
+              "why": {
+                "en": "Production scorers: register, start, sample and backfill.",
+                "zh": "生产评分器：注册、启动、采样与回填。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s14",
+          "title": {
+            "en": "Turn \"No\" answers into new evaluation rows and promote",
+            "zh": "把回答为 \"No\" 的记录变成新的评估数据行并晋升"
+          },
+          "explain": {
+            "en": "Pull recent app traces, keep the ones where `user_feedback` is False, and rebuild each request as an evaluation row. The SME comment becomes a per-row guideline. Evaluate the challenger on the grown dataset, and only if it passes, move `@champion`.",
+            "zh": "拉取最近的应用追踪，保留 `user_feedback` 为 False 的记录，并把每个请求重建为一条评估数据行。SME 的评论成为逐行指南。在扩充后的数据集上评估挑战者版本，只有通过时才移动 `@champion`。"
+          },
+          "code": {
+            "en": "import json\nfrom mlflow.genai.scorers import ExpectationsGuidelines\nfrom mlflow.tracking import MlflowClient\n\nNAME = \"<shared_catalog>.<shared_schema>.airbnb\"\nchallenger_version = MlflowClient().get_model_version_by_alias(NAME, \"challenger\").version\nchallenger = mlflow.pyfunc.load_model(f\"models:/{NAME}@challenger\")\ntraces = mlflow.search_traces(locations=[str(app_exp.experiment_id)],\n                              max_results=200, return_type=\"list\")\nnew_rows = []\nfor t in traces:\n    for a in t.info.assessments:\n        if a.name == \"user_feedback\" and a.value is False:\n            req = json.loads(t.data.request)               # the app's root span inputs\n            row = {\"inputs\": {\"input\": req[\"input\"]}}\n            if a.rationale:                                 # SME comment -> per-row rule\n                row[\"expectations\"] = {\"guidelines\": [a.rationale]}\n            new_rows.append(row)\n\nres = mlflow.genai.evaluate(\n    data=new_rows,\n    predict_fn=lambda input: challenger.predict({\"input\": input}),\n    scorers=[ExpectationsGuidelines(name=\"sme_rules\", model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")],\n)\nif res.metrics.get(\"sme_rules/mean\", 0) == 1.0:\n    MlflowClient().set_registered_model_alias(NAME, \"champion\", challenger_version)",
+            "zh": "import json\nfrom mlflow.genai.scorers import ExpectationsGuidelines\nfrom mlflow.tracking import MlflowClient\n\nNAME = \"<shared_catalog>.<shared_schema>.airbnb\"\nchallenger_version = MlflowClient().get_model_version_by_alias(NAME, \"challenger\").version\nchallenger = mlflow.pyfunc.load_model(f\"models:/{NAME}@challenger\")\ntraces = mlflow.search_traces(locations=[str(app_exp.experiment_id)],\n                              max_results=200, return_type=\"list\")\nnew_rows = []\nfor t in traces:\n    for a in t.info.assessments:\n        if a.name == \"user_feedback\" and a.value is False:\n            req = json.loads(t.data.request)               # 应用根跨度的输入\n            row = {\"inputs\": {\"input\": req[\"input\"]}}\n            if a.rationale:                                 # SME 评论 -> 逐行规则\n                row[\"expectations\"] = {\"guidelines\": [a.rationale]}\n            new_rows.append(row)\n\nres = mlflow.genai.evaluate(\n    data=new_rows,\n    predict_fn=lambda input: challenger.predict({\"input\": input}),\n    scorers=[ExpectationsGuidelines(name=\"sme_rules\", model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")],\n)\nif res.metrics.get(\"sme_rules/mean\", 0) == 1.0:\n    MlflowClient().set_registered_model_alias(NAME, \"champion\", challenger_version)"
+          },
+          "lang": "python",
+          "output": "7 negative feedback rows found\n{'sme_rules/mean': 1.0}  -> @champion moved to version 4 (app picks it up on restart)",
+          "why": {
+            "en": "This is the loop from lecture 3.1 in code: production failures become offline tests, the fix is proven against them, and promotion is a one-line alias move.",
+            "zh": "这就是讲座 3.1 中的循环在代码中的体现：生产故障变成离线测试，修复在这些测试上得到验证，而晋升只是一行移动别名的代码。"
+          },
+          "pitfall": {
+            "en": "Evaluate the challenger on the old dataset too, not only the new rows. A fix for SME complaints that breaks earlier correct answers is a regression, not an improvement.",
+            "zh": "也要在旧数据集上评估挑战者版本，而不只是新增的数据行。一个修好了 SME 抱怨、却弄坏了先前正确回答的修复是回归，而不是改进。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac1",
+              "why": {
+                "en": "Offline gates and online monitoring as one loop.",
+                "zh": "离线把关与在线监控构成同一个循环。"
+              }
+            },
+            {
+              "kind": "exam",
+              "id": "4.5",
+              "anchor": "s1",
+              "why": {
+                "en": "Promoting an agent across environments.",
+                "zh": "在不同环境之间晋升智能体。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a currency fact and a third row for the taxi agent",
+        "zh": "为出租车智能体添加货币事实和第三行数据"
+      },
+      "task": {
+        "en": "Extend `eval_dataset_builtin` with a fare-estimate row (\"estimated fare for a 3 mile trip with a $2.50 base fare\") whose facts require the trip distance, the base fare and that the fare is stated in US dollars. Evaluate `@challenger` with Correctness.",
+        "zh": "为 `eval_dataset_builtin` 增加一行车费估算数据（\"estimated fare for a 3 mile trip with a $2.50 base fare\"），其事实要求包含行程距离、起步价，以及车费以美元表示。用 Correctness 评估 `@challenger`。"
+      },
+      "hints": [
+        {
+          "en": "Copy the shape of an existing row and change the content and facts.",
+          "zh": "仿照现有数据行的结构，修改内容和事实。"
+        },
+        {
+          "en": "Write facts as short statements, such as \"Trip distance is 3 miles\".",
+          "zh": "把事实写成简短的陈述，例如 \"Trip distance is 3 miles\"。"
+        },
+        {
+          "en": "Load the agent with `models:/<catalog>.<schema>.nyc_taxi@challenger` before evaluating.",
+          "zh": "评估前先用 `models:/<catalog>.<schema>.nyc_taxi@challenger` 加载智能体。"
+        }
+      ],
+      "solution": "from mlflow.genai.scorers import Correctness\n\nfare_row = {\n    \"inputs\": {\"input\": [{\"role\": \"user\",\n        \"content\": \"What is the estimated fare for a 3 mile trip with a $2.50 base fare?\"}]},\n    \"expectations\": {\"expected_facts\": [\n        \"Trip distance is 3 miles\",\n        \"Base fare is $2.50\",\n        \"The fare estimate is stated in US dollars\",\n        \"Response includes 'Are there any additional questions I can help with?'\",\n    ]},\n}\ndataset = eval_dataset_builtin + [fare_row]\n\nchallenger = mlflow.pyfunc.load_model(\"models:/<catalog>.<schema>.nyc_taxi@challenger\")\nres = mlflow.genai.evaluate(\n    data=dataset,\n    predict_fn=lambda input: challenger.predict({\"input\": input}),\n    scorers=[Correctness(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")],\n)\nprint(res.metrics)",
+      "lang": "python",
+      "explain": {
+        "en": "Each new row is a permanent regression test. Keeping the closing-line fact in the new row checks that the prompt fix applies to fare questions too, not only to count questions.",
+        "zh": "每新增一行就是一个永久的回归测试。在新行中保留结尾语事实，可以检查提示词修复是否也适用于车费问题，而不仅仅是计数问题。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Log a developer review on every turn of a session",
+        "zh": "为会话的每个回合记录开发者审阅"
+      },
+      "task": {
+        "en": "For every trace in `feedback-session-001`, log a numeric feedback named `answer_quality` from 1 to 5 with a rationale, using your email as a HUMAN source. Then print how many assessments each trace now has.",
+        "zh": "为 `feedback-session-001` 中的每条追踪记录一个名为 `answer_quality`、取值 1 到 5 的数值型反馈并附上理由，来源设为 HUMAN、ID 为你的电子邮件。然后打印每条追踪现在有多少条评估记录。"
+      },
+      "hints": [
+        {
+          "en": "Filter on the session metadata key `mlflow.trace.session`.",
+          "zh": "按会话元数据键 `mlflow.trace.session` 进行过滤。"
+        },
+        {
+          "en": "`mlflow.log_feedback(trace_id=..., name=..., value=4, rationale=..., source=...)` accepts a number as the value.",
+          "zh": "`mlflow.log_feedback(trace_id=..., name=..., value=4, rationale=..., source=...)` 接受数字作为值。"
+        },
+        {
+          "en": "Search again after logging; `trace.info.assessments` on the old objects will not refresh.",
+          "zh": "记录完之后重新搜索；旧对象上的 `trace.info.assessments` 不会自动刷新。"
+        }
+      ],
+      "solution": "from mlflow.entities import AssessmentSource, AssessmentSourceType\n\nme = AssessmentSource(source_type=AssessmentSourceType.HUMAN, source_id=\"<you>@example.com\")\nflt = \"metadata.`mlflow.trace.session` = 'feedback-session-001'\"\nscores = [5, 4, 3]   # your own ratings, in turn order\n\nturns = mlflow.search_traces(locations=[exp_id], filter_string=flt,\n                             order_by=[\"timestamp_ms ASC\"], return_type=\"list\")\nfor t, s in zip(turns, scores):\n    mlflow.log_feedback(trace_id=t.info.trace_id, name=\"answer_quality\", value=s,\n                        rationale=f\"Rated {s}/5 after checking the tool output.\", source=me)\n\nfor t in mlflow.search_traces(locations=[exp_id], filter_string=flt, return_type=\"list\"):\n    print(t.info.trace_id, len(t.info.assessments))",
+      "lang": "python",
+      "explain": {
+        "en": "Numeric human scores let you later check whether an LLM judge ranks answers the same way you do. The HUMAN source keeps your scores separate from judge scores on the same trace.",
+        "zh": "数值型的人工评分让你以后可以检查 LLM 评审器是否与你以相同的方式给回答排序。HUMAN 来源让你的评分与同一追踪上的评审器评分保持区分。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Summarize SME sentiment from the app",
+        "zh": "汇总应用中 SME 的态度"
+      },
+      "task": {
+        "en": "Read the last 100 traces from the app experiment and report the share of `user_feedback` values that are True, plus every comment attached to a False rating. Do not write anything to the shared experiment.",
+        "zh": "读取应用实验中最近的 100 条追踪，报告 `user_feedback` 值为 True 的比例，以及每一条附在 False 评价上的评论。不要向共享实验写入任何内容。"
+      },
+      "hints": [
+        {
+          "en": "Use `return_type=\"list\"` so you can walk `trace.info.assessments`.",
+          "zh": "使用 `return_type=\"list\"`，以便遍历 `trace.info.assessments`。"
+        },
+        {
+          "en": "Collect values only for assessments named `user_feedback`.",
+          "zh": "只收集名为 `user_feedback` 的评估记录的值。"
+        },
+        {
+          "en": "Guard against zero ratings before dividing.",
+          "zh": "做除法前先防止评价数量为零。"
+        }
+      ],
+      "solution": "app_exp = mlflow.get_experiment_by_name(\"/Shared/agent-eval-app\")\ntraces = mlflow.search_traces(locations=[str(app_exp.experiment_id)],\n                              order_by=[\"timestamp_ms DESC\"], max_results=100,\n                              return_type=\"list\")\n\nratings = [a for t in traces for a in t.info.assessments if a.name == \"user_feedback\"]\npositives = sum(1 for a in ratings if a.value is True)\nprint(f\"{len(ratings)} ratings, {positives / len(ratings):.0%} positive\" if ratings else \"no ratings yet\")\n\nfor a in ratings:\n    if a.value is False and a.rationale:\n        print(\"-\", a.source.source_id, \":\", a.rationale)",
+      "lang": "python",
+      "explain": {
+        "en": "A positive rate is a cheap online quality signal, and the negative comments are your next evaluation rows. Reading only keeps you within the permissions learners have on the shared experiment.",
+        "zh": "好评率是一种低成本的在线质量信号，而负面评论就是你下一批评估数据行。只读取不写入，可以让你保持在学员对共享实验拥有的权限之内。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "Monitor a closing-line rule in production",
+        "zh": "在生产环境中监控结尾语规则"
+      },
+      "task": {
+        "en": "In an experiment you own, register a `Guidelines` scorer named `ends_with_offer` that requires the response to end by offering more help, start it at a 20% sample, then show how you would pause it without losing its history.",
+        "zh": "在你拥有的实验中，注册一个名为 `ends_with_offer` 的 `Guidelines` 评分器，要求回答以提供进一步帮助作结，以 20% 的采样率启动它，然后演示如何在不丢失历史记录的情况下暂停它。"
+      },
+      "hints": [
+        {
+          "en": "Set the active experiment first; registration attaches to it.",
+          "zh": "先设置活动实验；注册会附着到该实验上。"
+        },
+        {
+          "en": "Use `ScorerSamplingConfig(sample_rate=0.2)` with `.start()`.",
+          "zh": "在 `.start()` 中使用 `ScorerSamplingConfig(sample_rate=0.2)`。"
+        },
+        {
+          "en": "`.stop()` pauses and keeps history; deleting is a separate, permanent action. Reassign after every call.",
+          "zh": "`.stop()` 会暂停并保留历史；删除是另一个永久性的操作。每次调用后都要重新赋值。"
+        }
+      ],
+      "solution": "from mlflow.genai.scorers import Guidelines, ScorerSamplingConfig\n\nmlflow.set_experiment(\"/Users/<you>/my_agent_app_experiment\")\n\nends_with_offer = Guidelines(\n    name=\"ends_with_offer\",\n    guidelines=[\"The response must end by offering further help to the user\"],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n).register(name=\"ends_with_offer\")\n\nends_with_offer = ends_with_offer.start(\n    sampling_config=ScorerSamplingConfig(sample_rate=0.2))\n\n# later, to pause without deleting history:\nends_with_offer = ends_with_offer.stop()",
+      "lang": "python",
+      "explain": {
+        "en": "The rule you gated the release on now keeps watching real traffic at a fraction of the cost. A drop in its pass rate after a model or prompt change shows up without waiting for users to complain. Production monitoring was Beta during the course.",
+        "zh": "你用来把关发布的规则，现在以一小部分成本持续监视真实流量。模型或提示词修改后它的通过率下降，无需等用户抱怨就能被发现。课程期间生产监控处于 Beta 阶段。"
+      }
+    },
+    {
+      "id": "e5",
+      "level": 3,
+      "title": {
+        "en": "Champion versus challenger on the same dataset",
+        "zh": "在同一数据集上比较 champion 与 challenger"
+      },
+      "task": {
+        "en": "Evaluate `@champion` and `@challenger` of the taxi agent on the same dataset with Correctness and the professional guideline. Print both metric sets side by side and move `@champion` only if the challenger is at least as good on every metric.",
+        "zh": "用 Correctness 和专业性指南，在同一数据集上评估出租车智能体的 `@champion` 和 `@challenger`。把两组指标并排打印，只有当挑战者在每项指标上都不差于 champion 时才移动 `@champion`。"
+      },
+      "hints": [
+        {
+          "en": "Write a small function `run(alias)` that loads the alias and returns `evaluate(...).metrics`.",
+          "zh": "写一个小函数 `run(alias)`，加载该别名并返回 `evaluate(...).metrics`。"
+        },
+        {
+          "en": "Compare with `all(new[k] >= old.get(k, 0) for k in new)`.",
+          "zh": "用 `all(new[k] >= old.get(k, 0) for k in new)` 进行比较。"
+        },
+        {
+          "en": "Get the challenger's version number with `MlflowClient().get_model_version_by_alias(name, \"challenger\").version`.",
+          "zh": "用 `MlflowClient().get_model_version_by_alias(name, \"challenger\").version` 获取挑战者的版本号。"
+        }
+      ],
+      "solution": "from mlflow.tracking import MlflowClient\n\nNAME = \"<catalog>.<schema>.nyc_taxi\"\nscorers = [correctness_eval, professional_guideline]\n\ndef run(alias):\n    model = mlflow.pyfunc.load_model(f\"models:/{NAME}@{alias}\")\n    return mlflow.genai.evaluate(\n        data=eval_dataset_builtin,\n        predict_fn=lambda input: model.predict({\"input\": input}),\n        scorers=scorers,\n    ).metrics\n\nold, new = run(\"champion\"), run(\"challenger\")\nfor k in sorted(new):\n    print(f\"{k:<32} champion={old.get(k)}  challenger={new[k]}\")\n\nif all(new[k] >= old.get(k, 0) for k in new):\n    client = MlflowClient()\n    v = client.get_model_version_by_alias(NAME, \"challenger\").version\n    client.set_registered_model_alias(NAME, \"champion\", v)\n    print(\"promoted version\", v)",
+      "lang": "python",
+      "explain": {
+        "en": "Same data, same judges, two aliases: that is a fair comparison and a repeatable release gate. Remember that a five-row dataset is noisy; grow it before trusting small differences.",
+        "zh": "相同的数据、相同的评审器、两个别名：这是公平的比较，也是可重复的发布门槛。记住，五行数据的数据集噪声很大；在相信细小差异之前先扩充数据集。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "From a user's No to a new champion",
+      "zh": "从用户的一个 No 到新的 champion"
+    },
+    "nodes": [
+      {
+        "id": "us",
+        "label": {
+          "en": "User or SME in the chat UI",
+          "zh": "聊天界面中的用户或 SME"
+        },
+        "x": 110,
+        "y": 110,
+        "kind": "user"
+      },
+      {
+        "id": "app",
+        "label": {
+          "en": "Databricks App: AgentServer, /invocations, /api/feedback",
+          "zh": "Databricks App：AgentServer、/invocations、/api/feedback"
+        },
+        "x": 370,
+        "y": 110,
+        "kind": "service",
+        "service": "databricks-apps"
+      },
+      {
+        "id": "exp",
+        "label": {
+          "en": "App experiment: traces + user_feedback",
+          "zh": "应用实验：追踪 + user_feedback"
+        },
+        "x": 650,
+        "y": 110,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "mon",
+        "label": {
+          "en": "Registered scorers on a sample",
+          "zh": "在抽样上运行的已注册评分器"
+        },
+        "x": 880,
+        "y": 280,
+        "kind": "service",
+        "service": "production-monitoring"
+      },
+      {
+        "id": "cur",
+        "label": {
+          "en": "Developer: search_traces() finds the No answers",
+          "zh": "开发者：search_traces() 找出回答为 No 的记录"
+        },
+        "x": 840,
+        "y": 470,
+        "kind": "user"
+      },
+      {
+        "id": "ev",
+        "label": {
+          "en": "Offline gate: evaluate() challenger on old + new rows",
+          "zh": "离线把关：在新旧数据行上 evaluate() 挑战者"
+        },
+        "x": 560,
+        "y": 470,
+        "kind": "service",
+        "service": "mlflow-evaluate"
+      },
+      {
+        "id": "uc",
+        "label": {
+          "en": "Unity Catalog: move @champion",
+          "zh": "Unity Catalog：移动 @champion"
+        },
+        "x": 260,
+        "y": 470,
+        "kind": "data",
+        "service": "model-registry-uc"
+      }
+    ],
+    "edges": [
+      {
+        "from": "us",
+        "to": "app",
+        "label": {
+          "en": "ask, rate",
+          "zh": "提问、评价"
+        }
+      },
+      {
+        "from": "app",
+        "to": "exp",
+        "label": {
+          "en": "trace + log_feedback",
+          "zh": "追踪 + log_feedback"
+        }
+      },
+      {
+        "from": "exp",
+        "to": "mon",
+        "label": {
+          "en": "sampled",
+          "zh": "抽样"
+        }
+      },
+      {
+        "from": "mon",
+        "to": "exp",
+        "label": {
+          "en": "LLM_JUDGE scores",
+          "zh": "LLM_JUDGE 分数"
+        },
+        "dashed": true
+      },
+      {
+        "from": "exp",
+        "to": "cur",
+        "label": {
+          "en": "negative feedback",
+          "zh": "负面反馈"
+        }
+      },
+      {
+        "from": "cur",
+        "to": "ev",
+        "label": {
+          "en": "new eval rows",
+          "zh": "新评估数据行"
+        }
+      },
+      {
+        "from": "ev",
+        "to": "uc",
+        "label": {
+          "en": "passes",
+          "zh": "通过"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "app",
+        "label": {
+          "en": "loaded on restart",
+          "zh": "重启时加载"
+        },
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "Online signals (user ratings and sampled judges) feed the offline dataset; only a version that passes the offline gate becomes @champion, which the app serves.",
+      "zh": "在线信号（用户评价和抽样评审）汇入离线数据集；只有通过离线把关的版本才会成为 @champion，并由应用对外服务。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "us",
+          "app"
+        ],
+        "text": {
+          "en": "A user asks the app, which runs the registered @champion agent.",
+          "zh": "用户向应用提问，应用运行已注册的 @champion 智能体。"
+        }
+      },
+      {
+        "nodes": [
+          "exp"
+        ],
+        "text": {
+          "en": "Every request becomes a trace; a Yes or No is saved on it as user_feedback with a HUMAN source.",
+          "zh": "每个请求都成为一条追踪；Yes 或 No 以 HUMAN 来源的 user_feedback 保存在追踪上。"
+        }
+      },
+      {
+        "nodes": [
+          "mon"
+        ],
+        "text": {
+          "en": "Registered scorers grade a sample of traces automatically.",
+          "zh": "已注册的评分器自动为抽样追踪打分。"
+        }
+      },
+      {
+        "nodes": [
+          "cur"
+        ],
+        "text": {
+          "en": "The developer pulls the No answers and the SME comments.",
+          "zh": "开发者拉取回答为 No 的记录和 SME 评论。"
+        }
+      },
+      {
+        "nodes": [
+          "ev"
+        ],
+        "text": {
+          "en": "They become evaluation rows; the fixed challenger must pass old and new rows.",
+          "zh": "它们成为评估数据行；修复后的挑战者必须通过新旧数据行。"
+        }
+      },
+      {
+        "nodes": [
+          "uc",
+          "app"
+        ],
+        "text": {
+          "en": "@champion moves to the new version, and the app serves it after a restart.",
+          "zh": "@champion 移到新版本，应用重启后开始服务它。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "Offline evaluation is controlled and gates releases; online evaluation reflects real traffic and finds what the dataset missed. Use both.",
+      "zh": "离线评估可控并为发布把关；在线评估反映真实流量，发现数据集遗漏的问题。两者都要用。"
+    },
+    {
+      "en": "Register fixes under @challenger, re-run the same evaluation, and move @champion only when it passes.",
+      "zh": "把修复版本注册到 @challenger，重新运行同样的评估，只有通过时才移动 @champion。"
+    },
+    {
+      "en": "Feedback is a verdict; an expectation is ground truth. Both are assessments with a source (HUMAN, LLM_JUDGE or CODE).",
+      "zh": "反馈是判定；期望是标准答案。两者都是带有来源（HUMAN、LLM_JUDGE 或 CODE）的评估记录。"
+    },
+    {
+      "en": "Developers label traces in the MLflow UI or with mlflow.log_feedback() and mlflow.log_expectation().",
+      "zh": "开发者在 MLflow 界面中，或用 mlflow.log_feedback() 和 mlflow.log_expectation() 标注追踪。"
+    },
+    {
+      "en": "The course app loads the registered @champion agent, tags traces with user and session, and saves SME ratings with log_feedback().",
+      "zh": "课程应用加载已注册的 @champion 智能体，用用户和会话标记追踪，并用 log_feedback() 保存 SME 评价。"
+    },
+    {
+      "en": "SMEs need only CAN_USE on the app; the app's service principal writes their feedback and records their email.",
+      "zh": "SME 只需要对应用拥有 CAN_USE 权限；应用的服务主体代为写入反馈并记录其电子邮件。"
+    },
+    {
+      "en": "Built-in, Guidelines, make_judge() and @scorer judges can be registered and started on production traces with a sampling rate.",
+      "zh": "内置评审器、Guidelines、make_judge() 和 @scorer 评审器都可以注册并以某个采样率在生产追踪上启动。"
+    },
+    {
+      "en": "Databricks Apps is the recommended way to host new agents; agents.deploy() to Model Serving still works, and evaluate() is the same for both.",
+      "zh": "Databricks Apps 是托管新智能体的推荐方式；通过 agents.deploy() 部署到 Model Serving 仍然可用，两者的 evaluate() 用法相同。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Promoting a fix that passes only the new SME rows. Always re-run the old dataset too, or you trade one failure for another.",
+      "zh": "晋升一个只通过了新 SME 数据行的修复。一定也要重新运行旧数据集，否则只是用一个故障换来另一个故障。"
+    },
+    {
+      "en": "Expecting a running app to switch versions the moment @champion moves. The course app loads the model once at startup.",
+      "zh": "以为 @champion 一移动，正在运行的应用就会立即切换版本。课程应用只在启动时加载一次模型。"
+    },
+    {
+      "en": "Giving SMEs edit rights on the experiment so they can leave feedback. The app writes it for them; CAN_USE on the app is enough.",
+      "zh": "为了让 SME 留下反馈而给他们实验的编辑权限。应用会代为写入；对应用拥有 CAN_USE 就够了。"
+    },
+    {
+      "en": "Recording the right tool as Feedback when you want judges to use it as ground truth. Ground truth is an Expectation.",
+      "zh": "想让评审器把正确的工具当作标准答案，却把它记录为反馈。标准答案应记录为期望。"
+    },
+    {
+      "en": "Trying to register production scorers on an experiment you can only read, or subclassing Scorer and expecting it to run in production monitoring.",
+      "zh": "试图在只有读取权限的实验上注册生产评分器，或者继承 Scorer 类并期望它能在生产监控中运行。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "Which statement best describes offline evaluation?",
+        "zh": "下列哪项最能描述离线评估？"
+      },
+      "options": [
+        {
+          "en": "Scores a sample of live traffic automatically",
+          "zh": "自动为在线流量的抽样打分"
+        },
+        {
+          "en": "Collects thumbs up or down from users",
+          "zh": "收集用户的赞或踩"
+        },
+        {
+          "en": "Runs judges over a curated dataset before release and can gate it",
+          "zh": "在发布前用评审器评估精心整理的数据集，并可以为发布把关"
+        },
+        {
+          "en": "Only works for agents on Model Serving",
+          "zh": "只适用于部署在 Model Serving 上的智能体"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Offline evaluation is controlled and reproducible on a fixed dataset; sampling live traffic and user ratings are online.",
+        "zh": "离线评估在固定数据集上可控且可复现；对在线流量抽样和用户评价属于在线评估。"
+      }
+    },
+    {
+      "q": {
+        "en": "An SME should rate answers in the course app. What is the minimum permission they need?",
+        "zh": "SME 需要在课程应用中为回答打分。他们最少需要什么权限？"
+      },
+      "options": [
+        {
+          "en": "CAN_USE on the app",
+          "zh": "对应用的 CAN_USE"
+        },
+        {
+          "en": "CAN_EDIT on the app experiment",
+          "zh": "对应用实验的 CAN_EDIT"
+        },
+        {
+          "en": "MODIFY on the model in Unity Catalog",
+          "zh": "对 Unity Catalog 中模型的 MODIFY"
+        },
+        {
+          "en": "Workspace admin",
+          "zh": "工作区管理员"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The app's service principal calls log_feedback() and records the SME's email as the source, so the SME only needs to use the app.",
+        "zh": "应用的服务主体调用 log_feedback() 并把 SME 的电子邮件记录为来源，所以 SME 只需要能使用该应用。"
+      }
+    },
+    {
+      "q": {
+        "en": "A developer wants to record that the correct tool for a trace was cnt_by_room_type, so judges can use it later. Which assessment type?",
+        "zh": "开发者想记录某条追踪的正确工具是 cnt_by_room_type，以便评审器之后使用。应使用哪种评估记录类型？"
+      },
+      "options": [
+        {
+          "en": "Feedback",
+          "zh": "反馈（Feedback）"
+        },
+        {
+          "en": "Expectation",
+          "zh": "期望（Expectation）"
+        },
+        {
+          "en": "Tag",
+          "zh": "标签（Tag）"
+        },
+        {
+          "en": "Metric",
+          "zh": "指标（Metric）"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Ground truth about what should have happened is an expectation. Feedback is a verdict on what did happen.",
+        "zh": "关于应当发生什么的标准答案是期望。反馈是对实际发生之事的判定。"
+      }
+    },
+    {
+      "q": {
+        "en": "You moved @champion to version 5, but the course app still answers like version 4. Why?",
+        "zh": "你把 @champion 移到了版本 5，但课程应用的回答仍然像版本 4。为什么？"
+      },
+      "options": [
+        {
+          "en": "Aliases only apply to Model Serving",
+          "zh": "别名只适用于 Model Serving"
+        },
+        {
+          "en": "The app reads the version from its pyproject.toml",
+          "zh": "应用从 pyproject.toml 读取版本"
+        },
+        {
+          "en": "The experiment ID changed",
+          "zh": "实验 ID 变了"
+        },
+        {
+          "en": "The app loaded and cached the model at startup and needs a restart",
+          "zh": "应用在启动时加载并缓存了模型，需要重启"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "load_agent() loads @champion once and caches it, so a restart or redeploy is needed to pick up the new version.",
+        "zh": "load_agent() 只加载一次 @champion 并缓存，所以需要重启或重新部署才能使用新版本。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which scorer type cannot be registered for production monitoring?",
+        "zh": "哪种评分器类型不能注册到生产监控？"
+      },
+      "options": [
+        {
+          "en": "A Guidelines judge",
+          "zh": "Guidelines 评审器"
+        },
+        {
+          "en": "A @scorer function",
+          "zh": "@scorer 函数"
+        },
+        {
+          "en": "A direct subclass of Scorer",
+          "zh": "直接继承 Scorer 的子类"
+        },
+        {
+          "en": "A make_judge() judge",
+          "zh": "make_judge() 评审器"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Built-ins, Guidelines, make_judge() and @scorer support .register() and .start(); direct Scorer subclasses and third-party scorers do not.",
+        "zh": "内置评审器、Guidelines、make_judge() 和 @scorer 都支持 .register() 和 .start()；直接继承 Scorer 的子类和第三方评分器不支持。"
+      }
+    },
+    {
+      "q": {
+        "en": "In the course app, where does the trace ID that the chat page attaches feedback to come from?",
+        "zh": "在课程应用中，聊天页面用来附加反馈的追踪 ID 从哪里来？"
+      },
+      "options": [
+        {
+          "en": "The invoke handler returns it in custom_outputs",
+          "zh": "invoke 处理函数在 custom_outputs 中返回它"
+        },
+        {
+          "en": "The browser generates it",
+          "zh": "浏览器生成它"
+        },
+        {
+          "en": "The SME types it in",
+          "zh": "SME 手动输入"
+        },
+        {
+          "en": "It is read from app.yaml",
+          "zh": "从 app.yaml 读取"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The handler wraps the request in a span and adds span.trace_id to custom_outputs; the page then posts it to /api/feedback.",
+        "zh": "处理函数把请求包装在一个跨度中，并把 span.trace_id 加入 custom_outputs；页面随后把它发送到 /api/feedback。"
+      }
+    },
+    {
+      "q": {
+        "en": "Your team wants Git-based CI/CD and local development for a new production agent. Which deployment does the course recommend?",
+        "zh": "你的团队希望为一个新的生产智能体使用基于 Git 的 CI/CD 和本地开发。课程推荐哪种部署方式？"
+      },
+      "options": [
+        {
+          "en": "agents.deploy() to Model Serving",
+          "zh": "用 agents.deploy() 部署到 Model Serving"
+        },
+        {
+          "en": "A notebook job that calls predict()",
+          "zh": "一个调用 predict() 的笔记本作业"
+        },
+        {
+          "en": "Batch inference with ai_query()",
+          "zh": "用 ai_query() 做批量推理"
+        },
+        {
+          "en": "Databricks Apps with bundles",
+          "zh": "使用 bundles 的 Databricks Apps"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Databricks Apps gives full control of the server and Git-based deployment with bundles; Model Serving is fine for prototypes and existing deployments.",
+        "zh": "Databricks Apps 可以完全控制服务器，并通过 bundles 实现基于 Git 的部署；Model Serving 适合原型和已有的部署。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h11-f1",
+      "front": {
+        "en": "Offline vs online evaluation in one line each?",
+        "zh": "用一句话分别说明离线评估和在线评估？"
+      },
+      "back": {
+        "en": "Offline: judges over a curated dataset before release. Online: scorers and user feedback on real traffic after release.",
+        "zh": "离线：发布前用评审器评估精心整理的数据集。在线：发布后在真实流量上运行评分器并收集用户反馈。"
+      }
+    },
+    {
+      "id": "h11-f2",
+      "front": {
+        "en": "Feedback vs expectation?",
+        "zh": "反馈与期望的区别？"
+      },
+      "back": {
+        "en": "Feedback is a verdict on what the agent did; an expectation is ground truth for what it should do.",
+        "zh": "反馈是对智能体所做之事的判定；期望是关于它应当做什么的标准答案。"
+      }
+    },
+    {
+      "id": "h11-f3",
+      "front": {
+        "en": "Three assessment source types?",
+        "zh": "评估记录的三种来源类型？"
+      },
+      "back": {
+        "en": "HUMAN, LLM_JUDGE, CODE (plus a source_id such as an email).",
+        "zh": "HUMAN、LLM_JUDGE、CODE（外加 source_id，例如电子邮件）。"
+      }
+    },
+    {
+      "id": "h11-f4",
+      "front": {
+        "en": "How does the course app save a thumbs up or down?",
+        "zh": "课程应用如何保存赞或踩？"
+      },
+      "back": {
+        "en": "POST /api/feedback calls mlflow.log_feedback(trace_id, name=\"user_feedback\", value, rationale=comment, source=HUMAN email).",
+        "zh": "POST /api/feedback 调用 mlflow.log_feedback(trace_id, name=\"user_feedback\", value, rationale=评论, source=HUMAN 电子邮件)。"
+      }
+    },
+    {
+      "id": "h11-f5",
+      "front": {
+        "en": "Trace metadata keys for user and session?",
+        "zh": "表示用户和会话的追踪元数据键？"
+      },
+      "back": {
+        "en": "mlflow.trace.user and mlflow.trace.session.",
+        "zh": "mlflow.trace.user 和 mlflow.trace.session。"
+      }
+    },
+    {
+      "id": "h11-f6",
+      "front": {
+        "en": "Start a production scorer?",
+        "zh": "如何启动生产评分器？"
+      },
+      "back": {
+        "en": "First scorer = scorer.register(name=...), then scorer = scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=...)).",
+        "zh": "先 scorer = scorer.register(name=...)，再 scorer = scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=...))。"
+      }
+    },
+    {
+      "id": "h11-f7",
+      "front": {
+        "en": "Two SME feedback routes in the course?",
+        "zh": "课程中 SME 反馈的两条途径？"
+      },
+      "back": {
+        "en": "Chat with a deployed agent and rate answers, or label existing traces in a Review App labeling session.",
+        "zh": "与已部署的智能体对话并为回答打分，或在 Review App 的标注会话中标注已有追踪。"
+      }
+    },
+    {
+      "id": "h11-f8",
+      "front": {
+        "en": "Model Serving vs Databricks Apps agent code?",
+        "zh": "Model Serving 与 Databricks Apps 的智能体代码有何不同？"
+      },
+      "back": {
+        "en": "Model Serving: class-based ResponsesAgent via agents.deploy(). Apps: module-level @invoke()/@stream() in MLflow AgentServer, deployed with bundles.",
+        "zh": "Model Serving：通过 agents.deploy() 部署的基于类的 ResponsesAgent。Apps：MLflow AgentServer 中模块级的 @invoke()/@stream()，通过 bundles 部署。"
+      }
+    },
+    {
+      "id": "h11-f9",
+      "front": {
+        "en": "Safe release pattern with aliases?",
+        "zh": "使用别名的安全发布模式？"
+      },
+      "back": {
+        "en": "Register as @challenger, evaluate on old and new rows, then set_registered_model_alias(..., \"champion\", version).",
+        "zh": "注册为 @challenger，在新旧数据行上评估，然后执行 set_registered_model_alias(..., \"champion\", version)。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b08",
+      "anchor": "s-apps",
+      "why": {
+        "en": "Databricks Apps, the host for the course's chat UI and feedback endpoint.",
+        "zh": "Databricks Apps，课程聊天界面和反馈端点的托管平台。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-models",
+      "why": {
+        "en": "Champion and challenger aliases in Unity Catalog.",
+        "zh": "Unity Catalog 中的 champion 与 challenger 别名。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "Traces, sessions and assessments in Experiments.",
+        "zh": "Experiments 中的追踪、会话和评估记录。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "Why SMEs need only CAN_USE on the app.",
+        "zh": "为什么 SME 只需要对应用拥有 CAN_USE 权限。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b05",
+      "anchor": "s-bundles",
+      "why": {
+        "en": "Bundles are how Databricks Apps agents are deployed from Git.",
+        "zh": "bundles 是从 Git 部署 Databricks Apps 智能体的方式。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "s4",
+      "why": {
+        "en": "Bringing SMEs into the loop with feedback and labeling.",
+        "zh": "通过反馈和标注让 SME 参与闭环。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac1",
+      "why": {
+        "en": "Offline gates and online monitoring as one loop.",
+        "zh": "离线把关与在线监控构成同一个循环。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac2",
+      "why": {
+        "en": "Registering, starting and sampling production scorers.",
+        "zh": "注册、启动生产评分器并设置采样。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.3",
+      "anchor": "ac1",
+      "why": {
+        "en": "Agent as a model versus agent as an app.",
+        "zh": "以模型形式部署的智能体与以应用形式部署的智能体。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.5",
+      "anchor": "s1",
+      "why": {
+        "en": "Promoting an agent across environments.",
+        "zh": "在不同环境之间晋升智能体。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h09",
+      "why": {
+        "en": "The harness and built-in judges used in part 1.",
+        "zh": "第 1 部分使用的评估框架和内置评审器。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h10",
+      "why": {
+        "en": "Guideline and custom judges you can register for production.",
+        "zh": "可以注册到生产环境的指南评审器和自定义评审器。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h12",
+      "why": {
+        "en": "Deploy an observable agent as a Databricks App with bundles.",
+        "zh": "用 bundles 把可观测的智能体部署为 Databricks App。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h14",
+      "why": {
+        "en": "Online evaluation of multi-turn conversations.",
+        "zh": "多轮对话的在线评估。"
+      }
+    }
+  ],
+  "services": [
+    "mlflow",
+    "mlflow-evaluate",
+    "mlflow-judges",
+    "guidelines-judge",
+    "mlflow-tracing",
+    "review-app",
+    "production-monitoring",
+    "databricks-apps",
+    "model-registry-uc",
+    "unity-gateway",
+    "model-serving",
+    "responses-agent",
+    "uc-functions",
+    "dabs"
+  ],
+  "sources": [
+    {
+      "title": "Evaluate and monitor AI agents (MLflow 3)",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+    },
+    {
+      "title": "Production monitoring for GenAI",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+    },
+    {
+      "title": "Align LLM judges with human feedback",
+      "url": "https://docs.databricks.com/gcp/en/mlflow3/genai/eval-monitor/align-judges"
+    },
+    {
+      "title": "Databricks Apps",
+      "url": "https://docs.databricks.com/aws/en/dev-tools/databricks-apps/"
+    },
+    {
+      "title": "Authentication for AI agents (Databricks Apps)",
+      "url": "https://docs.databricks.com/aws/en/agents/agent-framework/agent-authentication"
+    }
+  ]
+}

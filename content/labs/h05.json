@@ -1,0 +1,1325 @@
+{
+  "id": "h05",
+  "course": {
+    "id": "5856",
+    "title": {
+      "en": "Building Agentic Applications on Databricks",
+      "zh": "在 Databricks 上构建智能体应用"
+    },
+    "notebooks": [
+      "01 Lecture - Agents, MCP, and AI Governance on Databricks",
+      "02 Demo - Building Agent Tools on Databricks"
+    ]
+  },
+  "title": {
+    "en": "Agent tools: Unity Catalog functions served over managed MCP",
+    "zh": "智能体工具：通过托管 MCP 提供的 Unity Catalog 函数"
+  },
+  "summary": {
+    "en": "Build one SQL tool and one Python tool as Unity Catalog functions, test each of them three ways, discover and call them through the Databricks managed MCP server, watch a model choose between them, and finish by calling the Genie One managed MCP.",
+    "zh": "把一个 SQL 工具和一个 Python 工具构建为 Unity Catalog 函数，用三种方式分别测试，再通过 Databricks 托管 MCP 服务器发现并调用它们，观察模型如何在两者之间做选择，最后调用 Genie One 托管 MCP。"
+  },
+  "minutes": 50,
+  "level": 2,
+  "objectives": [
+    {
+      "en": "Create a SQL function with `COMMENT` clauses that an agent can read as a tool description",
+      "zh": "创建带有 `COMMENT` 子句的 SQL 函数，让智能体能把它读作工具说明"
+    },
+    {
+      "en": "Register a typed, documented Python function with `DatabricksFunctionClient().create_python_function()`",
+      "zh": "用 `DatabricksFunctionClient().create_python_function()` 注册带类型提示和文档的 Python 函数"
+    },
+    {
+      "en": "Test a tool in SQL, with `execute_function()`, and over MCP before any agent uses it",
+      "zh": "在任何智能体使用之前，先用 SQL、`execute_function()` 和 MCP 测试工具"
+    },
+    {
+      "en": "Discover and call Unity Catalog functions through the managed MCP URL `/api/2.0/mcp/functions/{catalog}/{schema}`",
+      "zh": "通过托管 MCP URL `/api/2.0/mcp/functions/{catalog}/{schema}` 发现并调用 Unity Catalog 函数"
+    },
+    {
+      "en": "Read which tool a model picks, and with which arguments, when you offer it several tools",
+      "zh": "在向模型提供多个工具时，读懂它选择了哪个工具以及传了哪些参数"
+    },
+    {
+      "en": "Call a Databricks-provided managed MCP (Genie One) asynchronously and poll for its answer",
+      "zh": "以异步方式调用 Databricks 提供的托管 MCP（Genie One）并轮询其答案"
+    }
+  ],
+  "setup": {
+    "en": "- **Compute:** serverless notebook, environment version 6 (the course was tested there).\n- **Catalog and schema:** one you can `CREATE FUNCTION` in. This lab writes `<catalog>.<schema>`; the course uses a per-user catalog and the schema `agent_training`.\n- **Data:** the table `sf_airbnb_listings` (San Francisco Airbnb listings), created by the classroom setup from a Delta Sharing sample.\n- **Model:** a Unity Catalog model service `<catalog>.<schema>.agent-training-model` that routes through Unity Gateway (the exam guide calls it AI Gateway) to `databricks-gpt-5-2`. Any tool-calling chat model you can reach works for Part 4.\n- **Libraries:** `unitycatalog-ai[databricks]`, `databricks-mcp`, `databricks-sdk`, `databricks-openai`, `nest-asyncio`.\n- **Genie One step:** `EXECUTE` on the `system.ai` schema (the course grants it to all account users).",
+    "zh": "- **计算：** serverless notebook，环境版本 6（课程在此版本上测试）。\n- **Catalog 和 schema：** 一个你有权 `CREATE FUNCTION` 的位置。本实验写作 `<catalog>.<schema>`；课程使用每个用户自己的 catalog 和 schema `agent_training`。\n- **数据：** 表 `sf_airbnb_listings`（旧金山 Airbnb 房源），由课堂初始化脚本从 Delta Sharing 示例创建。\n- **模型：** 一个 Unity Catalog 模型服务 `<catalog>.<schema>.agent-training-model`，经 Unity Gateway（考试大纲称为 AI Gateway）路由到 `databricks-gpt-5-2`。第 4 部分可以使用任何你能访问的、支持工具调用的聊天模型。\n- **库：** `unitycatalog-ai[databricks]`、`databricks-mcp`、`databricks-sdk`、`databricks-openai`、`nest-asyncio`。\n- **Genie One 步骤：** 需要 `system.ai` schema 的 `EXECUTE` 权限（课程已授予所有账户用户）。"
+  },
+  "concepts": [
+    {
+      "id": "c-agent",
+      "heading": {
+        "en": "An agent is a model in a loop, and its tools are Unity Catalog functions",
+        "zh": "智能体是在循环中运行的模型，它的工具是 Unity Catalog 函数"
+      },
+      "body": {
+        "en": "A plain LLM call maps one prompt to one answer. An agent wraps the model in a loop: it plans, calls a tool, reads the result, and decides what to do next until the goal is met. The tools are what keep it grounded in real data instead of its training memory.\n\nOn Databricks the recommended home for a tool is a **Unity Catalog function**. That gives every tool a three-level name, `EXECUTE` permissions, lineage, and a place in **Catalog Explorer**, so an agent action is permission-checked and auditable like any other data access.\n\nThe course lists four common tool patterns: structured retrieval (query tables), unstructured retrieval (search documents), code interpreter (run Python), and external connections (call services such as Slack).",
+        "zh": "普通的 LLM 调用把一个提示词映射为一个回答。智能体把模型包在一个循环里：它先规划，调用工具，读取结果，再决定下一步，直到目标完成。工具让它依据真实数据作答，而不是依赖训练时的记忆。\n\n在 Databricks 上，工具推荐放在 **Unity Catalog 函数**中。这样每个工具都有三级名称、`EXECUTE` 权限、血缘关系，并出现在 **Catalog Explorer** 里，因此智能体的每个动作都像其他数据访问一样经过权限检查并可审计。\n\n课程列出了四种常见工具模式：结构化检索（查询表）、非结构化检索（搜索文档）、代码解释器（运行 Python）以及外部连接（调用 Slack 等服务）。"
+      }
+    },
+    {
+      "id": "c-sqlpy",
+      "heading": {
+        "en": "SQL tools versus Python tools",
+        "zh": "SQL 工具与 Python 工具"
+      },
+      "body": {
+        "en": "Both are user-defined functions (UDFs) in Unity Catalog; they differ in what they are good at.\n\n| | SQL function | Python function |\n|---|---|---|\n| Best for | Aggregations and lookups on governed tables | Logic SQL cannot express: HTTP calls, parsing, custom math |\n| Created with | `CREATE OR REPLACE FUNCTION ... LANGUAGE SQL` | `DatabricksFunctionClient().create_python_function(func=...)` |\n| What the model reads | Function `COMMENT` and each parameter `COMMENT` | Docstring, parameter names and type hints |\n\nIn both cases the description is the interface. The model never sees your code, only the name, the parameter schema and the text you wrote.",
+        "zh": "两者都是 Unity Catalog 中的用户自定义函数（UDF），区别在于各自擅长的事情。\n\n| | SQL 函数 | Python 函数 |\n|---|---|---|\n| 最适合 | 对受治理表做聚合和查找 | SQL 无法表达的逻辑：HTTP 调用、解析、自定义计算 |\n| 创建方式 | `CREATE OR REPLACE FUNCTION ... LANGUAGE SQL` | `DatabricksFunctionClient().create_python_function(func=...)` |\n| 模型读取的内容 | 函数的 `COMMENT` 和每个参数的 `COMMENT` | docstring、参数名和类型提示 |\n\n无论哪种，说明文字就是接口。模型看不到你的代码，只能看到名称、参数 schema 和你写的文字。"
+      }
+    },
+    {
+      "id": "c-mcp",
+      "heading": {
+        "en": "MCP: register once, reach from any framework",
+        "zh": "MCP：注册一次，任何框架都能调用"
+      },
+      "body": {
+        "en": "The **Model Context Protocol (MCP)** is an open standard for connecting agents to tools. Without it, every framework needs its own glue for every tool. With it, a client asks the server `tools/list` at runtime, reads each tool's name, description and JSON input schema, and invokes one with `tools/call`. Each call is an HTTP POST carrying a JSON-RPC 2.0 payload.\n\nDatabricks hosts **managed MCP servers** for its own resources:\n- `/api/2.0/mcp/functions/{catalog}/{schema}` serves the Unity Catalog functions in a schema.\n- `/api/2.0/mcp/vector-search/{catalog}/{schema}` serves AI Search indexes.\n- `/api/2.0/mcp/genie/{space_id}` serves a Genie Agent.\n\nTools appear as `catalog__schema__function` (double underscores). Unity Catalog permissions are enforced on every call, and Unity Gateway can run MCP calls on behalf of the requesting user instead of a shared service account.",
+        "zh": "**Model Context Protocol（MCP）** 是把智能体连接到工具的开放标准。没有它，每个框架都要为每个工具写专门的胶水代码。有了它，客户端在运行时向服务器发送 `tools/list`，读取每个工具的名称、说明和 JSON 输入 schema，再用 `tools/call` 调用其中一个。每次调用都是一个携带 JSON-RPC 2.0 负载的 HTTP POST。\n\nDatabricks 为自己的资源托管了 **托管 MCP 服务器**：\n- `/api/2.0/mcp/functions/{catalog}/{schema}` 提供某个 schema 中的 Unity Catalog 函数。\n- `/api/2.0/mcp/vector-search/{catalog}/{schema}` 提供 AI Search 索引。\n- `/api/2.0/mcp/genie/{space_id}` 提供一个 Genie Agent。\n\n工具名称形如 `catalog__schema__function`（双下划线）。每次调用都会执行 Unity Catalog 权限检查，Unity Gateway 还能以发起请求的用户身份执行 MCP 调用，而不是使用共享的服务账号。"
+      }
+    },
+    {
+      "id": "c-when",
+      "heading": {
+        "en": "One agent or several?",
+        "zh": "一个智能体还是多个？"
+      },
+      "body": {
+        "en": "The lecture gives a rule of thumb: a single agent works well up to roughly 8 to 10 tools in one domain with one owning team. Split into a supervisor with workers when tool selection starts to fail, instructions start to conflict, or different teams need to own different capabilities. Start with one agent; this lab builds the tools that agent will use, and lab h07 builds the multi-agent version.",
+        "zh": "讲座给出一条经验法则：在单一领域、由一个团队负责的情况下，单个智能体大约能很好地处理 8 到 10 个工具。当工具选择开始出错、指令开始互相冲突，或不同团队需要各自负责不同能力时，再拆分为一个监督者加多个工作者。先从一个智能体开始；本实验构建这个智能体要用的工具，实验 h07 再构建多智能体版本。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1. Build and test a SQL tool",
+        "zh": "第 1 部分：构建并测试 SQL 工具"
+      },
+      "intro": {
+        "en": "Start with the client you will use for Python tools, then write a SQL function whose comments tell a model exactly when and how to use it.",
+        "zh": "先初始化稍后用于 Python 工具的客户端，再写一个 SQL 函数，用注释准确告诉模型何时、如何使用它。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Initialize the Databricks function client",
+            "zh": "初始化 Databricks 函数客户端"
+          },
+          "explain": {
+            "en": "`DatabricksFunctionClient` is the Unity Catalog AI client for creating, listing and executing UC functions from Python. Its default execution mode is **serverless**, which runs a function in an isolated serverless environment rather than in your notebook process. A **local** mode also exists for debugging.",
+            "zh": "`DatabricksFunctionClient` 是 Unity Catalog AI 客户端，用来在 Python 中创建、列出和执行 UC 函数。它的默认执行模式是 **serverless**，函数会在隔离的 serverless 环境中运行，而不是在你的 notebook 进程里。另有用于调试的 **local** 模式。"
+          },
+          "code": {
+            "en": "from unitycatalog.ai.core.databricks import DatabricksFunctionClient\n\n# Serverless execution mode is the default\nclient = DatabricksFunctionClient()",
+            "zh": "from unitycatalog.ai.core.databricks import DatabricksFunctionClient\n\n# 默认执行模式为 serverless\nclient = DatabricksFunctionClient()"
+          },
+          "lang": "python",
+          "why": {
+            "en": "One client object handles both registration (`create_python_function`) and testing (`execute_function`) for the rest of the lab.",
+            "zh": "本实验后面的注册（`create_python_function`）和测试（`execute_function`）都由这一个客户端对象完成。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Create `avg_neigh_price` as a documented SQL function",
+            "zh": "把 `avg_neigh_price` 创建为带文档的 SQL 函数"
+          },
+          "explain": {
+            "en": "The function averages the nightly price for one neighborhood. Four details make it a good tool: a descriptive parameter name, a `COMMENT` on that parameter with example values, a function-level `COMMENT` that says what comes back, and `DETERMINISTIC` because the same input always gives the same output. The price column is cleaned with `REGEXP_REPLACE` before the cast, so the function works whether prices are stored as text such as `$1,250.00` or as numbers.",
+            "zh": "这个函数计算某个街区的平均每晚价格。有四个细节让它成为好工具：描述性的参数名、带示例值的参数 `COMMENT`、说明返回内容的函数级 `COMMENT`，以及 `DETERMINISTIC`（相同输入总是得到相同输出）。价格列在转换前先用 `REGEXP_REPLACE` 清洗，因此无论价格以 `$1,250.00` 这样的文本还是数字存储，函数都能工作。"
+          },
+          "code": "CREATE OR REPLACE FUNCTION <catalog>.<schema>.avg_neigh_price(\n  neighborhood_name STRING COMMENT \"The neighborhood name to filter by (e.g., 'Mission', 'Upper Market')\"\n)\nRETURNS DOUBLE\nLANGUAGE SQL\nDETERMINISTIC\nCOMMENT 'Calculates the average listing price for a specific neighborhood in San Francisco. Returns the average price as a numeric value. Price strings are cleaned and converted to numeric values before averaging.'\nRETURN\nSELECT AVG(CAST(REGEXP_REPLACE(price, '[^0-9.]', '') AS DOUBLE))\nFROM <catalog>.<schema>.sf_airbnb_listings\nWHERE neighbourhood_cleansed = neighborhood_name\n  AND price IS NOT NULL\n  AND REGEXP_REPLACE(price, '[^0-9.]', '') != ''",
+          "lang": "sql",
+          "output": "OK",
+          "why": {
+            "en": "Over MCP, the function `COMMENT` becomes the tool description and the parameter `COMMENT` becomes the argument description in the JSON schema. That text is all a model has to decide whether to call the tool.",
+            "zh": "通过 MCP 时，函数的 `COMMENT` 会成为工具说明，参数的 `COMMENT` 会成为 JSON schema 中的参数说明。模型决定是否调用这个工具时，只有这些文字可依据。"
+          },
+          "pitfall": {
+            "en": "Leaving out the parameter `COMMENT` still compiles, but the model then sees only `neighborhood_name: string` and may pass \"Mission District\" or a ZIP code. Put real example values in the comment.",
+            "zh": "省略参数 `COMMENT` 依然能编译，但模型只能看到 `neighborhood_name: string`，可能会传入 \"Mission District\" 或邮编。请在注释中写上真实的示例值。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b03",
+              "anchor": "s-hierarchy",
+              "why": {
+                "en": "Functions live at the same catalog.schema level as tables.",
+                "zh": "函数与表一样位于 catalog.schema 层级。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Test the SQL tool in SQL",
+            "zh": "在 SQL 中测试 SQL 工具"
+          },
+          "explain": {
+            "en": "Call the function like any built-in function before an agent ever sees it. Try a valid neighborhood and one that does not exist.",
+            "zh": "在智能体看到它之前，先像调用内置函数一样调用它。分别试一个存在的街区和一个不存在的街区。"
+          },
+          "code": "SELECT <catalog>.<schema>.avg_neigh_price('Mission')          AS mission_avg_price,\n       <catalog>.<schema>.avg_neigh_price('Mission District') AS wrong_name",
+          "lang": "sql",
+          "output": "mission_avg_price   wrong_name\n------------------  ----------\n221.53...           null",
+          "why": {
+            "en": "A tool that is wrong in SQL will be wrong for the agent too, only harder to debug. Testing here isolates the logic from the model.",
+            "zh": "在 SQL 中出错的工具，在智能体那里也会出错，只是更难排查。在这里测试可以把逻辑和模型隔离开。"
+          },
+          "pitfall": {
+            "en": "An unknown neighborhood returns `null`, not an error. An agent may then say \"no data\" or invent a number. Exact-match filters need the allowed values spelled out in the comment (lab h06 fixes exactly this kind of problem).",
+            "zh": "未知的街区返回 `null` 而不是错误。智能体可能因此回答“没有数据”，甚至编造一个数字。精确匹配的过滤条件需要在注释里写明允许的取值（实验 h06 专门修复这类问题）。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2. Build, register and test a Python tool",
+        "zh": "第 2 部分：构建、注册并测试 Python 工具"
+      },
+      "intro": {
+        "en": "Python tools cover what SQL cannot, such as fetching a web page. Test the function in the notebook first, then register it to Unity Catalog and test it again there.",
+        "zh": "Python 工具负责 SQL 做不到的事情，比如抓取网页。先在 notebook 中测试函数，再把它注册到 Unity Catalog 并在那里再测一次。"
+      },
+      "steps": [
+        {
+          "id": "s4",
+          "title": {
+            "en": "Write `airbnb_posting_info` with type hints and a docstring",
+            "zh": "编写带类型提示和 docstring 的 `airbnb_posting_info`"
+          },
+          "explain": {
+            "en": "The function fetches a listing page by ID and pulls out the description, review count and rating with regular expressions. Notice three habits from the course's best practices: explicit type hints (`id: int`, `-> str`), a Google-style docstring with `Args` and `Returns`, and imports inside the function body so they travel with the function when Unity Catalog runs it.",
+            "zh": "这个函数按 ID 抓取房源页面，并用正则表达式提取描述、评论数和评分。注意课程最佳实践中的三个习惯：显式类型提示（`id: int`、`-> str`），带 `Args` 和 `Returns` 的 Google 风格 docstring，以及把 import 写在函数体内，这样 Unity Catalog 运行函数时依赖会随函数一起带上。"
+          },
+          "code": {
+            "en": "def airbnb_posting_info(id: int) -> str:\n    \"\"\"\n    Fetches Airbnb posting information as formatted text.\n\n    Args:\n        id (int): Airbnb listing ID (e.g., 958)\n\n    Returns:\n        str: Formatted listing information (description, reviews, and rating) or error message\n    \"\"\"\n    import re          # imports inside the body travel with the UC function\n    import requests\n\n    try:\n        response = requests.get(f\"https://www.airbnb.com/rooms/{id}\", timeout=10)\n        if response.status_code != 200:\n            return f\"Request failed with status code: {response.status_code}\"\n        html = response.text\n        desc = re.search(r'\"metaDescription\":\"([^\"]+)\"', html)\n        reviews = re.search(r'\"reviewCount\":(\\d+)', html)\n        rating = re.search(r'\"starRating\":([\\d.]+)', html)\n        description = desc.group(1).replace('\\\\n', ' ') if desc else \"Description not found\"\n        return (f\"Description: {description}\\n\\n\"\n                f\"Reviews: {reviews.group(1) if reviews else 'N/A'}\\n\"\n                f\"Rating: {rating.group(1) if rating else 'N/A'} stars\")\n    except requests.exceptions.RequestException as e:\n        return f\"Request error: {str(e)}\"\n\nprint(airbnb_posting_info(958))",
+            "zh": "def airbnb_posting_info(id: int) -> str:\n    \"\"\"\n    Fetches Airbnb posting information as formatted text.\n\n    Args:\n        id (int): Airbnb listing ID (e.g., 958)\n\n    Returns:\n        str: Formatted listing information (description, reviews, and rating) or error message\n    \"\"\"\n    import re          # 写在函数体内的 import 会随 UC 函数一起带走\n    import requests\n\n    try:\n        response = requests.get(f\"https://www.airbnb.com/rooms/{id}\", timeout=10)\n        if response.status_code != 200:\n            return f\"Request failed with status code: {response.status_code}\"\n        html = response.text\n        desc = re.search(r'\"metaDescription\":\"([^\"]+)\"', html)\n        reviews = re.search(r'\"reviewCount\":(\\d+)', html)\n        rating = re.search(r'\"starRating\":([\\d.]+)', html)\n        description = desc.group(1).replace('\\\\n', ' ') if desc else \"Description not found\"\n        return (f\"Description: {description}\\n\\n\"\n                f\"Reviews: {reviews.group(1) if reviews else 'N/A'}\\n\"\n                f\"Rating: {rating.group(1) if rating else 'N/A'} stars\")\n    except requests.exceptions.RequestException as e:\n        return f\"Request error: {str(e)}\"\n\nprint(airbnb_posting_info(958))"
+          },
+          "lang": "python",
+          "output": "Description: Bright, quiet room near Duboce Park ...\n\nReviews: 248\nRating: 4.87 stars",
+          "why": {
+            "en": "Testing at notebook level catches errors in seconds. Once the function is in Unity Catalog, every fix means another registration.",
+            "zh": "在 notebook 层面测试能在几秒内发现错误。函数一旦进入 Unity Catalog，每次修改都意味着重新注册。"
+          },
+          "pitfall": {
+            "en": "The function returns an error string instead of raising. That is deliberate for agent tools: the model reads \"Request failed ...\" and can explain it, while an exception would end the tool call with a stack trace the model cannot use.",
+            "zh": "这个函数返回错误字符串而不是抛出异常。对智能体工具来说这是有意为之：模型读到 \"Request failed ...\" 后能向用户解释，而异常会让工具调用以模型无法利用的堆栈信息结束。"
+          }
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Register the function to Unity Catalog",
+            "zh": "把函数注册到 Unity Catalog"
+          },
+          "explain": {
+            "en": "`create_python_function()` inspects the function's signature and docstring and creates a Python UDF with matching parameter types and comments. `replace=True` overwrites an earlier version with the same name.",
+            "zh": "`create_python_function()` 会检查函数签名和 docstring，创建参数类型和注释都与之对应的 Python UDF。`replace=True` 会覆盖同名的旧版本。"
+          },
+          "code": "function_info = client.create_python_function(\n    func=airbnb_posting_info,\n    catalog=catalog_name,\n    schema=schema_name,\n    replace=True,\n)\nprint(function_info.full_name)",
+          "lang": "python",
+          "output": "<catalog>.<schema>.airbnb_posting_info",
+          "why": {
+            "en": "Registration turns a notebook-only function into a governed object: anyone with `EXECUTE` can call it, from SQL, from Python, or from an agent over MCP.",
+            "zh": "注册把一个只存在于 notebook 的函数变成受治理的对象：任何拥有 `EXECUTE` 权限的人都可以从 SQL、Python 或通过 MCP 从智能体调用它。"
+          },
+          "pitfall": {
+            "en": "The client builds the UC signature from type hints. A parameter without a hint, or a type that does not map to a Spark SQL type (for example a custom class), stops the registration. Keep inputs and outputs to simple types such as `str`, `int`, `float`, `bool`, lists and dicts.",
+            "zh": "客户端根据类型提示构建 UC 签名。缺少类型提示的参数，或无法映射为 Spark SQL 类型的类型（例如自定义类），都会导致注册失败。输入输出请保持为 `str`、`int`、`float`、`bool`、list 和 dict 这样的简单类型。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b03",
+              "anchor": "s-explorer",
+              "why": {
+                "en": "Find the registered function and its comments in Catalog Explorer.",
+                "zh": "在 Catalog Explorer 中查看已注册的函数及其注释。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Execute the registered function",
+            "zh": "执行已注册的函数"
+          },
+          "explain": {
+            "en": "Run the Unity Catalog version, not the notebook version, with `execute_function()`. Parameters go in a dict keyed by name. The same call works in SQL as `SELECT <catalog>.<schema>.airbnb_posting_info(958)`.",
+            "zh": "用 `execute_function()` 运行 Unity Catalog 中的版本，而不是 notebook 中的版本。参数以按名称为键的字典传入。同样的调用在 SQL 中写作 `SELECT <catalog>.<schema>.airbnb_posting_info(958)`。"
+          },
+          "code": "result = client.execute_function(\n    function_name=f\"{catalog_name}.{schema_name}.airbnb_posting_info\",\n    parameters={\"id\": 958},\n)\nprint(result.value)",
+          "lang": "python",
+          "output": "Description: Bright, quiet room near Duboce Park ...\n\nReviews: 248\nRating: 4.87 stars",
+          "why": {
+            "en": "Matching output proves that the registered copy behaves like the prototype, including its imports and network access in the serverless sandbox.",
+            "zh": "输出一致说明注册后的副本与原型行为相同，包括其中的 import 以及在 serverless 沙箱中的网络访问。"
+          },
+          "pitfall": {
+            "en": "If your workspace restricts outbound internet for serverless, the notebook test can pass while the UC execution returns \"Request error ...\". Always test the registered copy, not only the notebook copy.",
+            "zh": "如果你的工作区限制了 serverless 的出站网络，notebook 测试可能通过，而 UC 执行却返回 \"Request error ...\"。务必测试注册后的副本，而不只是 notebook 中的副本。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3. Discover and call the tools over managed MCP",
+        "zh": "第 3 部分：通过托管 MCP 发现并调用工具"
+      },
+      "intro": {
+        "en": "Now look at the tools the way an agent does: through the managed MCP server for your schema.",
+        "zh": "现在像智能体那样看待这些工具：通过你的 schema 对应的托管 MCP 服务器。"
+      },
+      "steps": [
+        {
+          "id": "s7",
+          "title": {
+            "en": "Point an MCP client at your schema",
+            "zh": "把 MCP 客户端指向你的 schema"
+          },
+          "explain": {
+            "en": "`DatabricksMCPClient` connects to any MCP server URL and authenticates with a `WorkspaceClient`. The managed server for UC functions lives at `/api/2.0/mcp/functions/{catalog}/{schema}`. `nest_asyncio.apply()` lets the client's async internals run inside the notebook's already running event loop.",
+            "zh": "`DatabricksMCPClient` 可以连接任意 MCP 服务器 URL，并通过 `WorkspaceClient` 完成认证。UC 函数的托管服务器位于 `/api/2.0/mcp/functions/{catalog}/{schema}`。`nest_asyncio.apply()` 让客户端内部的异步代码能在 notebook 已经运行的事件循环中执行。"
+          },
+          "code": "import nest_asyncio\nnest_asyncio.apply()\n\nfrom databricks.sdk import WorkspaceClient\nfrom databricks_mcp import DatabricksMCPClient\n\nws = WorkspaceClient()\nworkspace_host = f\"https://{spark.conf.get('spark.databricks.workspaceUrl')}\"\nmcp_url = f\"{workspace_host}/api/2.0/mcp/functions/{catalog_name}/{schema_name}\"\n\nmcp_client = DatabricksMCPClient(server_url=mcp_url, workspace_client=ws)",
+          "lang": "python",
+          "why": {
+            "en": "One URL exposes every function in the schema. Add a function to the schema and every MCP-aware agent can see it on its next `tools/list`, with no code change.",
+            "zh": "一个 URL 就能暴露 schema 中的所有函数。往 schema 里新增函数后，所有支持 MCP 的智能体在下一次 `tools/list` 时都能看到它，无需改代码。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "s2",
+              "why": {
+                "en": "Managed, external and custom MCP servers compared.",
+                "zh": "托管、外部和自定义 MCP 服务器的比较。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "List the tools",
+            "zh": "列出工具"
+          },
+          "explain": {
+            "en": "`list_tools()` sends `tools/list` and returns each tool's name, description and `inputSchema`. Both the SQL and the Python function appear, named `catalog__schema__function`.",
+            "zh": "`list_tools()` 发送 `tools/list`，返回每个工具的名称、说明和 `inputSchema`。SQL 函数和 Python 函数都会出现，名称形如 `catalog__schema__function`。"
+          },
+          "code": "tools = mcp_client.list_tools()\nfor tool in tools:\n    print(f\"Tool: {tool.name}\")\n    print(f\"  Description: {tool.description}\")\n    print(f\"  Input schema: {tool.inputSchema}\")",
+          "lang": "python",
+          "output": "Tool: <catalog>__<schema>__airbnb_posting_info\n  Description: Fetches Airbnb posting information as formatted text. ...\n  Input schema: {'type': 'object', 'properties': {'id': {'type': 'integer', ...}}, 'required': ['id']}\nTool: <catalog>__<schema>__avg_neigh_price\n  Description: Calculates the average listing price for a specific neighborhood in San Francisco. ...\n  Input schema: {'type': 'object', 'properties': {'neighborhood_name': {'type': 'string', 'description': \"The neighborhood name to filter by (e.g., 'Mission', 'Upper Market')\"}}, ...}",
+          "why": {
+            "en": "This printout is exactly what a model receives. If the description here is vague, fix it in Unity Catalog, not in the agent.",
+            "zh": "这段输出正是模型收到的内容。如果这里的说明含糊，就到 Unity Catalog 里修改，而不是在智能体代码里修改。"
+          },
+          "pitfall": {
+            "en": "Do not pick a tool with `tools[0]`. The order of the list is not guaranteed, so select tools by name.",
+            "zh": "不要用 `tools[0]` 来选工具。列表顺序没有保证，应按名称选择工具。"
+          }
+        },
+        {
+          "id": "s9",
+          "title": {
+            "en": "Call a tool through MCP",
+            "zh": "通过 MCP 调用工具"
+          },
+          "explain": {
+            "en": "Build the full MCP name and call the tool with a dict of arguments. A SQL scalar function returns its value in `structuredContent[\"rows\"]`.",
+            "zh": "拼出完整的 MCP 名称，并用参数字典调用工具。SQL 标量函数的值在 `structuredContent[\"rows\"]` 中返回。"
+          },
+          "code": {
+            "en": "# MCP tool names have the form catalog__schema__function\ntool_name = f\"{catalog_name}__{schema_name}__avg_neigh_price\"\n\nresult = await mcp_client.acall_tool(tool_name, {\"neighborhood_name\": \"Mission\"})\nprint(f\"Answer: {result.structuredContent['rows'][0][0]:.2f}\")",
+            "zh": "# MCP 工具名称形如 catalog__schema__function\ntool_name = f\"{catalog_name}__{schema_name}__avg_neigh_price\"\n\nresult = await mcp_client.acall_tool(tool_name, {\"neighborhood_name\": \"Mission\"})\nprint(f\"Answer: {result.structuredContent['rows'][0][0]:.2f}\")"
+          },
+          "lang": "python",
+          "output": "Answer: 221.53",
+          "why": {
+            "en": "This is the same round trip an agent framework makes: `tools/call` over HTTP, permission check in Unity Catalog, execution on Databricks compute, result back as JSON.",
+            "zh": "这正是智能体框架所做的往返：通过 HTTP 发送 `tools/call`，在 Unity Catalog 中做权限检查，在 Databricks 计算上执行，再以 JSON 返回结果。"
+          },
+          "pitfall": {
+            "en": "Argument keys must match the UC parameter names exactly. Passing `{\"neighborhood\": \"Mission\"}` fails the schema check because the parameter is `neighborhood_name`.",
+            "zh": "参数键必须与 UC 参数名完全一致。传入 `{\"neighborhood\": \"Mission\"}` 会因为参数名是 `neighborhood_name` 而无法通过 schema 校验。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4. Let a model choose, then use a Databricks managed MCP",
+        "zh": "第 4 部分：让模型来选择，再使用 Databricks 托管 MCP"
+      },
+      "intro": {
+        "en": "Offer the tools to a model and read its decision. Then connect to a ready-made MCP that Databricks provides.",
+        "zh": "把工具提供给模型并读懂它的决定。然后连接 Databricks 提供的现成 MCP。"
+      },
+      "steps": [
+        {
+          "id": "s10",
+          "title": {
+            "en": "Write a helper that offers MCP tools to a model",
+            "zh": "编写一个把 MCP 工具提供给模型的辅助函数"
+          },
+          "explain": {
+            "en": "`ask_model` reads tool definitions from the MCP server, converts them to the Chat Completions `tools` format, and sends one question to the model service through Unity Gateway. It prints the tool calls the model wants to make. It does **not** run them: executing tools and feeding results back is the agent loop you build in lab h07.",
+            "zh": "`ask_model` 从 MCP 服务器读取工具定义，把它们转换为 Chat Completions 的 `tools` 格式，再经 Unity Gateway 向模型服务发送一个问题。它会打印模型想要发起的工具调用，但 **不会** 执行它们：执行工具并把结果回传给模型，是你在实验 h07 中构建的智能体循环。"
+          },
+          "code": {
+            "en": "import json\nfrom databricks_openai import DatabricksOpenAI\n\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"  # UC model service\nllm_client = DatabricksOpenAI(workspace_client=ws, use_ai_gateway=True)\n\ndef ask_model(question, tool_names=None):\n    offered = [t for t in mcp_client.list_tools() if t.name.split(\"__\")[-1] in (tool_names or [])]\n    tool_specs = [{\"type\": \"function\",\n                   \"function\": {\"name\": t.name, \"description\": t.description or \"\",\n                                \"parameters\": t.inputSchema}} for t in offered]\n    extra = {\"tools\": tool_specs} if tool_specs else {}\n    response = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}], **extra)\n    message = response.choices[0].message\n    if message.tool_calls:\n        print(\"The model wants to call:\")\n        for call in message.tool_calls:\n            print(f\"  - {call.function.name.split('__')[-1]}({json.loads(call.function.arguments)})\")\n    else:\n        print(message.content)",
+            "zh": "import json\nfrom databricks_openai import DatabricksOpenAI\n\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"  # UC 模型服务\nllm_client = DatabricksOpenAI(workspace_client=ws, use_ai_gateway=True)\n\ndef ask_model(question, tool_names=None):\n    offered = [t for t in mcp_client.list_tools() if t.name.split(\"__\")[-1] in (tool_names or [])]\n    tool_specs = [{\"type\": \"function\",\n                   \"function\": {\"name\": t.name, \"description\": t.description or \"\",\n                                \"parameters\": t.inputSchema}} for t in offered]\n    extra = {\"tools\": tool_specs} if tool_specs else {}\n    response = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}], **extra)\n    message = response.choices[0].message\n    if message.tool_calls:\n        print(\"The model wants to call:\")\n        for call in message.tool_calls:\n            print(f\"  - {call.function.name.split('__')[-1]}({json.loads(call.function.arguments)})\")\n    else:\n        print(message.content)"
+          },
+          "lang": "python",
+          "why": {
+            "en": "The model is addressed by a Unity Catalog **model service** name, not a raw endpoint. Access is then governed by UC permissions, and the model behind the service can change without touching this code.",
+            "zh": "这里用 Unity Catalog **模型服务** 的名称来指定模型，而不是直接使用端点。这样访问由 UC 权限治理，服务背后的模型也可以更换而无需改动这段代码。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-gateway",
+              "why": {
+                "en": "Unity Gateway sits in front of every model and MCP call.",
+                "zh": "Unity Gateway 位于每次模型调用和 MCP 调用之前。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Ask the same question without and with tools",
+            "zh": "分别在不提供和提供工具的情况下问同一个问题"
+          },
+          "explain": {
+            "en": "The question needs a neighborhood average (SQL tool) and listing details (Python tool). Without tools the model can only answer from general knowledge. With both tools it plans two calls and fills each argument from the question.",
+            "zh": "这个问题需要街区平均价（SQL 工具）和房源详情（Python 工具）。没有工具时，模型只能凭一般知识回答。提供两个工具后，它会规划两次调用，并从问题中提取每个参数。"
+          },
+          "code": "question = (\"Compare the average price in Mission with the detailed information \"\n            \"for listing 958. Which provides better value?\")\n\nask_model(question)\nprint(\"-\" * 40)\nask_model(question, tool_names=[\"avg_neigh_price\", \"airbnb_posting_info\"])",
+          "lang": "python",
+          "output": "I don't have access to current listing data, but generally the Mission is ... To compare, I would need the neighborhood's average price and the listing's details ...\n----------------------------------------\nThe model wants to call:\n  - avg_neigh_price({'neighborhood_name': 'Mission'})\n  - airbnb_posting_info({'id': 958})",
+          "why": {
+            "en": "The model matched \"average price in Mission\" to the SQL tool and \"listing 958\" to the Python tool using only names, types and descriptions. Calls can vary slightly between runs. You can repeat this test without code in **AI Playground**: choose a tool-calling model, add the two UC functions as tools, and each call shows up as a trace.",
+            "zh": "模型仅凭名称、类型和说明，就把 “average price in Mission” 对应到 SQL 工具、把 “listing 958” 对应到 Python 工具。不同运行之间调用可能略有差异。你也可以在 **AI Playground** 中无代码地重复这个测试：选择支持工具调用的模型，把两个 UC 函数添加为工具，每次调用都会以追踪的形式显示。"
+          },
+          "pitfall": {
+            "en": "A tool call in this output is a request, not a result. Nothing has executed yet, so do not read the numbers from here; an agent loop must run the tool and return its output to the model.",
+            "zh": "这里输出的工具调用只是请求，不是结果。此时什么都还没有执行，所以不要从这里读取数字；必须由智能体循环执行工具，并把输出返回给模型。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-playground",
+              "why": {
+                "en": "Playground lets you attach UC functions as tools and watch the calls.",
+                "zh": "Playground 可以把 UC 函数挂为工具并观察调用。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "Call the Genie One managed MCP and poll asynchronously",
+            "zh": "调用 Genie One 托管 MCP 并异步轮询"
+          },
+          "explain": {
+            "en": "Besides MCP servers for your own functions, Databricks offers ready-made MCPs listed under **Unity Gateway > MCPs**. Genie One answers asynchronously: `genie_ask` starts a conversation and returns IDs, `genie_poll_response` reports progress, and `genie_get_query_result` returns rows if SQL ran. The URL goes through Unity Gateway, which checks your `EXECUTE` permission on `system.ai` before forwarding the JSON-RPC request.",
+            "zh": "除了为你自己的函数提供的 MCP 服务器，Databricks 还提供现成的 MCP，列在 **Unity Gateway > MCPs** 下。Genie One 以异步方式回答：`genie_ask` 发起对话并返回 ID，`genie_poll_response` 报告进度，如果运行了 SQL，`genie_get_query_result` 会返回结果行。这个 URL 经过 Unity Gateway，它会先检查你对 `system.ai` 的 `EXECUTE` 权限，再转发 JSON-RPC 请求。"
+          },
+          "code": {
+            "en": "import asyncio, json\n\nworkspace_id = ws.get_workspace_id()\ngenie_url = f\"{workspace_host}/ai-gateway/mcp-services/system.ai.genie_one_mcp?o={workspace_id}\"\ngenie = DatabricksMCPClient(server_url=genie_url, workspace_client=ws)\n\nask = json.loads(genie.call_tool(\"genie_ask\", {\"question\": \"Explain Lakebase to a new user.\"}).content[0].text)\nids = {\"conversation_id\": ask[\"conversation_id\"], \"response_id\": ask[\"response_id\"]}\n\nfor i in range(30):                      # stay async inside the running event loop\n    await asyncio.sleep(3)\n    poll = await genie.acall_tool(\"genie_poll_response\", ids)\n    text = poll.content[0].text or \"\"\n    if \"Genie has finished\" in text:\n        print(text)\n        break\n    print(f\"Poll {i + 1}: still processing...\")",
+            "zh": "import asyncio, json\n\nworkspace_id = ws.get_workspace_id()\ngenie_url = f\"{workspace_host}/ai-gateway/mcp-services/system.ai.genie_one_mcp?o={workspace_id}\"\ngenie = DatabricksMCPClient(server_url=genie_url, workspace_client=ws)\n\nask = json.loads(genie.call_tool(\"genie_ask\", {\"question\": \"Explain Lakebase to a new user.\"}).content[0].text)\nids = {\"conversation_id\": ask[\"conversation_id\"], \"response_id\": ask[\"response_id\"]}\n\nfor i in range(30):                      # 在已运行的事件循环中保持异步\n    await asyncio.sleep(3)\n    poll = await genie.acall_tool(\"genie_poll_response\", ids)\n    text = poll.content[0].text or \"\"\n    if \"Genie has finished\" in text:\n        print(text)\n        break\n    print(f\"Poll {i + 1}: still processing...\")"
+          },
+          "lang": "python",
+          "output": "Poll 1: still processing...\nPoll 2: still processing...\nGenie has finished ...\nLakebase is a managed Postgres database built into Databricks ...",
+          "why": {
+            "en": "The same `DatabricksMCPClient` works for your own functions and for Databricks-provided MCPs. Only the URL changes, and governance (permissions, usage tracking) comes from Unity Gateway.",
+            "zh": "同一个 `DatabricksMCPClient` 既能用于你自己的函数，也能用于 Databricks 提供的 MCP。变化的只是 URL，治理能力（权限、用量追踪）来自 Unity Gateway。"
+          },
+          "pitfall": {
+            "en": "Calling the sync `call_tool()` in a polling loop inside a serverless notebook can raise an `ExceptionGroup` that escapes `try/except`, because the sync wrapper nests a new loop inside the running one. Use `await acall_tool()` and `await asyncio.sleep()` in loops.",
+            "zh": "在 serverless notebook 的轮询循环中调用同步的 `call_tool()`，可能抛出逃过 `try/except` 的 `ExceptionGroup`，因为同步包装器会在正在运行的事件循环里再嵌套一个循环。在循环中请使用 `await acall_tool()` 和 `await asyncio.sleep()`。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b08",
+              "anchor": "s-genie-one",
+              "why": {
+                "en": "Genie One is the workspace-wide Genie experience this MCP exposes.",
+                "zh": "Genie One 是该 MCP 所暴露的工作区级 Genie 体验。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "A budget-count SQL tool",
+        "zh": "统计预算内房源的 SQL 工具"
+      },
+      "task": {
+        "en": "Write a SQL function `listings_under_budget(neighborhood_name, max_price_usd)` that returns how many listings in one neighborhood cost at or below a nightly budget. Document it so a model would use it for \"How many places in Noe Valley are under $150?\". Test it in SQL.",
+        "zh": "编写 SQL 函数 `listings_under_budget(neighborhood_name, max_price_usd)`，返回某个街区中每晚价格不高于预算的房源数量。为它写好文档，使模型在遇到 “How many places in Noe Valley are under $150?” 时会使用它。并在 SQL 中测试。"
+      },
+      "hints": [
+        {
+          "en": "Start from `avg_neigh_price`: same table, same neighborhood filter, but `COUNT(*)` and a `BIGINT` return type.",
+          "zh": "从 `avg_neigh_price` 改起：同一张表、同样的街区过滤，但改用 `COUNT(*)`，返回类型为 `BIGINT`。"
+        },
+        {
+          "en": "Give both parameters a `COMMENT` with units and an example, and say in the function `COMMENT` when to use the tool.",
+          "zh": "给两个参数都写上包含单位和示例的 `COMMENT`，并在函数 `COMMENT` 中说明何时使用该工具。"
+        },
+        {
+          "en": "Clean the price with `TRY_CAST(REGEXP_REPLACE(CAST(price AS STRING), '[^0-9.]', '') AS DOUBLE)` so text and numeric prices both work, then compare with `<= max_price_usd`.",
+          "zh": "用 `TRY_CAST(REGEXP_REPLACE(CAST(price AS STRING), '[^0-9.]', '') AS DOUBLE)` 清洗价格，使文本和数字价格都能处理，然后用 `<= max_price_usd` 比较。"
+        }
+      ],
+      "solution": "CREATE OR REPLACE FUNCTION <catalog>.<schema>.listings_under_budget(\n  neighborhood_name STRING COMMENT \"Exact neighborhood name as stored in neighbourhood_cleansed, e.g. 'Mission' or 'Noe Valley'\",\n  max_price_usd DOUBLE COMMENT \"Highest nightly price in US dollars the guest will pay, e.g. 150.0\"\n)\nRETURNS BIGINT\nLANGUAGE SQL\nDETERMINISTIC\nCOMMENT 'Counts San Francisco Airbnb listings in one neighborhood whose nightly price is at or below a budget in USD. Use it when a user asks how many options they have under a price.'\nRETURN\nSELECT COUNT(*)\nFROM <catalog>.<schema>.sf_airbnb_listings\nWHERE neighbourhood_cleansed = neighborhood_name\n  AND TRY_CAST(REGEXP_REPLACE(CAST(price AS STRING), '[^0-9.]', '') AS DOUBLE) <= max_price_usd;\n\nSELECT <catalog>.<schema>.listings_under_budget('Noe Valley', 150.0) AS under_150;",
+      "lang": "sql",
+      "explain": {
+        "en": "The function returns a single number, so it is a scalar SQL tool like `avg_neigh_price`. `TRY_CAST` returns `NULL` for unparseable prices instead of failing, and `NULL <= 150` is not true, so bad rows are simply not counted. The comments name the unit (USD, per night) and give real example values, which is what lets a model map \"$150\" and \"Noe Valley\" to the right parameters.",
+        "zh": "这个函数返回单个数值，因此和 `avg_neigh_price` 一样是标量 SQL 工具。`TRY_CAST` 遇到无法解析的价格时返回 `NULL` 而不是报错，而 `NULL <= 150` 不成立，所以坏数据行不会被计入。注释写明了单位（美元、每晚）并给出真实示例值，模型正是靠这些把 “$150” 和 “Noe Valley” 对应到正确的参数。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "A trip-cost Python tool, registered and executed",
+        "zh": "注册并执行一个旅行费用 Python 工具"
+      },
+      "task": {
+        "en": "Create a Python tool `trip_cost_estimate` that takes a nightly price, a number of nights and a one-time cleaning fee, and returns the total stay cost as a sentence. Validate inputs, register it to Unity Catalog, and execute the registered copy for 4 nights at $180 with a $75 fee.",
+        "zh": "创建 Python 工具 `trip_cost_estimate`，输入每晚价格、入住晚数和一次性清洁费，以一句话返回整个住宿的总费用。校验输入，把它注册到 Unity Catalog，并执行注册后的副本：4 晚、每晚 $180、清洁费 $75。"
+      },
+      "hints": [
+        {
+          "en": "Use explicit type hints on all three parameters and the return value; the client needs them to build the UC signature.",
+          "zh": "给三个参数和返回值都加上显式类型提示；客户端需要它们来构建 UC 签名。"
+        },
+        {
+          "en": "Return an error string for nights below 1 or negative prices instead of raising.",
+          "zh": "当晚数小于 1 或价格为负时，返回错误字符串而不是抛出异常。"
+        },
+        {
+          "en": "Register with `client.create_python_function(func=..., catalog=..., schema=..., replace=True)`, then call `client.execute_function(function_name=..., parameters={...})` and print `.value`.",
+          "zh": "用 `client.create_python_function(func=..., catalog=..., schema=..., replace=True)` 注册，再调用 `client.execute_function(function_name=..., parameters={...})` 并打印 `.value`。"
+        }
+      ],
+      "solution": {
+        "en": "def trip_cost_estimate(nightly_price_usd: float, nights: int, cleaning_fee_usd: float) -> str:\n    \"\"\"\n    Estimate the total cost in USD of a stay at one Airbnb listing.\n\n    Use this when a user gives a nightly price and a number of nights and wants\n    the total, including the one-time cleaning fee.\n\n    Args:\n        nightly_price_usd: Nightly price in US dollars, e.g. 180.0.\n        nights: Number of nights in the stay, e.g. 4. Must be at least 1.\n        cleaning_fee_usd: One-time cleaning fee in US dollars, e.g. 75.0. Use 0 if none.\n\n    Returns:\n        A sentence with the total cost in USD, or an error message.\n    \"\"\"\n    if nights < 1 or nightly_price_usd < 0 or cleaning_fee_usd < 0:\n        return \"Error: nights must be at least 1 and prices cannot be negative.\"\n    total = nightly_price_usd * nights + cleaning_fee_usd\n    return f\"Total for {nights} nights: ${total:,.2f}\"\n\nprint(trip_cost_estimate(180.0, 4, 75.0))  # local test first\n\nclient.create_python_function(func=trip_cost_estimate, catalog=catalog_name, schema=schema_name, replace=True)\nres = client.execute_function(\n    function_name=f\"{catalog_name}.{schema_name}.trip_cost_estimate\",\n    parameters={\"nightly_price_usd\": 180.0, \"nights\": 4, \"cleaning_fee_usd\": 75.0},\n)\nprint(res.value)  # Total for 4 nights: $795.00",
+        "zh": "def trip_cost_estimate(nightly_price_usd: float, nights: int, cleaning_fee_usd: float) -> str:\n    \"\"\"\n    Estimate the total cost in USD of a stay at one Airbnb listing.\n\n    Use this when a user gives a nightly price and a number of nights and wants\n    the total, including the one-time cleaning fee.\n\n    Args:\n        nightly_price_usd: Nightly price in US dollars, e.g. 180.0.\n        nights: Number of nights in the stay, e.g. 4. Must be at least 1.\n        cleaning_fee_usd: One-time cleaning fee in US dollars, e.g. 75.0. Use 0 if none.\n\n    Returns:\n        A sentence with the total cost in USD, or an error message.\n    \"\"\"\n    if nights < 1 or nightly_price_usd < 0 or cleaning_fee_usd < 0:\n        return \"Error: nights must be at least 1 and prices cannot be negative.\"\n    total = nightly_price_usd * nights + cleaning_fee_usd\n    return f\"Total for {nights} nights: ${total:,.2f}\"\n\nprint(trip_cost_estimate(180.0, 4, 75.0))  # 先在本地测试\n\nclient.create_python_function(func=trip_cost_estimate, catalog=catalog_name, schema=schema_name, replace=True)\nres = client.execute_function(\n    function_name=f\"{catalog_name}.{schema_name}.trip_cost_estimate\",\n    parameters={\"nightly_price_usd\": 180.0, \"nights\": 4, \"cleaning_fee_usd\": 75.0},\n)\nprint(res.value)  # Total for 4 nights: $795.00"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "The docstring states the purpose, when to use the tool, and each argument with units and an example. Validation returns a readable message, so an agent can recover by asking the user. Running the local copy and then the UC copy confirms the registration kept the logic intact: 180 x 4 + 75 = 795.",
+        "zh": "docstring 说明了用途、何时使用该工具，以及每个参数的单位和示例。校验失败时返回可读的信息，智能体可以借此向用户追问。先运行本地副本再运行 UC 副本，可以确认注册后逻辑没有变化：180 x 4 + 75 = 795。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "A safe MCP call helper",
+        "zh": "一个安全的 MCP 调用辅助函数"
+      },
+      "task": {
+        "en": "Write `call_uc_tool(mcp_client, short_name, args)` that finds a tool by its function name (not its position), checks that every required argument from the tool's `inputSchema` is present, calls it over MCP, and returns structured rows when available or the text content otherwise. Use it to call `listings_under_budget` from Exercise 1.",
+        "zh": "编写 `call_uc_tool(mcp_client, short_name, args)`：按函数名（而不是位置）查找工具，检查工具 `inputSchema` 中所有必填参数是否都已提供，通过 MCP 调用它，有结构化行时返回结构化行，否则返回文本内容。用它调用练习 1 中的 `listings_under_budget`。"
+      },
+      "hints": [
+        {
+          "en": "The short name is the part after the last `__` in `tool.name`.",
+          "zh": "短名称是 `tool.name` 中最后一个 `__` 之后的部分。"
+        },
+        {
+          "en": "Required arguments are listed in `tool.inputSchema.get(\"required\", [])`.",
+          "zh": "必填参数列在 `tool.inputSchema.get(\"required\", [])` 中。"
+        },
+        {
+          "en": "Return `result.structuredContent` if it is set, else join `c.text` for each item in `result.content`.",
+          "zh": "如果 `result.structuredContent` 有值就返回它，否则把 `result.content` 中每一项的 `c.text` 拼接起来。"
+        }
+      ],
+      "solution": "def call_uc_tool(mcp_client, short_name: str, args: dict):\n    \"\"\"Find a UC tool by function name, validate required args, and call it over MCP.\"\"\"\n    tools = mcp_client.list_tools()\n    matches = [t for t in tools if t.name.split(\"__\")[-1] == short_name]\n    if not matches:\n        raise ValueError(f\"No tool named {short_name}. Available: {[t.name for t in tools]}\")\n    tool = matches[0]\n    missing = [p for p in tool.inputSchema.get(\"required\", []) if p not in args]\n    if missing:\n        raise ValueError(f\"Missing required arguments for {short_name}: {missing}\")\n    result = mcp_client.call_tool(tool.name, args)\n    return result.structuredContent or \"\".join(c.text for c in result.content)\n\nprint(call_uc_tool(mcp_client, \"listings_under_budget\",\n                   {\"neighborhood_name\": \"Noe Valley\", \"max_price_usd\": 150.0}))",
+      "lang": "python",
+      "explain": {
+        "en": "Selecting by name avoids the unordered-list trap, and validating against `inputSchema` catches the most common agent bug (a misnamed or missing argument) before the network call. The function uses the same schema the model sees, so a passing check here means the model has everything it needs to call the tool correctly.",
+        "zh": "按名称选择避免了列表无序的陷阱，而根据 `inputSchema` 做校验能在网络调用之前发现最常见的智能体错误（参数名错误或缺失）。该函数使用的正是模型看到的 schema，所以这里校验通过，意味着模型拥有正确调用工具所需的全部信息。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "A table-valued tool and a three-way choice",
+        "zh": "表值工具与三选一"
+      },
+      "task": {
+        "en": "Create a table-valued SQL function `cheapest_listings(neighborhood_name, top_n)` that returns the N cheapest listings in a neighborhood (id, name, room type, price in USD). Then offer the model three tools (`cheapest_listings`, `avg_neigh_price`, `airbnb_posting_info`) for the question \"Suggest the 3 cheapest places in the Mission and tell me the neighborhood average.\" Which tools does it pick, and which does it leave out?",
+        "zh": "创建表值 SQL 函数 `cheapest_listings(neighborhood_name, top_n)`，返回某个街区中最便宜的 N 个房源（id、名称、房型、美元价格）。然后为问题 “Suggest the 3 cheapest places in the Mission and tell me the neighborhood average.” 向模型提供三个工具（`cheapest_listings`、`avg_neigh_price`、`airbnb_posting_info`）。它选了哪些工具，又没选哪个？"
+      },
+      "hints": [
+        {
+          "en": "Use `RETURNS TABLE (...)` and filter with `ROW_NUMBER() OVER (ORDER BY price_usd) <= top_n` instead of `LIMIT top_n`, which needs a constant.",
+          "zh": "使用 `RETURNS TABLE (...)`，并用 `ROW_NUMBER() OVER (ORDER BY price_usd) <= top_n` 过滤，而不是 `LIMIT top_n`（后者需要常量）。"
+        },
+        {
+          "en": "Run the `CREATE FUNCTION` with `spark.sql(...)` so the whole exercise stays in Python, then reuse `ask_model` from step 10.",
+          "zh": "用 `spark.sql(...)` 执行 `CREATE FUNCTION`，让整个练习留在 Python 中，然后复用第 10 步的 `ask_model`。"
+        },
+        {
+          "en": "Expect two calls: `cheapest_listings` with `top_n=3` and `avg_neigh_price`. `airbnb_posting_info` needs a listing ID the user did not give.",
+          "zh": "预期有两次调用：带 `top_n=3` 的 `cheapest_listings` 和 `avg_neigh_price`。`airbnb_posting_info` 需要用户没有提供的房源 ID。"
+        }
+      ],
+      "solution": "spark.sql(f\"\"\"\nCREATE OR REPLACE FUNCTION {catalog_name}.{schema_name}.cheapest_listings(\n  neighborhood_name STRING COMMENT \"Exact neighborhood name, e.g. 'Mission' or 'Noe Valley'\",\n  top_n INT COMMENT \"How many listings to return, e.g. 3\"\n)\nRETURNS TABLE (id BIGINT, name STRING, room_type STRING, price_usd DOUBLE)\nCOMMENT 'Returns the N cheapest San Francisco Airbnb listings in one neighborhood, cheapest first, with nightly price in USD. Use it when a user wants concrete listings on a budget.'\nRETURN\n  SELECT id, name, room_type, price_usd FROM (\n    SELECT CAST(id AS BIGINT) AS id, name, room_type, price_usd,\n           ROW_NUMBER() OVER (ORDER BY price_usd) AS rn\n    FROM (SELECT *, TRY_CAST(REGEXP_REPLACE(CAST(price AS STRING), '[^0-9.]', '') AS DOUBLE) AS price_usd\n          FROM {catalog_name}.{schema_name}.sf_airbnb_listings\n          WHERE neighbourhood_cleansed = neighborhood_name)\n    WHERE price_usd IS NOT NULL\n  ) WHERE rn <= top_n\n\"\"\")\n\nask_model(\n    \"Suggest the 3 cheapest places in the Mission and tell me the neighborhood average.\",\n    tool_names=[\"cheapest_listings\", \"avg_neigh_price\", \"airbnb_posting_info\"],\n)\n# The model wants to call:\n#   - cheapest_listings({'neighborhood_name': 'Mission', 'top_n': 3})\n#   - avg_neigh_price({'neighborhood_name': 'Mission'})",
+      "lang": "python",
+      "explain": {
+        "en": "A table-valued function returns rows, which MCP passes back in `structuredContent`, so one tool call yields several listings. Offering a third, irrelevant tool is a useful test: a well-described toolset lets the model skip `airbnb_posting_info` because its description asks for an ID the question does not contain. If the model calls it anyway, tighten the descriptions (the subject of lab h06).",
+        "zh": "表值函数返回多行，MCP 会通过 `structuredContent` 传回，因此一次工具调用就能得到多个房源。额外提供一个无关工具是个有用的测试：描述清晰的工具集能让模型跳过 `airbnb_posting_info`，因为它的说明要求一个问题里没有的 ID。如果模型还是调用了它，就需要收紧工具说明（这正是实验 h06 的主题）。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "From notebook function to governed MCP tool",
+      "zh": "从 notebook 函数到受治理的 MCP 工具"
+    },
+    "nodes": [
+      {
+        "id": "nb",
+        "label": {
+          "en": "Notebook prototype + tests",
+          "zh": "Notebook 原型与测试"
+        },
+        "x": 120,
+        "y": 120,
+        "kind": "user"
+      },
+      {
+        "id": "sql",
+        "label": {
+          "en": "SQL function: COMMENTs",
+          "zh": "SQL 函数：COMMENT"
+        },
+        "x": 340,
+        "y": 70,
+        "kind": "service",
+        "service": "uc-functions"
+      },
+      {
+        "id": "py",
+        "label": {
+          "en": "Python function: create_python_function",
+          "zh": "Python 函数：create_python_function"
+        },
+        "x": 340,
+        "y": 220,
+        "kind": "service",
+        "service": "uc-functions"
+      },
+      {
+        "id": "uc",
+        "label": {
+          "en": "Unity Catalog schema: EXECUTE, lineage",
+          "zh": "Unity Catalog schema：EXECUTE、血缘"
+        },
+        "x": 560,
+        "y": 150,
+        "kind": "data",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "mcp",
+        "label": {
+          "en": "Managed MCP: /api/2.0/mcp/functions/{c}/{s}",
+          "zh": "托管 MCP：/api/2.0/mcp/functions/{c}/{s}"
+        },
+        "x": 780,
+        "y": 150,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "gw",
+        "label": {
+          "en": "Unity Gateway: permissions, usage",
+          "zh": "Unity Gateway：权限、用量"
+        },
+        "x": 780,
+        "y": 360,
+        "kind": "decision",
+        "service": "unity-gateway"
+      },
+      {
+        "id": "model",
+        "label": {
+          "en": "Model service: picks tool + args",
+          "zh": "模型服务：选择工具和参数"
+        },
+        "x": 560,
+        "y": 470,
+        "kind": "service",
+        "service": "model-serving"
+      },
+      {
+        "id": "agent",
+        "label": {
+          "en": "Agent / Playground",
+          "zh": "智能体 / Playground"
+        },
+        "x": 300,
+        "y": 470,
+        "kind": "user",
+        "service": "agent-framework"
+      },
+      {
+        "id": "genie",
+        "label": {
+          "en": "Genie One MCP (system.ai)",
+          "zh": "Genie One MCP（system.ai）"
+        },
+        "x": 860,
+        "y": 520,
+        "kind": "external",
+        "service": "genie"
+      }
+    ],
+    "edges": [
+      {
+        "from": "nb",
+        "to": "sql",
+        "label": {
+          "en": "CREATE FUNCTION",
+          "zh": "CREATE FUNCTION"
+        }
+      },
+      {
+        "from": "nb",
+        "to": "py",
+        "label": {
+          "en": "register",
+          "zh": "注册"
+        }
+      },
+      {
+        "from": "sql",
+        "to": "uc"
+      },
+      {
+        "from": "py",
+        "to": "uc"
+      },
+      {
+        "from": "uc",
+        "to": "mcp",
+        "label": {
+          "en": "exposed as tools",
+          "zh": "以工具形式暴露"
+        }
+      },
+      {
+        "from": "agent",
+        "to": "mcp",
+        "label": {
+          "en": "tools/list, tools/call",
+          "zh": "tools/list、tools/call"
+        }
+      },
+      {
+        "from": "agent",
+        "to": "model",
+        "label": {
+          "en": "question + tool specs",
+          "zh": "问题 + 工具定义"
+        }
+      },
+      {
+        "from": "model",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "mcp",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "agent",
+        "to": "genie",
+        "label": {
+          "en": "genie_ask / poll",
+          "zh": "genie_ask / 轮询"
+        },
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "Prototype and test in the notebook, register to Unity Catalog, expose through managed MCP, and let the model choose; Unity Gateway governs model and MCP traffic.",
+      "zh": "在 notebook 中原型开发和测试，注册到 Unity Catalog，通过托管 MCP 暴露，由模型来选择；Unity Gateway 治理模型和 MCP 流量。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "nb"
+        ],
+        "text": {
+          "en": "Write the function in the notebook and test it with real inputs, including a bad one.",
+          "zh": "在 notebook 中编写函数，并用真实输入（包括一个错误输入）测试。"
+        }
+      },
+      {
+        "nodes": [
+          "sql",
+          "py"
+        ],
+        "text": {
+          "en": "Register it: SQL with CREATE FUNCTION and COMMENTs, Python with create_python_function and a docstring.",
+          "zh": "注册它：SQL 用 CREATE FUNCTION 加 COMMENT，Python 用 create_python_function 加 docstring。"
+        }
+      },
+      {
+        "nodes": [
+          "uc"
+        ],
+        "text": {
+          "en": "The function is now a governed securable: EXECUTE grants, lineage, Catalog Explorer.",
+          "zh": "函数现在是受治理的安全对象：EXECUTE 授权、血缘、Catalog Explorer。"
+        }
+      },
+      {
+        "nodes": [
+          "mcp"
+        ],
+        "text": {
+          "en": "The managed MCP server lists every function in the schema as catalog__schema__function.",
+          "zh": "托管 MCP 服务器把 schema 中的每个函数列为 catalog__schema__function。"
+        }
+      },
+      {
+        "nodes": [
+          "agent",
+          "model"
+        ],
+        "text": {
+          "en": "The agent sends the question and tool specs; the model returns the tool calls it wants.",
+          "zh": "智能体发送问题和工具定义；模型返回它想发起的工具调用。"
+        }
+      },
+      {
+        "nodes": [
+          "agent",
+          "mcp",
+          "gw"
+        ],
+        "text": {
+          "en": "The agent runs each call over MCP; permissions and usage are enforced through Unity Gateway.",
+          "zh": "智能体通过 MCP 执行每次调用；权限和用量经由 Unity Gateway 管控。"
+        }
+      },
+      {
+        "nodes": [
+          "genie"
+        ],
+        "text": {
+          "en": "Databricks-provided MCPs such as Genie One plug in the same way with a different URL.",
+          "zh": "Genie One 等 Databricks 提供的 MCP 以同样方式接入，只是 URL 不同。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "On Databricks, agent tools are Unity Catalog functions, so every tool call is permission-checked, discoverable and auditable.",
+      "zh": "在 Databricks 上，智能体工具就是 Unity Catalog 函数，因此每次工具调用都经过权限检查、可被发现、可审计。"
+    },
+    {
+      "en": "SQL tools suit lookups and aggregations on governed tables; Python tools cover logic SQL cannot express, such as HTTP calls and parsing.",
+      "zh": "SQL 工具适合对受治理表做查找和聚合；Python 工具负责 SQL 无法表达的逻辑，如 HTTP 调用和解析。"
+    },
+    {
+      "en": "The model reads only the name, parameter schema and description: `COMMENT`s for SQL, type hints and docstring for Python.",
+      "zh": "模型只读取名称、参数 schema 和说明：SQL 读 `COMMENT`，Python 读类型提示和 docstring。"
+    },
+    {
+      "en": "Test every tool three ways before an agent uses it: directly (SQL or notebook), through `execute_function()`, and over MCP.",
+      "zh": "在智能体使用前，用三种方式测试每个工具：直接调用（SQL 或 notebook）、通过 `execute_function()`、通过 MCP。"
+    },
+    {
+      "en": "The managed MCP URL `/api/2.0/mcp/functions/{catalog}/{schema}` exposes every function in the schema as `catalog__schema__function`.",
+      "zh": "托管 MCP URL `/api/2.0/mcp/functions/{catalog}/{schema}` 会把 schema 中的每个函数暴露为 `catalog__schema__function`。"
+    },
+    {
+      "en": "Offering tools to a model returns tool-call requests; running them and returning results is the agent loop's job.",
+      "zh": "向模型提供工具后得到的是工具调用请求；执行它们并返回结果是智能体循环的工作。"
+    },
+    {
+      "en": "Databricks-provided MCPs such as Genie One sit behind Unity Gateway and need `EXECUTE` on `system.ai`.",
+      "zh": "Genie One 等 Databricks 提供的 MCP 位于 Unity Gateway 之后，需要 `system.ai` 的 `EXECUTE` 权限。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Thinking the model reads your function body. It never does; a correct function with a vague description is still a bad tool.",
+      "zh": "以为模型会读你的函数体。它从不读取；逻辑正确但说明含糊的函数依然是糟糕的工具。"
+    },
+    {
+      "en": "Using single underscores or dots in MCP tool names. Over MCP the name is `catalog__schema__function` with double underscores.",
+      "zh": "在 MCP 工具名中使用单下划线或点号。通过 MCP 时，名称是带双下划线的 `catalog__schema__function`。"
+    },
+    {
+      "en": "Selecting a tool by list position. `list_tools()` order is not guaranteed.",
+      "zh": "按列表位置选择工具。`list_tools()` 的顺序没有保证。"
+    },
+    {
+      "en": "Importing libraries at notebook top level for a Python UC function. Put imports inside the function body.",
+      "zh": "为 Python UC 函数在 notebook 顶层导入库。应把 import 放在函数体内。"
+    },
+    {
+      "en": "Treating an unknown filter value as an error. A SQL tool returns `NULL` silently unless the comment lists valid values.",
+      "zh": "以为未知的过滤值会报错。除非注释列出有效取值，否则 SQL 工具会静默返回 `NULL`。"
+    },
+    {
+      "en": "Using sync `call_tool()` inside a polling loop on serverless. Use `await acall_tool()` with `await asyncio.sleep()`.",
+      "zh": "在 serverless 上的轮询循环中使用同步 `call_tool()`。应使用 `await acall_tool()` 配合 `await asyncio.sleep()`。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "A function `price_band` lives in catalog `main`, schema `tools`. What name does the managed MCP server give the tool?",
+        "zh": "函数 `price_band` 位于 catalog `main`、schema `tools`。托管 MCP 服务器给这个工具起什么名字？"
+      },
+      "options": [
+        {
+          "en": "main.tools.price_band",
+          "zh": "main.tools.price_band"
+        },
+        {
+          "en": "main__tools__price_band",
+          "zh": "main__tools__price_band"
+        },
+        {
+          "en": "tools__price_band",
+          "zh": "tools__price_band"
+        },
+        {
+          "en": "price_band",
+          "zh": "price_band"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Managed MCP names join catalog, schema and function with double underscores.",
+        "zh": "托管 MCP 名称用双下划线连接 catalog、schema 和函数名。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which URL exposes all Unity Catalog functions in one schema as MCP tools?",
+        "zh": "哪个 URL 会把一个 schema 中的所有 Unity Catalog 函数暴露为 MCP 工具？"
+      },
+      "options": [
+        {
+          "en": "/api/2.0/mcp/vector-search/{catalog}/{schema}",
+          "zh": "/api/2.0/mcp/vector-search/{catalog}/{schema}"
+        },
+        {
+          "en": "/api/2.0/mcp/genie/{space_id}",
+          "zh": "/api/2.0/mcp/genie/{space_id}"
+        },
+        {
+          "en": "/api/2.0/mcp/functions/{catalog}/{schema}",
+          "zh": "/api/2.0/mcp/functions/{catalog}/{schema}"
+        },
+        {
+          "en": "/serving-endpoints/{catalog}.{schema}/invocations",
+          "zh": "/serving-endpoints/{catalog}.{schema}/invocations"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "The `functions` path serves UC functions; `vector-search` serves indexes and `genie` serves a Genie Agent.",
+        "zh": "`functions` 路径提供 UC 函数；`vector-search` 提供索引，`genie` 提供 Genie Agent。"
+      }
+    },
+    {
+      "q": {
+        "en": "You pass both tools to `ask_model` and it prints two tool calls. What has happened so far?",
+        "zh": "你把两个工具都传给 `ask_model`，它打印出两个工具调用。到目前为止发生了什么？"
+      },
+      "options": [
+        {
+          "en": "The model asked to call the tools, but neither tool has run yet",
+          "zh": "模型请求调用这些工具，但两个工具都还没有运行"
+        },
+        {
+          "en": "Both tools ran and their results were returned to the model",
+          "zh": "两个工具都已运行，结果已返回给模型"
+        },
+        {
+          "en": "The SQL tool ran in the warehouse; the Python tool waits for approval",
+          "zh": "SQL 工具已在仓库中运行；Python 工具在等待批准"
+        },
+        {
+          "en": "MCP executed the calls and cached the results in Unity Catalog",
+          "zh": "MCP 已执行调用并把结果缓存在 Unity Catalog 中"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "A chat completion with tools returns tool-call requests. Executing them and sending results back is the agent loop.",
+        "zh": "带工具的 chat completion 返回的是工具调用请求。执行它们并把结果送回是智能体循环的工作。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the course put `import requests` inside the body of a Python tool?",
+        "zh": "为什么课程把 `import requests` 写在 Python 工具的函数体内？"
+      },
+      "options": [
+        {
+          "en": "It makes the function deterministic",
+          "zh": "它让函数具有确定性"
+        },
+        {
+          "en": "Top-level imports are blocked on serverless",
+          "zh": "serverless 上禁止顶层 import"
+        },
+        {
+          "en": "It hides the dependency from the model",
+          "zh": "它对模型隐藏依赖"
+        },
+        {
+          "en": "Unity Catalog runs the function on its own, so the imports must travel with the function",
+          "zh": "Unity Catalog 会单独运行该函数，所以 import 必须随函数一起带上"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "The registered function executes outside your notebook session, so notebook-level imports do not exist there.",
+        "zh": "注册后的函数在你的 notebook 会话之外执行，那里不存在 notebook 级别的 import。"
+      }
+    },
+    {
+      "q": {
+        "en": "Polling Genie One with the sync `call_tool()` in a loop raises an `ExceptionGroup` that escapes `try/except`. What is the fix?",
+        "zh": "在循环中用同步 `call_tool()` 轮询 Genie One，抛出了逃过 `try/except` 的 `ExceptionGroup`。如何修复？"
+      },
+      "options": [
+        {
+          "en": "Call `nest_asyncio.apply()` a second time",
+          "zh": "再调用一次 `nest_asyncio.apply()`"
+        },
+        {
+          "en": "Use `await acall_tool()` and `await asyncio.sleep()` inside the loop",
+          "zh": "在循环中使用 `await acall_tool()` 和 `await asyncio.sleep()`"
+        },
+        {
+          "en": "Switch to a classic all-purpose cluster",
+          "zh": "改用经典的通用集群"
+        },
+        {
+          "en": "Increase the MCP client timeout",
+          "zh": "调大 MCP 客户端超时时间"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "The sync wrapper nests a loop inside the running one. Staying async cooperates with the notebook's event loop.",
+        "zh": "同步包装器会在正在运行的循环内再嵌套一个循环。保持异步才能与 notebook 的事件循环协作。"
+      }
+    },
+    {
+      "q": {
+        "en": "A team has 6 tools in one domain, all owned by them, and tool selection works well. What does the course recommend?",
+        "zh": "一个团队在单一领域有 6 个工具，全部由他们负责，工具选择也运行良好。课程推荐怎么做？"
+      },
+      "options": [
+        {
+          "en": "A supervisor with one worker per tool",
+          "zh": "一个监督者，每个工具配一个工作者"
+        },
+        {
+          "en": "Two agents split by SQL and Python tools",
+          "zh": "按 SQL 工具和 Python 工具拆成两个智能体"
+        },
+        {
+          "en": "A single agent",
+          "zh": "单个智能体"
+        },
+        {
+          "en": "A Genie Agent per tool",
+          "zh": "每个工具一个 Genie Agent"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Start single-agent. Split only when tool selection fails, instructions conflict, or ownership is divided.",
+        "zh": "先从单个智能体开始。只有当工具选择出错、指令冲突或归属分散时才拆分。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h05-1",
+      "front": {
+        "en": "Class that registers a Python function to Unity Catalog?",
+        "zh": "把 Python 函数注册到 Unity Catalog 的类？"
+      },
+      "back": {
+        "en": "`DatabricksFunctionClient` from `unitycatalog.ai.core.databricks`, method `create_python_function(func, catalog, schema, replace=True)`.",
+        "zh": "`unitycatalog.ai.core.databricks` 中的 `DatabricksFunctionClient`，方法为 `create_python_function(func, catalog, schema, replace=True)`。"
+      }
+    },
+    {
+      "id": "h05-2",
+      "front": {
+        "en": "How do you run a registered UC function from Python?",
+        "zh": "如何从 Python 运行已注册的 UC 函数？"
+      },
+      "back": {
+        "en": "`client.execute_function(function_name=\"c.s.f\", parameters={...})`, then read `.value`.",
+        "zh": "`client.execute_function(function_name=\"c.s.f\", parameters={...})`，然后读取 `.value`。"
+      }
+    },
+    {
+      "id": "h05-3",
+      "front": {
+        "en": "What does the model read from a SQL tool?",
+        "zh": "模型从 SQL 工具中读取什么？"
+      },
+      "back": {
+        "en": "The function name, the function `COMMENT`, and each parameter's name, type and `COMMENT`.",
+        "zh": "函数名、函数 `COMMENT`，以及每个参数的名称、类型和 `COMMENT`。"
+      }
+    },
+    {
+      "id": "h05-4",
+      "front": {
+        "en": "Managed MCP URL for UC functions?",
+        "zh": "UC 函数的托管 MCP URL？"
+      },
+      "back": {
+        "en": "`https://<workspace>/api/2.0/mcp/functions/{catalog}/{schema}`",
+        "zh": "`https://<workspace>/api/2.0/mcp/functions/{catalog}/{schema}`"
+      }
+    },
+    {
+      "id": "h05-5",
+      "front": {
+        "en": "Two MCP methods an agent uses?",
+        "zh": "智能体使用的两个 MCP 方法？"
+      },
+      "back": {
+        "en": "`tools/list` to discover tools and their schemas, `tools/call` to invoke one. Both are JSON-RPC 2.0 over HTTP POST.",
+        "zh": "`tools/list` 用于发现工具及其 schema，`tools/call` 用于调用工具。两者都是通过 HTTP POST 发送的 JSON-RPC 2.0。"
+      }
+    },
+    {
+      "id": "h05-6",
+      "front": {
+        "en": "Notebook MCP client class?",
+        "zh": "Notebook 中的 MCP 客户端类？"
+      },
+      "back": {
+        "en": "`DatabricksMCPClient(server_url=..., workspace_client=ws)` from `databricks_mcp`: `list_tools()`, `call_tool()`, `acall_tool()`.",
+        "zh": "`databricks_mcp` 中的 `DatabricksMCPClient(server_url=..., workspace_client=ws)`：`list_tools()`、`call_tool()`、`acall_tool()`。"
+      }
+    },
+    {
+      "id": "h05-7",
+      "front": {
+        "en": "Four common tool patterns?",
+        "zh": "四种常见工具模式？"
+      },
+      "back": {
+        "en": "Structured retrieval, unstructured retrieval, code interpreter, external connection.",
+        "zh": "结构化检索、非结构化检索、代码解释器、外部连接。"
+      }
+    },
+    {
+      "id": "h05-8",
+      "front": {
+        "en": "Three Genie One MCP tools?",
+        "zh": "Genie One MCP 的三个工具？"
+      },
+      "back": {
+        "en": "`genie_ask` (start), `genie_poll_response` (progress), `genie_get_query_result` (rows if SQL ran).",
+        "zh": "`genie_ask`（发起）、`genie_poll_response`（进度）、`genie_get_query_result`（运行了 SQL 时返回结果行）。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-hierarchy",
+      "why": {
+        "en": "Tools are functions at catalog.schema.function, next to the tables they query.",
+        "zh": "工具是位于 catalog.schema.function 的函数，与它们查询的表并列。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "EXECUTE on a function decides who, and which agent, can call a tool.",
+        "zh": "函数的 EXECUTE 权限决定谁以及哪个智能体可以调用工具。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-playground",
+      "why": {
+        "en": "Attach UC functions as tools in Playground to test tool choice without code.",
+        "zh": "在 Playground 中把 UC 函数挂为工具，无需代码即可测试工具选择。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "Unity Gateway governs both model calls and MCP servers.",
+        "zh": "Unity Gateway 同时治理模型调用和 MCP 服务器。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "1.3",
+      "anchor": "s1",
+      "why": {
+        "en": "The exam objective on defining tools an LLM can choose.",
+        "zh": "关于定义 LLM 可选择工具的考试目标。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "1.3",
+      "anchor": "ac1",
+      "why": {
+        "en": "What makes it an agent and when to split, from this course.",
+        "zh": "本课程讲的“什么让它成为智能体”以及何时拆分。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "Tools from prototype to governed MCP tool, across frameworks.",
+        "zh": "跨框架地从原型走到受治理的 MCP 工具。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.4",
+      "anchor": "s2",
+      "why": {
+        "en": "Managed, external and custom MCP servers.",
+        "zh": "托管、外部和自定义 MCP 服务器。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "5.1",
+      "anchor": "ac1",
+      "why": {
+        "en": "Per-user data access and gateway guardrails for agents.",
+        "zh": "面向智能体的按用户数据访问与网关护栏。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h06",
+      "why": {
+        "en": "Next: diagnose and fix a tool the model misuses because of its documentation.",
+        "zh": "下一步：诊断并修复因文档问题而被模型误用的工具。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h07",
+      "why": {
+        "en": "Use these tools from an OpenAI Agents SDK agent through McpServer.",
+        "zh": "通过 McpServer 在 OpenAI Agents SDK 智能体中使用这些工具。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h02",
+      "why": {
+        "en": "A Genie Agent is the managed alternative to wiring tools yourself.",
+        "zh": "Genie Agent 是自己接线工具之外的托管替代方案。"
+      }
+    }
+  ],
+  "services": [
+    "uc-functions",
+    "unity-catalog",
+    "mcp-managed",
+    "unity-gateway",
+    "model-serving",
+    "genie",
+    "agent-framework"
+  ],
+  "sources": [
+    {
+      "title": "Model Context Protocol (MCP) on Databricks",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/"
+    },
+    {
+      "title": "Use Databricks managed MCP servers",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp"
+    },
+    {
+      "title": "Create AI agent tools using Unity Catalog functions",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/create-custom-tool"
+    },
+    {
+      "title": "Structured retrieval AI agent tools",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/structured-retrieval-tools"
+    },
+    {
+      "title": "User-defined functions (UDFs) in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/udf/unity-catalog"
+    }
+  ]
+}

@@ -31,7 +31,8 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
 ];
 
 export interface Track { base: string; label: Bi; icon: string; color: string; num: number; total: number }
-export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media, track }: { lesson: Lesson; task?: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia; track?: Track }) {
+export interface LabRef { id: string; title: Bi; why: Bi }
+export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media, track, labs }: { lesson: Lesson; task?: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia; track?: Track; labs?: LabRef[] }) {
   const h = useHydrated();
   const lang = useLang();
   const s = useGame();
@@ -161,6 +162,10 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
             <div className="eyebrow"><T v={track ? { en: 'Features in this lesson', zh: '本课涉及的功能' } : { en: 'Services in this task', zh: '本任务涉及的服务' }} /></div>
             <div className="row" style={{ marginTop: 8, gap: 6 }}>{lesson.services.map((id) => names[id] ? <Link key={id} href={`/services/${id}/`} className="chip">{names[id]}</Link> : <span key={id} className="chip">{id}</span>)}</div>
           </div>
+          {(labs ?? []).length > 0 && <div className="card">
+            <div className="eyebrow">🛠️ <T v={{ en: 'Practise it hands-on', zh: '动手练习' }} /></div>
+            <div className="col" style={{ gap: 8, marginTop: 8 }}>{labs!.map((x) => <Link key={x.id} href={`/labs/${x.id}/`} className="small" style={{ color: 'var(--accent)' }} title={pick(x.why, lang)}>🛠️ <T v={x.title} /></Link>)}</div>
+          </div>}
           <details className="card">
             <summary className="eyebrow" style={{ cursor: 'pointer' }}><T v={{ en: `Sources (${lesson.sources.length})`, zh: `来源（${lesson.sources.length}）` }} /></summary>
             <ul className="tiny" style={{ paddingLeft: 16, margin: '8px 0 0' }}>{lesson.sources.map((x, i) => <li key={i}><a href={x.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>{x.title}</a></li>)}</ul>

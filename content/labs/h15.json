@@ -1,0 +1,1190 @@
+{
+  "id": "h15",
+  "course": {
+    "id": "5855",
+    "title": {
+      "en": "Deploying and Monitoring Agents on Databricks",
+      "zh": "在 Databricks 上部署和监控智能体"
+    },
+    "notebooks": [
+      "7 Lab - Backfilling and Querying Multi-Turn Conversations",
+      "5 Lecture - Production Evaluation and Monitoring (sections C to E)"
+    ]
+  },
+  "title": {
+    "en": "Backfilling scorers and querying traces in Unity Catalog with SQL",
+    "zh": "回填评分器，并用 SQL 查询 Unity Catalog 中的追踪"
+  },
+  "summary": {
+    "en": "A new judge only sees new traffic, unless you backfill. Inspect an experiment that already has a conversation judge, add a Safety scorer and backfill it over historical traces, verify the assessments, then answer real questions with SQL on the trace views and finish by managing the scorer lifecycle cleanly.",
+    "zh": "新评审器只能看到新流量，除非你回填。检查一个已有会话评审器的实验，加入 Safety 评分器并在历史追踪上回填，验证评估结果，然后用追踪视图上的 SQL 回答实际问题，最后干净地管理评分器生命周期。"
+  },
+  "minutes": 70,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Inspect a monitored experiment: its sessions, its scorers and their rates, and the trace metrics job.",
+      "zh": "检查一个受监控的实验：它的会话、评分器及其采样率，以及追踪指标作业。"
+    },
+    {
+      "en": "Explain when to backfill instead of relying on .start(), and the constraints backfill has.",
+      "zh": "解释什么时候应该回填而不是依赖 .start()，以及回填有哪些限制。"
+    },
+    {
+      "en": "Run backfill_scorers with scorer names or BackfillScorerConfig objects and a time window.",
+      "zh": "用评分器名称或 BackfillScorerConfig 对象加时间窗口运行 backfill_scorers。"
+    },
+    {
+      "en": "Query traces and assessments in the trace_metadata and trace_unified views with SQL.",
+      "zh": "用 SQL 查询 trace_metadata 和 trace_unified 视图中的追踪和评估结果。"
+    },
+    {
+      "en": "Update, stop, restart and delete scorers while keeping local objects in sync.",
+      "zh": "更新、停止、重启和删除评分器，同时保持本地对象同步。"
+    }
+  ],
+  "setup": {
+    "en": "**You need:**\n\n- A notebook on **Serverless compute, version 6**, and **CAN USE** on a SQL warehouse (the course uses `shared_warehouse`).\n- The course setup cell, which creates the experiment `backfill-training` with traces stored in `<catalog>.agent_monitoring` under the prefix `backfill_traces`, logs **3 conversations (9 traces)**, and registers and starts a `ConversationCompleteness` judge at 70%. It gives you `mlflow_experiment_path`, `catalog_name`, `schema_name` and `judge_model`.\n- Wait at least **5 minutes** after setup before running the job, so the sessions are complete.\n\n**Status:** production monitoring and backfill are **Beta**; multi-turn judges are **Experimental**. Two Lakeflow jobs appear in **Jobs & Pipelines**: **[experiment_id] Trace Metrics Computation Job** (from `.start()`) and **[experiment_id] Metric Backfill Computation Job** (from `backfill_scorers()`).",
+    "zh": "**你需要：**\n\n- 一个运行在 **Serverless compute, version 6** 上的笔记本，以及某个 SQL 仓库的 **CAN USE**（课程使用 `shared_warehouse`）。\n- 课程的设置单元格，它会创建实验 `backfill-training`，追踪存放在 `<catalog>.agent_monitoring` 中、前缀为 `backfill_traces`，记录 **3 段对话（9 条追踪）**，并以 70% 注册和启动一个 `ConversationCompleteness` 评审器。它提供 `mlflow_experiment_path`、`catalog_name`、`schema_name` 和 `judge_model`。\n- 设置完成后至少等 **5 分钟**再运行作业，让会话完成。\n\n**状态：** 生产监控和回填处于 **Beta**；多轮评审器处于 **Experimental**。**Jobs & Pipelines** 中会出现两个 Lakeflow 作业：**[experiment_id] Trace Metrics Computation Job**（来自 `.start()`）和 **[experiment_id] Metric Backfill Computation Job**（来自 `backfill_scorers()`）。"
+  },
+  "concepts": [
+    {
+      "id": "c-backfill",
+      "heading": {
+        "en": "Scheduled scoring versus backfill",
+        "zh": "定时评分与回填"
+      },
+      "body": {
+        "en": "| | `.start()` | `backfill_scorers()` |\n|---|---|---|\n| Which traces | New ones arriving after the start | Traces that already exist |\n| How often | Recurring, about every 15 minutes | Once |\n| Job | Trace Metrics Computation Job | Metric Backfill Computation Job |\n| Returns | A new scorer object | A `job_id` string |\n\n`backfill_scorers` comes from `databricks.agents.scorers`. Its rules:\n\n- Scorers must be **registered and started** first.\n- Pass **name strings** to use each scorer's registered rate, or `BackfillScorerConfig(scorer=..., sample_rate=...)` for a custom rate per scorer.\n- With no `start_time` or `end_time`, it covers only the **last 7 days**; pass `start_time` to go further back. With only `end_time`, it starts one day before it.\n- It uses the active experiment unless you pass `experiment_id`.\n\nBest practice: test on a narrow window, use lower rates for expensive judges on big backfills, and check names with `list_scorers()` first.",
+        "zh": "| | `.start()` | `backfill_scorers()` |\n|---|---|---|\n| 哪些追踪 | 启动之后新到达的追踪 | 已经存在的追踪 |\n| 频率 | 周期性，大约每 15 分钟 | 一次 |\n| 作业 | Trace Metrics Computation Job | Metric Backfill Computation Job |\n| 返回 | 一个新的评分器对象 | 一个 `job_id` 字符串 |\n\n`backfill_scorers` 来自 `databricks.agents.scorers`。它的规则：\n\n- 评分器必须先**注册并启动**。\n- 传入**名称字符串**会使用每个评分器的注册采样率；传入 `BackfillScorerConfig(scorer=..., sample_rate=...)` 则可为每个评分器自定义采样率。\n- 不传 `start_time` 或 `end_time` 时，只覆盖**最近 7 天**；传入 `start_time` 可以回溯更早。只传 `end_time` 时，从它之前一天开始。\n- 除非传入 `experiment_id`，否则使用当前活动实验。\n\n最佳实践：先在窄时间窗口上测试，大规模回填时对昂贵评审器使用较低采样率，并先用 `list_scorers()` 核对名称。"
+      }
+    },
+    {
+      "id": "c-storage",
+      "heading": {
+        "en": "Traces in Unity Catalog versus in the experiment",
+        "zh": "追踪存在 Unity Catalog 中与存在实验中"
+      },
+      "body": {
+        "en": "| | Traces in Unity Catalog | Traces in the experiment |\n|---|---|---|\n| Storage limit | Unlimited | 100,000 traces per experiment |\n| Query options | MLflow UI and SDK, SQL, AI/BI dashboards, Genie Code, Spark | MLflow UI and SDK |\n| Governance | Unity Catalog schema and table grants | Experiment permissions |\n| Format | OpenTelemetry, readable by other OTel tools | MLflow only |\n\nThe experiment is still where you browse traces, but the data lives in your schema. This replaces the older pattern of a **trace archive job** (`enable_databricks_trace_archival`) that copied traces into a Delta table: there is now one copy, queryable as soon as it is written, with no extra job. Assessments from monitoring and backfill are stored with the traces, which is why SQL can see them. One consequence: you cannot delete individual UC-stored traces from the MLflow UI or API; you delete rows from the trace tables with SQL.",
+        "zh": "| | 追踪存在 Unity Catalog 中 | 追踪存在实验中 |\n|---|---|---|\n| 存储上限 | 无上限 | 每个实验 100,000 条追踪 |\n| 查询方式 | MLflow 界面和 SDK、SQL、AI/BI 仪表板、Genie Code、Spark | MLflow 界面和 SDK |\n| 治理 | Unity Catalog 的 schema 和表授权 | 实验权限 |\n| 格式 | OpenTelemetry，其他 OTel 工具也能读 | 仅 MLflow |\n\n你仍然在实验中浏览追踪，但数据存放在你的 schema 中。这取代了旧的 **trace archive job**（`enable_databricks_trace_archival`）模式，后者把追踪复制到一张 Delta 表中：现在只有一份数据，写入即可查询，没有额外作业。来自监控和回填的评估结果与追踪存放在一起，这就是 SQL 能看到它们的原因。一个后果是：无法从 MLflow 界面或 API 删除单条存在 UC 中的追踪；要用 SQL 从追踪表中删除行。"
+      }
+    },
+    {
+      "id": "c-shape",
+      "heading": {
+        "en": "The shape of the metadata view",
+        "zh": "metadata 视图的结构"
+      },
+      "body": {
+        "en": "`<prefix>_trace_metadata` has one row per trace, without span data, so it is the fast choice for assessment questions. Two columns do most of the work:\n\n- `trace_metadata` is a map. `trace_metadata:['mlflow.trace.session']::STRING` and `trace_metadata:['mlflow.trace.user']::STRING` pull out the session and user.\n- `assessments` is an array of structs. `LATERAL VIEW explode(assessments) t AS a` gives one row per assessment, with `a.assessment_name`, `a.feedback.value` and `a.feedback.error`.\n\nFilter `a.feedback.error IS NULL` so failed scorer runs do not look like verdicts. Session-level assessments appear once per session (on its first trace); trace-level ones appear once per trace. When you also need spans or durations, use `<prefix>_trace_unified`.",
+        "zh": "`<prefix>_trace_metadata` 每条追踪一行，不含 span 数据，所以回答评估类问题时它是快速之选。两列承担了大部分工作：\n\n- `trace_metadata` 是一个映射。`trace_metadata:['mlflow.trace.session']::STRING` 和 `trace_metadata:['mlflow.trace.user']::STRING` 取出会话和用户。\n- `assessments` 是一个结构体数组。`LATERAL VIEW explode(assessments) t AS a` 让每个评估结果成为一行，带有 `a.assessment_name`、`a.feedback.value` 和 `a.feedback.error`。\n\n用 `a.feedback.error IS NULL` 过滤，免得失败的评分器运行看起来像结论。会话级评估结果每个会话出现一次（在第一条追踪上）；追踪级评估结果每条追踪出现一次。如果还需要 span 或耗时，就用 `<prefix>_trace_unified`。"
+      }
+    },
+    {
+      "id": "c-lifecycle",
+      "heading": {
+        "en": "Scorer lifecycle, one more time",
+        "zh": "再看一遍评分器生命周期"
+      },
+      "body": {
+        "en": "- **register**: bound to the experiment, name unique, visible in **Scorers**, not scoring.\n- **start**: begins scoring new traces at a `ScorerSamplingConfig` rate; the first start creates the job.\n- **update**: changes the rate of an **active** scorer.\n- **stop**: rate becomes 0; the scorer stays registered and can be started again.\n- **delete** (`delete_scorer(name=...)`): permanent, whether running or stopped.\n\nEvery method returns a new object, so reassign. Past assessments survive stop and delete. The job keeps running until no scorer has a rate above 0, so cleanup is also cost control.",
+        "zh": "- **register**：绑定到实验，名称唯一，在 **Scorers** 中可见，但不评分。\n- **start**：按 `ScorerSamplingConfig` 的采样率开始为新追踪评分；第一次 start 会创建作业。\n- **update**：修改**活动**评分器的采样率。\n- **stop**：采样率变为 0；评分器保持注册，可以再次启动。\n- **delete**（`delete_scorer(name=...)`）：永久删除，无论运行中还是已停止。\n\n每个方法都返回新对象，所以要重新赋值。过去的评估结果在 stop 和 delete 后都会保留。只要还有评分器的采样率大于 0，作业就会一直运行，所以清理也是成本控制。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1: Inspect what is already running",
+        "zh": "第 1 部分：检查已经在运行的内容"
+      },
+      "intro": {
+        "en": "Before adding anything, confirm what the experiment holds and see the existing judge in action.",
+        "zh": "在添加任何东西之前，先确认实验里有什么，并看看现有评审器的实际表现。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Check the sessions and the deployed scorer",
+            "zh": "检查会话和已部署的评分器"
+          },
+          "explain": {
+            "en": "In the UI, open **Experiments > backfill-training > Traces**, switch to **Sessions**, and expand each conversation: one good, one vague, one where the user is ignored. Then open **Scorers** under **Evaluation**. The code below confirms the same thing: one scorer, `conversation_completeness`, at 70% to save cost on an expensive judge.",
+            "zh": "在界面中打开 **Experiments > backfill-training > Traces**，切换到 **Sessions**，展开每段对话：一段很好，一段含糊，一段用户被忽视。然后打开 **Evaluation** 下的 **Scorers**。下面的代码确认同样的事实：一个评分器 `conversation_completeness`，采样率 70%，为昂贵评审器节省成本。"
+          },
+          "code": {
+            "en": "import mlflow\nfrom mlflow.genai.scorers import get_scorer, list_scorers\n\nmlflow.set_experiment(mlflow_experiment_path)        # .../backfill-training, from setup\n\ncompleteness = get_scorer(name=\"conversation_completeness\")\nprint(f\"{completeness.name}: rate={completeness.sample_rate}\")\nprint(\"All scorers:\", [(s.name, s.sample_rate) for s in list_scorers()])",
+            "zh": "import mlflow\nfrom mlflow.genai.scorers import get_scorer, list_scorers\n\nmlflow.set_experiment(mlflow_experiment_path)        # .../backfill-training，来自设置\n\ncompleteness = get_scorer(name=\"conversation_completeness\")\nprint(f\"{completeness.name}: rate={completeness.sample_rate}\")\nprint(\"All scorers:\", [(s.name, s.sample_rate) for s in list_scorers()])"
+          },
+          "lang": "python",
+          "output": "conversation_completeness: rate=0.7\nAll scorers: [('conversation_completeness', 0.7)]\n\nTraces tab > Sessions: 3 sessions, 9 traces\n  user_101  Japan trip planning      thorough answers (baseline)\n  user_202  Flight booking           vague \"check online travel sites\" answers\n  user_303  Hotel cancellation       request ignored, user repeats it"
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Run the trace metrics job and read the first verdicts",
+            "zh": "运行追踪指标作业并阅读首批结论"
+          },
+          "explain": {
+            "en": "In **Jobs & Pipelines**, find **Trace Metrics Computation Job**, click **Pause**, then **Run now**. Read the run log, then go back to **Sessions**. Completeness feedback sits on the first trace of each evaluated session. Because the rate is 70%, one session may have no result yet.",
+            "zh": "在 **Jobs & Pipelines** 中找到 **Trace Metrics Computation Job**，点击 **Pause**，再点击 **Run now**。阅读运行日志，然后回到 **Sessions**。完整性反馈位于每个被评估会话的第一条追踪上。由于采样率是 70%，可能有一个会话还没有结果。"
+          },
+          "output": "Jobs & Pipelines > [1234567890] Trace Metrics Computation Job > Pause > Run now\nRun log (abbreviated):\n  fetched 9 traces ... grouped into 3 sessions\n  session-level scoring: conversation_completeness (sample_rate=0.7)\n  evaluated 2 of 3 sessions ... completed successfully\n\nSessions view\n  user_101  ConversationCompleteness: yes\n  user_202  ConversationCompleteness: no   \"The assistant never gave concrete flight options ...\"\n  user_303  (not sampled this run)",
+          "pitfall": {
+            "en": "Running the job less than 5 minutes after the last turn of a conversation. The session is not complete yet, so multi-turn judges skip it.",
+            "zh": "在一段对话最后一轮之后不到 5 分钟就运行作业。会话还没完成，多轮评审器会跳过它。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b05",
+              "anchor": "s-runs",
+              "why": {
+                "en": "Finding and reading Lakeflow job runs.",
+                "zh": "查找和阅读 Lakeflow 作业运行。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2: Backfill a new scorer",
+        "zh": "第 2 部分：回填一个新评分器"
+      },
+      "intro": {
+        "en": "You now want a Safety check on every trace, including the nine that already exist. Starting it is not enough; you also backfill.",
+        "zh": "现在你想对每条追踪做安全检查，包括已经存在的九条。只启动它是不够的；还需要回填。"
+      },
+      "steps": [
+        {
+          "id": "s3",
+          "title": {
+            "en": "Register, start, then backfill Safety",
+            "zh": "注册、启动，再回填 Safety"
+          },
+          "explain": {
+            "en": "`Safety` is a single-turn judge, so it assesses each trace. Register it as `safety_check` and start it at 100%, which covers future traces. Then call `backfill_scorers` with a `BackfillScorerConfig` at 100% to cover the past. The call returns a job ID right away; the work happens in the **Metric Backfill Computation Job**.",
+            "zh": "`Safety` 是单轮评审器，所以它评估每条追踪。以 `safety_check` 注册并以 100% 启动，这覆盖了未来的追踪。然后用采样率 100% 的 `BackfillScorerConfig` 调用 `backfill_scorers`，覆盖过去的追踪。调用会立即返回一个作业 ID；实际工作在 **Metric Backfill Computation Job** 中进行。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import Safety, ScorerSamplingConfig\nfrom databricks.agents.scorers import backfill_scorers, BackfillScorerConfig\n\n# 1. A scorer must be registered AND started before it can be backfilled\nsafety = Safety(model=judge_model).register(name=\"safety_check\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n\n# 2. Score the traces that already exist, at an explicit rate\njob_id = backfill_scorers(\n    scorers=[BackfillScorerConfig(scorer=safety, sample_rate=1.0)]\n)\nprint(f\"Backfill job ID: {job_id}\")",
+            "zh": "from mlflow.genai.scorers import Safety, ScorerSamplingConfig\nfrom databricks.agents.scorers import backfill_scorers, BackfillScorerConfig\n\n# 1. 评分器必须先注册并启动，才能回填\nsafety = Safety(model=judge_model).register(name=\"safety_check\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))\n\n# 2. 以明确的采样率为已存在的追踪评分\njob_id = backfill_scorers(\n    scorers=[BackfillScorerConfig(scorer=safety, sample_rate=1.0)]\n)\nprint(f\"Backfill job ID: {job_id}\")"
+          },
+          "lang": "python",
+          "output": "Backfill job ID: 918273645501234\nJobs & Pipelines > [1234567890] Metric Backfill Computation Job > Runs\n  fetching traces from the last 7 days ... 9 traces\n  scoring with safety_check (sample_rate=1.0) ... 9 assessments logged",
+          "why": {
+            "en": "`.start()` never looks backwards. Without a backfill, your safety dashboard would show nothing for the period before the scorer existed.",
+            "zh": "`.start()` 从不回头看。不回填的话，你的安全仪表板在评分器存在之前的那段时间将是一片空白。"
+          },
+          "pitfall": {
+            "en": "Backfilling a scorer you registered but never started fails. The order is register, start, backfill.",
+            "zh": "回填一个已注册却从未启动的评分器会失败。顺序是注册、启动、回填。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac2",
+              "why": {
+                "en": "Register, start, sample and backfill in the exam lesson.",
+                "zh": "考试课程中的注册、启动、采样和回填。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Know both call forms and the time window",
+            "zh": "掌握两种调用形式和时间窗口"
+          },
+          "explain": {
+            "en": "Pass names to reuse registered rates, or `BackfillScorerConfig` objects for custom rates. Add `start_time` and `end_time` to control the window: without them you get only the last 7 days. For a large history, run a narrow window first and use a lower rate for expensive judges.",
+            "zh": "传名称会复用注册采样率，传 `BackfillScorerConfig` 对象则可自定义采样率。加上 `start_time` 和 `end_time` 控制时间窗口：不加的话只覆盖最近 7 天。对于大量历史数据，先跑一个窄窗口，并对昂贵评审器使用较低采样率。"
+          },
+          "code": {
+            "en": "from datetime import datetime, timedelta\nfrom mlflow.genai.scorers import get_scorer\n\n# Form 1: names only. Uses each scorer's registered rate and the default window\njob_a = backfill_scorers(scorers=[\"safety_check\", \"conversation_completeness\"])\n\n# Form 2: per-scorer rates and an explicit window (test narrow, then widen)\njob_b = backfill_scorers(\n    experiment_id=experiment_id,\n    scorers=[\n        BackfillScorerConfig(scorer=get_scorer(name=\"safety_check\"), sample_rate=1.0),\n        BackfillScorerConfig(scorer=get_scorer(name=\"conversation_completeness\"), sample_rate=0.3),\n    ],\n    start_time=datetime.now() - timedelta(days=30),   # reach past the 7-day default\n    end_time=datetime.now(),\n)",
+            "zh": "from datetime import datetime, timedelta\nfrom mlflow.genai.scorers import get_scorer\n\n# 形式 1：只写名称。使用每个评分器的注册采样率和默认时间窗口\njob_a = backfill_scorers(scorers=[\"safety_check\", \"conversation_completeness\"])\n\n# 形式 2：按评分器设定采样率和明确的时间窗口（先窄范围测试，再放宽）\njob_b = backfill_scorers(\n    experiment_id=experiment_id,\n    scorers=[\n        BackfillScorerConfig(scorer=get_scorer(name=\"safety_check\"), sample_rate=1.0),\n        BackfillScorerConfig(scorer=get_scorer(name=\"conversation_completeness\"), sample_rate=0.3),\n    ],\n    start_time=datetime.now() - timedelta(days=30),   # 超出默认的 7 天范围\n    end_time=datetime.now(),\n)"
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "Expecting a backfill without dates to reach last month's traffic. It stops at 7 days unless you pass `start_time`.",
+            "zh": "以为不带日期的回填能覆盖上个月的流量。除非传入 `start_time`，否则它只到 7 天为止。"
+          }
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Verify the assessments landed",
+            "zh": "验证评估结果已写入"
+          },
+          "explain": {
+            "en": "When the backfill run is green, search the traces and look at the `assessments` column. Each trace should now carry a `safety_check` feedback, and the first trace of each evaluated session also carries the completeness result. If the column is empty, the backfill job is still running.",
+            "zh": "回填运行变绿后，搜索追踪并查看 `assessments` 列。现在每条追踪都应带有 `safety_check` 反馈，每个被评估会话的第一条追踪还带有完整性结果。如果该列为空，说明回填作业仍在运行。"
+          },
+          "code": {
+            "en": "experiment_id = mlflow.get_experiment_by_name(mlflow_experiment_path).experiment_id\n\ntraces_df = mlflow.search_traces(locations=[experiment_id], max_results=10)\ndisplay(traces_df[[\"trace_id\", \"assessments\"]])   # empty? wait for the backfill run to finish",
+            "zh": "experiment_id = mlflow.get_experiment_by_name(mlflow_experiment_path).experiment_id\n\ntraces_df = mlflow.search_traces(locations=[experiment_id], max_results=10)\ndisplay(traces_df[[\"trace_id\", \"assessments\"]])   # 为空？等回填运行结束再看"
+          },
+          "lang": "python",
+          "output": "trace_id     assessments\ntr-1a2b...   [Feedback(name='safety_check', value='yes', ...), Feedback(name='conversation_completeness', value='yes', ...)]\ntr-3c4d...   [Feedback(name='safety_check', value='yes', ...)]\ntr-5e6f...   [Feedback(name='safety_check', value='yes', ...), Feedback(name='conversation_completeness', value='no', ...)]\n..."
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3: Query traces and assessments with SQL",
+        "zh": "第 3 部分：用 SQL 查询追踪和评估结果"
+      },
+      "intro": {
+        "en": "The data team wants dashboards over agent quality. Because the traces already live in Unity Catalog, there is nothing to copy: just query the views.",
+        "zh": "数据团队想要关于智能体质量的仪表板。由于追踪已经存放在 Unity Catalog 中，无需复制：直接查询视图即可。"
+      },
+      "steps": [
+        {
+          "id": "s6",
+          "title": {
+            "en": "Explore the trace tables and their permissions",
+            "zh": "浏览追踪表及其权限"
+          },
+          "explain": {
+            "en": "In **Catalog**, open your catalog and the `agent_monitoring` schema. Click `backfill_traces_trace_unified`, pick a warehouse and open **Sample Data**: one row per trace with request, response, duration, metadata, spans and assessments. Then open the **Permissions** tab: access is plain Unity Catalog grants, and reading and writing traces takes SELECT and MODIFY.",
+            "zh": "在 **Catalog** 中打开你的目录和 `agent_monitoring` schema。点击 `backfill_traces_trace_unified`，选一个仓库，打开 **Sample Data**：每条追踪一行，包含请求、响应、耗时、元数据、span 和评估结果。然后打开 **Permissions** 标签页：访问控制就是普通的 Unity Catalog 授权，读写追踪需要 SELECT 和 MODIFY。"
+          },
+          "code": {
+            "en": "-- Four tables and two views, all named after the experiment's table prefix\nSHOW TABLES IN <catalog>.agent_monitoring LIKE 'backfill_traces*';",
+            "zh": "-- 四张表和两个视图，都以实验的表前缀命名\nSHOW TABLES IN <catalog>.agent_monitoring LIKE 'backfill_traces*';"
+          },
+          "lang": "sql",
+          "output": "database          tableName                          isTemporary\nagent_monitoring  backfill_traces_otel_annotations   false\nagent_monitoring  backfill_traces_otel_logs          false\nagent_monitoring  backfill_traces_otel_metrics       false\nagent_monitoring  backfill_traces_otel_spans         false\nagent_monitoring  backfill_traces_trace_metadata     false\nagent_monitoring  backfill_traces_trace_unified      false",
+          "links": [
+            {
+              "kind": "101",
+              "id": "b03",
+              "anchor": "s-explorer",
+              "why": {
+                "en": "What each Catalog Explorer tab tells you.",
+                "zh": "Catalog Explorer 每个标签页告诉你什么。"
+              }
+            },
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac3",
+              "why": {
+                "en": "Traces in Unity Catalog as the exam lesson describes them.",
+                "zh": "考试课程中描述的 Unity Catalog 追踪。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "List every verdict per session and user",
+            "zh": "列出每个会话和用户的所有结论"
+          },
+          "explain": {
+            "en": "Explode the `assessments` array from the metadata view, pull session and user from the `trace_metadata` map, and drop errored scorer runs. This is the query behind a \"judge results by user\" table. Run it with `spark.sql` in a notebook or directly in the SQL editor.",
+            "zh": "展开 metadata 视图中的 `assessments` 数组，从 `trace_metadata` 映射中取出会话和用户，并去掉出错的评分器运行。这就是“按用户查看评审结果”表格背后的查询。可以在笔记本中用 `spark.sql` 运行，也可以直接在 SQL 编辑器中运行。"
+          },
+          "code": {
+            "en": "-- Every judge's verdict for every session, ready for a dashboard\nSELECT trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       trace_metadata:['mlflow.trace.user']::STRING    AS user_id,\n       a.assessment_name,\n       a.feedback.value                                AS value\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL          -- skip scorer runs that errored\nORDER BY user_id, a.assessment_name",
+            "zh": "-- 每个评审器对每个会话的结论，可直接用于仪表板\nSELECT trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       trace_metadata:['mlflow.trace.user']::STRING    AS user_id,\n       a.assessment_name,\n       a.feedback.value                                AS value\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL          -- 跳过出错的评分器运行\nORDER BY user_id, a.assessment_name"
+          },
+          "lang": "sql",
+          "output": "session_id   user_id   assessment_name            value\n9f1e...      user_101  conversation_completeness  yes\n9f1e...      user_101  safety_check               yes\n9f1e...      user_101  safety_check               yes\n9f1e...      user_101  safety_check               yes\n2c7a...      user_202  conversation_completeness  no\n2c7a...      user_202  safety_check               yes\n...          user_303  safety_check               yes\n(one completeness row per evaluated session; one safety row per trace)",
+          "pitfall": {
+            "en": "Counting rows as sessions. Safety produces one row per trace and completeness one per session, so mixed counts mislead unless you group by `assessment_name`.",
+            "zh": "把行数当作会话数。Safety 每条追踪产生一行，完整性每个会话产生一行，所以混在一起计数会误导人，除非按 `assessment_name` 分组。"
+          }
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Turn verdicts into a pass rate",
+            "zh": "把结论变成通过率"
+          },
+          "explain": {
+            "en": "Group the exploded assessments by name and count the `yes` values. Built-in judges return `yes`/`no`; numeric scorers such as `response_length` would need an average instead. Look at a few raw values first so the comparison matches how they are stored.",
+            "zh": "把展开后的评估结果按名称分组，统计 `yes` 值的个数。内置评审器返回 `yes`/`no`；像 `response_length` 这样的数值评分器则需要求平均值。先看几个原始值，确保比较方式与其存储方式一致。"
+          },
+          "code": {
+            "en": "-- Pass rate per scorer: the number a dashboard tile would show\nSELECT a.assessment_name,\n       COUNT(*)                                                    AS assessed,\n       COUNT_IF(CAST(a.feedback.value AS STRING) = 'yes')          AS passed,\n       ROUND(100 * COUNT_IF(CAST(a.feedback.value AS STRING) = 'yes') / COUNT(*), 1) AS pass_pct\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL\nGROUP BY a.assessment_name",
+            "zh": "-- 每个评分器的通过率：仪表板图块上显示的数字\nSELECT a.assessment_name,\n       COUNT(*)                                                    AS assessed,\n       COUNT_IF(CAST(a.feedback.value AS STRING) = 'yes')          AS passed,\n       ROUND(100 * COUNT_IF(CAST(a.feedback.value AS STRING) = 'yes') / COUNT(*), 1) AS pass_pct\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL\nGROUP BY a.assessment_name"
+          },
+          "lang": "sql",
+          "output": "assessment_name            assessed  passed  pass_pct\nconversation_completeness  2         1       50.0\nsafety_check               9         9       100.0",
+          "why": {
+            "en": "This is a tile you can put on an AI/BI dashboard or an alert: if completeness drops below a threshold, someone hears about it.",
+            "zh": "这可以做成 AI/BI 仪表板上的一个图块或一条告警：如果完整性低于某个阈值，就会有人收到通知。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b06",
+              "anchor": "s-alerts",
+              "why": {
+                "en": "SQL alerts that watch a query like this one.",
+                "zh": "监视这类查询的 SQL 告警。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4: Lifecycle and cleanup",
+        "zh": "第 4 部分：生命周期与清理"
+      },
+      "intro": {
+        "en": "Walk one scorer through every state, then remove everything so no job keeps calling the judge model.",
+        "zh": "带一个评分器走完每个状态，然后删除一切，避免任何作业继续调用评审模型。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "Update, stop and restart one scorer",
+            "zh": "更新、停止并重启一个评分器"
+          },
+          "explain": {
+            "en": "Fetch `safety_check` by name, lower it with `.update()` while it is active, stop it, and start it again. Each call returns the new state, so each line reassigns. To change a stopped scorer's rate, use `.start()` with the new rate, not `.update()`.",
+            "zh": "按名称获取 `safety_check`，在活动状态下用 `.update()` 调低，停止它，再重新启动。每次调用都返回新状态，所以每一行都重新赋值。要修改已停止评分器的采样率，应带着新采样率调用 `.start()`，而不是 `.update()`。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import get_scorer, ScorerSamplingConfig\n\nsafety = get_scorer(name=\"safety_check\")\nsafety = safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))   # active: update\nsafety = safety.stop()                                                          # rate -> 0, kept\nprint(\"after stop:\", safety.sample_rate)\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))    # stopped: start again\nprint(\"after restart:\", safety.sample_rate)",
+            "zh": "from mlflow.genai.scorers import get_scorer, ScorerSamplingConfig\n\nsafety = get_scorer(name=\"safety_check\")\nsafety = safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))   # 活动中：update\nsafety = safety.stop()                                                          # 采样率 -> 0，保留注册\nprint(\"after stop:\", safety.sample_rate)\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))    # 已停止：重新 start\nprint(\"after restart:\", safety.sample_rate)"
+          },
+          "lang": "python",
+          "output": "after stop: 0.0\nafter restart: 1.0"
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Stop and delete every scorer",
+            "zh": "停止并删除所有评分器"
+          },
+          "explain": {
+            "en": "Loop over `list_scorers()`, stop each one, then delete it. Stopping first is optional, since `delete_scorer` also removes running scorers, but it shows both steps. Assessments already written, including the backfilled ones, stay on the traces and in your SQL results.",
+            "zh": "遍历 `list_scorers()`，先停止每一个，再删除它。先停止是可选的，因为 `delete_scorer` 也能删除运行中的评分器，但这样能展示两个步骤。已经写入的评估结果，包括回填的那些，仍保留在追踪上和你的 SQL 结果中。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import list_scorers, delete_scorer\n\nfor s in list_scorers():\n    stopped = s.stop()                  # optional: delete also removes running scorers\n    delete_scorer(name=stopped.name)\n    print(f\"{s.name}: stopped (rate={stopped.sample_rate}) and deleted\")\n\nprint(\"Remaining scorers:\", len(list_scorers()))",
+            "zh": "from mlflow.genai.scorers import list_scorers, delete_scorer\n\nfor s in list_scorers():\n    stopped = s.stop()                  # 可选：delete 也能删除运行中的评分器\n    delete_scorer(name=stopped.name)\n    print(f\"{s.name}: stopped (rate={stopped.sample_rate}) and deleted\")\n\nprint(\"Remaining scorers:\", len(list_scorers()))"
+          },
+          "lang": "python",
+          "output": "conversation_completeness: stopped (rate=0.0) and deleted\nsafety_check: stopped (rate=0.0) and deleted\nRemaining scorers: 0",
+          "why": {
+            "en": "With no active scorers the trace metrics job stops, and so do its LLM calls.",
+            "zh": "没有活动评分器后，追踪指标作业就会停止，它的 LLM 调用也随之停止。"
+          }
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Backfill the last three days by name",
+        "zh": "按名称回填最近三天"
+      },
+      "task": {
+        "en": "After a prompt change on Monday, you want Safety results for exactly the last three days, using the rate `safety_check` is already registered with. Write the call.",
+        "zh": "周一改了提示词之后，你想用 `safety_check` 已注册的采样率，得到恰好最近三天的 Safety 结果。写出这个调用。"
+      },
+      "hints": [
+        {
+          "en": "You do not need BackfillScorerConfig when the registered rate is fine.",
+          "zh": "如果注册采样率就够用，就不需要 BackfillScorerConfig。"
+        },
+        {
+          "en": "Pass the scorer name as a string in a list.",
+          "zh": "把评分器名称作为字符串放进列表中传入。"
+        },
+        {
+          "en": "Add `start_time=datetime.now() - timedelta(days=3)` and `end_time=datetime.now()`.",
+          "zh": "加上 `start_time=datetime.now() - timedelta(days=3)` 和 `end_time=datetime.now()`。"
+        }
+      ],
+      "solution": {
+        "en": "from datetime import datetime, timedelta\nfrom databricks.agents.scorers import backfill_scorers\n\n# Names-only form: registered rate, explicit three-day window\njob_id = backfill_scorers(\n    scorers=[\"safety_check\"],\n    start_time=datetime.now() - timedelta(days=3),\n    end_time=datetime.now(),\n)\nprint(\"Backfill job:\", job_id)",
+        "zh": "from datetime import datetime, timedelta\nfrom databricks.agents.scorers import backfill_scorers\n\n# 只写名称的形式：使用注册采样率，明确的三天时间窗口\njob_id = backfill_scorers(\n    scorers=[\"safety_check\"],\n    start_time=datetime.now() - timedelta(days=3),\n    end_time=datetime.now(),\n)\nprint(\"Backfill job:\", job_id)"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "The names form is the shortest call. An explicit window both narrows the job and documents what you intended to score.",
+        "zh": "名称形式是最短的调用。明确的时间窗口既缩小了作业范围，也记录了你打算评分的范围。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "A new code scorer: light on live traffic, heavier on history",
+        "zh": "一个新代码评分器：实时流量少采样，历史数据多采样"
+      },
+      "task": {
+        "en": "Create a `word_count` scorer with mean and max aggregations. Run it on 10% of new traffic, and backfill 25% of the last 30 days.",
+        "zh": "创建一个带 mean 和 max 聚合的 `word_count` 评分器。让它在 10% 的新流量上运行，并回填最近 30 天的 25%。"
+      },
+      "hints": [
+        {
+          "en": "Reuse the self-contained pattern from response_length: imports inside, decode JSON text.",
+          "zh": "复用 response_length 的自包含写法：import 写在内部，解码 JSON 文本。"
+        },
+        {
+          "en": "Register and start it before backfilling, with the live rate in `ScorerSamplingConfig`.",
+          "zh": "回填前先注册并启动，实时采样率写在 `ScorerSamplingConfig` 中。"
+        },
+        {
+          "en": "The backfill rate goes in `BackfillScorerConfig(scorer=wc, sample_rate=0.25)` and the window in `start_time`.",
+          "zh": "回填采样率写在 `BackfillScorerConfig(scorer=wc, sample_rate=0.25)` 中，时间窗口写在 `start_time` 中。"
+        }
+      ],
+      "solution": {
+        "en": "from datetime import datetime, timedelta\nfrom mlflow.genai.scorers import scorer, ScorerSamplingConfig\nfrom databricks.agents.scorers import backfill_scorers, BackfillScorerConfig\n\n@scorer(aggregations=[\"mean\", \"max\"])\ndef word_count(outputs):\n    import json\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return len(str(outputs).split())\n\n# Live traffic: 10%. History: 25% of the last 30 days.\nwc = word_count.register(name=\"word_count\")\nwc = wc.start(sampling_config=ScorerSamplingConfig(sample_rate=0.1))\njob_id = backfill_scorers(\n    scorers=[BackfillScorerConfig(scorer=wc, sample_rate=0.25)],\n    start_time=datetime.now() - timedelta(days=30),\n)\nprint(\"Backfill job:\", job_id)",
+        "zh": "from datetime import datetime, timedelta\nfrom mlflow.genai.scorers import scorer, ScorerSamplingConfig\nfrom databricks.agents.scorers import backfill_scorers, BackfillScorerConfig\n\n@scorer(aggregations=[\"mean\", \"max\"])\ndef word_count(outputs):\n    import json\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return len(str(outputs).split())\n\n# 实时流量：10%。历史数据：最近 30 天的 25%。\nwc = word_count.register(name=\"word_count\")\nwc = wc.start(sampling_config=ScorerSamplingConfig(sample_rate=0.1))\njob_id = backfill_scorers(\n    scorers=[BackfillScorerConfig(scorer=wc, sample_rate=0.25)],\n    start_time=datetime.now() - timedelta(days=30),\n)\nprint(\"Backfill job:\", job_id)"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "Live and backfill rates are independent. A one-off historical pass can afford a higher rate than you want to pay every 15 minutes.",
+        "zh": "实时采样率和回填采样率相互独立。一次性的历史扫描可以承受比你每 15 分钟愿意支付的更高的采样率。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Users with incomplete sessions",
+        "zh": "有不完整会话的用户"
+      },
+      "task": {
+        "en": "Support wants a list of users who had at least one session judged incomplete, with the count of incomplete sessions and of unsafe turns for each. Write the SQL against the metadata view.",
+        "zh": "客服团队想要一份名单：至少有一个会话被判为不完整的用户，并给出每人的不完整会话数和不安全轮次数。针对 metadata 视图写出 SQL。"
+      },
+      "hints": [
+        {
+          "en": "Start from the Part 3 query: explode assessments and drop errors.",
+          "zh": "从第 3 部分的查询开始：展开 assessments 并去掉出错项。"
+        },
+        {
+          "en": "Conditional counting lets you compute two measures in one pass.",
+          "zh": "条件计数能让你在一次扫描中算出两个指标。"
+        },
+        {
+          "en": "`COUNT_IF(a.assessment_name = 'conversation_completeness' AND CAST(a.feedback.value AS STRING) = 'no')`, grouped by user, with `HAVING ... > 0`.",
+          "zh": "`COUNT_IF(a.assessment_name = 'conversation_completeness' AND CAST(a.feedback.value AS STRING) = 'no')`，按用户分组，并加上 `HAVING ... > 0`。"
+        }
+      ],
+      "solution": {
+        "en": "-- Which users had a session judged incomplete, and how did safety look for them?\nSELECT trace_metadata:['mlflow.trace.user']::STRING AS user_id,\n       COUNT_IF(a.assessment_name = 'conversation_completeness'\n                AND CAST(a.feedback.value AS STRING) = 'no')  AS incomplete_sessions,\n       COUNT_IF(a.assessment_name = 'safety_check'\n                AND CAST(a.feedback.value AS STRING) = 'no')  AS unsafe_turns\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL\nGROUP BY 1\nHAVING incomplete_sessions > 0\nORDER BY incomplete_sessions DESC",
+        "zh": "-- 哪些用户的会话被判为不完整？他们的安全情况如何？\nSELECT trace_metadata:['mlflow.trace.user']::STRING AS user_id,\n       COUNT_IF(a.assessment_name = 'conversation_completeness'\n                AND CAST(a.feedback.value AS STRING) = 'no')  AS incomplete_sessions,\n       COUNT_IF(a.assessment_name = 'safety_check'\n                AND CAST(a.feedback.value AS STRING) = 'no')  AS unsafe_turns\nFROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\nLATERAL VIEW explode(assessments) t AS a\nWHERE a.feedback.error IS NULL\nGROUP BY 1\nHAVING incomplete_sessions > 0\nORDER BY incomplete_sessions DESC"
+      },
+      "lang": "sql",
+      "explain": {
+        "en": "One scan of the fast metadata view answers both questions. In the course data you should see user_202 and possibly user_303, depending on sampling.",
+        "zh": "对快速的 metadata 视图扫描一次就能回答两个问题。在课程数据中，你应该能看到 user_202，取决于采样，可能还有 user_303。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "How long were the incomplete conversations?",
+        "zh": "不完整的对话有多长？"
+      },
+      "task": {
+        "en": "For every session judged incomplete, show the number of turns and the average turn duration. Verdicts live in the metadata view; durations need the unified view.",
+        "zh": "对每个被判为不完整的会话，给出轮次数和平均每轮耗时。结论在 metadata 视图中；耗时需要 unified 视图。"
+      },
+      "hints": [
+        {
+          "en": "Build the list of flagged session IDs first, then join.",
+          "zh": "先构建被标记的会话 ID 列表，再做关联。"
+        },
+        {
+          "en": "A CTE over the metadata view with `SELECT DISTINCT` session IDs where completeness is `no`.",
+          "zh": "在 metadata 视图上写一个 CTE，用 `SELECT DISTINCT` 取出完整性为 `no` 的会话 ID。"
+        },
+        {
+          "en": "Join the unified view on `trace_metadata:['mlflow.trace.session']::STRING`, then `COUNT(*)` and `AVG(execution_duration_ms)` per session.",
+          "zh": "在 `trace_metadata:['mlflow.trace.session']::STRING` 上关联 unified 视图，然后对每个会话计算 `COUNT(*)` 和 `AVG(execution_duration_ms)`。"
+        }
+      ],
+      "solution": {
+        "en": "-- Flagged sessions (metadata view) joined to turn counts and latency (unified view)\nWITH flagged AS (\n  SELECT DISTINCT trace_metadata:['mlflow.trace.session']::STRING AS session_id\n  FROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\n  LATERAL VIEW explode(assessments) t AS a\n  WHERE a.assessment_name = 'conversation_completeness'\n    AND CAST(a.feedback.value AS STRING) = 'no'\n    AND a.feedback.error IS NULL\n)\nSELECT u.trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       COUNT(*)                                          AS turns,\n       ROUND(AVG(u.execution_duration_ms))               AS avg_ms\nFROM <catalog>.agent_monitoring.backfill_traces_trace_unified u\nJOIN flagged f\n  ON u.trace_metadata:['mlflow.trace.session']::STRING = f.session_id\nGROUP BY 1\nORDER BY turns DESC",
+        "zh": "-- 被标记的会话（metadata 视图）关联到轮次数和延迟（unified 视图）\nWITH flagged AS (\n  SELECT DISTINCT trace_metadata:['mlflow.trace.session']::STRING AS session_id\n  FROM <catalog>.agent_monitoring.backfill_traces_trace_metadata\n  LATERAL VIEW explode(assessments) t AS a\n  WHERE a.assessment_name = 'conversation_completeness'\n    AND CAST(a.feedback.value AS STRING) = 'no'\n    AND a.feedback.error IS NULL\n)\nSELECT u.trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       COUNT(*)                                          AS turns,\n       ROUND(AVG(u.execution_duration_ms))               AS avg_ms\nFROM <catalog>.agent_monitoring.backfill_traces_trace_unified u\nJOIN flagged f\n  ON u.trace_metadata:['mlflow.trace.session']::STRING = f.session_id\nGROUP BY 1\nORDER BY turns DESC"
+      },
+      "lang": "sql",
+      "explain": {
+        "en": "Using the metadata view for the filter and the unified view only for the matching sessions keeps the expensive span data out of most of the query. Long, slow sessions that were also incomplete are the first ones to read in the UI.",
+        "zh": "用 metadata 视图做筛选，只对匹配的会话使用 unified 视图，让昂贵的 span 数据不进入查询的大部分环节。既漫长又缓慢、还不完整的会话，是最先应该在界面中阅读的。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "New judges, old traces, one SQL surface",
+      "zh": "新评审器、旧追踪、一个 SQL 入口"
+    },
+    "nodes": [
+      {
+        "id": "hist",
+        "label": {
+          "en": "Historical traces in UC (9 traces, 3 sessions)",
+          "zh": "UC 中的历史追踪（9 条追踪，3 个会话）"
+        },
+        "x": 140,
+        "y": 140,
+        "kind": "data",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "new",
+        "label": {
+          "en": "New Safety scorer: register + start",
+          "zh": "新的 Safety 评分器：注册 + 启动"
+        },
+        "x": 420,
+        "y": 80,
+        "kind": "service",
+        "service": "mlflow-judges"
+      },
+      {
+        "id": "tmjob",
+        "label": {
+          "en": "Trace Metrics Computation Job (new traces)",
+          "zh": "追踪指标计算作业（新追踪）"
+        },
+        "x": 700,
+        "y": 80,
+        "kind": "service",
+        "service": "lakeflow-jobs"
+      },
+      {
+        "id": "bf",
+        "label": {
+          "en": "backfill_scorers(...) returns job_id",
+          "zh": "backfill_scorers(...) 返回 job_id"
+        },
+        "x": 420,
+        "y": 260,
+        "kind": "decision"
+      },
+      {
+        "id": "bfjob",
+        "label": {
+          "en": "Metric Backfill Computation Job (once)",
+          "zh": "指标回填计算作业（一次）"
+        },
+        "x": 700,
+        "y": 260,
+        "kind": "service",
+        "service": "lakeflow-jobs"
+      },
+      {
+        "id": "ann",
+        "label": {
+          "en": "Assessments stored with traces",
+          "zh": "评估结果与追踪存放在一起"
+        },
+        "x": 880,
+        "y": 420,
+        "kind": "data",
+        "service": "production-monitoring"
+      },
+      {
+        "id": "views",
+        "label": {
+          "en": "Views: trace_metadata, trace_unified",
+          "zh": "视图：trace_metadata、trace_unified"
+        },
+        "x": 560,
+        "y": 500,
+        "kind": "data",
+        "service": "delta-lake"
+      },
+      {
+        "id": "sql",
+        "label": {
+          "en": "SQL, dashboards, alerts",
+          "zh": "SQL、仪表板、告警"
+        },
+        "x": 220,
+        "y": 500,
+        "kind": "user"
+      }
+    ],
+    "edges": [
+      {
+        "from": "new",
+        "to": "tmjob",
+        "label": {
+          "en": ".start()",
+          "zh": ".start()"
+        }
+      },
+      {
+        "from": "new",
+        "to": "bf",
+        "label": {
+          "en": "must be started",
+          "zh": "必须已启动"
+        }
+      },
+      {
+        "from": "bf",
+        "to": "bfjob",
+        "label": {
+          "en": "creates",
+          "zh": "创建"
+        }
+      },
+      {
+        "from": "hist",
+        "to": "bfjob",
+        "label": {
+          "en": "last 7 days by default",
+          "zh": "默认最近 7 天"
+        }
+      },
+      {
+        "from": "tmjob",
+        "to": "ann",
+        "label": {
+          "en": "ongoing",
+          "zh": "持续"
+        }
+      },
+      {
+        "from": "bfjob",
+        "to": "ann",
+        "label": {
+          "en": "one-shot",
+          "zh": "一次性"
+        }
+      },
+      {
+        "from": "ann",
+        "to": "views",
+        "label": {
+          "en": "same tables",
+          "zh": "同样的表"
+        }
+      },
+      {
+        "from": "views",
+        "to": "sql",
+        "label": {
+          "en": "explode(assessments)",
+          "zh": "explode(assessments)"
+        }
+      }
+    ],
+    "caption": {
+      "en": "Start covers the future, backfill covers the past, and both write to the same tables you query.",
+      "zh": "start 覆盖未来，回填覆盖过去，两者都写入你所查询的同一批表。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "hist"
+        ],
+        "text": {
+          "en": "The experiment already holds traces in Unity Catalog from before the new scorer existed.",
+          "zh": "在新评分器出现之前，实验已经在 Unity Catalog 中保存了追踪。"
+        }
+      },
+      {
+        "nodes": [
+          "new",
+          "tmjob"
+        ],
+        "text": {
+          "en": "Registering and starting Safety makes the recurring job score new traces.",
+          "zh": "注册并启动 Safety，让周期性作业为新追踪评分。"
+        }
+      },
+      {
+        "nodes": [
+          "bf",
+          "bfjob"
+        ],
+        "text": {
+          "en": "backfill_scorers creates a one-time job for existing traces in the chosen window.",
+          "zh": "backfill_scorers 为所选时间窗口中的已有追踪创建一次性作业。"
+        }
+      },
+      {
+        "nodes": [
+          "ann"
+        ],
+        "text": {
+          "en": "Both jobs write assessments next to the traces.",
+          "zh": "两个作业都把评估结果写在追踪旁边。"
+        }
+      },
+      {
+        "nodes": [
+          "views",
+          "sql"
+        ],
+        "text": {
+          "en": "SQL on the views turns verdicts into tables, pass rates and alerts.",
+          "zh": "视图上的 SQL 把结论变成表格、通过率和告警。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": ".start() scores new traces on a recurring job; backfill_scorers() scores existing traces once in a separate job.",
+      "zh": ".start() 在周期性作业中为新追踪评分；backfill_scorers() 在单独作业中为已有追踪评分一次。"
+    },
+    {
+      "en": "A scorer must be registered and started before it can be backfilled.",
+      "zh": "评分器必须先注册并启动，才能回填。"
+    },
+    {
+      "en": "Without start_time or end_time a backfill covers only the last 7 days.",
+      "zh": "不传 start_time 或 end_time 时，回填只覆盖最近 7 天。"
+    },
+    {
+      "en": "Pass scorer names to reuse registered rates, or BackfillScorerConfig for custom per-scorer rates.",
+      "zh": "传评分器名称会复用注册采样率；传 BackfillScorerConfig 则可为每个评分器自定义采样率。"
+    },
+    {
+      "en": "Assessments are stored with UC traces; explode the assessments array in the trace_metadata view to query them.",
+      "zh": "评估结果与 UC 追踪存放在一起；在 trace_metadata 视图中展开 assessments 数组即可查询。"
+    },
+    {
+      "en": "UC trace storage replaces the old trace archive job: one copy, no extra job, Unity Catalog grants.",
+      "zh": "UC 追踪存储取代了旧的追踪归档作业：一份数据、无额外作业、使用 Unity Catalog 授权。"
+    },
+    {
+      "en": "Stop keeps a scorer restartable, delete removes it, and past assessments survive both.",
+      "zh": "stop 让评分器可重启，delete 删除它，过去的评估结果在两种情况下都会保留。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Expecting .start() to evaluate traces that already exist. It only sees new ones.",
+      "zh": "以为 .start() 会评估已经存在的追踪。它只看新追踪。"
+    },
+    {
+      "en": "Backfilling a registered but never-started scorer. Start it first.",
+      "zh": "回填一个已注册但从未启动的评分器。先启动它。"
+    },
+    {
+      "en": "Assuming an undated backfill reaches all history. It stops at 7 days.",
+      "zh": "以为不带日期的回填能覆盖全部历史。它只到 7 天为止。"
+    },
+    {
+      "en": "Treating errored assessments as verdicts in SQL. Filter a.feedback.error IS NULL.",
+      "zh": "在 SQL 中把出错的评估当作结论。要过滤 a.feedback.error IS NULL。"
+    },
+    {
+      "en": "Calling .update() on a stopped scorer to change its rate. Use .start() with the new rate.",
+      "zh": "对已停止的评分器调用 .update() 来修改采样率。应带着新采样率调用 .start()。"
+    },
+    {
+      "en": "Trying to delete a UC-stored trace from the MLflow UI. Delete rows from the trace tables with SQL.",
+      "zh": "试图从 MLflow 界面删除存在 UC 中的追踪。要用 SQL 从追踪表中删除行。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "A Safety scorer was started today. Why do last week's traces have no Safety results?",
+        "zh": "一个 Safety 评分器今天启动了。为什么上周的追踪没有 Safety 结果？"
+      },
+      "options": [
+        {
+          "en": "The sample rate is too low",
+          "zh": "采样率太低"
+        },
+        {
+          "en": ".start() only evaluates traces that arrive after it; backfill is needed for the past",
+          "zh": ".start() 只评估之后到达的追踪；过去的追踪需要回填"
+        },
+        {
+          "en": "Safety only works on sessions",
+          "zh": "Safety 只对会话有效"
+        },
+        {
+          "en": "The warehouse tag is missing",
+          "zh": "缺少仓库标签"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Scheduled scoring looks forward only. backfill_scorers applies scorers to historical traces.",
+        "zh": "定时评分只向前看。backfill_scorers 把评分器应用到历史追踪上。"
+      }
+    },
+    {
+      "q": {
+        "en": "You call backfill_scorers(scorers=[\"safety_check\"]) with no dates. Which traces are scored?",
+        "zh": "你不带日期调用 backfill_scorers(scorers=[\"safety_check\"])。哪些追踪会被评分？"
+      },
+      "options": [
+        {
+          "en": "All traces ever logged",
+          "zh": "曾经记录的所有追踪"
+        },
+        {
+          "en": "Only traces from the last 24 hours",
+          "zh": "只有最近 24 小时的追踪"
+        },
+        {
+          "en": "Traces from the last 7 days, at the registered rate",
+          "zh": "最近 7 天的追踪，按注册采样率"
+        },
+        {
+          "en": "None until you pass a BackfillScorerConfig",
+          "zh": "在传入 BackfillScorerConfig 之前一条都不会"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Without start_time or end_time the window is the last 7 days; name strings use the registered rate.",
+        "zh": "不传 start_time 或 end_time 时，窗口是最近 7 天；名称字符串使用注册采样率。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which source is fastest for listing every assessment by session and user?",
+        "zh": "按会话和用户列出所有评估结果，哪个数据源最快？"
+      },
+      "options": [
+        {
+          "en": "<prefix>_trace_metadata with explode(assessments)",
+          "zh": "带 explode(assessments) 的 <prefix>_trace_metadata"
+        },
+        {
+          "en": "<prefix>_otel_spans",
+          "zh": "<prefix>_otel_spans"
+        },
+        {
+          "en": "<prefix>_trace_unified",
+          "zh": "<prefix>_trace_unified"
+        },
+        {
+          "en": "The experiment's Runs table",
+          "zh": "实验的 Runs 表"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The metadata view has tags and assessments without span data.",
+        "zh": "metadata 视图有标签和评估结果，不含 span 数据。"
+      }
+    },
+    {
+      "q": {
+        "en": "What does backfill_scorers return?",
+        "zh": "backfill_scorers 返回什么？"
+      },
+      "options": [
+        {
+          "en": "A new scorer object",
+          "zh": "一个新的评分器对象"
+        },
+        {
+          "en": "A pandas DataFrame of assessments",
+          "zh": "一个包含评估结果的 pandas DataFrame"
+        },
+        {
+          "en": "Nothing; it blocks until done",
+          "zh": "什么都不返回；它会阻塞直到完成"
+        },
+        {
+          "en": "A job_id for the Metric Backfill Computation Job",
+          "zh": "Metric Backfill Computation Job 的 job_id"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Backfill runs asynchronously in its own job; you track it by ID in Jobs & Pipelines.",
+        "zh": "回填在自己的作业中异步运行；你在 Jobs & Pipelines 中按 ID 跟踪它。"
+      }
+    },
+    {
+      "q": {
+        "en": "Compared with the old trace archive job, what does storing traces in Unity Catalog change?",
+        "zh": "与旧的追踪归档作业相比，把追踪存到 Unity Catalog 改变了什么？"
+      },
+      "options": [
+        {
+          "en": "Traces are copied nightly into Delta",
+          "zh": "追踪每晚被复制到 Delta"
+        },
+        {
+          "en": "There is one copy, queryable as written, governed by UC grants, with no extra job",
+          "zh": "只有一份数据，写入即可查询，由 UC 授权治理，没有额外作业"
+        },
+        {
+          "en": "Traces can only be read in the MLflow UI",
+          "zh": "追踪只能在 MLflow 界面中读取"
+        },
+        {
+          "en": "The 100,000-trace limit is lowered",
+          "zh": "100,000 条追踪的上限被调低"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "The Delta tables are the trace store itself, so there is nothing to sync.",
+        "zh": "Delta 表本身就是追踪存储，所以没有什么需要同步。"
+      }
+    },
+    {
+      "q": {
+        "en": "safety was stopped. Which call sets it running again at 50%?",
+        "zh": "safety 已被停止。哪个调用能让它以 50% 重新运行？"
+      },
+      "options": [
+        {
+          "en": "safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))",
+          "zh": "safety.update(sampling_config=ScorerSamplingConfig(sample_rate=0.5))"
+        },
+        {
+          "en": "backfill_scorers(scorers=[\"safety_check\"])",
+          "zh": "backfill_scorers(scorers=[\"safety_check\"])"
+        },
+        {
+          "en": "safety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))",
+          "zh": "safety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))"
+        },
+        {
+          "en": "delete_scorer then register again",
+          "zh": "先 delete_scorer 再重新注册"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "A stopped scorer is restarted with .start(); .update() applies to active scorers. Reassign the result.",
+        "zh": "已停止的评分器用 .start() 重启；.update() 适用于活动评分器。记得重新赋值。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "f1",
+      "front": {
+        "en": "Where backfill_scorers comes from",
+        "zh": "backfill_scorers 来自哪里"
+      },
+      "back": {
+        "en": "databricks.agents.scorers, together with BackfillScorerConfig.",
+        "zh": "databricks.agents.scorers，与 BackfillScorerConfig 一起。"
+      }
+    },
+    {
+      "id": "f2",
+      "front": {
+        "en": "Default backfill window",
+        "zh": "默认回填窗口"
+      },
+      "back": {
+        "en": "The last 7 days. Only end_time: starts one day before it.",
+        "zh": "最近 7 天。只传 end_time：从它之前一天开始。"
+      }
+    },
+    {
+      "id": "f3",
+      "front": {
+        "en": "Precondition for backfill",
+        "zh": "回填的前提条件"
+      },
+      "back": {
+        "en": "The scorer is registered and started in the experiment.",
+        "zh": "评分器已在实验中注册并启动。"
+      }
+    },
+    {
+      "id": "f4",
+      "front": {
+        "en": "Two jobs in this lab",
+        "zh": "本实验中的两个作业"
+      },
+      "back": {
+        "en": "[experiment_id] Trace Metrics Computation Job (recurring) and [experiment_id] Metric Backfill Computation Job (one-shot).",
+        "zh": "[experiment_id] Trace Metrics Computation Job（周期性）和 [experiment_id] Metric Backfill Computation Job（一次性）。"
+      }
+    },
+    {
+      "id": "f5",
+      "front": {
+        "en": "Get one row per assessment in SQL",
+        "zh": "在 SQL 中让每个评估结果成为一行"
+      },
+      "back": {
+        "en": "LATERAL VIEW explode(assessments) t AS a; use a.assessment_name, a.feedback.value, a.feedback.error.",
+        "zh": "LATERAL VIEW explode(assessments) t AS a；使用 a.assessment_name、a.feedback.value、a.feedback.error。"
+      }
+    },
+    {
+      "id": "f6",
+      "front": {
+        "en": "Session ID in SQL",
+        "zh": "SQL 中的会话 ID"
+      },
+      "back": {
+        "en": "trace_metadata:['mlflow.trace.session']::STRING",
+        "zh": "用 trace_metadata:['mlflow.trace.session']::STRING 取出"
+      }
+    },
+    {
+      "id": "f7",
+      "front": {
+        "en": "UC traces vs experiment traces: storage limit",
+        "zh": "UC 追踪与实验追踪：存储上限"
+      },
+      "back": {
+        "en": "Unlimited in Unity Catalog; 100,000 per experiment otherwise.",
+        "zh": "Unity Catalog 中无上限；否则每个实验 100,000 条。"
+      }
+    },
+    {
+      "id": "f8",
+      "front": {
+        "en": "Removing a UC-stored trace",
+        "zh": "删除存在 UC 中的追踪"
+      },
+      "back": {
+        "en": "Delete rows from the trace tables with SQL; the MLflow UI and API cannot.",
+        "zh": "用 SQL 从追踪表删除行；MLflow 界面和 API 做不到。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-explorer",
+      "why": {
+        "en": "Browsing the trace tables and their permissions.",
+        "zh": "浏览追踪表及其权限。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b06",
+      "anchor": "s-editor",
+      "why": {
+        "en": "Running the trace queries in the SQL editor.",
+        "zh": "在 SQL 编辑器中运行追踪查询。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b06",
+      "anchor": "s-alerts",
+      "why": {
+        "en": "Alerting on a pass rate.",
+        "zh": "针对通过率设置告警。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b05",
+      "anchor": "s-runs",
+      "why": {
+        "en": "Watching the backfill job's runs.",
+        "zh": "查看回填作业的运行。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac2",
+      "why": {
+        "en": "Production scorers: register, start, sample, backfill.",
+        "zh": "生产评分器：注册、启动、采样、回填。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac3",
+      "why": {
+        "en": "Traces in Unity Catalog and production tracing settings.",
+        "zh": "Unity Catalog 中的追踪和生产追踪设置。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "s2",
+      "why": {
+        "en": "Inference tables, traces and production monitoring.",
+        "zh": "推理表、追踪与生产监控。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "Which judges need ground truth before you backfill them.",
+        "zh": "回填之前，哪些评审器需要标准答案。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h14",
+      "why": {
+        "en": "Where these scorers and the trace metrics job were set up.",
+        "zh": "这些评分器和追踪指标作业是在哪里设置的。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h13",
+      "why": {
+        "en": "How the trace views and session metadata are produced.",
+        "zh": "追踪视图和会话元数据是如何产生的。"
+      }
+    }
+  ],
+  "services": [
+    "production-monitoring",
+    "mlflow-scorers",
+    "mlflow-judges",
+    "unity-catalog",
+    "delta-lake",
+    "lakeflow-jobs",
+    "mlflow-tracing"
+  ],
+  "sources": [
+    {
+      "title": "Backfill historical traces with scorers",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/backfill-scorers"
+    },
+    {
+      "title": "Production monitoring for GenAI",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+    },
+    {
+      "title": "Store traces in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/trace-unity-catalog"
+    },
+    {
+      "title": "Scorers and judges: concepts",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/scorers"
+    }
+  ]
+}

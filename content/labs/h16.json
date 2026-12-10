@@ -1,0 +1,1259 @@
+{
+  "id": "h16",
+  "course": {
+    "id": "5855",
+    "title": {
+      "en": "Deploying and Monitoring Agents on Databricks",
+      "zh": "在 Databricks 上部署和监控智能体"
+    },
+    "notebooks": [
+      "8 Lecture - Appendix: Agent Bricks CLI",
+      "Ebook: Operationalizing agent fleets at scale"
+    ]
+  },
+  "title": {
+    "en": "Agent Bricks CLI (Beta) and running a fleet of agents",
+    "zh": "Agent Bricks CLI（Beta）与运营一批智能体"
+  },
+  "summary": {
+    "en": "Build and ship a code-first agent with the Agent Bricks CLI: scaffold, run locally, bind managed memory, sessions and MCP tools, deploy, and migrate an existing project. Then step back to the fleet: compare the CLI with Apps and bundles, check the health of every agent from one notebook, and turn governance into a checklist and a script.",
+    "zh": "用 Agent Bricks CLI 构建并发布一个代码优先的智能体：生成骨架、本地运行、绑定托管的记忆、会话和 MCP 工具、部署，以及迁移已有项目。然后从整个智能体群的角度看：把 CLI 与 Apps 加 bundles 进行比较，在一个笔记本中检查每个智能体的健康状况，并把治理变成一份清单和一个脚本。"
+  },
+  "minutes": 70,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Describe what the Agent Bricks CLI manages for you and what you still write yourself.",
+      "zh": "描述 Agent Bricks CLI 替你管理什么，以及哪些仍需你自己编写。"
+    },
+    {
+      "en": "Scaffold, run, configure and deploy an agent with agentbricks commands and read its agent.toml.",
+      "zh": "用 agentbricks 命令生成骨架、运行、配置并部署智能体，并读懂它的 agent.toml。"
+    },
+    {
+      "en": "Choose how a tool authenticates: as the requesting user or as the agent's service principal.",
+      "zh": "选择工具的认证方式：以发起请求的用户身份，或以智能体的服务主体身份。"
+    },
+    {
+      "en": "Plan a migration of an existing LangGraph or OpenAI Agents SDK project.",
+      "zh": "规划已有 LangGraph 或 OpenAI Agents SDK 项目的迁移。"
+    },
+    {
+      "en": "Compare the CLI with Apps plus bundles and pick one for a given team.",
+      "zh": "比较 CLI 与 Apps 加 bundles，并为给定团队选择其一。"
+    },
+    {
+      "en": "Check health and policy compliance across many agents from one notebook.",
+      "zh": "在一个笔记本中检查多个智能体的健康状况和策略合规性。"
+    }
+  ],
+  "setup": {
+    "en": "**You need:**\n\n- A terminal with the **Databricks CLI** on your path and **Python 3.10 or later** with pip. The CLI steps run on your machine, not in a notebook.\n- A workspace you can authenticate to with OAuth, written here as `https://<your-workspace-url>` with a profile `<profile>`.\n- For Part 4, a notebook with MLflow 3 and access to the experiments of the agents you want to report on.\n\n**Status:** the Agent Bricks CLI (`databricks-agentbricks`) is in **Beta**. Commands, flags and outputs can change, and the outputs shown here are illustrative and abbreviated. Part 4 draws on the ebook about running agent fleets; it is summarized in our own words. Declarative Automation Bundles are what the exam guide calls Databricks Asset Bundles (DABs).",
+    "zh": "**你需要：**\n\n- 一个终端，路径中有 **Databricks CLI**，并装有 **Python 3.10 或更高版本**和 pip。CLI 步骤在你的机器上运行，而不是在笔记本中。\n- 一个可以用 OAuth 认证的工作区，本实验写作 `https://<your-workspace-url>`，profile 为 `<profile>`。\n- 第 4 部分需要一个装有 MLflow 3 的笔记本，并能访问你要汇报的那些智能体的实验。\n\n**状态：** Agent Bricks CLI（`databricks-agentbricks`）处于 **Beta**。命令、参数和输出都可能变化，这里展示的输出是示意性的且有删节。第 4 部分取材于关于运营智能体群的电子书，用我们自己的话概括。Declarative Automation Bundles 就是考试指南中所说的 Databricks Asset Bundles（DABs）。"
+  },
+  "concepts": [
+    {
+      "id": "c-split",
+      "heading": {
+        "en": "What you write and what the CLI manages",
+        "zh": "你写什么，CLI 管什么"
+      },
+      "body": {
+        "en": "**You write** the agent's logic, the model you choose, the prompts and any custom Python tools.\n\n**The CLI manages** the rest:\n\n| Area | What it does |\n|---|---|\n| Model access | Calls models through Unity Gateway, so there are no keys in your code |\n| Managed memory | Long-term facts and preferences the agent writes and searches, partitioned by actor |\n| Managed sessions | Conversation transcripts, partitioned by actor; a session can be forked into an independent copy |\n| Tools | Declared in `agent.toml`: a downscoped Unity Catalog sandbox, a Databricks-managed MCP service, or a Unity Catalog function |\n| Tracing | On by default, to an MLflow experiment per project |\n| Deployment | Rolls out to the Databricks agent runtime and grants the agent's service principal access to its bound stores |\n\nTools run with the permissions of the **user who sent the request** by default. Adding `--auth app` runs a tool as the agent's **service principal** instead, which is convenient but means every user gets the agent's access, so review it.",
+        "zh": "**你编写**智能体的逻辑、所选模型、提示词以及任何自定义 Python 工具。\n\n**CLI 管理**其余部分：\n\n| 方面 | 它做什么 |\n|---|---|\n| 模型访问 | 经 Unity Gateway 调用模型，代码中没有密钥 |\n| 托管记忆 | 智能体写入和搜索的长期事实与偏好，按 actor 分区 |\n| 托管会话 | 对话记录，按 actor 分区；会话可以分叉成独立副本 |\n| 工具 | 在 `agent.toml` 中声明：缩小权限的 Unity Catalog 沙箱、Databricks 托管的 MCP 服务，或 Unity Catalog 函数 |\n| 追踪 | 默认开启，写入每个项目一个的 MLflow 实验 |\n| 部署 | 发布到 Databricks 智能体运行时，并授予智能体的服务主体访问其绑定存储的权限 |\n\n默认情况下，工具以**发送请求的用户**的权限运行。加上 `--auth app` 则改为以智能体的**服务主体**身份运行工具，这很方便，但意味着每个用户都获得了智能体的访问权限，所以要审查。"
+      }
+    },
+    {
+      "id": "c-toml",
+      "heading": {
+        "en": "agent.toml is the source of truth",
+        "zh": "agent.toml 是唯一事实来源"
+      },
+      "body": {
+        "en": "`agent.toml` lists every Databricks-managed resource the agent depends on. `init`, `tools add`, `memory bind`, `sessions bind` and `tracing bind` write to it, and you can edit it by hand. `agentbricks deploy` reads it to create stores, bind tools, grant access and roll out the agent. What deploys is the file, not setup code hidden in the agent.\n\nThis is the same idea as `databricks.yml` in a bundle (h12), aimed at one agent: declare resources, let the tool provision them, keep the declaration in Git. Because traces land in an ordinary MLflow experiment, everything from h13 to h15 (tracing, scorers, backfill, SQL) works unchanged on CLI-built agents.",
+        "zh": "`agent.toml` 列出智能体所依赖的每一个 Databricks 托管资源。`init`、`tools add`、`memory bind`、`sessions bind` 和 `tracing bind` 都会写入它，你也可以手动编辑。`agentbricks deploy` 读取它来创建存储、绑定工具、授予访问权限并发布智能体。部署的依据是这个文件，而不是藏在智能体里的设置代码。\n\n这与 bundle 中的 `databricks.yml`（h12）思路相同，只是针对单个智能体：声明资源、让工具来创建、把声明放进 Git。由于追踪写入的是普通 MLflow 实验，h13 到 h15 的所有内容（追踪、评分器、回填、SQL）在 CLI 构建的智能体上都照样适用。"
+      }
+    },
+    {
+      "id": "c-fleet",
+      "heading": {
+        "en": "From one agent to a fleet",
+        "zh": "从一个智能体到一批智能体"
+      },
+      "body": {
+        "en": "The ebook on running agent fleets argues that the hard part is no longer building one agent but operating many. In our words, it names four recurring problems:\n\n1. **The operating layer**: serving, state, tools and monitoring take more effort than the agent logic.\n2. **One-off builds**: every team starts from scratch instead of from a shared way of building.\n3. **Context**: quality depends on business-specific context the model does not have.\n4. **Governance**: each agent ends up with different controls, which does not scale.\n\nIts answer is a platform built around **choice** (of models, frameworks and tools), **context** (governed business knowledge, with Genie Ontology as the context layer) and **control** (Unity Catalog permissions plus **Unity Gateway** as the control plane for cost, routing, capacity, security and observability). The ebook also describes a meta-harness layer for building agents in a shared way, and recommends three moves: let the platform absorb operational work, treat context as a core capability, and make unified governance non-negotiable.\n\nOn today's platform those ideas map to concrete tools: CLI templates and `agent.toml` for a shared build pattern, managed stores and MCP tools for the operating layer, Unity Catalog and Genie for context, and Unity Gateway plus MLflow monitoring for control.",
+        "zh": "那本关于运营智能体群的电子书认为，难点已不再是构建一个智能体，而是运营许多个。用我们的话说，它指出了四个反复出现的问题：\n\n1. **运营层**：服务、状态、工具和监控所花的精力超过智能体逻辑本身。\n2. **一次性构建**：每个团队都从零开始，而不是从共享的构建方式开始。\n3. **上下文**：质量取决于模型所不具备的业务特定上下文。\n4. **治理**：每个智能体最终都有不同的控制，这无法扩展。\n\n它给出的答案是一个围绕**选择**（模型、框架和工具）、**上下文**（受治理的业务知识，以 Genie Ontology 作为上下文层）和**控制**（Unity Catalog 权限，加上作为成本、路由、容量、安全和可观测性控制平面的 **Unity Gateway**）构建的平台。电子书还描述了一个以共享方式构建智能体的 meta-harness 层，并建议三项举措：让平台吸收运营工作、把上下文视为核心能力、让统一治理成为不可妥协的要求。\n\n在当前平台上，这些想法对应到具体工具：用 CLI 模板和 `agent.toml` 形成共享的构建模式，用托管存储和 MCP 工具承担运营层，用 Unity Catalog 和 Genie 提供上下文，用 Unity Gateway 加 MLflow 监控实现控制。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1: From nothing to a deployed agent",
+        "zh": "第 1 部分：从零到已部署的智能体"
+      },
+      "intro": {
+        "en": "Four commands take you from an empty folder to a live agent.",
+        "zh": "四条命令就能从空文件夹走到一个上线的智能体。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Install and authenticate",
+            "zh": "安装并认证"
+          },
+          "explain": {
+            "en": "Install the package, sign in with the Databricks CLI using OAuth, then point `agentbricks` at that profile so later commands know which workspace to use.",
+            "zh": "安装这个包，用 Databricks CLI 通过 OAuth 登录，然后让 `agentbricks` 指向该 profile，后续命令就知道用哪个工作区。"
+          },
+          "code": {
+            "en": "# Install the Agent Bricks CLI (Beta); needs the Databricks CLI and Python 3.10+\npip install databricks-agentbricks\n\n# Authenticate with OAuth, then make that profile the CLI's default\ndatabricks auth login --host https://<your-workspace-url> --profile <profile>\nagentbricks login --profile <profile>",
+            "zh": "# 安装 Agent Bricks CLI（Beta）；需要 Databricks CLI 和 Python 3.10+\npip install databricks-agentbricks\n\n# 用 OAuth 认证，然后把该 profile 设为 CLI 的默认值\ndatabricks auth login --host https://<your-workspace-url> --profile <profile>\nagentbricks login --profile <profile>"
+          },
+          "lang": "bash",
+          "pitfall": {
+            "en": "Installing on Python 3.9 or without the Databricks CLI on your path. Both are prerequisites.",
+            "zh": "在 Python 3.9 上安装，或路径中没有 Databricks CLI。两者都是前提条件。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Scaffold a project and read agent.toml",
+            "zh": "生成项目骨架并阅读 agent.toml"
+          },
+          "explain": {
+            "en": "`agentbricks init --framework langgraph my-agent` creates a project from the LangGraph template (`openai` is the other template). The generated `agent.toml` already declares a memory store, a session store and a tracing experiment named after the agent.",
+            "zh": "`agentbricks init --framework langgraph my-agent` 从 LangGraph 模板创建项目（另一个模板是 `openai`）。生成的 `agent.toml` 已经声明了一个记忆存储、一个会话存储，以及一个以智能体命名的追踪实验。"
+          },
+          "code": {
+            "en": "# Scaffold a project from a template: langgraph or openai (OpenAI Agents SDK)\nagentbricks init --framework langgraph my-agent\ncd my-agent\ncat agent.toml",
+            "zh": "# 从模板生成项目骨架：langgraph 或 openai（OpenAI Agents SDK）\nagentbricks init --framework langgraph my-agent\ncd my-agent\ncat agent.toml"
+          },
+          "lang": "bash",
+          "output": "schema_version = 1\n\n[agent]\nframework = \"langgraph\"\nserver = \"agentbricks\"\n\n[memory_store]\nname = \"my-agent-memory\"\n\n[session_store]\nname = \"my-agent-session\"\n\n[tracing]\nexperiment_name = \"/Shared/agentbricks_traces/my-agent\"",
+          "why": {
+            "en": "Every resource the agent needs is visible in one small file you can review in a pull request.",
+            "zh": "智能体所需的每个资源都在一个小文件中一目了然，可以在 pull request 中审查。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-agents",
+              "why": {
+                "en": "Where code-first agents sit next to Agent Bricks UI agents.",
+                "zh": "代码优先的智能体与 Agent Bricks 界面智能体的位置关系。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Run it locally",
+            "zh": "在本地运行"
+          },
+          "explain": {
+            "en": "`agentbricks dev` serves the agent on port 8000 with the same runtime and environment it will have on Databricks. Chat with it and check that traces appear in the project experiment.",
+            "zh": "`agentbricks dev` 在 8000 端口上运行智能体，运行时和环境与它在 Databricks 上相同。和它对话，并检查追踪是否出现在项目实验中。"
+          },
+          "code": {
+            "en": "# Run locally with the same runtime and environment as Databricks\nagentbricks dev",
+            "zh": "# 在本地运行，运行时和环境与 Databricks 上相同\nagentbricks dev"
+          },
+          "lang": "bash",
+          "output": "(illustrative)\nAgent running at http://localhost:8000\nTraces -> /Shared/agentbricks_traces/my-agent"
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Deploy to the agent runtime",
+            "zh": "部署到智能体运行时"
+          },
+          "explain": {
+            "en": "`agentbricks deploy my-agent` reads `agent.toml`, creates the stores, binds tools, grants the agent's service principal access, and rolls out. The deployed agent is named `agent-bricks-my-agent`, and the CLI prints its URL.",
+            "zh": "`agentbricks deploy my-agent` 读取 `agent.toml`，创建存储、绑定工具、授予智能体服务主体访问权限并发布。部署后的智能体名为 `agent-bricks-my-agent`，CLI 会打印它的 URL。"
+          },
+          "code": {
+            "en": "# Provision what agent.toml declares, then roll out to the agent runtime\nagentbricks deploy my-agent",
+            "zh": "# 创建 agent.toml 声明的资源，然后发布到智能体运行时\nagentbricks deploy my-agent"
+          },
+          "lang": "bash",
+          "output": "(illustrative, abbreviated)\nCreating stores: my-agent-memory, my-agent-session\nBinding tools ...\nGranting the agent's service principal access to bound stores ...\nRolling out agent-bricks-my-agent ...\nLive at: https://<workspace-url>/...agent-bricks-my-agent...",
+          "pitfall": {
+            "en": "Looking for `my-agent` in the workspace. The deployed name carries the `agent-bricks-` prefix.",
+            "zh": "在工作区里找 `my-agent`。部署后的名称带有 `agent-bricks-` 前缀。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.3",
+              "anchor": "ac2",
+              "why": {
+                "en": "Service principals and resource access for deployed agents.",
+                "zh": "已部署智能体的服务主体和资源访问。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2: Managed memory, sessions, tools and tracing",
+        "zh": "第 2 部分：托管的记忆、会话、工具和追踪"
+      },
+      "intro": {
+        "en": "Add capabilities with commands that update agent.toml, then redeploy.",
+        "zh": "用会更新 agent.toml 的命令添加能力，然后重新部署。"
+      },
+      "steps": [
+        {
+          "id": "s5",
+          "title": {
+            "en": "Bind memory and session stores",
+            "zh": "绑定记忆存储和会话存储"
+          },
+          "explain": {
+            "en": "A **session store** keeps conversation transcripts; a **memory store** keeps long-term facts and preferences that outlive a session. Both are partitioned by actor, so one user never sees another's history. Binding a name that does not exist creates the store.",
+            "zh": "**会话存储**保存对话记录；**记忆存储**保存比会话更长久的事实和偏好。两者都按 actor 分区，所以一个用户永远看不到另一个用户的历史。绑定一个不存在的名称会创建该存储。"
+          },
+          "code": {
+            "en": "# Bind managed stores (each is created if it does not exist)\nagentbricks sessions bind my-agent-session\nagentbricks memory bind my-agent-memory",
+            "zh": "# 绑定托管存储（不存在时会自动创建）\nagentbricks sessions bind my-agent-session\nagentbricks memory bind my-agent-memory"
+          },
+          "lang": "bash",
+          "why": {
+            "en": "In h12 you would wire Lakebase or a memory library yourself. Here the store is declared and the runtime handles access.",
+            "zh": "在 h12 中，你需要自己接入 Lakebase 或记忆库。这里只需声明存储，访问由运行时处理。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "ac2",
+              "why": {
+                "en": "Agent memory: Lakebase and managed memory.",
+                "zh": "智能体记忆：Lakebase 与托管记忆。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Add a managed MCP tool",
+            "zh": "添加一个托管 MCP 工具"
+          },
+          "explain": {
+            "en": "List the Databricks-managed MCP services you can use, then add one. The CLI records it in `agent.toml` and the runtime connects it, so the agent code needs no `McpServer` block. Unless you add `--auth app`, calls run as the requesting user.",
+            "zh": "列出可用的 Databricks 托管 MCP 服务，然后添加一个。CLI 把它记录到 `agent.toml`，由运行时负责连接，所以智能体代码不需要 `McpServer` 代码块。除非加上 `--auth app`，否则调用以发起请求的用户身份运行。"
+          },
+          "code": {
+            "en": "# See which Databricks-managed MCP services you can add\nagentbricks tools list --kind mcp\n\n# Add one; it is written to agent.toml and connected at runtime\nagentbricks tools add mcp system.ai.web_search",
+            "zh": "# 查看可以添加哪些 Databricks 托管的 MCP 服务\nagentbricks tools list --kind mcp\n\n# 添加一个；它会写入 agent.toml，并在运行时连接\nagentbricks tools add mcp system.ai.web_search"
+          },
+          "lang": "bash",
+          "output": "(illustrative)\nsystem.ai.dbsql\nsystem.ai.github\nsystem.ai.web_search\n...\nAdded mcp tool system.ai.web_search to agent.toml",
+          "pitfall": {
+            "en": "Adding `--auth app` by reflex. It hands every caller the service principal's access; prefer the default on-behalf-of-user mode unless the tool must reach data users cannot.",
+            "zh": "条件反射式地加上 `--auth app`。这会把服务主体的访问权限交给每个调用者；除非工具必须访问用户无权访问的数据，否则优先使用默认的代表用户模式。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "ac1",
+              "why": {
+                "en": "MCPs as Unity Catalog objects behind Unity Gateway.",
+                "zh": "MCP 作为 Unity Gateway 之后的 Unity Catalog 对象。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Look at traces from the command line",
+            "zh": "在命令行查看追踪"
+          },
+          "explain": {
+            "en": "Tracing is on by default. `agentbricks tracing list` shows traces from both local and deployed runs; the same traces are in the experiment `/Shared/agentbricks_traces/my-agent`, where you can add scorers exactly as in h14.",
+            "zh": "追踪默认开启。`agentbricks tracing list` 显示本地运行和已部署运行的追踪；同样的追踪也在实验 `/Shared/agentbricks_traces/my-agent` 中，你可以像 h14 那样在那里添加评分器。"
+          },
+          "code": {
+            "en": "# Traces from local and deployed runs, from the project's MLflow experiment\nagentbricks tracing list",
+            "zh": "# 来自项目 MLflow 实验的本地运行和已部署运行的追踪\nagentbricks tracing list"
+          },
+          "lang": "bash"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3: Bring an existing agent, and choose a path",
+        "zh": "第 3 部分：迁入已有智能体，并选择路径"
+      },
+      "intro": {
+        "en": "The CLI does not rewrite your code; it prepares instructions for a coding agent. Then compare the CLI with the Apps and bundles path from h12.",
+        "zh": "CLI 不会重写你的代码；它为编码智能体准备说明。然后把 CLI 与 h12 中的 Apps 加 bundles 路径进行比较。"
+      },
+      "steps": [
+        {
+          "id": "s8",
+          "title": {
+            "en": "Migrate a LangGraph project in four steps",
+            "zh": "分四步迁移一个 LangGraph 项目"
+          },
+          "explain": {
+            "en": "Prepare with `--existing`, let a coding agent such as Claude Code or Codex do the conversion, check with `agentbricks doctor`, then delete the migration folder and ship. `doctor` reads files only; a failed report means the conversion is not finished.",
+            "zh": "用 `--existing` 做准备，让 Claude Code 或 Codex 这样的编码智能体完成转换，用 `agentbricks doctor` 检查，然后删除迁移文件夹并发布。`doctor` 只读取文件；报告失败说明转换尚未完成。"
+          },
+          "code": {
+            "en": "# 1. Prepare: writes agent-bricks-migrate/ (instructions, prompt, reference project).\n#    Your code is not changed and no workspace resources are created.\nagentbricks init --framework langgraph --existing .\n\n# 2. Convert: paste the generated prompt into your coding agent\n#    (it moves the project to agent.toml and a DurableAgentServer entrypoint)\n\n# 3. Check: inspects files only, no code run, no workspace calls\nagentbricks doctor .\n\n# 4. Ship: delete agent-bricks-migrate/ and its skills, then\nagentbricks dev\nagentbricks deploy",
+            "zh": "# 1. 准备：写入 agent-bricks-migrate/（说明、提示词、参考项目）。\n#    你的代码不会被修改，也不会创建任何工作区资源。\nagentbricks init --framework langgraph --existing .\n\n# 2. 转换：把生成的提示词粘贴到你的编码智能体中\n#    （它把项目改为使用 agent.toml 和 DurableAgentServer 入口）\n\n# 3. 检查：只检查文件，不运行代码，也不调用工作区\nagentbricks doctor .\n\n# 4. 发布：删除 agent-bricks-migrate/ 及其技能，然后\nagentbricks dev\nagentbricks deploy"
+          },
+          "lang": "bash",
+          "pitfall": {
+            "en": "Assuming old conversations come along. Switching to a managed session store does not move existing history, so decide what happens to it before you cut over.",
+            "zh": "以为旧对话会一起迁过来。切换到托管会话存储不会迁移已有历史，所以在切换之前就要决定如何处理它们。"
+          }
+        },
+        {
+          "id": "s9",
+          "title": {
+            "en": "Compare the CLI with Apps and bundles",
+            "zh": "比较 CLI 与 Apps 加 bundles"
+          },
+          "explain": {
+            "en": "Both paths deploy governed agents and both end in an MLflow experiment. The CLI is the shorter path for a code-first agent that wants managed state and tools. Apps plus bundles gives you a full web app, a custom UI and one bundle that also deploys jobs, pipelines and dashboards.",
+            "zh": "两条路径都能部署受治理的智能体，最后都落到 MLflow 实验中。对于需要托管状态和工具的代码优先智能体，CLI 是更短的路径。Apps 加 bundles 则给你一个完整的 Web 应用、自定义界面，以及一个还能部署作业、管道和仪表板的 bundle。"
+          },
+          "output": "                 Apps + bundles (h12)                         Agent Bricks CLI\nResource wiring  databricks.yml                               agent.toml\nDeploy           databricks bundle deploy, then apps deploy   agentbricks deploy\nMCP tools        McpServer in agent code                      agentbricks tools add mcp <service>\nTracing          autolog + @mlflow.trace                      on by default, per-project experiment\nMemory/sessions  you wire Lakebase or memory yourself         managed stores, bound in agent.toml\nAfter deploy     same MLflow traces, scorers and monitoring in both cases",
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.5",
+              "anchor": "ac1",
+              "why": {
+                "en": "The two-step bundle deploy this compares against.",
+                "zh": "本比较所对照的两步 bundle 部署。"
+              }
+            },
+            {
+              "kind": "101",
+              "id": "b05",
+              "anchor": "s-bundles",
+              "why": {
+                "en": "What a bundle can deploy besides an app.",
+                "zh": "除了应用，bundle 还能部署什么。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4: Operate the fleet",
+        "zh": "第 4 部分：运营智能体群"
+      },
+      "intro": {
+        "en": "Ten agents later, nobody can open ten experiments every morning. Report on all of them at once, and write the rules down.",
+        "zh": "有了十个智能体之后，没人能每天早上打开十个实验。一次性汇报所有智能体，并把规则写下来。"
+      },
+      "steps": [
+        {
+          "id": "s10",
+          "title": {
+            "en": "A one-notebook fleet health report",
+            "zh": "一个笔记本搞定的智能体群健康报告"
+          },
+          "explain": {
+            "en": "Because every CLI project traces to `/Shared/agentbricks_traces/<name>`, `mlflow.search_experiments` finds the whole fleet. For each experiment, count traces and errors in the last 24 hours and list active scorers. The worst agents print first.",
+            "zh": "由于每个 CLI 项目都把追踪写到 `/Shared/agentbricks_traces/<name>`，`mlflow.search_experiments` 就能找到整个智能体群。对每个实验，统计最近 24 小时的追踪数和错误数，并列出活动评分器。最差的智能体排在最前面。"
+          },
+          "code": {
+            "en": "import time\nimport mlflow\nfrom mlflow.genai.scorers import list_scorers\n\n# Every agent built with the CLI traces to /Shared/agentbricks_traces/<name>\nfleet = mlflow.search_experiments(filter_string=\"name LIKE '/Shared/agentbricks_traces/%'\")\nsince_ms = int(time.time() * 1000) - 24 * 60 * 60 * 1000\n\ndef agent_health(exp) -> dict:\n    mlflow.set_experiment(experiment_id=exp.experiment_id)    # scorers resolve here\n    window = f\"trace.timestamp_ms > {since_ms}\"\n    total = mlflow.search_traces(locations=[exp.experiment_id], filter_string=window, max_results=1000)\n    errors = mlflow.search_traces(locations=[exp.experiment_id],\n                                  filter_string=f\"trace.status = 'ERROR' AND {window}\", max_results=1000)\n    active = [s.name for s in list_scorers() if s.sample_rate > 0]\n    return {\"agent\": exp.name.rsplit(\"/\", 1)[-1], \"traces_24h\": len(total),\n            \"errors_24h\": len(errors), \"active_scorers\": active}\n\nreport = [agent_health(e) for e in fleet]\nfor row in sorted(report, key=lambda r: r[\"errors_24h\"], reverse=True):\n    print(row)",
+            "zh": "import time\nimport mlflow\nfrom mlflow.genai.scorers import list_scorers\n\n# 用 CLI 构建的每个智能体都把追踪写到 /Shared/agentbricks_traces/<name>\nfleet = mlflow.search_experiments(filter_string=\"name LIKE '/Shared/agentbricks_traces/%'\")\nsince_ms = int(time.time() * 1000) - 24 * 60 * 60 * 1000\n\ndef agent_health(exp) -> dict:\n    mlflow.set_experiment(experiment_id=exp.experiment_id)    # 评分器在这里查找\n    window = f\"trace.timestamp_ms > {since_ms}\"\n    total = mlflow.search_traces(locations=[exp.experiment_id], filter_string=window, max_results=1000)\n    errors = mlflow.search_traces(locations=[exp.experiment_id],\n                                  filter_string=f\"trace.status = 'ERROR' AND {window}\", max_results=1000)\n    active = [s.name for s in list_scorers() if s.sample_rate > 0]\n    return {\"agent\": exp.name.rsplit(\"/\", 1)[-1], \"traces_24h\": len(total),\n            \"errors_24h\": len(errors), \"active_scorers\": active}\n\nreport = [agent_health(e) for e in fleet]\nfor row in sorted(report, key=lambda r: r[\"errors_24h\"], reverse=True):\n    print(row)"
+          },
+          "lang": "python",
+          "output": "{'agent': 'claims-triage', 'traces_24h': 812, 'errors_24h': 14, 'active_scorers': ['safety']}\n{'agent': 'my-agent', 'traces_24h': 96, 'errors_24h': 2, 'active_scorers': []}\n{'agent': 'hr-faq', 'traces_24h': 1000, 'errors_24h': 0, 'active_scorers': ['safety', 'relevance']}\n(max_results caps the counts at 1000; use SQL on UC trace views for exact volumes)",
+          "why": {
+            "en": "An agent with traffic and no active scorers is flying blind. A shared naming convention is what makes this one loop possible.",
+            "zh": "有流量却没有活动评分器的智能体等于盲飞。正是共享的命名约定让这样一个循环成为可能。"
+          },
+          "pitfall": {
+            "en": "`list_scorers()` reads the active experiment, so the loop must call `mlflow.set_experiment` for each agent; otherwise every row shows the same scorers.",
+            "zh": "`list_scorers()` 读取当前活动实验，所以循环中必须为每个智能体调用 `mlflow.set_experiment`；否则每一行都会显示同样的评分器。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac2",
+              "why": {
+                "en": "The production scorers this report checks for.",
+                "zh": "此报告所检查的生产评分器。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Write down the governance rules",
+            "zh": "把治理规则写下来"
+          },
+          "explain": {
+            "en": "Governance works when it is the same for every agent. Keep a short checklist in the repository template, review it when an agent is created or changed, and automate whatever can be checked in code (exercise e3 does this for scorers and the monitoring warehouse).",
+            "zh": "治理只有对每个智能体都一样时才有效。在仓库模板中保留一份简短清单，在创建或修改智能体时审查，并把能在代码中检查的内容自动化（练习 e3 针对评分器和监控仓库做了这件事）。"
+          },
+          "output": "Fleet governance checklist (per agent, before and after deploy)\n[ ] Owner and purpose recorded; agent name follows the naming convention\n[ ] Models and MCP tools reached only through Unity Gateway (rate limits, guardrails, usage tables)\n[ ] Tools run as the requesting user unless --auth app is justified and reviewed\n[ ] Least-privilege grants: EXECUTE on MCPs, SELECT on data, nothing broader\n[ ] Tracing on and landing in a known experiment (UC trace location for production)\n[ ] At least one active production scorer, Safety at 100%\n[ ] Budget policy and cost attribution in place; spend reviewed from usage tables\n[ ] A retirement path: stop scorers, remove grants, delete the deployment",
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac4",
+              "why": {
+                "en": "Unity Gateway limits, guardrails and usage tracking.",
+                "zh": "Unity Gateway 的限额、护栏和用量跟踪。"
+              }
+            },
+            {
+              "kind": "101",
+              "id": "b09",
+              "anchor": "s-ops",
+              "why": {
+                "en": "Day-to-day operations across workloads.",
+                "zh": "跨工作负载的日常运维。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a SQL tool that runs as the service principal",
+        "zh": "添加一个以服务主体身份运行的 SQL 工具"
+      },
+      "task": {
+        "en": "Your agent must query a reporting schema that end users cannot read. Add the Databricks-provided SQL MCP so that it runs as the agent's service principal, confirm the change, and redeploy.",
+        "zh": "你的智能体必须查询一个终端用户无法读取的报表 schema。添加 Databricks 提供的 SQL MCP，使其以智能体的服务主体身份运行，确认更改，然后重新部署。"
+      },
+      "hints": [
+        {
+          "en": "The SQL MCP is `system.ai.dbsql`.",
+          "zh": "SQL MCP 是 `system.ai.dbsql`。"
+        },
+        {
+          "en": "Tools run as the requesting user unless you pass a flag.",
+          "zh": "除非传入某个参数，否则工具以发起请求的用户身份运行。"
+        },
+        {
+          "en": "`agentbricks tools add mcp system.ai.dbsql --auth app`, then check `agent.toml` and run `agentbricks deploy my-agent`.",
+          "zh": "`agentbricks tools add mcp system.ai.dbsql --auth app`，然后检查 `agent.toml` 并运行 `agentbricks deploy my-agent`。"
+        }
+      ],
+      "solution": {
+        "en": "# Add the Databricks-provided SQL MCP so it runs as the agent's service principal\nagentbricks tools add mcp system.ai.dbsql --auth app\n\n# Confirm it was recorded, then redeploy so the runtime picks it up\ncat agent.toml\nagentbricks deploy my-agent",
+        "zh": "# 添加 Databricks 提供的 SQL MCP，使其以智能体的服务主体身份运行\nagentbricks tools add mcp system.ai.dbsql --auth app\n\n# 确认已记录下来，然后重新部署，让运行时获取它\ncat agent.toml\nagentbricks deploy my-agent"
+      },
+      "lang": "bash",
+      "explain": {
+        "en": "This is the justified case for `--auth app`: the data is deliberately out of users' reach. Grant the service principal SELECT on only that schema, so the agent cannot become a back door to anything else.",
+        "zh": "这正是使用 `--auth app` 的合理情形：这些数据有意不让用户直接访问。只授予服务主体对该 schema 的 SELECT，这样智能体就不会成为通往其他数据的后门。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Write agent.toml for an OpenAI Agents SDK bot",
+        "zh": "为一个 OpenAI Agents SDK 机器人编写 agent.toml"
+      },
+      "task": {
+        "en": "A team wants a `support-bot` built on the OpenAI Agents SDK with managed memory, managed sessions and tracing that follows the fleet naming convention. Write the `agent.toml` that `init` would produce.",
+        "zh": "一个团队想要一个基于 OpenAI Agents SDK 的 `support-bot`，带托管记忆、托管会话，以及遵循智能体群命名约定的追踪。写出 `init` 会生成的 `agent.toml`。"
+      },
+      "hints": [
+        {
+          "en": "Start from the generated file in Part 1 and change only what differs.",
+          "zh": "从第 1 部分生成的文件开始，只改不同的地方。"
+        },
+        {
+          "en": "The template name for the OpenAI Agents SDK is `openai`.",
+          "zh": "OpenAI Agents SDK 的模板名是 `openai`。"
+        },
+        {
+          "en": "Store names follow `<agent>-memory` and `<agent>-session`; the experiment is `/Shared/agentbricks_traces/<agent>`.",
+          "zh": "存储名遵循 `<agent>-memory` 和 `<agent>-session`；实验为 `/Shared/agentbricks_traces/<agent>`。"
+        }
+      ],
+      "solution": {
+        "en": "schema_version = 1\n\n[agent]\nframework = \"openai\"          # OpenAI Agents SDK template\nserver = \"agentbricks\"\n\n[memory_store]\nname = \"support-bot-memory\"   # long-term facts, partitioned by actor\n\n[session_store]\nname = \"support-bot-session\"  # transcripts, partitioned by actor, forkable\n\n[tracing]\nexperiment_name = \"/Shared/agentbricks_traces/support-bot\"",
+        "zh": "schema_version = 1\n\n[agent]\nframework = \"openai\"          # OpenAI Agents SDK 模板\nserver = \"agentbricks\"\n\n[memory_store]\nname = \"support-bot-memory\"   # 长期事实，按 actor 分区\n\n[session_store]\nname = \"support-bot-session\"  # 对话记录，按 actor 分区，可分叉\n\n[tracing]\nexperiment_name = \"/Shared/agentbricks_traces/support-bot\""
+      },
+      "lang": "toml",
+      "explain": {
+        "en": "Keeping the naming pattern matters beyond tidiness: the fleet report in Part 4 finds agents by their experiment path.",
+        "zh": "保持命名模式不只是为了整洁：第 4 部分的智能体群报告正是通过实验路径来找到智能体的。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 3,
+      "title": {
+        "en": "Fleet governance: a policy compliance check",
+        "zh": "智能体群治理：策略合规检查"
+      },
+      "task": {
+        "en": "Policy says every production agent must have a scorer named `safety` at 100%, at least one active scorer, and a monitoring SQL warehouse set on its experiment. Write a script that checks every CLI-built agent and prints OK or the list of violations.",
+        "zh": "策略规定每个生产智能体必须有一个名为 `safety`、采样率 100% 的评分器，至少一个活动评分器，并在其实验上设置监控 SQL 仓库。编写一个脚本检查每个 CLI 构建的智能体，打印 OK 或违规列表。"
+      },
+      "hints": [
+        {
+          "en": "Reuse the experiment search from the fleet health report.",
+          "zh": "复用智能体群健康报告中的实验搜索。"
+        },
+        {
+          "en": "Scorer rates come from `list_scorers()` after `set_experiment`; the warehouse is an experiment tag.",
+          "zh": "评分器采样率来自 `set_experiment` 之后的 `list_scorers()`；仓库是一个实验标签。"
+        },
+        {
+          "en": "Check `exp.tags` for `mlflow.monitoring.sqlWarehouseId` and build a `{name: sample_rate}` dict from `list_scorers()`.",
+          "zh": "检查 `exp.tags` 中是否有 `mlflow.monitoring.sqlWarehouseId`，并用 `list_scorers()` 构建 `{name: sample_rate}` 字典。"
+        }
+      ],
+      "solution": "import mlflow\nfrom mlflow.genai.scorers import list_scorers\n\nWAREHOUSE_TAG = \"mlflow.monitoring.sqlWarehouseId\"\n\ndef compliance(exp) -> list[str]:\n    \"\"\"Return the policy violations for one agent's experiment.\"\"\"\n    problems = []\n    mlflow.set_experiment(experiment_id=exp.experiment_id)\n    rates = {s.name: s.sample_rate for s in list_scorers()}\n    if rates.get(\"safety\", 0) < 1.0:\n        problems.append(\"safety scorer missing or below 100%\")\n    if not any(r > 0 for r in rates.values()):\n        problems.append(\"no active scorers\")\n    if WAREHOUSE_TAG not in exp.tags:\n        problems.append(\"monitoring SQL warehouse not set\")\n    return problems\n\nfleet = mlflow.search_experiments(filter_string=\"name LIKE '/Shared/agentbricks_traces/%'\")\nfor exp in fleet:\n    issues = compliance(exp)\n    print(f\"{exp.name}: {'OK' if not issues else '; '.join(issues)}\")",
+      "lang": "python",
+      "explain": {
+        "en": "Run this as a scheduled job and alert on any violation, and governance stops depending on people remembering. Extend it with more rules as the policy grows.",
+        "zh": "把它作为定时作业运行，并对任何违规发出告警，治理就不再依赖人的记性。随着策略增加，再扩展更多规则。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 2,
+      "title": {
+        "en": "Map the four fleet problems to platform features",
+        "zh": "把四个智能体群问题对应到平台功能"
+      },
+      "task": {
+        "en": "Your director read the fleet ebook and asks what you will actually use for each of its four problems. For each one, name a feature from this course and a check that proves it is in place.",
+        "zh": "你的主管读了那本智能体群电子书，问你针对书中四个问题分别会实际使用什么。对每个问题，说出本课程中的一个功能，以及一个能证明它已到位的检查。"
+      },
+      "hints": [
+        {
+          "en": "The four problems are the operating layer, one-off builds, context and governance.",
+          "zh": "四个问题是运营层、一次性构建、上下文和治理。"
+        },
+        {
+          "en": "Look at what the CLI manages, what agent.toml standardizes, and where Unity Gateway sits.",
+          "zh": "看看 CLI 管理什么、agent.toml 标准化了什么，以及 Unity Gateway 处在哪里。"
+        },
+        {
+          "en": "Pair each feature with something observable, for example \"every agent passes the e3 compliance script\".",
+          "zh": "给每个功能配一个可观察的检查，例如“每个智能体都通过 e3 的合规脚本”。"
+        }
+      ],
+      "solution": "Problem: one-off agents, each rebuilt from scratch\n  Feature: Agent Bricks CLI templates + agent.toml as the shared build pattern\n  Check:   new agents start from init, not from copied code\n\nProblem: the operating layer (serving, state, tools) eats the team's time\n  Feature: managed sessions and memory, managed MCP tools, agentbricks deploy\n  Check:   no hand-written store setup or token plumbing in agent code\n\nProblem: answers lack business context\n  Feature: governed context: Genie spaces, UC functions, retrieval over governed data\n  Check:   tools and retrievers read from Unity Catalog objects, not ad hoc copies\n\nProblem: governance differs per agent and per team\n  Feature: Unity Catalog grants + Unity Gateway (limits, guardrails, usage) + MLflow monitoring\n  Check:   the compliance script from exercise e3 passes for every agent",
+      "lang": "text",
+      "explain": {
+        "en": "Naming a check for each feature turns a strategy discussion into something you can verify every week.",
+        "zh": "为每个功能指定一个检查，就把战略讨论变成了每周都能验证的事情。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "agent.toml in the middle, the fleet around it",
+      "zh": "agent.toml 居中，智能体群围绕它"
+    },
+    "nodes": [
+      {
+        "id": "dev",
+        "label": {
+          "en": "Developer: logic, model, prompts, tools",
+          "zh": "开发者：逻辑、模型、提示词、工具"
+        },
+        "x": 120,
+        "y": 120,
+        "kind": "user"
+      },
+      {
+        "id": "cli",
+        "label": {
+          "en": "agentbricks init / bind / tools add",
+          "zh": "agentbricks init / bind / tools add"
+        },
+        "x": 380,
+        "y": 120,
+        "kind": "service",
+        "service": "agent-bricks"
+      },
+      {
+        "id": "toml",
+        "label": {
+          "en": "agent.toml (in Git)",
+          "zh": "agent.toml（在 Git 中）"
+        },
+        "x": 640,
+        "y": 120,
+        "kind": "data"
+      },
+      {
+        "id": "deploy",
+        "label": {
+          "en": "agentbricks deploy",
+          "zh": "agentbricks deploy"
+        },
+        "x": 880,
+        "y": 260,
+        "kind": "decision"
+      },
+      {
+        "id": "runtime",
+        "label": {
+          "en": "Agent runtime: agent-bricks-<name> + SP",
+          "zh": "智能体运行时：agent-bricks-<name> + 服务主体"
+        },
+        "x": 640,
+        "y": 400,
+        "kind": "service",
+        "service": "agent-bricks"
+      },
+      {
+        "id": "stores",
+        "label": {
+          "en": "Managed memory + sessions (per actor)",
+          "zh": "托管记忆 + 会话（按 actor）"
+        },
+        "x": 880,
+        "y": 520,
+        "kind": "data",
+        "service": "lakebase"
+      },
+      {
+        "id": "gw",
+        "label": {
+          "en": "Unity Gateway: models + MCP tools",
+          "zh": "Unity Gateway：模型 + MCP 工具"
+        },
+        "x": 380,
+        "y": 520,
+        "kind": "service",
+        "service": "unity-gateway"
+      },
+      {
+        "id": "exp",
+        "label": {
+          "en": "/Shared/agentbricks_traces/<name>",
+          "zh": "/Shared/agentbricks_traces/<name>"
+        },
+        "x": 380,
+        "y": 360,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "fleet",
+        "label": {
+          "en": "Fleet report + policy checks",
+          "zh": "智能体群报告 + 策略检查"
+        },
+        "x": 120,
+        "y": 400,
+        "kind": "user",
+        "service": "production-monitoring"
+      }
+    ],
+    "edges": [
+      {
+        "from": "dev",
+        "to": "cli",
+        "label": {
+          "en": "commands",
+          "zh": "命令"
+        }
+      },
+      {
+        "from": "cli",
+        "to": "toml",
+        "label": {
+          "en": "writes",
+          "zh": "写入"
+        }
+      },
+      {
+        "from": "toml",
+        "to": "deploy",
+        "label": {
+          "en": "read by",
+          "zh": "被读取"
+        }
+      },
+      {
+        "from": "deploy",
+        "to": "runtime",
+        "label": {
+          "en": "rolls out",
+          "zh": "发布"
+        }
+      },
+      {
+        "from": "deploy",
+        "to": "stores",
+        "label": {
+          "en": "creates + grants",
+          "zh": "创建 + 授权"
+        }
+      },
+      {
+        "from": "runtime",
+        "to": "gw",
+        "label": {
+          "en": "calls",
+          "zh": "调用"
+        }
+      },
+      {
+        "from": "runtime",
+        "to": "exp",
+        "label": {
+          "en": "traces",
+          "zh": "追踪"
+        }
+      },
+      {
+        "from": "exp",
+        "to": "fleet",
+        "label": {
+          "en": "search all",
+          "zh": "全部搜索"
+        }
+      }
+    ],
+    "caption": {
+      "en": "One declaration per agent, one naming convention for all of them.",
+      "zh": "每个智能体一份声明，所有智能体一个命名约定。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "dev",
+          "cli"
+        ],
+        "text": {
+          "en": "You write the agent; CLI commands record what it needs.",
+          "zh": "你编写智能体；CLI 命令记录它需要什么。"
+        }
+      },
+      {
+        "nodes": [
+          "toml"
+        ],
+        "text": {
+          "en": "agent.toml declares stores, tools and the tracing experiment.",
+          "zh": "agent.toml 声明存储、工具和追踪实验。"
+        }
+      },
+      {
+        "nodes": [
+          "deploy",
+          "runtime",
+          "stores"
+        ],
+        "text": {
+          "en": "Deploy creates the stores, grants the service principal and rolls out the agent.",
+          "zh": "部署会创建存储、给服务主体授权并发布智能体。"
+        }
+      },
+      {
+        "nodes": [
+          "gw"
+        ],
+        "text": {
+          "en": "Model and MCP calls go through Unity Gateway, as the requesting user by default.",
+          "zh": "模型和 MCP 调用经过 Unity Gateway，默认以发起请求的用户身份进行。"
+        }
+      },
+      {
+        "nodes": [
+          "exp",
+          "fleet"
+        ],
+        "text": {
+          "en": "Traces land in a predictable experiment, so one notebook can watch the whole fleet.",
+          "zh": "追踪落在一个可预测的实验中，所以一个笔记本就能监看整个智能体群。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "The Agent Bricks CLI (databricks-agentbricks) is Beta: you write logic, models, prompts and custom tools; it manages model access, memory, sessions, tools, tracing and deployment.",
+      "zh": "Agent Bricks CLI（databricks-agentbricks）处于 Beta：你编写逻辑、模型、提示词和自定义工具；它管理模型访问、记忆、会话、工具、追踪和部署。"
+    },
+    {
+      "en": "The core loop is init, dev (port 8000), deploy; the deployed agent is named agent-bricks-<name>.",
+      "zh": "核心循环是 init、dev（8000 端口）、deploy；部署后的智能体名为 agent-bricks-<name>。"
+    },
+    {
+      "en": "agent.toml is the source of truth; CLI commands write it and deploy reads it.",
+      "zh": "agent.toml 是唯一事实来源；CLI 命令写入它，deploy 读取它。"
+    },
+    {
+      "en": "Managed memory and sessions are partitioned by actor; sessions can be forked.",
+      "zh": "托管记忆和会话按 actor 分区；会话可以分叉。"
+    },
+    {
+      "en": "Tools run as the requesting user by default; --auth app runs them as the service principal.",
+      "zh": "工具默认以发起请求的用户身份运行；--auth app 让它们以服务主体身份运行。"
+    },
+    {
+      "en": "Migration uses --existing, a coding agent, agentbricks doctor, then dev and deploy; session history does not move.",
+      "zh": "迁移使用 --existing、编码智能体、agentbricks doctor，然后 dev 和 deploy；会话历史不会迁移。"
+    },
+    {
+      "en": "Fleet governance means the same controls for every agent: Unity Catalog grants, Unity Gateway, tracing and active scorers, checked by code.",
+      "zh": "智能体群治理意味着每个智能体都有相同的控制：Unity Catalog 授权、Unity Gateway、追踪和活动评分器，并由代码检查。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Treating the CLI as generally available. It is Beta, so pin versions and expect changes.",
+      "zh": "把 CLI 当作正式发布的产品。它处于 Beta，所以要锁定版本并预期会有变化。"
+    },
+    {
+      "en": "Expecting agentbricks init --existing to rewrite your code. It only prepares instructions for a coding agent.",
+      "zh": "以为 agentbricks init --existing 会重写你的代码。它只为编码智能体准备说明。"
+    },
+    {
+      "en": "Using --auth app for convenience. Every user then acts with the agent's permissions.",
+      "zh": "为了方便而使用 --auth app。这样每个用户都会以智能体的权限行事。"
+    },
+    {
+      "en": "Assuming a CLI-built agent needs different monitoring. Its traces are in a normal MLflow experiment, so h13 to h15 apply unchanged.",
+      "zh": "以为 CLI 构建的智能体需要不同的监控。它的追踪在普通的 MLflow 实验中，所以 h13 到 h15 照样适用。"
+    },
+    {
+      "en": "Letting each team invent its own experiment names. Fleet reporting depends on a shared convention.",
+      "zh": "让每个团队自己发明实验名称。智能体群报告依赖于共享的约定。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "Which file does agentbricks deploy read to decide what to provision?",
+        "zh": "agentbricks deploy 读取哪个文件来决定创建什么？"
+      },
+      "options": [
+        {
+          "en": "databricks.yml",
+          "zh": "databricks.yml"
+        },
+        {
+          "en": "app.yaml",
+          "zh": "app.yaml"
+        },
+        {
+          "en": "agent.toml",
+          "zh": "agent.toml"
+        },
+        {
+          "en": "requirements.txt",
+          "zh": "requirements.txt"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "agent.toml declares the stores, tools and tracing; databricks.yml is the bundle equivalent for the Apps path.",
+        "zh": "agent.toml 声明存储、工具和追踪；databricks.yml 是 Apps 路径中与之对应的 bundle 文件。"
+      }
+    },
+    {
+      "q": {
+        "en": "A managed MCP tool was added without extra flags. Whose permissions does it use?",
+        "zh": "添加托管 MCP 工具时没有加额外参数。它使用谁的权限？"
+      },
+      "options": [
+        {
+          "en": "The user who sent the request",
+          "zh": "发送请求的用户"
+        },
+        {
+          "en": "The agent's service principal",
+          "zh": "智能体的服务主体"
+        },
+        {
+          "en": "The workspace admin",
+          "zh": "工作区管理员"
+        },
+        {
+          "en": "Whoever ran agentbricks deploy",
+          "zh": "运行 agentbricks deploy 的人"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "On-behalf-of-user is the default; --auth app switches to the service principal.",
+        "zh": "默认代表用户；--auth app 切换为服务主体。"
+      }
+    },
+    {
+      "q": {
+        "en": "What does agentbricks init --framework langgraph --existing . do?",
+        "zh": "agentbricks init --framework langgraph --existing . 做什么？"
+      },
+      "options": [
+        {
+          "en": "Rewrites the project to use DurableAgentServer",
+          "zh": "把项目重写为使用 DurableAgentServer"
+        },
+        {
+          "en": "Deploys the existing project as is",
+          "zh": "按原样部署已有项目"
+        },
+        {
+          "en": "Copies session history into a managed store",
+          "zh": "把会话历史复制到托管存储"
+        },
+        {
+          "en": "Writes an agent-bricks-migrate/ folder with instructions for a coding agent",
+          "zh": "写入一个 agent-bricks-migrate/ 文件夹，里面是给编码智能体的说明"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "It prepares the migration without changing code or creating workspace resources; a coding agent does the conversion.",
+        "zh": "它只准备迁移，不修改代码，也不创建工作区资源；转换由编码智能体完成。"
+      }
+    },
+    {
+      "q": {
+        "en": "Where do traces from a CLI-built agent named my-agent go by default?",
+        "zh": "名为 my-agent 的 CLI 构建智能体，其追踪默认去哪里？"
+      },
+      "options": [
+        {
+          "en": "An inference table on the serving endpoint",
+          "zh": "服务端点上的推理表"
+        },
+        {
+          "en": "The MLflow experiment /Shared/agentbricks_traces/my-agent",
+          "zh": "MLflow 实验 /Shared/agentbricks_traces/my-agent"
+        },
+        {
+          "en": "Nowhere until you add autolog",
+          "zh": "在你加上 autolog 之前哪里都不去"
+        },
+        {
+          "en": "The app's log stream only",
+          "zh": "只在应用的日志流中"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Tracing is on by default to a per-project experiment, so scorers and SQL from earlier labs work there.",
+        "zh": "追踪默认开启并写入每个项目一个的实验，所以前面实验中的评分器和 SQL 在那里同样适用。"
+      }
+    },
+    {
+      "q": {
+        "en": "A team needs a custom web UI and wants the agent deployed together with a job and a dashboard. Which path fits better?",
+        "zh": "某团队需要自定义 Web 界面，并希望智能体与一个作业和一个仪表板一起部署。哪条路径更合适？"
+      },
+      "options": [
+        {
+          "en": "Agent Bricks CLI only",
+          "zh": "只用 Agent Bricks CLI"
+        },
+        {
+          "en": "A notebook with a widget",
+          "zh": "一个带小部件的笔记本"
+        },
+        {
+          "en": "A Databricks App deployed with a bundle",
+          "zh": "用 bundle 部署的 Databricks App"
+        },
+        {
+          "en": "A Knowledge Assistant",
+          "zh": "一个 Knowledge Assistant"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Apps give you the UI, and one bundle can deploy the app, the job and the dashboard together.",
+        "zh": "Apps 提供界面，一个 bundle 可以把应用、作业和仪表板一起部署。"
+      }
+    },
+    {
+      "q": {
+        "en": "In the fleet health loop, why call mlflow.set_experiment for each agent?",
+        "zh": "在智能体群健康循环中，为什么要为每个智能体调用 mlflow.set_experiment？"
+      },
+      "options": [
+        {
+          "en": "list_scorers() reads the active experiment",
+          "zh": "list_scorers() 读取当前活动实验"
+        },
+        {
+          "en": "search_traces() fails without it",
+          "zh": "没有它 search_traces() 会失败"
+        },
+        {
+          "en": "To create the experiment if missing",
+          "zh": "在实验缺失时创建它"
+        },
+        {
+          "en": "To start tracing for that agent",
+          "zh": "为该智能体开启追踪"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Scorer APIs resolve against the active experiment; search_traces already takes the experiment ID in locations.",
+        "zh": "评分器 API 在当前活动实验中查找；search_traces 已经通过 locations 接收实验 ID。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "f1",
+      "front": {
+        "en": "Agent Bricks CLI package and status",
+        "zh": "Agent Bricks CLI 的包名和状态"
+      },
+      "back": {
+        "en": "databricks-agentbricks; Beta.",
+        "zh": "databricks-agentbricks；Beta。"
+      }
+    },
+    {
+      "id": "f2",
+      "front": {
+        "en": "Core CLI loop",
+        "zh": "CLI 核心循环"
+      },
+      "back": {
+        "en": "Run agentbricks init --framework <langgraph|openai> <name>, then agentbricks dev, then agentbricks deploy <name>.",
+        "zh": "依次运行 agentbricks init --framework <langgraph|openai> <name>、agentbricks dev、agentbricks deploy <name>。"
+      }
+    },
+    {
+      "id": "f3",
+      "front": {
+        "en": "Sections of a generated agent.toml",
+        "zh": "生成的 agent.toml 包含哪些部分"
+      },
+      "back": {
+        "en": "schema_version, [agent], [memory_store], [session_store], [tracing].",
+        "zh": "包括 schema_version、[agent]、[memory_store]、[session_store]、[tracing]。"
+      }
+    },
+    {
+      "id": "f4",
+      "front": {
+        "en": "Default tool identity, and how to change it",
+        "zh": "工具默认身份，以及如何更改"
+      },
+      "back": {
+        "en": "The requesting user; add --auth app to use the agent's service principal.",
+        "zh": "发起请求的用户；加上 --auth app 改用智能体的服务主体。"
+      }
+    },
+    {
+      "id": "f5",
+      "front": {
+        "en": "Four migration steps",
+        "zh": "迁移的四个步骤"
+      },
+      "back": {
+        "en": "init --existing, convert with a coding agent, agentbricks doctor, delete the migrate folder then dev and deploy.",
+        "zh": "init --existing、用编码智能体转换、agentbricks doctor、删除迁移文件夹后 dev 和 deploy。"
+      }
+    },
+    {
+      "id": "f6",
+      "front": {
+        "en": "Deployed agent name",
+        "zh": "部署后的智能体名称"
+      },
+      "back": {
+        "en": "agent-bricks-<name>, on the Databricks agent runtime.",
+        "zh": "agent-bricks-<name>，运行在 Databricks 智能体运行时上。"
+      }
+    },
+    {
+      "id": "f7",
+      "front": {
+        "en": "Four fleet problems (ebook, paraphrased)",
+        "zh": "四个智能体群问题（电子书，转述）"
+      },
+      "back": {
+        "en": "Operating layer, one-off builds, missing business context, inconsistent governance.",
+        "zh": "运营层、一次性构建、缺少业务上下文、治理不一致。"
+      }
+    },
+    {
+      "id": "f8",
+      "front": {
+        "en": "Choice, context, control",
+        "zh": "选择、上下文、控制"
+      },
+      "back": {
+        "en": "Choice of models and tools; governed business context; control through Unity Catalog and Unity Gateway.",
+        "zh": "对模型和工具的选择；受治理的业务上下文；通过 Unity Catalog 和 Unity Gateway 实现控制。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-agents",
+      "why": {
+        "en": "Agent Bricks and code-first agents in the AI map.",
+        "zh": "AI 地图中的 Agent Bricks 与代码优先智能体。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b08",
+      "anchor": "s-lakebase",
+      "why": {
+        "en": "Lakebase, the alternative for state you manage yourself.",
+        "zh": "Lakebase，自行管理状态时的替代方案。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "Unity Gateway as the control point for models and tools.",
+        "zh": "Unity Gateway 作为模型和工具的控制点。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b09",
+      "anchor": "s-decide",
+      "why": {
+        "en": "Choosing between deployment patterns.",
+        "zh": "在部署模式之间做选择。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.4",
+      "anchor": "ac2",
+      "why": {
+        "en": "Agent memory: Lakebase and managed memory.",
+        "zh": "智能体记忆：Lakebase 与托管记忆。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.5",
+      "anchor": "ac1",
+      "why": {
+        "en": "The two-step bundle deploy the CLI is compared with.",
+        "zh": "CLI 所对照的两步 bundle 部署。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.3",
+      "anchor": "ac2",
+      "why": {
+        "en": "Service principals and resource access.",
+        "zh": "服务主体与资源访问。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac4",
+      "why": {
+        "en": "Unity Gateway limits, guardrails and usage.",
+        "zh": "Unity Gateway 的限额、护栏和用量。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "1.3",
+      "anchor": "ac2",
+      "why": {
+        "en": "Where code-first agents sit on the agent spectrum.",
+        "zh": "代码优先智能体在智能体谱系中的位置。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h12",
+      "why": {
+        "en": "The Apps and bundles path this lab compares against.",
+        "zh": "本实验所对照的 Apps 加 bundles 路径。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h14",
+      "why": {
+        "en": "Adding scorers to a CLI agent's experiment.",
+        "zh": "为 CLI 智能体的实验添加评分器。"
+      }
+    }
+  ],
+  "services": [
+    "agent-bricks",
+    "agent-framework",
+    "mcp-managed",
+    "unity-gateway",
+    "lakebase",
+    "mlflow-tracing",
+    "production-monitoring",
+    "unity-catalog",
+    "databricks-apps",
+    "dabs"
+  ],
+  "sources": [
+    {
+      "title": "Agent Bricks CLI",
+      "url": "https://docs.databricks.com/aws/en/agents/custom-agents/agent-bricks-cli"
+    },
+    {
+      "title": "Agent Bricks quickstart",
+      "url": "https://docs.databricks.com/aws/en/agents/quickstart"
+    },
+    {
+      "title": "Managed memory",
+      "url": "https://docs.databricks.com/aws/en/agents/agent-memory/managed-memory"
+    },
+    {
+      "title": "Managed sessions",
+      "url": "https://docs.databricks.com/aws/en/agents/agent-memory/managed-sessions"
+    },
+    {
+      "title": "MCP on Databricks",
+      "url": "https://docs.databricks.com/aws/en/agents/mcp-tools/"
+    },
+    {
+      "title": "Unity Gateway",
+      "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+    }
+  ]
+}

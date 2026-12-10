@@ -1,7 +1,8 @@
 // Server-only content loaders. Content is JSON under content/ (see docs/CONTENT-SPEC.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Blueprint, Lesson, LessonMeta, Question, Service, Term, Task, DomainId, VideoLesson, VideoMedia } from './types';
+import academyData from '@/content/academy-links.json';
+import type { Bi, Blueprint, Lab, LabLink, LabMeta, Lesson, LessonMeta, Question, Service, Term, Task, DomainId, VideoLesson, VideoMedia } from './types';
 
 const dir = (...p: string[]) => path.join(process.cwd(), 'content', ...p);
 const cache = new Map<string, unknown>();
@@ -101,3 +102,57 @@ export function video101(id: string): VideoLesson | null {
 }
 export interface Finder101 { group: { en: string; zh: string }; items: { name: string; zh: string; lesson: string; anchor?: string; what: { en: string; zh: string }; formerly?: string }[] }
 export const finder101 = () => readJson<Finder101[]>(dir('db101', 'finder.json'), []);
+
+// Hands-on labs track (content/labs/), built from the Academy course notebooks. See docs/LABS.md.
+export function lab(id: string): Lab | null {
+  const f = dir('labs', `${id}.json`);
+  return fs.existsSync(f) ? readJson<Lab | null>(f, null) : null;
+}
+export function labs(): Lab[] {
+  return listJson(dir('labs')).map((f) => lab(f.replace(/\.json$/, ''))).filter((l): l is Lab => !!l);
+}
+export function labMetas(): LabMeta[] {
+  return labs().map((l) => ({ id: l.id, course: l.course, title: l.title, summary: l.summary, minutes: l.minutes, level: l.level,
+    steps: l.parts.reduce((n, p) => n + p.steps.length, 0), exercises: l.exercises.length, links: l.links, services: l.services }));
+}
+
+// Display labels for every link target a lab can point at: "101:b03", "101:b03#s-grants", "exam:4.2", "exam:4.2#ac1", "lab:h04", "service:ai-search".
+export type LinkTitles = Record<string, Bi>;
+export function linkTitles(): LinkTitles {
+  const out: LinkTitles = {};
+  lessons101().forEach((l, i) => {
+    out[`101:${l.id}`] = { en: `Databricks 101 · Lesson ${i + 1}: ${l.title.en}`, zh: `Databricks 入门 101 · 第 ${i + 1} 课：${l.title.zh}` };
+    for (const s of l.sections) out[`101:${l.id}#${s.id}`] = s.heading;
+  });
+  for (const l of lessons()) {
+    out[`exam:${l.id}`] = { en: `Exam lesson ${l.id}: ${l.title.en}`, zh: `考试课程 ${l.id}：${l.title.zh}` };
+    for (const s of l.sections) out[`exam:${l.id}#${s.id}`] = s.heading;
+  }
+  for (const l of labs()) out[`lab:${l.id}`] = { en: `Lab ${l.id.slice(1)}: ${l.title.en}`, zh: `实验 ${l.id.slice(1)}：${l.title.zh}` };
+  for (const [id, name] of Object.entries(serviceNames())) out[`service:${id}`] = { en: name, zh: name };
+  return out;
+}
+
+// Reverse index for lesson pages: which labs practise a given 101 or exam lesson.
+export function labsFor(kind: LabLink['kind'], id: string): { id: string; title: Bi; why: Bi }[] {
+  return labs().flatMap((l) => {
+    const hit = [...l.links, ...l.parts.flatMap((p) => p.steps.flatMap((s) => s.links ?? []))].find((k) => k.kind === kind && k.id === id);
+    return hit ? [{ id: l.id, title: l.title, why: hit.why }] : [];
+  });
+}
+
+// Academy lessons (content/academy-links.json keys) behind each lab, so a learner can jump to the original course page.
+const LAB_ACADEMY: Record<string, string[]> = {
+  h01: ['5857:L1', '5857:L4'], h02: ['5857:L1', '5857:V1'], h03: ['5857:L2', '5857:V2'], h04: ['5857:L3', '5857:L2', '5857:L4'],
+  h05: ['5856:L1', '5856:V1'], h06: ['5856:L1', '5856:V1'], h07: ['5856:L2', '5856:V2', '5856:V3'], h08: ['5856:L2', '5856:L3'],
+  h09: ['5062:L1', '5062:V1', '5062:L2', '5062:L3', '5062:V2'], h10: ['5062:L4', '5062:V3', '5062:L5', '5062:V4'], h11: ['5062:L6', '5062:L5'],
+  h12: ['5855:L1', '5855:V1'], h13: ['5855:L2', '5855:V2'], h14: ['5855:L3'], h15: ['5855:L3'], h16: ['5855:L4'],
+};
+export type LabAcademyRef = { key: string; title: Bi; kind: string; url: string; course: string; courseTitle: Bi; courseUrl: string };
+export function labAcademy(l: Lab): LabAcademyRef[] {
+  const d = academyData as unknown as { courses: Record<string, { title: Bi; url: string }>; lessons: Record<string, { course: string; title: Bi; kind: string; url: string }> };
+  return (l.academy ?? LAB_ACADEMY[l.id] ?? []).flatMap((key) => {
+    const x = d.lessons[key]; const c = x && d.courses[x.course];
+    return x?.url && c ? [{ key, title: x.title, kind: x.kind, url: x.url, course: x.course, courseTitle: c.title, courseUrl: c.url }] : [];
+  });
+}

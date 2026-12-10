@@ -1,0 +1,1352 @@
+{
+  "id": "h08",
+  "course": {
+    "id": "5856",
+    "title": {
+      "en": "Building Agentic Applications on Databricks",
+      "zh": "在 Databricks 上构建智能体应用"
+    },
+    "notebooks": [
+      "04 Lecture - Building Agents with Popular Frameworks on Databricks",
+      "07 Demo - Introduction to LangChain on Databricks",
+      "08 Lab - Building Agents with DSPy on Databricks"
+    ]
+  },
+  "title": {
+    "en": "LangChain and DSPy agents on Databricks",
+    "zh": "Databricks 上的 LangChain 与 DSPy 智能体"
+  },
+  "summary": {
+    "en": "Build the same Data Analyst agent in LangChain with `ChatDatabricks` and `create_agent`, then swap its inline `@tool` for a governed UC function reached through managed MCP. Then switch paradigms: configure DSPy against a Unity Catalog model service, declare tasks with signatures, and build a `dspy.ReAct` agent from a plain Python function and a parameterized UC function call, tracing everything with MLflow.",
+    "zh": "先在 LangChain 中用 `ChatDatabricks` 和 `create_agent` 构建同样的数据分析师智能体，再把其内联的 `@tool` 换成通过托管 MCP 访问的受治理 UC 函数。然后切换范式：把 DSPy 配置到 Unity Catalog 模型服务上，用签名声明任务，并用一个普通 Python 函数和一个参数化的 UC 函数调用构建 `dspy.ReAct` 智能体，全程用 MLflow 追踪。"
+  },
+  "minutes": 70,
+  "level": 2,
+  "objectives": [
+    {
+      "en": "Connect LangChain to a Databricks model service with `ChatDatabricks` and build an agent with `create_agent`",
+      "zh": "用 `ChatDatabricks` 把 LangChain 连接到 Databricks 模型服务，并用 `create_agent` 构建智能体"
+    },
+    {
+      "en": "Wrap managed MCP tools as LangChain `StructuredTool`s, and name the alternatives (`UCFunctionToolkit`, `DatabricksMultiServerMCPClient`)",
+      "zh": "把托管 MCP 工具包装为 LangChain `StructuredTool`，并说出其他可选方案（`UCFunctionToolkit`、`DatabricksMultiServerMCPClient`）"
+    },
+    {
+      "en": "Configure DSPy with `dspy.LM` and `dspy.configure` against a Unity Catalog model service",
+      "zh": "用 `dspy.LM` 和 `dspy.configure` 把 DSPy 配置到 Unity Catalog 模型服务上"
+    },
+    {
+      "en": "Declare DSPy signatures in shorthand and as classes, and compare `Predict`, `ChainOfThought` and `ReAct`",
+      "zh": "用简写和类两种方式声明 DSPy 签名，并比较 `Predict`、`ChainOfThought` 和 `ReAct`"
+    },
+    {
+      "en": "Give a DSPy agent safe tools: a typed function and a UC function called through a parameterized query",
+      "zh": "为 DSPy 智能体提供安全的工具：一个带类型的函数，以及通过参数化查询调用的 UC 函数"
+    },
+    {
+      "en": "Inspect LangChain and DSPy runs with `mlflow.langchain.autolog()`, `mlflow.dspy.autolog()`, trajectories and `dspy.inspect_history`",
+      "zh": "用 `mlflow.langchain.autolog()`、`mlflow.dspy.autolog()`、轨迹和 `dspy.inspect_history` 检查 LangChain 与 DSPy 的运行"
+    }
+  ],
+  "setup": {
+    "en": "- **Compute:** serverless notebook, environment version 6.\n- **Catalog and schema:** `<catalog>.<schema>` (the course uses `agent_training`), with `sf_airbnb_listings` loaded and the SQL function `avg_neigh_price` registered by the setup.\n- **Model:** the Unity Catalog model service `<catalog>.<schema>.agent-training-model`, routed through Unity Gateway (the exam guide says AI Gateway) to `databricks-gpt-5-2`.\n- **LangChain libraries:** `langchain` 1.x, `langchain-core`, `langgraph`, `databricks-langchain`, `databricks-mcp`, `unitycatalog-ai[databricks]`, `mlflow` 3.\n- **DSPy libraries:** `dspy` 3.x, `pydantic`, `mlflow`.\n- **Config:** `agent_config/data_analyst_agent.yaml` (the same file lab h07 uses).",
+    "zh": "- **计算：** serverless notebook，环境版本 6。\n- **Catalog 和 schema：** `<catalog>.<schema>`（课程使用 `agent_training`），已加载 `sf_airbnb_listings`，并由初始化脚本注册了 SQL 函数 `avg_neigh_price`。\n- **模型：** Unity Catalog 模型服务 `<catalog>.<schema>.agent-training-model`，经 Unity Gateway（考试大纲称为 AI Gateway）路由到 `databricks-gpt-5-2`。\n- **LangChain 相关库：** `langchain` 1.x、`langchain-core`、`langgraph`、`databricks-langchain`、`databricks-mcp`、`unitycatalog-ai[databricks]`、`mlflow` 3。\n- **DSPy 相关库：** `dspy` 3.x、`pydantic`、`mlflow`。\n- **配置：** `agent_config/data_analyst_agent.yaml`（与实验 h07 使用的是同一个文件）。"
+  },
+  "concepts": [
+    {
+      "id": "c-same",
+      "heading": {
+        "en": "Same path in every framework: prototype, govern, expose",
+        "zh": "每个框架都走同一条路：原型、治理、暴露"
+      },
+      "body": {
+        "en": "Every framework turns a function's **name, type hints and docstring** into the tool schema the model reads. The recommended path is the same everywhere: prototype locally, register the logic as a Unity Catalog function, then reach it through a managed MCP server.\n\n| Framework | Prototype a tool | Use the governed UC tool |\n|---|---|---|\n| OpenAI Agents SDK | `@function_tool` | `McpServer` passed as `mcp_servers=[...]` |\n| LangChain | `@tool` | Wrap `DatabricksMCPClient` tools as `StructuredTool`s, or `UCFunctionToolkit` |\n| DSPy | A plain typed function (optionally `dspy.Tool`) | `dspy.Tool.from_mcp_tool(...)`, or a plain function that calls the UC function |\n\nTo deploy any of them, you wrap the agent in MLflow's `ResponsesAgent` interface.",
+        "zh": "每个框架都会把函数的 **名称、类型提示和 docstring** 转换为模型读取的工具 schema。推荐的路径在各处都相同：先在本地做原型，再把逻辑注册为 Unity Catalog 函数，然后通过托管 MCP 服务器访问它。\n\n| 框架 | 工具原型 | 使用受治理的 UC 工具 |\n|---|---|---|\n| OpenAI Agents SDK | `@function_tool` | 以 `mcp_servers=[...]` 传入的 `McpServer` |\n| LangChain | `@tool` | 把 `DatabricksMCPClient` 工具包装为 `StructuredTool`，或使用 `UCFunctionToolkit` |\n| DSPy | 带类型的普通函数（可选 `dspy.Tool`） | `dspy.Tool.from_mcp_tool(...)`，或一个调用 UC 函数的普通函数 |\n\n要部署其中任何一种，都需要把智能体包装进 MLflow 的 `ResponsesAgent` 接口。"
+      }
+    },
+    {
+      "id": "c-langchain",
+      "heading": {
+        "en": "LangChain on Databricks in one paragraph",
+        "zh": "一段话讲清 Databricks 上的 LangChain"
+      },
+      "body": {
+        "en": "`ChatDatabricks` from `databricks-langchain` is the chat model; with `use_ai_gateway=True` it calls a Unity Catalog model service through Unity Gateway. `create_agent(llm, tools=[...], system_prompt=...)` from `langchain.agents` builds a ReAct-style tool loop. It replaces LangGraph's `create_react_agent` (deprecated in LangGraph 1.0) and the LangChain 0.x `AgentExecutor` pattern, and it still runs on LangGraph underneath. You call it with `agent.invoke({\"messages\": [(\"human\", question)]})` and read `result[\"messages\"][-1].content`. `mlflow.langchain.autolog()` traces each run, including graph steps and tool calls.\n\nFor governed tools you have three options: wrap MCP tools yourself (the demo), use `UCFunctionToolkit` (still supported, and preferred by course 5855), or connect managed MCP servers with `DatabricksMCPServer` and `DatabricksMultiServerMCPClient`.",
+        "zh": "`databricks-langchain` 中的 `ChatDatabricks` 是聊天模型；设置 `use_ai_gateway=True` 后，它会经 Unity Gateway 调用 Unity Catalog 模型服务。`langchain.agents` 中的 `create_agent(llm, tools=[...], system_prompt=...)` 构建 ReAct 风格的工具循环。它取代了 LangGraph 的 `create_react_agent`（在 LangGraph 1.0 中已弃用）以及 LangChain 0.x 的 `AgentExecutor` 模式，底层仍运行在 LangGraph 上。调用方式是 `agent.invoke({\"messages\": [(\"human\", question)]})`，然后读取 `result[\"messages\"][-1].content`。`mlflow.langchain.autolog()` 会追踪每次运行，包括图步骤和工具调用。\n\n对于受治理的工具有三种选择：自己包装 MCP 工具（演示所用方式）、使用 `UCFunctionToolkit`（仍受支持，课程 5855 更推荐它），或用 `DatabricksMCPServer` 和 `DatabricksMultiServerMCPClient` 连接托管 MCP 服务器。"
+      }
+    },
+    {
+      "id": "c-dspy",
+      "heading": {
+        "en": "DSPy: declare what, let modules decide how",
+        "zh": "DSPy：声明做什么，让模块决定怎么做"
+      },
+      "body": {
+        "en": "In DSPy you do not write prompts. You write a **signature** that declares inputs and outputs (`\"question -> answer\"`, or a `dspy.Signature` class whose docstring becomes the instructions and whose fields carry descriptions). A **module** decides how to prompt for it:\n- `dspy.Predict` asks directly.\n- `dspy.ChainOfThought` adds a `reasoning` output before the answer.\n- `dspy.ReAct` alternates thought and tool calls until it calls `finish`.\n\nInside every module an **adapter** (by default `ChatAdapter`) formats the prompt from the signature, calls the LM, and parses the reply back into typed fields. Because the prompt is generated, DSPy can **optimize** it: optimizers such as `BootstrapFewShot` tune instructions and examples against your data and a metric. The course lab stops before optimization; Exercise 4 gives you a first taste.",
+        "zh": "在 DSPy 中你不写提示词。你写一个 **签名**，声明输入和输出（`\"question -> answer\"`，或一个 `dspy.Signature` 类，其 docstring 成为指令，字段带有说明）。由 **模块** 决定如何为它构造提示：\n- `dspy.Predict` 直接提问。\n- `dspy.ChainOfThought` 在答案之前增加一个 `reasoning` 输出。\n- `dspy.ReAct` 在思考和工具调用之间交替，直到调用 `finish`。\n\n每个模块内部都有一个 **适配器**（默认为 `ChatAdapter`），它根据签名格式化提示词，调用 LM，再把回复解析回带类型的字段。由于提示词是生成的，DSPy 可以对其进行 **优化**：`BootstrapFewShot` 等优化器会依据你的数据和指标调优指令与示例。课程实验在优化之前就结束了；练习 4 让你初步体验一下。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1. A LangChain agent with an inline tool",
+        "zh": "第 1 部分：带内联工具的 LangChain 智能体"
+      },
+      "intro": {
+        "en": "This mirrors the single OpenAI Agents SDK agent from lab h07, so you can compare the two frameworks line by line.",
+        "zh": "这一部分与实验 h07 中的单个 OpenAI Agents SDK 智能体一一对应，便于你逐行比较两个框架。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Prototype the tool with `@tool`",
+            "zh": "用 `@tool` 做工具原型"
+          },
+          "explain": {
+            "en": "LangChain's `@tool` decorator works like `@function_tool`: the name, type hints and docstring become the schema. The body is the same price-tier logic as in lab h07.",
+            "zh": "LangChain 的 `@tool` 装饰器与 `@function_tool` 的作用相同：名称、类型提示和 docstring 成为 schema。函数体与实验 h07 中的价格档位逻辑相同。"
+          },
+          "code": "import json\nfrom langchain.agents import create_agent\nfrom langchain_core.tools import tool\nfrom databricks_langchain import ChatDatabricks\n\n@tool\ndef classify_price_tier(price: float) -> str:\n    \"\"\"Classify an Airbnb listing price into a market tier based on SF pricing distribution.\n\n    Useful for questions like: 'Is $180/night a good deal in SF?'\n    Returns a JSON object with tier, percentile_band, and a short interpretation.\n\n    Args:\n        price: Nightly listing price in USD.\n    \"\"\"\n    tiers = [(100, \"Budget\", \"bottom 25%\"), (175, \"Mid-Range\", \"25-50%\"),\n             (300, \"Premium\", \"50-75%\"), (float(\"inf\"), \"Luxury\", \"top 25%\")]\n    if price < 0:\n        return json.dumps({\"error\": \"Price must be a positive value.\"})\n    for threshold, tier, band in tiers:\n        if price < threshold:\n            return json.dumps({\"price\": price, \"tier\": tier, \"percentile_band\": band})\n\nprint(f\"Defined tool: {classify_price_tier.name}\")",
+          "lang": "python",
+          "output": "Defined tool: classify_price_tier",
+          "why": {
+            "en": "The tool definition barely changes between frameworks. What differs is how the agent loop is built and how governed tools are attached.",
+            "zh": "工具定义在各框架之间几乎没有变化。不同之处在于智能体循环的构建方式，以及受治理工具的接入方式。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "3.1",
+              "anchor": "ac2",
+              "why": {
+                "en": "The prototype-to-governed-tool path in each framework.",
+                "zh": "各框架中从原型到受治理工具的路径。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Create the agent with `ChatDatabricks` and `create_agent`",
+            "zh": "用 `ChatDatabricks` 和 `create_agent` 创建智能体"
+          },
+          "explain": {
+            "en": "Load the same YAML config as lab h07, build the model service name, and hand the model, the tools and the system prompt to `create_agent`.",
+            "zh": "加载与实验 h07 相同的 YAML 配置，拼出模型服务名称，再把模型、工具和系统提示词交给 `create_agent`。"
+          },
+          "code": "import yaml\nfrom pathlib import Path\n\ncfg = yaml.safe_load(Path(\"./agent_config/data_analyst_agent.yaml\").read_text())\nsystem_prompt = cfg[\"system_prompt\"]\nllm_endpoint = f\"{catalog_name}.{schema_name}.{cfg['llm_endpoint']}\"\n\nllm = ChatDatabricks(model=llm_endpoint, use_ai_gateway=True)\nagent_executor = create_agent(llm, tools=[classify_price_tier], system_prompt=system_prompt)",
+          "lang": "python",
+          "why": {
+            "en": "The same YAML now drives agents in two frameworks. Prompt changes are made once and reviewed once.",
+            "zh": "同一个 YAML 现在驱动着两个框架中的智能体。提示词只需修改一次、审阅一次。"
+          },
+          "pitfall": {
+            "en": "Older tutorials use `create_react_agent` from `langgraph.prebuilt` or `AgentExecutor` with `create_tool_calling_agent`. With LangChain 1.x use `create_agent` from `langchain.agents`, and pass the prompt as `system_prompt`.",
+            "zh": "较旧的教程使用 `langgraph.prebuilt` 中的 `create_react_agent`，或 `AgentExecutor` 配合 `create_tool_calling_agent`。在 LangChain 1.x 中请使用 `langchain.agents` 中的 `create_agent`，并以 `system_prompt` 传入提示词。"
+          }
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Invoke the agent",
+            "zh": "调用智能体"
+          },
+          "explain": {
+            "en": "A LangChain agent takes a dict of messages and returns the full message list. The last message is the answer; earlier ones include the tool calls and tool results.",
+            "zh": "LangChain 智能体接收一个消息字典，并返回完整的消息列表。最后一条消息是回答；前面的消息包含工具调用及其结果。"
+          },
+          "code": "for query in [\"Is $150/night a good deal in SF?\", \"Classify these prices: $80, $200, $350\"]:\n    result = agent_executor.invoke({\"messages\": [(\"human\", query)]})\n    print(f\"User:     {query}\")\n    print(f\"Response: {result['messages'][-1].content}\")\n    print(f\"Messages: {[type(m).__name__ for m in result['messages']]}\\n\")",
+          "lang": "python",
+          "output": "User:     Is $150/night a good deal in SF?\nResponse: $150/night is Mid-Range (25-50%), close to the SF median ...\nMessages: ['HumanMessage', 'AIMessage', 'ToolMessage', 'AIMessage']\n\nUser:     Classify these prices: $80, $200, $350\nResponse: $80 is Budget, $200 is Premium, $350 is Luxury ...\nMessages: ['HumanMessage', 'AIMessage', 'ToolMessage', 'ToolMessage', 'ToolMessage', 'AIMessage']",
+          "why": {
+            "en": "The message types show the ReAct loop: the model asks for tools (`AIMessage` with tool calls), the tools answer (`ToolMessage`, three of them for three prices), and the model writes the final reply.",
+            "zh": "消息类型展示了 ReAct 循环：模型请求工具（带工具调用的 `AIMessage`），工具作答（`ToolMessage`，三个价格对应三条），然后模型写出最终回复。"
+          },
+          "pitfall": {
+            "en": "Reading `result.content` or `result[\"output\"]` (the old `AgentExecutor` shape) fails. The answer is `result[\"messages\"][-1].content`.",
+            "zh": "读取 `result.content` 或 `result[\"output\"]`（旧版 `AgentExecutor` 的结构）会失败。回答位于 `result[\"messages\"][-1].content`。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2. LangChain with governed tools over MCP",
+        "zh": "第 2 部分：通过 MCP 使用受治理工具的 LangChain"
+      },
+      "intro": {
+        "en": "Register the tool to Unity Catalog, discover it through managed MCP, convert the MCP tools into LangChain tools, and trace the run into Unity Catalog.",
+        "zh": "把工具注册到 Unity Catalog，通过托管 MCP 发现它，把 MCP 工具转换为 LangChain 工具，并把运行追踪写入 Unity Catalog。"
+      },
+      "steps": [
+        {
+          "id": "s4",
+          "title": {
+            "en": "Register the tool and discover it over MCP",
+            "zh": "注册工具并通过 MCP 发现它"
+          },
+          "explain": {
+            "en": "Register an undecorated copy named `classify_price_tier_uc` with `DatabricksFunctionClient`, then list and call it through the managed MCP server, exactly as in lab h05.",
+            "zh": "用 `DatabricksFunctionClient` 注册一个名为 `classify_price_tier_uc` 的未加装饰器的副本，然后像实验 h05 那样，通过托管 MCP 服务器列出并调用它。"
+          },
+          "code": "import nest_asyncio\nnest_asyncio.apply()\nfrom unitycatalog.ai.core.databricks import DatabricksFunctionClient\nfrom databricks_mcp import DatabricksMCPClient\nfrom databricks.sdk import WorkspaceClient\n\ndef classify_price_tier_uc(price: float) -> str:\n    \"\"\"...same docstring and body as the @tool version...\"\"\"\n    ...\n\nDatabricksFunctionClient().create_python_function(\n    func=classify_price_tier_uc, catalog=catalog_name, schema=schema_name, replace=True)\n\nws = WorkspaceClient()\nmcp_client = DatabricksMCPClient(\n    server_url=f\"{ws.config.host}/api/2.0/mcp/functions/{catalog_name}/{schema_name}\",\n    workspace_client=ws)\ntools_discovered = mcp_client.list_tools()\nprint([t.name for t in tools_discovered])\nresult = mcp_client.call_tool(f\"{catalog_name}__{schema_name}__classify_price_tier_uc\", {\"price\": 120.0})\nprint(\"\".join(c.text for c in result.content))",
+          "lang": "python",
+          "output": "['<catalog>__<schema>__classify_price_tier_uc', ...]\n{\"price\": 120.0, \"tier\": \"Mid-Range\", \"percentile_band\": \"25-50%\", ...}",
+          "why": {
+            "en": "The UC function is framework-neutral. The same registered tool now serves the OpenAI Agents SDK (h07), LangChain (here) and DSPy.",
+            "zh": "UC 函数与框架无关。同一个已注册的工具现在同时服务于 OpenAI Agents SDK（h07）、LangChain（这里）和 DSPy。"
+          }
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Convert MCP tools into LangChain `StructuredTool`s",
+            "zh": "把 MCP 工具转换为 LangChain `StructuredTool`"
+          },
+          "explain": {
+            "en": "MCP describes arguments with JSON Schema types; LangChain wants a Pydantic model. The helper builds one with `create_model`, and its `_invoke` forwards every call to the MCP server, so execution still happens in Unity Catalog.",
+            "zh": "MCP 用 JSON Schema 类型描述参数；LangChain 需要 Pydantic 模型。这个辅助函数用 `create_model` 构建模型，它的 `_invoke` 会把每次调用转发给 MCP 服务器，所以执行仍然发生在 Unity Catalog 中。"
+          },
+          "code": {
+            "en": "from langchain_core.tools import StructuredTool\nfrom pydantic import Field, create_model\n\n# MCP describes arguments with JSON Schema types; LangChain needs Python types\nJSON_TO_PYTHON = {\"string\": str, \"number\": float, \"integer\": int, \"boolean\": bool}\n\ndef _make_mcp_tool(mcp_tool_meta):\n    mcp_name = mcp_tool_meta.name\n    tool_name = mcp_name[:64]  # OpenAI-style APIs limit function names to 64 characters\n    props = mcp_tool_meta.inputSchema.get(\"properties\", {})\n    fields = {name: (JSON_TO_PYTHON.get(info.get(\"type\", \"string\"), str),\n                     Field(description=info.get(\"description\", \"\")))\n              for name, info in props.items()}\n    args_model = create_model(f\"{tool_name}_args\", **fields)\n\n    def _invoke(**kwargs):  # every LangChain call is forwarded to the MCP server\n        result = mcp_client.call_tool(mcp_name, kwargs)\n        return \"\".join(c.text for c in result.content)\n\n    return StructuredTool.from_function(func=_invoke, name=tool_name,\n        description=mcp_tool_meta.description or \"\", args_schema=args_model)\n\nmcp_langchain_tools = [_make_mcp_tool(t) for t in tools_discovered]\nprint([t.name for t in mcp_langchain_tools])",
+            "zh": "from langchain_core.tools import StructuredTool\nfrom pydantic import Field, create_model\n\n# MCP 用 JSON Schema 类型描述参数；LangChain 需要 Python 类型\nJSON_TO_PYTHON = {\"string\": str, \"number\": float, \"integer\": int, \"boolean\": bool}\n\ndef _make_mcp_tool(mcp_tool_meta):\n    mcp_name = mcp_tool_meta.name\n    tool_name = mcp_name[:64]  # OpenAI 风格的 API 限制函数名最多 64 个字符\n    props = mcp_tool_meta.inputSchema.get(\"properties\", {})\n    fields = {name: (JSON_TO_PYTHON.get(info.get(\"type\", \"string\"), str),\n                     Field(description=info.get(\"description\", \"\")))\n              for name, info in props.items()}\n    args_model = create_model(f\"{tool_name}_args\", **fields)\n\n    def _invoke(**kwargs):  # 每次 LangChain 调用都会转发给 MCP 服务器\n        result = mcp_client.call_tool(mcp_name, kwargs)\n        return \"\".join(c.text for c in result.content)\n\n    return StructuredTool.from_function(func=_invoke, name=tool_name,\n        description=mcp_tool_meta.description or \"\", args_schema=args_model)\n\nmcp_langchain_tools = [_make_mcp_tool(t) for t in tools_discovered]\nprint([t.name for t in mcp_langchain_tools])"
+          },
+          "lang": "python",
+          "output": "['<catalog>__<schema>__classify_price_tier_uc', ...]",
+          "why": {
+            "en": "The parameter descriptions from Unity Catalog flow into `Field(description=...)`, so the documentation you wrote in lab h06 reaches the LangChain model unchanged.",
+            "zh": "Unity Catalog 中的参数说明会流入 `Field(description=...)`，因此你在实验 h06 中写的文档会原样到达 LangChain 的模型。"
+          },
+          "pitfall": {
+            "en": "Long catalog and schema names can push `catalog__schema__function` past 64 characters. The helper truncates the LangChain name but keeps the full `mcp_name` for the actual call; truncating both would break the call.",
+            "zh": "较长的 catalog 和 schema 名称可能让 `catalog__schema__function` 超过 64 个字符。辅助函数截断的是 LangChain 名称，但实际调用时保留完整的 `mcp_name`；如果两者都截断，调用就会失败。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "s2",
+              "why": {
+                "en": "Managed MCP servers that this wrapper connects to.",
+                "zh": "这个包装函数所连接的托管 MCP 服务器。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Trace to Unity Catalog and run the MCP-powered agent",
+            "zh": "把追踪写入 Unity Catalog 并运行基于 MCP 的智能体"
+          },
+          "explain": {
+            "en": "Turn on LangChain autologging, set an experiment whose traces go to Unity Catalog with the prefix `lc_sa`, and rebuild the agent with the MCP-backed tools. The `create_agent` call is otherwise identical.",
+            "zh": "开启 LangChain 自动记录，设置一个实验，让其追踪以前缀 `lc_sa` 写入 Unity Catalog，并用基于 MCP 的工具重建智能体。除此之外，`create_agent` 调用完全相同。"
+          },
+          "code": "import mlflow\nfrom mlflow.entities.trace_location import UnityCatalog\n\nmlflow.langchain.autolog()\nmlflow.set_experiment(\n    experiment_name=f\"/Users/{username}/langchain-sdk-training\",\n    trace_location=UnityCatalog(catalog_name=catalog_name, schema_name=schema_name, table_prefix=\"lc_sa\"),\n)\n\nmcp_agent_executor = create_agent(llm, tools=mcp_langchain_tools, system_prompt=system_prompt)\nquery = \"I found a listing for $225/night in the Mission district. Is that a fair price?\"\nresult = mcp_agent_executor.invoke({\"messages\": [(\"human\", query)]})\nprint(result[\"messages\"][-1].content)",
+          "lang": "python",
+          "output": "$225/night is Premium (50-75%), above average for SF listings ...\n\n(Traces: experiment langchain-sdk-training, and tables lc_sa_otel_spans, lc_sa_trace_unified, ... in <catalog>.<schema>)",
+          "why": {
+            "en": "LangChain autologging captures the graph run, each `ChatDatabricks` call and each tool call in one trace, so you do not need the parent-span wrapper that the OpenAI SDK needed in lab h07.",
+            "zh": "LangChain 自动记录会把图的运行、每次 `ChatDatabricks` 调用和每次工具调用都收进一条追踪，所以你不需要实验 h07 中 OpenAI SDK 所需的父 span 包装。"
+          },
+          "pitfall": {
+            "en": "Use `mlflow.langchain.autolog()` here, not `mlflow.openai.autolog()`. The OpenAI flavor patches the OpenAI client, which `ChatDatabricks` does not go through in the same way, so you would miss the agent structure.",
+            "zh": "这里要用 `mlflow.langchain.autolog()`，而不是 `mlflow.openai.autolog()`。OpenAI 版本给 OpenAI 客户端打补丁，而 `ChatDatabricks` 并不以同样方式经过它，所以你会丢失智能体结构。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "Find the langchain-sdk-training experiment and its Traces tab.",
+                "zh": "找到 langchain-sdk-training 实验及其 Traces 标签页。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3. DSPy signatures and modules",
+        "zh": "第 3 部分：DSPy 签名与模块"
+      },
+      "intro": {
+        "en": "Connect DSPy to the same model service and see how a signature turns into a prompt.",
+        "zh": "把 DSPy 连接到同一个模型服务，看看签名如何变成提示词。"
+      },
+      "steps": [
+        {
+          "id": "s7",
+          "title": {
+            "en": "Configure DSPy against the model service",
+            "zh": "把 DSPy 配置到模型服务上"
+          },
+          "explain": {
+            "en": "`dspy.LM` creates the client. The `databricks/` prefix plus a fully qualified service name calls a custom Unity Catalog model service; a `system.ai` model name after the prefix calls a Databricks-provided one. `api_base` points at the Unity Gateway path, and `dspy.configure` makes this LM the default for every module. Turn on DSPy autologging first.",
+            "zh": "`dspy.LM` 创建客户端。`databricks/` 前缀加上完全限定的服务名称，会调用自定义的 Unity Catalog 模型服务；前缀后面接 `system.ai` 中的模型名，则调用 Databricks 提供的模型。`api_base` 指向 Unity Gateway 路径，`dspy.configure` 让这个 LM 成为所有模块的默认模型。请先开启 DSPy 自动记录。"
+          },
+          "code": {
+            "en": "import mlflow, dspy\nmlflow.dspy.autolog()\n\n# Notebook-scoped token for the demo only; use a service principal or secrets in production\ntoken = dbutils.notebook.entry_point.getDbutils().notebook().getContext().apiToken().get()\nhost = spark.conf.get(\"spark.databricks.workspaceUrl\")\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"\n\nlm = dspy.LM(\n    model=f\"databricks/{model_service}\",           # fully qualified UC name\n    api_base=f\"https://{host}/ai-gateway/mlflow/v1\",\n    api_key=token,\n)\ndspy.configure(lm=lm)",
+            "zh": "import mlflow, dspy\nmlflow.dspy.autolog()\n\n# 仅用于演示的 notebook 作用域令牌；生产环境请使用服务主体或 secrets\ntoken = dbutils.notebook.entry_point.getDbutils().notebook().getContext().apiToken().get()\nhost = spark.conf.get(\"spark.databricks.workspaceUrl\")\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"\n\nlm = dspy.LM(\n    model=f\"databricks/{model_service}\",           # 完全限定的 UC 名称\n    api_base=f\"https://{host}/ai-gateway/mlflow/v1\",\n    api_key=token,\n)\ndspy.configure(lm=lm)"
+          },
+          "lang": "python",
+          "why": {
+            "en": "Authentication uses your Databricks credentials and authorization is UC permission on the model service, so DSPy gets the same governance as the other two frameworks.",
+            "zh": "认证使用你的 Databricks 凭据，授权则是对模型服务的 UC 权限，因此 DSPy 与另外两个框架享有同样的治理。"
+          },
+          "pitfall": {
+            "en": "Never paste a token into code or commit it. The notebook context token is a convenience for an interactive demo; deployed agents authenticate with a service principal or with secrets.",
+            "zh": "永远不要把令牌粘贴进代码或提交到仓库。notebook 上下文令牌只是交互式演示的便利手段；已部署的智能体应使用服务主体或 secrets 进行认证。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-gateway",
+              "why": {
+                "en": "The ai-gateway path DSPy calls is Unity Gateway.",
+                "zh": "DSPy 调用的 ai-gateway 路径就是 Unity Gateway。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Compare `Predict` and `ChainOfThought` on one signature",
+            "zh": "在同一个签名上比较 `Predict` 和 `ChainOfThought`"
+          },
+          "explain": {
+            "en": "A shorthand signature `\"question -> answer: str\"` declares one input and one typed output. Run it through two modules and open both traces: each shows `ChatAdapter.format`, then `LM.__call__`, then the parsed fields. Chain of Thought adds a `reasoning` field.",
+            "zh": "简写签名 `\"question -> answer: str\"` 声明了一个输入和一个带类型的输出。用两个模块分别运行它，并打开两条追踪：每条都显示 `ChatAdapter.format`、`LM.__call__`，以及解析后的字段。Chain of Thought 多了一个 `reasoning` 字段。"
+          },
+          "code": "signature = \"question -> answer: str\"\nquestion = \"4 dice are tossed. What is the probability that the sum of the dice equals 2 or 4?\"\n\nqa = dspy.Predict(signature)\nprint(qa(question=question))\n\nqa_cot = dspy.ChainOfThought(signature)\nprint(qa_cot(question=question))",
+          "lang": "python",
+          "output": "Prediction(\n    answer='1/1296'\n)\nPrediction(\n    reasoning='The minimum sum of 4 dice is 4, so a sum of 2 is impossible. A sum of 4 needs all four dice to show 1: (1/6)^4 = 1/1296 ...',\n    answer='1/1296'\n)",
+          "why": {
+            "en": "You changed the strategy without touching a prompt. That separation is what makes DSPy programs optimizable: the optimizer edits the generated prompt, not your code.",
+            "zh": "你在没有碰提示词的情况下改变了策略。这种分离正是 DSPy 程序可以被优化的原因：优化器修改的是生成的提示词，而不是你的代码。"
+          },
+          "pitfall": {
+            "en": "The keyword you call a module with must match the signature's input name. `qa(q=question)` fails because the field is `question`.",
+            "zh": "调用模块时使用的关键字必须与签名中的输入名一致。`qa(q=question)` 会失败，因为字段名是 `question`。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4. A DSPy ReAct agent with governed data",
+        "zh": "第 4 部分：使用受治理数据的 DSPy ReAct 智能体"
+      },
+      "intro": {
+        "en": "Build two tools, declare the agent's contract as a class signature, and let `dspy.ReAct` reason and act.",
+        "zh": "构建两个工具，用类签名声明智能体的约定，让 `dspy.ReAct` 去推理和行动。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "A typed listing tool that returns a Pydantic model",
+            "zh": "返回 Pydantic 模型的带类型房源工具"
+          },
+          "explain": {
+            "en": "DSPy has no tool decorator: a typed function with a docstring is already a tool. Returning a Pydantic `ListingInfo` gives the agent named, typed fields instead of a raw row.",
+            "zh": "DSPy 没有工具装饰器：带类型和 docstring 的函数本身就是工具。返回 Pydantic 的 `ListingInfo`，能让智能体得到有名称、有类型的字段，而不是原始的行。"
+          },
+          "code": "from typing import Optional\nfrom pydantic import BaseModel\n\nclass ListingInfo(BaseModel):\n    \"\"\"Key details about an Airbnb listing.\"\"\"\n    id: int\n    name: str\n    neighbourhood_cleansed: str\n    summary: Optional[str]\n    price: float\n    room_type: str\n\ndef get_listing_details(listing_id: int) -> ListingInfo:\n    \"\"\"Get details for one San Francisco Airbnb listing by its ID, including its\n    neighborhood, room type, nightly price in USD, and summary.\n\n    Use this when the user asks about a specific listing ID.\"\"\"\n    rows = spark.table(\"sf_airbnb_listings\").filter(f\"id = {int(listing_id)}\").limit(1).collect()\n    if not rows:\n        raise ValueError(f\"Listing with ID {listing_id} not found.\")\n    r = rows[0]\n    return ListingInfo(id=r.id, name=r.name, neighbourhood_cleansed=r.neighbourhood_cleansed,\n                       summary=r.summary, price=r.price, room_type=r.room_type)\n\nget_listing_details(958)",
+          "lang": "python",
+          "output": "ListingInfo(id=958, name='Bright, Modern Garden Unit ...', neighbourhood_cleansed='Western Addition', summary='...', price=170.0, room_type='Entire home/apt')",
+          "why": {
+            "en": "The type hint `listing_id: int` and the `int(...)` cast work together: the model is told to send an integer, and the code refuses anything that is not one before it reaches the filter string.",
+            "zh": "类型提示 `listing_id: int` 与 `int(...)` 转换相互配合：模型被告知要发送整数，而代码会在任何非整数值进入过滤字符串之前就拒绝它。"
+          },
+          "pitfall": {
+            "en": "The course's `ListingInfo` has more fields (`neighbourhood`, `listing_source_information`); this trimmed version keeps the ones the agent uses. Keep a return model small, because every field is text the model must read.",
+            "zh": "课程中的 `ListingInfo` 字段更多（`neighbourhood`、`listing_source_information`）；这个精简版只保留智能体用到的字段。返回模型要保持精简，因为每个字段都是模型必须阅读的文字。"
+          }
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Wrap the UC function with a parameterized query",
+            "zh": "用参数化查询包装 UC 函数"
+          },
+          "explain": {
+            "en": "The second tool calls the governed SQL function `avg_neigh_price`. The neighborhood comes from the model, so it is passed as a **named parameter marker** (`:neighborhood`) with `args=`, never pasted into the SQL text.",
+            "zh": "第二个工具调用受治理的 SQL 函数 `avg_neigh_price`。街区名称来自模型，因此通过 `args=` 以 **命名参数标记**（`:neighborhood`）传入，绝不拼接进 SQL 文本。"
+          },
+          "code": "def avg_neigh_price(neighborhood: str) -> Optional[float]:\n    \"\"\"Get the average nightly price in USD of San Francisco Airbnb listings in a\n    neighborhood, such as 'Mission' or 'Noe Valley'.\"\"\"\n    result = spark.sql(\n        \"SELECT avg_neigh_price(:neighborhood) AS average_price\",\n        args={\"neighborhood\": neighborhood},\n    ).collect()\n    return result[0][\"average_price\"] if result else None\n\navg_neigh_price(\"Mission\")",
+          "lang": "python",
+          "output": "221.53...",
+          "why": {
+            "en": "The logic stays governed in Unity Catalog while DSPy sees an ordinary callable. Spark treats the parameter as data, so a value like `Mission' OR 1=1 --` cannot change the query.",
+            "zh": "逻辑仍在 Unity Catalog 中受治理，而 DSPy 看到的只是一个普通的可调用对象。Spark 把参数当作数据处理，因此 `Mission' OR 1=1 --` 这样的值无法改变查询。"
+          },
+          "pitfall": {
+            "en": "An f-string such as `f\"SELECT avg_neigh_price('{neighborhood}')\"` is a SQL injection hole: the model's text, which a user can influence, becomes code. Always use parameter markers for model-supplied values.",
+            "zh": "像 `f\"SELECT avg_neigh_price('{neighborhood}')\"` 这样的 f-string 是 SQL 注入漏洞：模型的文字（用户可以影响它）变成了代码。对模型提供的值，一律使用参数标记。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "5.1",
+              "anchor": "s2",
+              "why": {
+                "en": "Guardrails against malicious input, of which parameterized queries are one.",
+                "zh": "针对恶意输入的护栏，参数化查询是其中之一。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Declare the agent's signature as a class",
+            "zh": "用类声明智能体的签名"
+          },
+          "explain": {
+            "en": "For an agent, write the signature as a class. The docstring becomes the agent's instructions and each field's `desc` tells the model what goes in and what must come out.",
+            "zh": "对于智能体，签名要写成类。docstring 成为智能体的指令，每个字段的 `desc` 告诉模型输入是什么、必须输出什么。"
+          },
+          "code": "class AirbnbRecommendationAgent(dspy.Signature):\n    \"\"\"You are an Airbnb recommendation assistant for San Francisco listings.\n    Use your tools to look up listings and neighborhood prices, and answer with specific numbers.\"\"\"\n\n    user_request: str = dspy.InputField(desc=\"The user's question about Airbnb listings\")\n    response: str = dspy.OutputField(desc=\"A helpful answer with specific listing details and prices\")",
+          "lang": "python",
+          "why": {
+            "en": "This class is the whole \"prompt\" you write. Its fields are Pydantic fields under the hood, which is why typed outputs and descriptions work the same way as `ListingInfo`.",
+            "zh": "这个类就是你要写的全部 “提示词”。它的字段底层是 Pydantic 字段，所以带类型的输出和说明与 `ListingInfo` 的工作方式相同。"
+          }
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "Build the ReAct agent and inspect its tools",
+            "zh": "构建 ReAct 智能体并查看它的工具"
+          },
+          "explain": {
+            "en": "`dspy.ReAct(signature, tools=[...])` wraps each function in a `dspy.Tool` and adds a `finish` tool so the agent can signal it is done.",
+            "zh": "`dspy.ReAct(signature, tools=[...])` 会把每个函数包装成 `dspy.Tool`，并添加一个 `finish` 工具，让智能体能表示自己已完成。"
+          },
+          "code": "agent = dspy.ReAct(AirbnbRecommendationAgent, tools=[get_listing_details, avg_neigh_price])\n\nfor name, tool in agent.tools.items():\n    print(f\"- {name}: {tool.desc[:90]}\")",
+          "lang": "python",
+          "output": "- get_listing_details: Get details for one San Francisco Airbnb listing by its ID, including its neighborhood, room ...\n- avg_neigh_price: Get the average nightly price in USD of San Francisco Airbnb listings in a neighborhood, ...\n- finish: Marks the task as complete. That is, signals that all information for producing the outputs ...",
+          "why": {
+            "en": "The `desc` values are your docstrings. If a tool is misused, this printout is where to start, just as `list_tools()` was for MCP in lab h06.",
+            "zh": "`desc` 的值就是你的 docstring。如果工具被误用，就从这段输出入手，就像实验 h06 中通过 MCP 查看 `list_tools()` 一样。"
+          }
+        },
+        {
+          "id": "s13",
+          "title": {
+            "en": "Run the agent and read its trajectory",
+            "zh": "运行智能体并阅读其轨迹"
+          },
+          "explain": {
+            "en": "Call the agent with the signature's input name and read the output name. The result also holds a **trajectory**: for each step, the thought, the tool chosen, its arguments and the observation. `dspy.inspect_history` prints the exact prompts DSPy sent.",
+            "zh": "用签名的输入名调用智能体，并读取输出名。结果中还包含 **轨迹**：每一步的思考、所选工具、参数和观察结果。`dspy.inspect_history` 会打印 DSPy 实际发送的提示词。"
+          },
+          "code": "result = agent(user_request=\"Tell me about listing 958. Is it more expensive than the average listing in the Mission?\")\nprint(result.response)\n\nfor key, value in result.trajectory.items():\n    print(f\"{key}: {str(value)[:120]}\")\n\ndspy.inspect_history(n=2)",
+          "lang": "python",
+          "output": "Listing 958, 'Bright, Modern Garden Unit ...', is an entire home in Western Addition at $170/night, which is about $51 below the Mission average of $221.53 ...\nthought_0: I need the listing details for ID 958 first.\ntool_name_0: get_listing_details\ntool_args_0: {'listing_id': 958}\nobservation_0: id=958 name='Bright, Modern Garden Unit ...' price=170.0 ...\nthought_1: Now I need the Mission average price.\ntool_name_1: avg_neigh_price\ntool_args_1: {'neighborhood': 'Mission'}\nobservation_1: 221.53...\nthought_2: I can compare and answer.\ntool_name_2: finish\n...",
+          "why": {
+            "en": "The trajectory shows the agent chose the tools in a sensible order and filled each argument from the question. The MLflow trace shows the same steps with latency and tokens.",
+            "zh": "轨迹显示智能体以合理的顺序选择了工具，并从问题中提取了每个参数。MLflow 追踪以延迟和 token 的形式展示了同样的步骤。"
+          },
+          "pitfall": {
+            "en": "Calling `agent(\"...\")` positionally or `agent(question=...)` fails; the input field is `user_request`. Likewise the answer is `result.response`, not `result.answer`.",
+            "zh": "用位置参数 `agent(\"...\")` 或 `agent(question=...)` 调用都会失败；输入字段是 `user_request`。同样，答案在 `result.response` 中，而不是 `result.answer`。"
+          }
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "A class signature for listing headlines",
+        "zh": "用于房源标题的类签名"
+      },
+      "task": {
+        "en": "Write a DSPy signature `ListingHeadline` that takes a listing `summary` and its `neighborhood`, and returns a `headline` (at most 10 words) and a boolean `mentions_transit`. Run it with `dspy.ChainOfThought` on listing 958 and print both outputs and the reasoning.",
+        "zh": "编写一个 DSPy 签名 `ListingHeadline`，输入房源的 `summary` 和 `neighborhood`，返回一个 `headline`（不超过 10 个词）和一个布尔值 `mentions_transit`。用 `dspy.ChainOfThought` 在房源 958 上运行它，并打印两个输出以及推理过程。"
+      },
+      "hints": [
+        {
+          "en": "Use `dspy.InputField(desc=...)` and `dspy.OutputField(desc=...)`; type the boolean as `mentions_transit: bool`.",
+          "zh": "使用 `dspy.InputField(desc=...)` 和 `dspy.OutputField(desc=...)`；把布尔字段声明为 `mentions_transit: bool`。"
+        },
+        {
+          "en": "Put the \"at most 10 words\" rule in the field description, where the adapter will include it in the prompt.",
+          "zh": "把 “不超过 10 个词” 的规则写进字段说明，适配器会把它放进提示词。"
+        },
+        {
+          "en": "Reuse `get_listing_details(958)` to get the summary and neighborhood.",
+          "zh": "复用 `get_listing_details(958)` 获取摘要和街区。"
+        }
+      ],
+      "solution": "class ListingHeadline(dspy.Signature):\n    \"\"\"Write a short marketing headline for a San Francisco Airbnb listing.\"\"\"\n\n    summary: str = dspy.InputField(desc=\"The listing's summary text\")\n    neighborhood: str = dspy.InputField(desc=\"The listing's neighborhood, e.g. 'Mission'\")\n    headline: str = dspy.OutputField(desc=\"A catchy headline of at most 10 words\")\n    mentions_transit: bool = dspy.OutputField(desc=\"True if the summary mentions public transit (BART, Muni, bus)\")\n\nlisting = get_listing_details(958)\nmake_headline = dspy.ChainOfThought(ListingHeadline)\npred = make_headline(summary=listing.summary or \"\", neighborhood=listing.neighbourhood_cleansed)\n\nprint(pred.headline)\nprint(pred.mentions_transit)\nprint(pred.reasoning)",
+      "lang": "python",
+      "explain": {
+        "en": "Two outputs with different types come back parsed: `headline` as a string and `mentions_transit` as a real Python `bool`, because the adapter parses replies into the declared types. ChainOfThought adds `reasoning` automatically, which you can use to check why the model decided about transit.",
+        "zh": "两个不同类型的输出会被解析后返回：`headline` 是字符串，`mentions_transit` 是真正的 Python `bool`，因为适配器会把回复解析为声明的类型。ChainOfThought 会自动加上 `reasoning`，你可以借此检查模型为何得出关于交通的判断。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Governed tools in LangChain with `UCFunctionToolkit`",
+        "zh": "在 LangChain 中用 `UCFunctionToolkit` 使用受治理工具"
+      },
+      "task": {
+        "en": "Instead of the hand-written MCP wrapper, give a LangChain agent the UC functions `classify_price_tier_uc` and `avg_neigh_price` through `UCFunctionToolkit`, and ask: \"Is $250 a night expensive for the Mission, and what SF price tier is it?\". Confirm in the message list that both tools were called.",
+        "zh": "不用手写的 MCP 包装函数，而是通过 `UCFunctionToolkit` 把 UC 函数 `classify_price_tier_uc` 和 `avg_neigh_price` 交给 LangChain 智能体，然后提问：“Is $250 a night expensive for the Mission, and what SF price tier is it?”。在消息列表中确认两个工具都被调用了。"
+      },
+      "hints": [
+        {
+          "en": "`from databricks_langchain import UCFunctionToolkit`; pass fully qualified names in `function_names=[...]`.",
+          "zh": "`from databricks_langchain import UCFunctionToolkit`；在 `function_names=[...]` 中传入完全限定名。"
+        },
+        {
+          "en": "The toolkit's `.tools` property is a list you can pass straight to `create_agent`.",
+          "zh": "工具包的 `.tools` 属性是一个列表，可以直接传给 `create_agent`。"
+        },
+        {
+          "en": "Filter `result[\"messages\"]` for `ToolMessage` objects and print their `name`.",
+          "zh": "从 `result[\"messages\"]` 中筛选出 `ToolMessage` 对象并打印它们的 `name`。"
+        }
+      ],
+      "solution": "from databricks_langchain import UCFunctionToolkit\nfrom langchain_core.messages import ToolMessage\n\ntoolkit = UCFunctionToolkit(function_names=[\n    f\"{catalog_name}.{schema_name}.classify_price_tier_uc\",\n    f\"{catalog_name}.{schema_name}.avg_neigh_price\",\n])\nuc_agent = create_agent(\n    llm,\n    tools=toolkit.tools,\n    system_prompt=(\"You analyze SF Airbnb prices. Use the price tier tool for citywide tiers and the \"\n                   \"neighborhood average tool for neighborhood comparisons. Quote the numbers.\"),\n)\n\nresult = uc_agent.invoke({\"messages\": [(\"human\",\n    \"Is $250 a night expensive for the Mission, and what SF price tier is it?\")]})\nprint(result[\"messages\"][-1].content)\nprint(\"Tools called:\", [m.name for m in result[\"messages\"] if isinstance(m, ToolMessage)])",
+      "lang": "python",
+      "explain": {
+        "en": "`UCFunctionToolkit` reads each function's UC metadata and builds LangChain tools that execute in Unity Catalog, so you skip the JSON-Schema-to-Pydantic conversion. The course notes that MCP is now recommended for most new agents while the toolkit remains supported, and course 5855 prefers the toolkit; knowing both lets you read either style of code.",
+        "zh": "`UCFunctionToolkit` 读取每个函数的 UC 元数据，构建在 Unity Catalog 中执行的 LangChain 工具，因此你可以省去从 JSON Schema 到 Pydantic 的转换。课程指出，对大多数新智能体现在推荐使用 MCP，而该工具包仍受支持；课程 5855 则更推荐工具包。两种都了解，就能看懂任何一种风格的代码。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "A third tool and an iteration cap for ReAct",
+        "zh": "为 ReAct 增加第三个工具和迭代上限"
+      },
+      "task": {
+        "en": "Extend the DSPy agent so it can also say which SF price tier a listing falls into. Add a plain-function tool `price_tier(price_usd: float) -> str`, cap the agent at 6 iterations, and ask \"Which price tier is listing 958 in, and is it cheaper than the Mission average?\". Print the tools it used, in order.",
+        "zh": "扩展 DSPy 智能体，让它还能说出房源属于旧金山的哪个价格档位。添加一个普通函数工具 `price_tier(price_usd: float) -> str`，把智能体的迭代上限设为 6，并提问 “Which price tier is listing 958 in, and is it cheaper than the Mission average?”。按顺序打印它使用的工具。"
+      },
+      "hints": [
+        {
+          "en": "Write `price_tier` with the same thresholds as `classify_price_tier` and a docstring that says when to use it.",
+          "zh": "用与 `classify_price_tier` 相同的阈值编写 `price_tier`，并写一段说明何时使用它的 docstring。"
+        },
+        {
+          "en": "`dspy.ReAct` takes a `max_iters` argument.",
+          "zh": "`dspy.ReAct` 接受 `max_iters` 参数。"
+        },
+        {
+          "en": "Tool names live in the trajectory under keys that start with `tool_name_`.",
+          "zh": "工具名称在轨迹中以 `tool_name_` 开头的键保存。"
+        }
+      ],
+      "solution": "def price_tier(price_usd: float) -> str:\n    \"\"\"Return the San Francisco Airbnb market tier for a nightly price in USD:\n    Budget (under 100), Mid-Range (100-174), Premium (175-299) or Luxury (300+).\n\n    Use this after you know a listing's price and the user asks about its tier.\"\"\"\n    for threshold, tier in [(100, \"Budget\"), (175, \"Mid-Range\"), (300, \"Premium\")]:\n        if price_usd < threshold:\n            return tier\n    return \"Luxury\"\n\nagent3 = dspy.ReAct(AirbnbRecommendationAgent,\n                    tools=[get_listing_details, avg_neigh_price, price_tier],\n                    max_iters=6)\n\nresult = agent3(user_request=\"Which price tier is listing 958 in, and is it cheaper than the Mission average?\")\nprint(result.response)\nprint([v for k, v in result.trajectory.items() if k.startswith(\"tool_name_\")])\n# ['get_listing_details', 'price_tier', 'avg_neigh_price', 'finish']  (order may vary)",
+      "lang": "python",
+      "explain": {
+        "en": "Adding a capability to a DSPy agent is just adding a documented function to the list. The docstring says *when* to use the tool (\"after you know a listing's price\"), which nudges the agent to look up the listing first. `max_iters` bounds cost and latency if the agent loops.",
+        "zh": "为 DSPy 智能体增加能力，只需往列表里加一个有文档的函数。docstring 说明了 *何时* 使用该工具（“after you know a listing's price”），这会引导智能体先查询房源。`max_iters` 在智能体陷入循环时限制成本和延迟。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "First optimization: BootstrapFewShot on a room-type classifier",
+        "zh": "初次优化：在房型分类器上使用 BootstrapFewShot"
+      },
+      "task": {
+        "en": "Go one step past the lab. Build a `dspy.Predict` program that predicts `room_type` from a listing `summary`, using labelled rows from `sf_airbnb_listings` as data. Measure exact-match accuracy on a held-out set, optimize with `dspy.BootstrapFewShot`, and measure again.",
+        "zh": "比实验再往前走一步。构建一个 `dspy.Predict` 程序，根据房源 `summary` 预测 `room_type`，以 `sf_airbnb_listings` 中带标签的行作为数据。在留出集上测量精确匹配准确率，用 `dspy.BootstrapFewShot` 优化后再测一次。"
+      },
+      "hints": [
+        {
+          "en": "Build examples with `dspy.Example(summary=..., room_type=...).with_inputs(\"summary\")`.",
+          "zh": "用 `dspy.Example(summary=..., room_type=...).with_inputs(\"summary\")` 构建示例。"
+        },
+        {
+          "en": "A metric is a function `(example, pred, trace=None) -> bool`; compare lower-cased room types.",
+          "zh": "指标是一个函数 `(example, pred, trace=None) -> bool`；比较小写后的房型。"
+        },
+        {
+          "en": "`optimizer = dspy.BootstrapFewShot(metric=metric, max_bootstrapped_demos=4)`, then `optimizer.compile(program, trainset=train)`.",
+          "zh": "`optimizer = dspy.BootstrapFewShot(metric=metric, max_bootstrapped_demos=4)`，然后执行 `optimizer.compile(program, trainset=train)`。"
+        }
+      ],
+      "solution": "from typing import Literal\n\nclass RoomType(dspy.Signature):\n    \"\"\"Classify the room type of a San Francisco Airbnb listing from its summary.\"\"\"\n    summary: str = dspy.InputField()\n    room_type: Literal[\"Entire home/apt\", \"Private room\", \"Shared room\"] = dspy.OutputField()\n\nrows = (spark.table(\"sf_airbnb_listings\").where(\"summary IS NOT NULL\")\n        .select(\"summary\", \"room_type\").orderBy(\"id\").limit(60).collect())\ndata = [dspy.Example(summary=r.summary, room_type=r.room_type).with_inputs(\"summary\") for r in rows]\ntrain, dev = data[:30], data[30:]\n\ndef metric(example, pred, trace=None):\n    return example.room_type.lower() == str(pred.room_type).lower()\n\ndef accuracy(program):\n    return sum(metric(ex, program(summary=ex.summary)) for ex in dev) / len(dev)\n\nbaseline = dspy.Predict(RoomType)\nprint(\"baseline accuracy:\", accuracy(baseline))\n\noptimizer = dspy.BootstrapFewShot(metric=metric, max_bootstrapped_demos=4)\noptimized = optimizer.compile(baseline, trainset=train)\nprint(\"optimized accuracy:\", accuracy(optimized))",
+      "lang": "python",
+      "explain": {
+        "en": "This is DSPy's main strength, which the lecture mentions and the lab leaves out: the same signature, compiled against data and a metric. `BootstrapFewShot` runs the program on training examples, keeps the traces the metric approves, and inserts them as demonstrations in the prompt. The `Literal` type constrains outputs to the three valid labels. Use a held-out `dev` set so the improvement is not just memorisation, and expect modest gains on an easy task with only 30 examples.",
+        "zh": "这是 DSPy 的主要优势，讲座提到了它而实验没有涉及：同一个签名，依据数据和指标进行编译。`BootstrapFewShot` 在训练示例上运行程序，保留指标认可的执行记录，并把它们作为示范插入提示词。`Literal` 类型把输出限制为三个有效标签。请使用留出的 `dev` 集，确保提升不只是死记硬背；对于只有 30 个示例的简单任务，预期提升会比较有限。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "One tool, three frameworks, one governed path",
+      "zh": "一个工具、三个框架、一条受治理路径"
+    },
+    "nodes": [
+      {
+        "id": "fn",
+        "label": {
+          "en": "Typed function + docstring",
+          "zh": "带类型和 docstring 的函数"
+        },
+        "x": 110,
+        "y": 300,
+        "kind": "user"
+      },
+      {
+        "id": "lctool",
+        "label": {
+          "en": "LangChain @tool",
+          "zh": "LangChain @tool"
+        },
+        "x": 330,
+        "y": 120,
+        "kind": "service",
+        "service": "langchain"
+      },
+      {
+        "id": "dsptool",
+        "label": {
+          "en": "DSPy: plain function = tool",
+          "zh": "DSPy：普通函数即工具"
+        },
+        "x": 330,
+        "y": 480,
+        "kind": "service",
+        "service": "dspy"
+      },
+      {
+        "id": "uc",
+        "label": {
+          "en": "UC function (governed)",
+          "zh": "UC 函数（受治理）"
+        },
+        "x": 330,
+        "y": 300,
+        "kind": "data",
+        "service": "uc-functions"
+      },
+      {
+        "id": "mcp",
+        "label": {
+          "en": "Managed MCP / parameterized SQL",
+          "zh": "托管 MCP / 参数化 SQL"
+        },
+        "x": 560,
+        "y": 300,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "lcagent",
+        "label": {
+          "en": "create_agent + ChatDatabricks",
+          "zh": "create_agent + ChatDatabricks"
+        },
+        "x": 560,
+        "y": 120,
+        "kind": "service",
+        "service": "langchain"
+      },
+      {
+        "id": "dspagent",
+        "label": {
+          "en": "dspy.ReAct + signature",
+          "zh": "dspy.ReAct + 签名"
+        },
+        "x": 560,
+        "y": 480,
+        "kind": "service",
+        "service": "dspy"
+      },
+      {
+        "id": "gw",
+        "label": {
+          "en": "Model service via Unity Gateway",
+          "zh": "经 Unity Gateway 的模型服务"
+        },
+        "x": 820,
+        "y": 210,
+        "kind": "service",
+        "service": "unity-gateway"
+      },
+      {
+        "id": "trace",
+        "label": {
+          "en": "MLflow autolog: langchain / dspy",
+          "zh": "MLflow 自动记录：langchain / dspy"
+        },
+        "x": 820,
+        "y": 430,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      }
+    ],
+    "edges": [
+      {
+        "from": "fn",
+        "to": "lctool",
+        "label": {
+          "en": "prototype",
+          "zh": "原型"
+        }
+      },
+      {
+        "from": "fn",
+        "to": "dsptool",
+        "label": {
+          "en": "prototype",
+          "zh": "原型"
+        }
+      },
+      {
+        "from": "fn",
+        "to": "uc",
+        "label": {
+          "en": "register",
+          "zh": "注册"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "mcp"
+      },
+      {
+        "from": "lctool",
+        "to": "lcagent"
+      },
+      {
+        "from": "mcp",
+        "to": "lcagent",
+        "label": {
+          "en": "StructuredTool",
+          "zh": "StructuredTool"
+        }
+      },
+      {
+        "from": "dsptool",
+        "to": "dspagent"
+      },
+      {
+        "from": "mcp",
+        "to": "dspagent",
+        "label": {
+          "en": ":param query",
+          "zh": ":param 查询"
+        }
+      },
+      {
+        "from": "lcagent",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "dspagent",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "lcagent",
+        "to": "trace",
+        "dashed": true
+      },
+      {
+        "from": "dspagent",
+        "to": "trace",
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "Both frameworks prototype from the same typed function, reach the governed UC function (LangChain through MCP, DSPy through a parameterized query), call the same model service and trace with MLflow autologging.",
+      "zh": "两个框架都从同一个带类型的函数做原型，访问同一个受治理的 UC 函数（LangChain 经由 MCP，DSPy 经由参数化查询），调用同一个模型服务，并用 MLflow 自动记录进行追踪。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "fn"
+        ],
+        "text": {
+          "en": "Start from one typed, documented Python function.",
+          "zh": "从一个带类型、有文档的 Python 函数开始。"
+        }
+      },
+      {
+        "nodes": [
+          "lctool",
+          "lcagent"
+        ],
+        "text": {
+          "en": "LangChain: decorate with @tool and build the loop with create_agent and ChatDatabricks.",
+          "zh": "LangChain：用 @tool 装饰，并用 create_agent 和 ChatDatabricks 构建循环。"
+        }
+      },
+      {
+        "nodes": [
+          "uc",
+          "mcp",
+          "lcagent"
+        ],
+        "text": {
+          "en": "Govern it: register to UC, discover over MCP, wrap each MCP tool as a StructuredTool.",
+          "zh": "纳入治理：注册到 UC，通过 MCP 发现，把每个 MCP 工具包装为 StructuredTool。"
+        }
+      },
+      {
+        "nodes": [
+          "dsptool",
+          "dspagent"
+        ],
+        "text": {
+          "en": "DSPy: no decorator; pass functions to dspy.ReAct with a class signature.",
+          "zh": "DSPy：无需装饰器；把函数连同类签名一起传给 dspy.ReAct。"
+        }
+      },
+      {
+        "nodes": [
+          "mcp",
+          "dspagent"
+        ],
+        "text": {
+          "en": "Call the UC function from DSPy with a :named parameter, never string formatting.",
+          "zh": "在 DSPy 中用 :命名参数 调用 UC 函数，绝不使用字符串拼接。"
+        }
+      },
+      {
+        "nodes": [
+          "gw"
+        ],
+        "text": {
+          "en": "Both call the same UC model service through Unity Gateway.",
+          "zh": "两者都经 Unity Gateway 调用同一个 UC 模型服务。"
+        }
+      },
+      {
+        "nodes": [
+          "trace"
+        ],
+        "text": {
+          "en": "mlflow.langchain.autolog() and mlflow.dspy.autolog() record every step.",
+          "zh": "mlflow.langchain.autolog() 和 mlflow.dspy.autolog() 记录每一步。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "Every framework builds the tool schema from the function name, type hints and docstring; documentation quality carries across frameworks.",
+      "zh": "每个框架都根据函数名、类型提示和 docstring 构建工具 schema；文档质量在各框架间通用。"
+    },
+    {
+      "en": "LangChain on Databricks: `ChatDatabricks(model=..., use_ai_gateway=True)` plus `create_agent(llm, tools, system_prompt)`; answer in `result[\"messages\"][-1].content`.",
+      "zh": "Databricks 上的 LangChain：`ChatDatabricks(model=..., use_ai_gateway=True)` 加 `create_agent(llm, tools, system_prompt)`；回答在 `result[\"messages\"][-1].content` 中。"
+    },
+    {
+      "en": "`create_agent` replaces LangGraph's deprecated `create_react_agent` and LangChain 0.x `AgentExecutor`, and runs on LangGraph.",
+      "zh": "`create_agent` 取代了 LangGraph 已弃用的 `create_react_agent` 和 LangChain 0.x 的 `AgentExecutor`，并运行在 LangGraph 上。"
+    },
+    {
+      "en": "Governed tools in LangChain: wrap managed MCP tools as `StructuredTool`s, use `UCFunctionToolkit`, or use `DatabricksMultiServerMCPClient`.",
+      "zh": "LangChain 中的受治理工具：把托管 MCP 工具包装为 `StructuredTool`、使用 `UCFunctionToolkit`，或使用 `DatabricksMultiServerMCPClient`。"
+    },
+    {
+      "en": "DSPy separates what (signature) from how (module); adapters write and parse the prompt, which is what makes programs optimizable.",
+      "zh": "DSPy 把做什么（签名）与怎么做（模块）分开；适配器负责编写和解析提示词，这正是程序可以被优化的原因。"
+    },
+    {
+      "en": "`dspy.ReAct` accepts plain typed functions as tools and adds `finish`; inspect `result.trajectory` and `dspy.inspect_history`.",
+      "zh": "`dspy.ReAct` 接受带类型的普通函数作为工具并添加 `finish`；可查看 `result.trajectory` 和 `dspy.inspect_history`。"
+    },
+    {
+      "en": "Pass model-supplied values to SQL with named parameter markers and `args=`, never with string formatting.",
+      "zh": "把模型提供的值以命名参数标记和 `args=` 传给 SQL，绝不使用字符串拼接。"
+    },
+    {
+      "en": "Use the matching autolog flavor: `mlflow.langchain.autolog()` or `mlflow.dspy.autolog()`.",
+      "zh": "使用对应的自动记录版本：`mlflow.langchain.autolog()` 或 `mlflow.dspy.autolog()`。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Copying `create_react_agent` or `AgentExecutor` code from old tutorials into LangChain 1.x projects.",
+      "zh": "把旧教程中的 `create_react_agent` 或 `AgentExecutor` 代码照搬到 LangChain 1.x 项目中。"
+    },
+    {
+      "en": "Reading `result[\"output\"]` from a `create_agent` run; the answer is the last message.",
+      "zh": "从 `create_agent` 的运行结果中读取 `result[\"output\"]`；回答其实是最后一条消息。"
+    },
+    {
+      "en": "Building SQL with an f-string around a value the model chose; use `:param` markers and `args=`.",
+      "zh": "用 f-string 把模型选定的值拼进 SQL；应使用 `:param` 标记和 `args=`。"
+    },
+    {
+      "en": "Calling a DSPy module with a keyword that is not in its signature, or reading an output name that does not exist.",
+      "zh": "用签名中不存在的关键字调用 DSPy 模块，或读取不存在的输出名。"
+    },
+    {
+      "en": "Thinking DSPy needs a tool decorator; any typed function with a docstring is already a tool.",
+      "zh": "以为 DSPy 需要工具装饰器；任何带类型和 docstring 的函数本身就是工具。"
+    },
+    {
+      "en": "Hard-coding a personal token for `dspy.LM` in code that will be shared or deployed.",
+      "zh": "在将要共享或部署的代码中，为 `dspy.LM` 硬编码个人令牌。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "In LangChain 1.x, which call builds a tool-calling agent from a Databricks model?",
+        "zh": "在 LangChain 1.x 中，哪个调用能基于 Databricks 模型构建工具调用智能体？"
+      },
+      "options": [
+        {
+          "en": "`AgentExecutor(agent=create_tool_calling_agent(...))`",
+          "zh": "`AgentExecutor(agent=create_tool_calling_agent(...))`"
+        },
+        {
+          "en": "`langgraph.prebuilt.create_react_agent(llm, tools)`",
+          "zh": "`langgraph.prebuilt.create_react_agent(llm, tools)`"
+        },
+        {
+          "en": "`create_agent(ChatDatabricks(...), tools=[...], system_prompt=...)`",
+          "zh": "`create_agent(ChatDatabricks(...), tools=[...], system_prompt=...)`"
+        },
+        {
+          "en": "`ChatDatabricks.bind_agent(tools)`",
+          "zh": "`ChatDatabricks.bind_agent(tools)`"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "`create_agent` from `langchain.agents` replaces both older patterns and runs on LangGraph.",
+        "zh": "`langchain.agents` 中的 `create_agent` 取代了两种旧模式，并运行在 LangGraph 上。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the demo's `_make_mcp_tool` build a Pydantic model with `create_model`?",
+        "zh": "为什么演示中的 `_make_mcp_tool` 要用 `create_model` 构建 Pydantic 模型？"
+      },
+      "options": [
+        {
+          "en": "MCP describes arguments in JSON Schema, and a LangChain `StructuredTool` needs a Pydantic `args_schema`",
+          "zh": "MCP 用 JSON Schema 描述参数，而 LangChain `StructuredTool` 需要 Pydantic 的 `args_schema`"
+        },
+        {
+          "en": "To cache tool results in Unity Catalog",
+          "zh": "为了把工具结果缓存到 Unity Catalog"
+        },
+        {
+          "en": "Because MCP tools cannot have descriptions",
+          "zh": "因为 MCP 工具不能带说明"
+        },
+        {
+          "en": "To rename tools to fit Unity Catalog naming",
+          "zh": "为了让工具名符合 Unity Catalog 命名"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The helper maps JSON Schema types to Python types and carries the descriptions into `Field(description=...)`.",
+        "zh": "该辅助函数把 JSON Schema 类型映射为 Python 类型，并把说明带入 `Field(description=...)`。"
+      }
+    },
+    {
+      "q": {
+        "en": "What does `dspy.ChainOfThought` add compared with `dspy.Predict` on the same signature?",
+        "zh": "在同一个签名上，`dspy.ChainOfThought` 相比 `dspy.Predict` 多了什么？"
+      },
+      "options": [
+        {
+          "en": "Tool calling",
+          "zh": "工具调用"
+        },
+        {
+          "en": "A `reasoning` output field produced before the answer",
+          "zh": "在答案之前生成的 `reasoning` 输出字段"
+        },
+        {
+          "en": "Automatic prompt optimization",
+          "zh": "自动提示词优化"
+        },
+        {
+          "en": "A second LM",
+          "zh": "第二个 LM"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "ChainOfThought extends the signature with a reasoning field; the adapter round trip is otherwise the same.",
+        "zh": "ChainOfThought 在签名上扩展出一个 reasoning 字段；除此之外适配器的往返流程相同。"
+      }
+    },
+    {
+      "q": {
+        "en": "The DSPy tool needs the neighborhood the model chose inside a SQL call. Which is safe?",
+        "zh": "DSPy 工具需要把模型选定的街区放进 SQL 调用中。哪种做法是安全的？"
+      },
+      "options": [
+        {
+          "en": "`spark.sql(f\"SELECT avg_neigh_price('{neighborhood}')\")`",
+          "zh": "`spark.sql(f\"SELECT avg_neigh_price('{neighborhood}')\")`"
+        },
+        {
+          "en": "`spark.sql(\"SELECT avg_neigh_price('\" + neighborhood + \"')\")`",
+          "zh": "`spark.sql(\"SELECT avg_neigh_price('\" + neighborhood + \"')\")`"
+        },
+        {
+          "en": "Escaping quotes with `neighborhood.replace(\"'\", \"\")`",
+          "zh": "用 `neighborhood.replace(\"'\", \"\")` 转义引号"
+        },
+        {
+          "en": "`spark.sql(\"SELECT avg_neigh_price(:neighborhood)\", args={\"neighborhood\": neighborhood})`",
+          "zh": "`spark.sql(\"SELECT avg_neigh_price(:neighborhood)\", args={\"neighborhood\": neighborhood})`"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Named parameter markers make Spark treat the value as data, so it cannot alter the query.",
+        "zh": "命名参数标记让 Spark 把值当作数据处理，因此它无法改变查询。"
+      }
+    },
+    {
+      "q": {
+        "en": "Your `dspy.ReAct` agent lists three tools though you passed two. Why?",
+        "zh": "你只传了两个工具，`dspy.ReAct` 智能体却列出了三个。为什么？"
+      },
+      "options": [
+        {
+          "en": "ReAct adds a `finish` tool so the agent can signal it is done",
+          "zh": "ReAct 会添加一个 `finish` 工具，让智能体能表示已完成"
+        },
+        {
+          "en": "DSPy discovered a UC function over MCP automatically",
+          "zh": "DSPy 自动通过 MCP 发现了一个 UC 函数"
+        },
+        {
+          "en": "`mlflow.dspy.autolog()` registers a tracing tool",
+          "zh": "`mlflow.dspy.autolog()` 注册了一个追踪工具"
+        },
+        {
+          "en": "One function was wrapped twice",
+          "zh": "某个函数被包装了两次"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "`finish` is built into ReAct and ends the loop.",
+        "zh": "`finish` 是 ReAct 内置的工具，用于结束循环。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which autolog call fits a LangChain `create_agent` run?",
+        "zh": "哪个自动记录调用适合 LangChain 的 `create_agent` 运行？"
+      },
+      "options": [
+        {
+          "en": "`mlflow.openai.autolog()`",
+          "zh": "`mlflow.openai.autolog()`"
+        },
+        {
+          "en": "`mlflow.dspy.autolog()`",
+          "zh": "`mlflow.dspy.autolog()`"
+        },
+        {
+          "en": "`mlflow.langchain.autolog()`",
+          "zh": "`mlflow.langchain.autolog()`"
+        },
+        {
+          "en": "`mlflow.autolog(disable=True)`",
+          "zh": "`mlflow.autolog(disable=True)`"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "The LangChain flavor captures the graph, model and tool steps of LangChain and LangGraph runs.",
+        "zh": "LangChain 版本会记录 LangChain 和 LangGraph 运行中的图、模型和工具步骤。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which statement about DSPy optimization matches the course?",
+        "zh": "关于 DSPy 优化，哪种说法与课程一致？"
+      },
+      "options": [
+        {
+          "en": "The lab runs `BootstrapFewShot` on the recommendation agent",
+          "zh": "实验在推荐智能体上运行了 `BootstrapFewShot`"
+        },
+        {
+          "en": "Optimization is DSPy's main strength, built on signatures and modules, but the lab stops before it",
+          "zh": "优化是 DSPy 的主要优势，建立在签名和模块之上，但实验在此之前就结束了"
+        },
+        {
+          "en": "DSPy cannot optimize prompts that call tools",
+          "zh": "DSPy 无法优化调用工具的提示词"
+        },
+        {
+          "en": "Optimization requires LangGraph",
+          "zh": "优化需要 LangGraph"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "The lecture and the lab's conclusion point to optimization as the next step; the lab itself covers signatures, modules and ReAct.",
+        "zh": "讲座和实验总结都把优化指为下一步；实验本身只涵盖签名、模块和 ReAct。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h08-1",
+      "front": {
+        "en": "LangChain chat model class for Databricks?",
+        "zh": "Databricks 的 LangChain 聊天模型类？"
+      },
+      "back": {
+        "en": "`ChatDatabricks` from `databricks_langchain`, for example `ChatDatabricks(model=\"<c>.<s>.<service>\", use_ai_gateway=True)`.",
+        "zh": "`databricks_langchain` 中的 `ChatDatabricks`，例如 `ChatDatabricks(model=\"<c>.<s>.<service>\", use_ai_gateway=True)`。"
+      }
+    },
+    {
+      "id": "h08-2",
+      "front": {
+        "en": "How do you invoke a `create_agent` agent and read the answer?",
+        "zh": "如何调用 `create_agent` 智能体并读取回答？"
+      },
+      "back": {
+        "en": "`agent.invoke({\"messages\": [(\"human\", q)]})`, then `result[\"messages\"][-1].content`.",
+        "zh": "调用 `agent.invoke({\"messages\": [(\"human\", q)]})`，然后读取 `result[\"messages\"][-1].content`。"
+      }
+    },
+    {
+      "id": "h08-3",
+      "front": {
+        "en": "Three ways to give a LangChain agent governed UC tools?",
+        "zh": "让 LangChain 智能体使用受治理 UC 工具的三种方式？"
+      },
+      "back": {
+        "en": "Wrap `DatabricksMCPClient` tools as `StructuredTool`s; `UCFunctionToolkit(function_names=[...]).tools`; `DatabricksMCPServer` with `DatabricksMultiServerMCPClient`.",
+        "zh": "把 `DatabricksMCPClient` 的工具包装为 `StructuredTool`；`UCFunctionToolkit(function_names=[...]).tools`；`DatabricksMCPServer` 配合 `DatabricksMultiServerMCPClient`。"
+      }
+    },
+    {
+      "id": "h08-4",
+      "front": {
+        "en": "What is a DSPy signature?",
+        "zh": "什么是 DSPy 签名？"
+      },
+      "back": {
+        "en": "A declaration of a task's inputs and outputs, as shorthand (`\"question -> answer\"`) or a `dspy.Signature` class whose docstring is the instruction.",
+        "zh": "对任务输入和输出的声明，可以是简写（`\"question -> answer\"`），也可以是以 docstring 作为指令的 `dspy.Signature` 类。"
+      }
+    },
+    {
+      "id": "h08-5",
+      "front": {
+        "en": "What does a DSPy adapter do?",
+        "zh": "DSPy 适配器做什么？"
+      },
+      "back": {
+        "en": "Formats the prompt from the signature, calls the LM, and parses the reply into typed output fields (default `ChatAdapter`).",
+        "zh": "根据签名格式化提示词，调用 LM，并把回复解析为带类型的输出字段（默认是 `ChatAdapter`）。"
+      }
+    },
+    {
+      "id": "h08-6",
+      "front": {
+        "en": "How do you point DSPy at a UC model service?",
+        "zh": "如何把 DSPy 指向 UC 模型服务？"
+      },
+      "back": {
+        "en": "`dspy.LM(model=\"databricks/<c>.<s>.<service>\", api_base=\"https://<host>/ai-gateway/mlflow/v1\", api_key=...)` then `dspy.configure(lm=lm)`.",
+        "zh": "`dspy.LM(model=\"databricks/<c>.<s>.<service>\", api_base=\"https://<host>/ai-gateway/mlflow/v1\", api_key=...)`，然后 `dspy.configure(lm=lm)`。"
+      }
+    },
+    {
+      "id": "h08-7",
+      "front": {
+        "en": "Keys in a `dspy.ReAct` trajectory?",
+        "zh": "`dspy.ReAct` 轨迹中的键？"
+      },
+      "back": {
+        "en": "Per step: `thought_i`, `tool_name_i`, `tool_args_i`, `observation_i`.",
+        "zh": "每一步：`thought_i`、`tool_name_i`、`tool_args_i`、`observation_i`。"
+      }
+    },
+    {
+      "id": "h08-8",
+      "front": {
+        "en": "How do you see the exact prompts DSPy sent?",
+        "zh": "如何查看 DSPy 实际发送的提示词？"
+      },
+      "back": {
+        "en": "`dspy.inspect_history(n=2)`, or open the MLflow trace from `mlflow.dspy.autolog()`.",
+        "zh": "使用 `dspy.inspect_history(n=2)`，或打开由 `mlflow.dspy.autolog()` 生成的 MLflow 追踪。"
+      }
+    },
+    {
+      "id": "h08-9",
+      "front": {
+        "en": "What must every framework's agent implement to deploy on Databricks?",
+        "zh": "各框架的智能体要在 Databricks 上部署，必须实现什么？"
+      },
+      "back": {
+        "en": "The MLflow `ResponsesAgent` interface.",
+        "zh": "MLflow 的 `ResponsesAgent` 接口。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-agents",
+      "why": {
+        "en": "Code-first agents in any framework sit next to Agent Bricks.",
+        "zh": "任何框架编写的代码优先智能体都与 Agent Bricks 并列。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "ChatDatabricks and dspy.LM both reach the model through Unity Gateway.",
+        "zh": "ChatDatabricks 和 dspy.LM 都经 Unity Gateway 访问模型。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "Where LangChain and DSPy traces land.",
+        "zh": "LangChain 和 DSPy 的追踪所在之处。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "EXECUTE on the UC functions and the model service governs both frameworks.",
+        "zh": "对 UC 函数和模型服务的 EXECUTE 权限同时治理两个框架。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "s1",
+      "why": {
+        "en": "Choosing an orchestration library, the exam objective behind this lab.",
+        "zh": "选择编排库，本实验背后的考试目标。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "Tools from prototype to governed MCP tool in each framework.",
+        "zh": "各框架中从原型到受治理 MCP 工具的路径。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.1",
+      "anchor": "ac1",
+      "why": {
+        "en": "Wrapping any framework's agent in ResponsesAgent for deployment.",
+        "zh": "把任意框架的智能体包装进 ResponsesAgent 以便部署。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "5.1",
+      "anchor": "s2",
+      "why": {
+        "en": "Guarding tools against malicious input, such as SQL injection.",
+        "zh": "保护工具免受恶意输入（如 SQL 注入）。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h07",
+      "why": {
+        "en": "The same Data Analyst in the OpenAI Agents SDK, for a side-by-side comparison.",
+        "zh": "用 OpenAI Agents SDK 实现的同一个数据分析师，便于并排比较。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h05",
+      "why": {
+        "en": "How the UC functions and managed MCP server used here were built.",
+        "zh": "这里使用的 UC 函数和托管 MCP 服务器是如何构建的。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h09",
+      "why": {
+        "en": "Evaluate agents like these with MLflow datasets and judges.",
+        "zh": "用 MLflow 数据集和评判器评估这类智能体。"
+      }
+    }
+  ],
+  "services": [
+    "langchain",
+    "dspy",
+    "uc-functions",
+    "mcp-managed",
+    "unity-catalog",
+    "unity-gateway",
+    "mlflow-tracing",
+    "responses-agent"
+  ],
+  "sources": [
+    {
+      "title": "LangChain on Databricks for LLM development",
+      "url": "https://docs.databricks.com/aws/en/large-language-models/langchain"
+    },
+    {
+      "title": "Build generative AI apps using DSPy on Databricks",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/dspy/"
+    },
+    {
+      "title": "Author AI agents in code",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+    },
+    {
+      "title": "Use Databricks managed MCP servers",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp"
+    },
+    {
+      "title": "Create AI agent tools using Unity Catalog functions",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/create-custom-tool"
+    }
+  ]
+}

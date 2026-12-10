@@ -57,3 +57,24 @@ export interface VideoLine { en: string; zh: string; step?: number }
 export interface VideoScene { id: string; kind: 'title' | 'bullets' | 'callout' | 'table' | 'code' | 'map' | 'quiz' | 'flow'; title: Bi; visual: Record<string, unknown>; lines: VideoLine[] }
 export interface VideoLesson { id: string; title: Bi; minutes: number; scenes: VideoScene[] }
 export interface VideoMedia { youtube?: { en?: string; zh?: string; both?: string }; chapters?: { en?: { seconds: number; chapters: [number, string][] }; zh?: { seconds: number; chapters: [number, string][] }; video?: { seconds: number; chapters: [number, string][] } } }
+
+// Hands-on labs track (content/labs/<id>.json, rendered at /labs). Schema documented in docs/LABS.md.
+// Code is either one string (no comments to translate) or a Bi pair with the same code and translated comments.
+export type Code = string | Bi;
+export type CodeLang = 'python' | 'sql' | 'bash' | 'yaml' | 'toml' | 'json' | 'text';
+export interface LabLink { kind: '101' | 'exam' | 'lab' | 'service'; id: string; anchor?: string; why: Bi }
+export interface LabStep { id: string; title: Bi; explain: Bi; code?: Code; lang?: CodeLang; output?: Code; why?: Bi; pitfall?: Bi; links?: LabLink[] }
+export interface LabPart { id: string; title: Bi; intro: Bi; steps: LabStep[] }
+export interface LabExercise { id: string; level: 1 | 2 | 3; title: Bi; task: Bi; hints: Bi[]; solution: Code; lang?: CodeLang; explain: Bi }
+export interface LabConcept { id: string; heading: Bi; body: Bi }
+export interface Lab {
+  id: string; course: { id: string; title: Bi; notebooks: string[] };
+  title: Bi; summary: Bi; minutes: number; level: 1 | 2 | 3;
+  objectives: Bi[]; setup: Bi;
+  concepts: LabConcept[]; parts: LabPart[]; exercises: LabExercise[];
+  diagram: Diagram; keyPoints: Bi[]; traps: Bi[];
+  checks: Check[]; flashcards: Flashcard[];
+  links: LabLink[]; services: string[]; sources: Source[];
+  academy?: string[]; // Academy lesson keys from content/academy-links.json (e.g. "5857:L1")
+}
+export interface LabMeta { id: string; course: Lab['course']; title: Bi; summary: Bi; minutes: number; level: 1 | 2 | 3; steps: number; exercises: number; links: LabLink[]; services: string[] }

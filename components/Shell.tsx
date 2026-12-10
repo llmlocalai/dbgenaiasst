@@ -21,6 +21,7 @@ const NAV: NavGroup[] = [
   ] },
   { group: { en: 'Study', zh: '学习' }, ico: '📚', items: [
     { href: '/101/', ico: '🧱', label: { en: 'Databricks 101', zh: 'Databricks 入门 101' }, desc: { en: 'Every sidebar feature explained', zh: '逐项讲解侧边栏全部功能' } },
+    { href: '/labs/', ico: '🛠️', label: { en: 'Hands-on labs', zh: '动手实验室' }, desc: { en: '16 worked labs from the Academy notebooks', zh: '16 个源自 Academy 笔记本的完整实验' } },
     { href: '/learn/', ico: '📘', label: UI.learn, desc: { en: '18 bilingual lessons', zh: '18 节双语课程' } },
     { href: '/listen/', ico: '🎧', label: UI.listen, desc: { en: 'Audio lessons and MP3 downloads', zh: '音频课程与 MP3 下载' } },
     { href: '/map/', ico: '🕸️', label: UI.map, desc: { en: 'Knowledge map', zh: '知识图谱' } },

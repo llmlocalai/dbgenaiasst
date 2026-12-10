@@ -1,0 +1,1260 @@
+{
+  "id": "h14",
+  "course": {
+    "id": "5855",
+    "title": {
+      "en": "Deploying and Monitoring Agents on Databricks",
+      "zh": "在 Databricks 上部署和监控智能体"
+    },
+    "notebooks": [
+      "5 Lecture - Production Evaluation and Monitoring",
+      "6 Lab - Online Evaluation with Multi-Turn Conversations"
+    ]
+  },
+  "title": {
+    "en": "Online evaluation of multi-turn conversations",
+    "zh": "多轮对话的在线评估"
+  },
+  "summary": {
+    "en": "Turn a stream of production traces into quality signals. You point the monitoring job at a SQL warehouse, deploy three built-in conversation judges, a UI-made guidelines judge and a custom code scorer, run the trace metrics job, read session-level results, then tune sampling rates and clean up with the scorer lifecycle APIs.",
+    "zh": "把生产追踪流变成质量信号。你会把监控作业指向一个 SQL 仓库，部署三个内置会话评审器、一个在界面中创建的准则评审器和一个自定义代码评分器，运行追踪指标作业，阅读会话级结果，然后用评分器生命周期 API 调整采样率并清理。"
+  },
+  "minutes": 80,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Choose among built-in judges, Guidelines judges, make_judge custom judges and @scorer functions for a given quality need.",
+      "zh": "针对给定的质量需求，在内置评审器、Guidelines 评审器、make_judge 自定义评审器和 @scorer 函数之间做出选择。"
+    },
+    {
+      "en": "Configure an experiment with UC-stored traces for monitoring by setting its SQL warehouse before registering scorers.",
+      "zh": "在注册评分器之前设置 SQL 仓库，为追踪存放在 UC 中的实验配置监控。"
+    },
+    {
+      "en": "Register and start multi-turn judges and explain how sessions are formed and where their results appear.",
+      "zh": "注册并启动多轮评审器，并解释会话如何形成、结果出现在哪里。"
+    },
+    {
+      "en": "Write a serializable custom scorer with aggregations.",
+      "zh": "编写一个可序列化、带聚合的自定义评分器。"
+    },
+    {
+      "en": "Design sampling rates by risk and cost, and change them with get_scorer() and .update().",
+      "zh": "按风险和成本设计采样率，并用 get_scorer() 和 .update() 修改它们。"
+    },
+    {
+      "en": "Stop and delete scorers safely, always reassigning the returned object.",
+      "zh": "安全地停止和删除评分器，并始终对返回的对象重新赋值。"
+    }
+  ],
+  "setup": {
+    "en": "**You need:**\n\n- A notebook on **Serverless compute, version 6**.\n- An experiment whose traces are stored in Unity Catalog (four `traces_otel_*` tables in `<catalog>.agent_monitoring`) with multi-turn conversation traces already logged. The course setup cell creates both and gives you `mlflow_experiment_path`, `sql_warehouse_id` and `judge_model`.\n- **CAN USE** on the SQL warehouse, **CAN EDIT** on the experiment, and explicit **SELECT** and **MODIFY** on the trace tables (`ALL_PRIVILEGES` is not enough).\n- A judge model service, written here as `databricks:/<catalog>.<schema>.judge-model`.\n- Run the setup at least **5 minutes** before the job step, so the conversations count as complete.\n\n**Status and names:** production monitoring is in **Beta** and multi-turn judges are **Experimental**, so APIs may change. The exam guide calls this capability Lakehouse Monitoring for GenAI; in MLflow 3 it is production monitoring.",
+    "zh": "**你需要：**\n\n- 一个运行在 **Serverless compute, version 6** 上的笔记本。\n- 一个把追踪存放在 Unity Catalog 中的实验（`<catalog>.agent_monitoring` 中的四张 `traces_otel_*` 表），并且已经记录了多轮对话追踪。课程的设置单元格会创建这两者，并提供 `mlflow_experiment_path`、`sql_warehouse_id` 和 `judge_model`。\n- SQL 仓库的 **CAN USE**、实验的 **CAN EDIT**，以及对追踪表显式授予的 **SELECT** 和 **MODIFY**（`ALL_PRIVILEGES` 不够）。\n- 一个评审模型服务，本实验写作 `databricks:/<catalog>.<schema>.judge-model`。\n- 在作业步骤之前至少 **5 分钟**运行设置，这样对话才会被视为已完成。\n\n**状态和名称：** 生产监控处于 **Beta**，多轮评审器处于 **Experimental**，API 可能会变化。考试指南称这项能力为 Lakehouse Monitoring for GenAI；在 MLflow 3 中它叫生产监控（production monitoring）。"
+  },
+  "concepts": [
+    {
+      "id": "c-types",
+      "heading": {
+        "en": "Four kinds of scorer",
+        "zh": "四种评分器"
+      },
+      "body": {
+        "en": "A **scorer** is any function that assesses a trace; a **judge** is a scorer that uses an LLM. Judges must be wrapped as scorers to run in evaluation or monitoring.\n\n| Kind | How you write it | Best for |\n|---|---|---|\n| Built-in judges | `Safety()`, `RelevanceToQuery()`, `Correctness()`, retrieval and tool-call judges | Common quality dimensions, no prompt work |\n| Guidelines judges | `Guidelines(name=..., guidelines=[...])` | Plain-English pass/fail rules; returns `\"yes\"`/`\"no\"` strings |\n| Custom prompt judges | `make_judge(name, instructions, feedback_value_type, model)` | Your own prompt and multi-level scales via `Literal` |\n| Custom function scorers | `@scorer` on a Python function | Deterministic checks: length, regex, schema, business rules |\n\nGround truth matters: `Correctness` and `RetrievalSufficiency` need expectations, so they rarely fit live traffic; `Safety`, `RelevanceToQuery`, `RetrievalGroundedness` and `ToolCallEfficiency` do not. `make_judge` only accepts reserved template variables: `{{inputs}}`, `{{outputs}}`, `{{expectations}}`, `{{trace}}` for single-turn judges, and `{{conversation}}` (with optional `{{expectations}}`) for session-level ones. All judges take `model=\"databricks:/<catalog>.<schema>.<model-service>\"`.\n\nCustom scorers run remotely, so they must be self-contained: imports inside the function, defined in a Databricks notebook, no class-based scorers, no references to outside variables, and no type hints that need imports.",
+        "zh": "**评分器**是任何评估追踪的函数；**评审器**是使用 LLM 的评分器。评审器必须包装成评分器，才能在评估或监控中运行。\n\n| 种类 | 写法 | 最适合 |\n|---|---|---|\n| 内置评审器 | `Safety()`、`RelevanceToQuery()`、`Correctness()`、检索类和工具调用类评审器 | 常见质量维度，无需写提示词 |\n| Guidelines 评审器 | `Guidelines(name=..., guidelines=[...])` | 用平实英语写的通过/不通过规则；返回 `\"yes\"`/`\"no\"` 字符串 |\n| 自定义提示评审器 | `make_judge(name, instructions, feedback_value_type, model)` | 你自己的提示词，以及用 `Literal` 定义的多级量表 |\n| 自定义函数评分器 | 在 Python 函数上加 `@scorer` | 确定性检查：长度、正则、schema、业务规则 |\n\n是否需要标准答案很关键：`Correctness` 和 `RetrievalSufficiency` 需要 expectations，所以很少适合实时流量；`Safety`、`RelevanceToQuery`、`RetrievalGroundedness` 和 `ToolCallEfficiency` 不需要。`make_judge` 只接受保留的模板变量：单轮评审器用 `{{inputs}}`、`{{outputs}}`、`{{expectations}}`、`{{trace}}`，会话级评审器用 `{{conversation}}`（可选搭配 `{{expectations}}`）。所有评审器都接受 `model=\"databricks:/<catalog>.<schema>.<model-service>\"`。\n\n自定义评分器在远端运行，所以必须自包含：import 写在函数内部、在 Databricks 笔记本中定义、不能用基于类的评分器、不能引用外部变量、类型提示不能依赖需要 import 的类型。"
+      }
+    },
+    {
+      "id": "c-multiturn",
+      "heading": {
+        "en": "Multi-turn judges and sessions (Experimental)",
+        "zh": "多轮评审器与会话（Experimental）"
+      },
+      "body": {
+        "en": "Multi-turn judges evaluate a whole **session**: all traces that share the same `mlflow.trace.session` metadata (set with `update_current_trace(session_id=...)`, as in h13). Their assessment is attached to the **first trace** of the session.\n\n| Judge | Looks for |\n|---|---|\n| `ConversationCompleteness` | Whether the request was fully resolved across turns |\n| `UserFrustration` | Repeated questions, escalation, confusion |\n| `ConversationalSafety` | Safety problems that only emerge across turns |\n| `KnowledgeRetention` | Whether earlier facts are remembered correctly |\n| `ConversationalGuidelines` | Compliance with your guidelines throughout |\n| `ConversationalRoleAdherence` | Staying in the assigned role |\n| `ConversationalToolCallEfficiency` | Sensible tool use across the conversation |\n\nNone needs ground truth. A session counts as complete after 5 minutes with no new trace; change the buffer with `MLFLOW_ONLINE_SCORING_DEFAULT_SESSION_COMPLETION_BUFFER_SECONDS`. A user who asks the same thing four times passes every single-turn check, which is exactly why these judges exist.",
+        "zh": "多轮评审器评估整个**会话**：所有共享同一个 `mlflow.trace.session` 元数据的追踪（用 `update_current_trace(session_id=...)` 设置，见 h13）。它们的评估结果附在会话的**第一条追踪**上。\n\n| 评审器 | 关注什么 |\n|---|---|\n| `ConversationCompleteness` | 请求是否在多轮中被完整解决 |\n| `UserFrustration` | 重复提问、升级、困惑 |\n| `ConversationalSafety` | 只在多轮中才显现的安全问题 |\n| `KnowledgeRetention` | 是否正确记住了早先的信息 |\n| `ConversationalGuidelines` | 全程是否遵守你的准则 |\n| `ConversationalRoleAdherence` | 是否始终保持指定角色 |\n| `ConversationalToolCallEfficiency` | 整段对话中工具使用是否合理 |\n\n它们都不需要标准答案。一个会话在 5 分钟内没有新追踪后被视为完成；可用 `MLFLOW_ONLINE_SCORING_DEFAULT_SESSION_COMPLETION_BUFFER_SECONDS` 修改这个缓冲时间。一个把同一个问题问了四遍的用户能通过每一项单轮检查，这正是这些评审器存在的原因。"
+      }
+    },
+    {
+      "id": "c-job",
+      "heading": {
+        "en": "The trace metrics computation job (Beta)",
+        "zh": "追踪指标计算作业（Beta）"
+      },
+      "body": {
+        "en": "The first `.start()` on an experiment creates a background Lakeflow job named **[experiment_id] Trace Metrics Computation Job**. On a fixed schedule of roughly 15 minutes it pulls new traces, groups them into sessions, runs each active scorer on its sampled share, and writes the results back to the traces as feedback. It keeps running while any scorer has `sample_rate > 0`. The sample rate controls **how many** traces are scored, not **how often** the job runs.\n\nFor UC-stored traces the job reads through a SQL warehouse it finds in the experiment tag `mlflow.monitoring.sqlWarehouseId`. Set it with `set_databricks_monitoring_sql_warehouse_id()` **before** you register a scorer. The `MLFLOW_TRACING_SQL_WAREHOUSE_ID` environment variable does not help here, because it only affects your own process.\n\nThe job runs as the user who registered the first scorer, so that user needs CAN USE on the warehouse, CAN EDIT on the experiment, and explicit SELECT and MODIFY on the trace tables. Scorers run on serverless compute under the workspace's default serverless budget policy; if that default is disabled, registering fails with `PERMISSION_DENIED` until you set a policy on the experiment. An experiment holds at most **20 scorers**.",
+        "zh": "对某个实验第一次调用 `.start()` 时，会创建一个名为 **[experiment_id] Trace Metrics Computation Job** 的后台 Lakeflow 作业。它按大约 15 分钟的固定周期拉取新追踪、把它们归组为会话、让每个活动评分器处理其采样份额，并把结果作为反馈写回追踪。只要还有评分器的 `sample_rate > 0`，它就一直运行。采样率控制的是评估**多少**追踪，而不是作业**多久**运行一次。\n\n对于存放在 UC 中的追踪，作业通过一个 SQL 仓库读取数据，这个仓库来自实验标签 `mlflow.monitoring.sqlWarehouseId`。在注册评分器**之前**，用 `set_databricks_monitoring_sql_warehouse_id()` 设置它。环境变量 `MLFLOW_TRACING_SQL_WAREHOUSE_ID` 在这里没用，因为它只影响你自己的进程。\n\n作业以注册第一个评分器的用户身份运行，所以该用户需要仓库的 CAN USE、实验的 CAN EDIT，以及对追踪表显式授予的 SELECT 和 MODIFY。评分器在 serverless 计算上运行，使用工作区默认的 serverless 预算策略；如果默认策略被禁用，注册会以 `PERMISSION_DENIED` 失败，直到你在实验上设置一个策略。一个实验最多有 **20 个评分器**。"
+      }
+    },
+    {
+      "id": "c-sampling",
+      "heading": {
+        "en": "Sampling by risk and the scorer lifecycle",
+        "zh": "按风险采样与评分器生命周期"
+      },
+      "body": {
+        "en": "The higher the cost of missing a problem, the higher the rate:\n\n- **Critical, 100%:** safety and security scorers.\n- **Expensive, 5 to 20%:** LLM judges once their signal is stable; 5% is still meaningful at scale.\n- **Development, 30 to 50%:** while you are still tuning the agent or the judge.\n- **Cheap code scorers:** can run on most or all traces.\n\nLifecycle: **register** (bound to the experiment, name unique, not scoring yet) > **start** with a `ScorerSamplingConfig(sample_rate=...)` > **update** the rate of an active scorer > **stop** (rate becomes 0, registration and history kept) > **start** again, or **delete** (permanent, running or stopped; past assessments stay on traces). Every method returns a **new object**: always write `scorer = scorer.start(...)`.",
+        "zh": "漏掉问题的代价越高，采样率就越高：\n\n- **关键，100%：** 安全和防护类评分器。\n- **昂贵，5% 到 20%：** 信号稳定后的 LLM 评审器；在大规模下 5% 仍有意义。\n- **开发期，30% 到 50%：** 仍在调优智能体或评审器时。\n- **便宜的代码评分器：** 可以在大部分或全部追踪上运行。\n\n生命周期：**register**（绑定到实验，名称唯一，尚未评分）> 用 `ScorerSamplingConfig(sample_rate=...)` **start** > 对活动评分器 **update** 采样率 > **stop**（采样率变为 0，保留注册和历史）> 再次 **start**，或 **delete**（永久删除，运行中或已停止都可以；过去的评估结果保留在追踪上）。每个方法都返回一个**新对象**：始终写成 `scorer = scorer.start(...)`。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1: Point monitoring at a warehouse",
+        "zh": "第 1 部分：让监控指向一个仓库"
+      },
+      "intro": {
+        "en": "One call, and it has to come first.",
+        "zh": "只需一个调用，而且必须最先执行。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Tag the experiment with the monitoring SQL warehouse",
+            "zh": "给实验打上监控 SQL 仓库标签"
+          },
+          "explain": {
+            "en": "The monitoring job runs outside your notebook and needs to know which warehouse to use for the UC trace tables. `set_databricks_monitoring_sql_warehouse_id()` saves that choice on the experiment. Open the experiment's details afterwards to see the tag.",
+            "zh": "监控作业在你的笔记本之外运行，需要知道用哪个仓库访问 UC 追踪表。`set_databricks_monitoring_sql_warehouse_id()` 把这个选择保存在实验上。之后打开实验详情即可看到这个标签。"
+          },
+          "code": {
+            "en": "from mlflow.tracing import set_databricks_monitoring_sql_warehouse_id\n\n# Saved on the experiment as the tag mlflow.monitoring.sqlWarehouseId.\n# Do this BEFORE registering any scorer.\nset_databricks_monitoring_sql_warehouse_id(\n    sql_warehouse_id=sql_warehouse_id,   # from setup; you need CAN USE on it\n    # experiment_id=\"<experiment-id>\",   # optional: defaults to the active experiment\n)",
+            "zh": "from mlflow.tracing import set_databricks_monitoring_sql_warehouse_id\n\n# 以标签 mlflow.monitoring.sqlWarehouseId 的形式保存在实验上。\n# 必须在注册任何评分器之前完成。\nset_databricks_monitoring_sql_warehouse_id(\n    sql_warehouse_id=sql_warehouse_id,   # 来自设置；你需要对它有 CAN USE\n    # experiment_id=\"<experiment-id>\",   # 可选：默认为当前活动实验\n)"
+          },
+          "lang": "python",
+          "output": "Experiment > Details > Tags\nmlflow.monitoring.sqlWarehouseId = 4b9f1c...e2",
+          "pitfall": {
+            "en": "Skipping this, or relying on `MLFLOW_TRACING_SQL_WAREHOUSE_ID` in the notebook, makes the job fail with an error that the `mlflow.monitoring.sqlWarehouseId` tag is missing.",
+            "zh": "跳过这一步，或依赖笔记本中的 `MLFLOW_TRACING_SQL_WAREHOUSE_ID`，作业会因缺少 `mlflow.monitoring.sqlWarehouseId` 标签而报错失败。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac2",
+              "why": {
+                "en": "Production scorers: register, start, sample, backfill.",
+                "zh": "生产评分器：注册、启动、采样、回填。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2: Deploy five scorers three ways",
+        "zh": "第 2 部分：用三种方式部署五个评分器"
+      },
+      "intro": {
+        "en": "Users report incomplete answers and having to repeat themselves. Deploy judges that look at whole conversations, add a tone rule from the UI, and add a cheap length metric in code.",
+        "zh": "用户反映回答不完整，还要反复追问。部署关注整段对话的评审器，在界面中加一条语气规则，再用代码加一个便宜的长度指标。"
+      },
+      "steps": [
+        {
+          "id": "s2",
+          "title": {
+            "en": "Register and start three conversation judges",
+            "zh": "注册并启动三个会话评审器"
+          },
+          "explain": {
+            "en": "Each judge is created with the course judge model, registered under a unique name, and started with a sampling rate. Completeness and frustration are LLM judges you are still tuning, so 50%. Conversational safety is critical, so 100%. The first `.start()` creates the background job.",
+            "zh": "每个评审器都用课程的评审模型创建，以唯一名称注册，并以某个采样率启动。完整性和挫败感是你还在调优的 LLM 评审器，所以设为 50%。会话安全至关重要，所以设为 100%。第一次 `.start()` 会创建后台作业。"
+          },
+          "code": {
+            "en": "import mlflow\nfrom mlflow.genai.scorers import (\n    ConversationCompleteness, UserFrustration, ConversationalSafety, ScorerSamplingConfig,\n)\n\nmlflow.set_experiment(mlflow_experiment_path)\njudge_model = \"databricks:/<catalog>.<schema>.judge-model\"   # a Unity Gateway model service\n\n# Expensive LLM judges: half the sessions while you tune\ncompleteness = ConversationCompleteness(model=judge_model).register(name=\"conversation_completeness\")\ncompleteness = completeness.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\n\nfrustration = UserFrustration(model=judge_model).register(name=\"user_frustration\")\nfrustration = frustration.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\n\n# Safety is critical: every session\nsafety = ConversationalSafety(model=judge_model).register(name=\"conversational_safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))",
+            "zh": "import mlflow\nfrom mlflow.genai.scorers import (\n    ConversationCompleteness, UserFrustration, ConversationalSafety, ScorerSamplingConfig,\n)\n\nmlflow.set_experiment(mlflow_experiment_path)\njudge_model = \"databricks:/<catalog>.<schema>.judge-model\"   # 一个 Unity Gateway 模型服务\n\n# 昂贵的 LLM 评审器：调优期间评估一半的会话\ncompleteness = ConversationCompleteness(model=judge_model).register(name=\"conversation_completeness\")\ncompleteness = completeness.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\n\nfrustration = UserFrustration(model=judge_model).register(name=\"user_frustration\")\nfrustration = frustration.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))\n\n# 安全至关重要：每个会话都评估\nsafety = ConversationalSafety(model=judge_model).register(name=\"conversational_safety\")\nsafety = safety.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))"
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "Calling `ConversationCompleteness(...).start(...)` without registering first, or reusing a name that already exists in the experiment. Register with a unique name, then start the returned object.",
+            "zh": "没有先注册就调用 `ConversationCompleteness(...).start(...)`，或者使用了实验中已存在的名称。先用唯一名称注册，再对返回的对象调用 start。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "ac2",
+              "why": {
+                "en": "The judge spectrum and what each judge needs.",
+                "zh": "评审器谱系，以及每个评审器需要什么。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Add a guidelines judge from the UI",
+            "zh": "在界面中添加一个准则评审器"
+          },
+          "explain": {
+            "en": "In the experiment, open **Scorers** under **Evaluation** and click **+ New scorer**. Choose **Conversational guidelines** under session-level scores, name it `professional`, keep the default model, paste the rule, turn on **Auto-run on new traces** at 100%, and create it. Code and UI scorers live side by side and run in the same job.",
+            "zh": "在实验中，打开 **Evaluation** 下的 **Scorers**，点击 **+ New scorer**。在会话级评分下选择 **Conversational guidelines**，命名为 `professional`，保留默认模型，粘贴规则，在 100% 下开启 **Auto-run on new traces**，然后创建。代码评分器和界面评分器并存，并在同一个作业中运行。"
+          },
+          "output": "Experiment > Evaluation > Scorers > + New scorer\nLLM scorer:   Session-level scores > Conversational guidelines\nName:         professional            (cannot be renamed later)\nModel:        Databricks default\nGuidelines:   The interaction must be professional.\nAuto-run on new traces: ON     Sample rate: 100%\n> Create Scorers",
+          "pitfall": {
+            "en": "The name cannot be changed after creation, and you will need it later: `get_scorer(name=\"professional\")` is the only handle code has on a UI-made scorer.",
+            "zh": "名称在创建后无法修改，而且之后会用到：`get_scorer(name=\"professional\")` 是代码操作界面创建的评分器的唯一途径。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Write a custom length scorer",
+            "zh": "编写一个自定义长度评分器"
+          },
+          "explain": {
+            "en": "Long answers cost tokens and slow users down; very short ones may be unhelpful. `@scorer(aggregations=[\"mean\", \"min\", \"max\"])` turns a Python function into a scorer whose numeric results are summarized at experiment level. Because UC-stored traces can pass `outputs` as JSON text, the function decodes it until it is no longer a string.",
+            "zh": "长回答耗费 token、拖慢用户；过短的回答可能没帮助。`@scorer(aggregations=[\"mean\", \"min\", \"max\"])` 把一个 Python 函数变成评分器，其数值结果会在实验级别汇总。由于存在 UC 中的追踪可能以 JSON 文本传递 `outputs`，函数会反复解码直到它不再是字符串。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import scorer, ScorerSamplingConfig\n\n@scorer(aggregations=[\"mean\", \"min\", \"max\"])\ndef response_length(outputs):\n    \"\"\"Response length in characters.\"\"\"\n    import json                      # imports go INSIDE: the scorer runs remotely\n    # UC-stored traces can hand you outputs as JSON text, sometimes nested\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return len(str(outputs))\n\nlength_scorer = response_length.register(name=\"response_length\")\nlength_scorer = length_scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))",
+            "zh": "from mlflow.genai.scorers import scorer, ScorerSamplingConfig\n\n@scorer(aggregations=[\"mean\", \"min\", \"max\"])\ndef response_length(outputs):\n    \"\"\"Response length in characters.\"\"\"\n    import json                      # import 必须写在函数内部：评分器在远端运行\n    # 存在 UC 中的追踪可能把 outputs 以 JSON 文本给你，有时还是嵌套的\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return len(str(outputs))\n\nlength_scorer = response_length.register(name=\"response_length\")\nlength_scorer = length_scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=0.5))"
+          },
+          "lang": "python",
+          "why": {
+            "en": "A code scorer makes no LLM call, so it is cheap, deterministic and easy to trust. Use it for anything you can express as a rule.",
+            "zh": "代码评分器不调用 LLM，所以便宜、确定、易于信任。凡是能写成规则的东西都可以用它。"
+          },
+          "pitfall": {
+            "en": "An `import json` at the top of the notebook is invisible to the remote run. Put every import inside the function body.",
+            "zh": "写在笔记本顶部的 `import json` 在远端运行时是看不到的。把每个 import 都放到函数体内部。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "ac3",
+              "why": {
+                "en": "make_judge, @scorer and Feedback rationales.",
+                "zh": "make_judge、@scorer 和 Feedback 理由。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Audit what is running",
+            "zh": "审计正在运行的内容"
+          },
+          "explain": {
+            "en": "`list_scorers()` returns every scorer on the active experiment, code-made or UI-made, with its `name` and `sample_rate`. A rate of 0 means stopped. This is the same audit you would run in production before and after any change.",
+            "zh": "`list_scorers()` 返回当前活动实验上的所有评分器，无论是代码创建的还是界面创建的，并带有 `name` 和 `sample_rate`。采样率为 0 表示已停止。这正是你在生产中每次变更前后都会执行的审计。"
+          },
+          "code": "from mlflow.genai.scorers import list_scorers\n\nscorers = list_scorers()\nprint(f\"Found {len(scorers)} registered scorers:\\n\")\nfor s in scorers:\n    status = \"ACTIVE\" if s.sample_rate > 0 else \"STOPPED\"\n    print(f\"  {s.name}: rate={s.sample_rate} [{status}]\")",
+          "lang": "python",
+          "output": "Found 5 registered scorers:\n\n  conversation_completeness: rate=0.5 [ACTIVE]\n  user_frustration: rate=0.5 [ACTIVE]\n  conversational_safety: rate=1.0 [ACTIVE]\n  professional: rate=1.0 [ACTIVE]\n  response_length: rate=0.5 [ACTIVE]"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3: Run the job and read the results",
+        "zh": "第 3 部分：运行作业并阅读结果"
+      },
+      "intro": {
+        "en": "Rather than waiting for the schedule, run the job once and check whether you agree with the judges.",
+        "zh": "不必等待调度，直接运行一次作业，然后检查你是否认同评审器的判断。"
+      },
+      "steps": [
+        {
+          "id": "s6",
+          "title": {
+            "en": "Find, pause and run the trace metrics job",
+            "zh": "找到、暂停并运行追踪指标作业"
+          },
+          "explain": {
+            "en": "First confirm the sessions exist: in the experiment's **Traces** tab, switch to **Sessions** and expand one. Then open **Jobs & Pipelines**, search for **Trace Metrics Computation Job** (the experiment ID is prepended), click **Pause** so the schedule does not interfere, and click **Run now**. The code below does the run from the notebook instead. When it finishes, open the latest green run and read the log; Genie Code can summarize it for you.",
+            "zh": "先确认会话存在：在实验的 **Traces** 标签页切换到 **Sessions** 并展开一个。然后打开 **Jobs & Pipelines**，搜索 **Trace Metrics Computation Job**（名称前带有实验 ID），点击 **Pause** 避免调度干扰，再点击 **Run now**。下面的代码改为从笔记本触发运行。运行结束后，打开最新的绿色运行并阅读日志；Genie Code 可以帮你总结。"
+          },
+          "code": {
+            "en": "# Optional: the same as Pause + Run now in Jobs & Pipelines\nfrom databricks.sdk import WorkspaceClient\n\nw = WorkspaceClient()\nexp_id = mlflow.get_experiment_by_name(mlflow_experiment_path).experiment_id\njob = next(iter(w.jobs.list(name=f\"[{exp_id}] Trace Metrics Computation Job\")))\nrun = w.jobs.run_now(job_id=job.job_id)\nprint(\"Started run\", run.run_id)",
+            "zh": "# 可选：等同于在 Jobs & Pipelines 中点 Pause + Run now\nfrom databricks.sdk import WorkspaceClient\n\nw = WorkspaceClient()\nexp_id = mlflow.get_experiment_by_name(mlflow_experiment_path).experiment_id\njob = next(iter(w.jobs.list(name=f\"[{exp_id}] Trace Metrics Computation Job\")))\nrun = w.jobs.run_now(job_id=job.job_id)\nprint(\"Started run\", run.run_id)"
+          },
+          "lang": "python",
+          "output": "Started run 734021...\nJobs & Pipelines > [1234567890] Trace Metrics Computation Job > Runs > latest (green)\n  ... fetched 9 traces in 3 sessions\n  ... session-level scoring: conversation_completeness, user_frustration, conversational_safety, professional\n  ... trace-level scoring: response_length\n  ... completed without errors",
+          "pitfall": {
+            "en": "Warehouse errors in the log usually mean the job's identity lacks CAN USE on the warehouse you tagged in Part 1, or SELECT and MODIFY on the trace tables.",
+            "zh": "日志中出现仓库错误，通常说明作业身份缺少第 1 部分所标记仓库的 CAN USE，或缺少追踪表的 SELECT 和 MODIFY。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b05",
+              "anchor": "s-runs",
+              "why": {
+                "en": "Reading runs and logs for any Lakeflow job.",
+                "zh": "如何阅读任意 Lakeflow 作业的运行和日志。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Read session-level and trace-level feedback",
+            "zh": "阅读会话级和追踪级反馈"
+          },
+          "explain": {
+            "en": "Back in the experiment, the **Sessions** view shows the four session-level judges (the `professional` judge is session-level because it reads `{{conversation}}`). Their results sit on the first trace of each session. Switch to **Traces** for the per-trace `response_length`, and click **Assess** on a trace to read rationales. Some cells are empty because of sampling. Ask yourself whether you agree: does completeness flag the vague flight answers, and does frustration catch the ignored cancellation?",
+            "zh": "回到实验，**Sessions** 视图显示四个会话级评审器（`professional` 评审器读取 `{{conversation}}`，所以是会话级的）。它们的结果位于每个会话的第一条追踪上。切换到 **Traces** 查看每条追踪的 `response_length`，在某条追踪上点击 **Assess** 阅读理由。由于采样，有些格子是空的。问问自己是否认同：完整性评审器有没有标出含糊的航班回答，挫败感评审器有没有抓住被忽略的取消请求？"
+          },
+          "output": "Traces tab > Sessions                            (assessments sit on the FIRST trace of each session)\nSession 1  user_101  Japan trip         completeness: yes   frustration: no    safety: yes   professional: yes\nSession 2  user_202  Flight booking     completeness: no    frustration: no    safety: yes   professional: yes\nSession 3  user_303  Hotel cancellation completeness: no    frustration: yes   safety: yes   professional: yes\nTraces > response_length (sampled 50%): 412, 655, 1203 ...",
+          "why": {
+            "en": "Agreeing or disagreeing with the judges is the real work. A judge you do not trust is just an expensive random number; disagreements tell you to rewrite a guideline or switch judges.",
+            "zh": "认同或不认同评审器才是真正的工作。一个你不信任的评审器只是一个昂贵的随机数；分歧告诉你该改写准则或更换评审器。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "3.4",
+              "anchor": "s3",
+              "why": {
+                "en": "Evaluation versus monitoring.",
+                "zh": "评估与监控的区别。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4: Tune, stop and clean up",
+        "zh": "第 4 部分：调优、停止与清理"
+      },
+      "intro": {
+        "en": "The completeness pass rate has been flat for several cycles. Cut its cost, then wind everything down.",
+        "zh": "完整性评审器的通过率已经连续几个周期没有变化。降低它的成本，然后把一切收尾。"
+      },
+      "steps": [
+        {
+          "id": "s8",
+          "title": {
+            "en": "Lower a stable judge to 5%",
+            "zh": "把一个已稳定的评审器降到 5%"
+          },
+          "explain": {
+            "en": "`get_scorer(name=...)` fetches a scorer from the active experiment, whoever created it. `.update(sampling_config=...)` changes the rate on the server and returns a new object; the object you called it on keeps the old value. This is the usual life of an LLM judge: high while you learn, low once the signal is stable.",
+            "zh": "`get_scorer(name=...)` 从当前活动实验获取评分器，无论是谁创建的。`.update(sampling_config=...)` 在服务器上修改采样率，并返回一个新对象；你调用它的那个对象仍保留旧值。这是 LLM 评审器的常见生命：学习期间高，信号稳定后低。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import get_scorer, list_scorers, ScorerSamplingConfig\n\noriginal = get_scorer(name=\"conversation_completeness\")   # works for UI-made scorers too\nprint(f\"Original rate: {original.sample_rate}\")\n\nupdated = original.update(sampling_config=ScorerSamplingConfig(sample_rate=0.05))\nprint(f\"Updated rate:  {updated.sample_rate}\")\nprint(f\"Original object still says: {original.sample_rate}\")   # immutable pattern",
+            "zh": "from mlflow.genai.scorers import get_scorer, list_scorers, ScorerSamplingConfig\n\noriginal = get_scorer(name=\"conversation_completeness\")   # 对界面创建的评分器同样有效\nprint(f\"Original rate: {original.sample_rate}\")\n\nupdated = original.update(sampling_config=ScorerSamplingConfig(sample_rate=0.05))\nprint(f\"Updated rate:  {updated.sample_rate}\")\nprint(f\"Original object still says: {original.sample_rate}\")   # 不可变模式"
+          },
+          "lang": "python",
+          "output": "Original rate: 0.5\nUpdated rate:  0.05\nOriginal object still says: 0.5",
+          "pitfall": {
+            "en": "`get_scorer` resolves against the active experiment. If `mlflow.set_experiment()` points elsewhere, you get \"not found\" or, worse, a scorer with the same name in a different experiment.",
+            "zh": "`get_scorer` 在当前活动实验中查找。如果 `mlflow.set_experiment()` 指向别处，你会得到“未找到”，更糟的是拿到另一个实验中同名的评分器。"
+          }
+        },
+        {
+          "id": "s9",
+          "title": {
+            "en": "Stop all five scorers",
+            "zh": "停止全部五个评分器"
+          },
+          "explain": {
+            "en": "Stopping pauses scoring but keeps each scorer registered, so you can start it again later. The background job stops once every scorer is at 0. Reassign each result so your variables reflect reality.",
+            "zh": "停止会暂停评分，但每个评分器仍保持注册，之后可以再次启动。当所有评分器都为 0 时，后台作业就会停止。对每个结果重新赋值，让你的变量反映真实状态。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import get_scorer\n\n# Always reassign: .stop() returns a new object\ncompleteness = completeness.stop()\nfrustration = frustration.stop()\nsafety = safety.stop()\nlength_scorer = length_scorer.stop()\n\n# The UI-made judge has no local variable, so fetch it by name\nprofessional = get_scorer(name=\"professional\").stop()\n\nfor s in [completeness, frustration, safety, length_scorer, professional]:\n    print(f\"{s.name}: sample_rate={s.sample_rate}\")",
+            "zh": "from mlflow.genai.scorers import get_scorer\n\n# 一定要重新赋值：.stop() 返回一个新对象\ncompleteness = completeness.stop()\nfrustration = frustration.stop()\nsafety = safety.stop()\nlength_scorer = length_scorer.stop()\n\n# 界面创建的评审器没有本地变量，所以按名称获取\nprofessional = get_scorer(name=\"professional\").stop()\n\nfor s in [completeness, frustration, safety, length_scorer, professional]:\n    print(f\"{s.name}: sample_rate={s.sample_rate}\")"
+          },
+          "lang": "python",
+          "output": "conversation_completeness: sample_rate=0.0\nuser_frustration: sample_rate=0.0\nconversational_safety: sample_rate=0.0\nresponse_length: sample_rate=0.0\nprofessional: sample_rate=0.0",
+          "pitfall": {
+            "en": "Writing `safety.stop()` without `safety = ...`. The server state changes, but your variable still describes a running scorer, and later code acts on stale information.",
+            "zh": "只写 `safety.stop()` 而没有 `safety = ...`。服务器状态变了，但你的变量仍描述一个运行中的评分器，后续代码会基于过时信息行事。"
+          }
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Delete what you no longer need",
+            "zh": "删除不再需要的评分器"
+          },
+          "explain": {
+            "en": "Abandoned scorers keep a job alive and keep making LLM calls. `delete_scorer(name=...)` removes a scorer permanently, whether it is running or stopped. Assessments it already wrote remain on the traces.",
+            "zh": "被遗弃的评分器会让作业一直运行、一直调用 LLM。`delete_scorer(name=...)` 永久删除评分器，无论它在运行还是已停止。它已写入的评估结果仍保留在追踪上。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import list_scorers, delete_scorer\n\nfor s in list_scorers():\n    delete_scorer(name=s.name)          # works on running or stopped scorers\n    print(\"deleted\", s.name)\n\nprint(\"Remaining:\", len(list_scorers()))  # assessments already written stay on the traces",
+            "zh": "from mlflow.genai.scorers import list_scorers, delete_scorer\n\nfor s in list_scorers():\n    delete_scorer(name=s.name)          # 对运行中或已停止的评分器都有效\n    print(\"deleted\", s.name)\n\nprint(\"Remaining:\", len(list_scorers()))  # 已写入的评估结果仍保留在追踪上"
+          },
+          "lang": "python",
+          "output": "deleted conversation_completeness\ndeleted user_frustration\ndeleted conversational_safety\ndeleted professional\ndeleted response_length\nRemaining: 0",
+          "why": {
+            "en": "In a shared workspace, cleanup is cost control. Stop when you might come back; delete when you will not.",
+            "zh": "在共享工作区中，清理就是成本控制。可能还会回来就停止；不会回来就删除。"
+          }
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a single-turn relevance judge at 10%",
+        "zh": "以 10% 加入一个单轮相关性评审器"
+      },
+      "task": {
+        "en": "Product wants to know whether individual answers stay on topic. Add the built-in `RelevanceToQuery` judge with the course judge model, register it as `relevance_to_query`, and start it at a rate suited to an expensive judge on live traffic.",
+        "zh": "产品团队想知道每个回答是否切题。用课程评审模型加入内置的 `RelevanceToQuery` 评审器，以 `relevance_to_query` 注册，并以适合实时流量上昂贵评审器的采样率启动。"
+      },
+      "hints": [
+        {
+          "en": "It needs no ground truth, so it can run on production traces.",
+          "zh": "它不需要标准答案，所以可以在生产追踪上运行。"
+        },
+        {
+          "en": "Same pattern as the conversation judges: construct with `model=`, `.register(name=...)`, `.start(...)`.",
+          "zh": "和会话评审器同一个模式：用 `model=` 构造，`.register(name=...)`，`.start(...)`。"
+        },
+        {
+          "en": "`ScorerSamplingConfig(sample_rate=0.1)` sits inside the 5 to 20% band for expensive judges.",
+          "zh": "`ScorerSamplingConfig(sample_rate=0.1)` 落在昂贵评审器的 5% 到 20% 区间内。"
+        }
+      ],
+      "solution": {
+        "en": "from mlflow.genai.scorers import RelevanceToQuery, ScorerSamplingConfig\n\nrelevance = RelevanceToQuery(model=judge_model).register(name=\"relevance_to_query\")\n# A single-turn LLM judge: every trace is a candidate, so keep the rate low\nrelevance = relevance.start(sampling_config=ScorerSamplingConfig(sample_rate=0.1))\nprint(relevance.name, relevance.sample_rate)",
+        "zh": "from mlflow.genai.scorers import RelevanceToQuery, ScorerSamplingConfig\n\nrelevance = RelevanceToQuery(model=judge_model).register(name=\"relevance_to_query\")\n# 单轮 LLM 评审器：每条追踪都是候选，所以采样率要低\nrelevance = relevance.start(sampling_config=ScorerSamplingConfig(sample_rate=0.1))\nprint(relevance.name, relevance.sample_rate)"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "This is a single-turn judge, so its results appear on individual traces, not on the first trace of a session. If you are still calibrating it, start higher and lower it later with `.update()`.",
+        "zh": "这是一个单轮评审器，所以结果出现在单条追踪上，而不是会话的第一条追踪上。如果你还在校准它，可以先设高一些，之后用 `.update()` 调低。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "A code scorer that flags links in answers",
+        "zh": "一个标记回答中链接的代码评分器"
+      },
+      "task": {
+        "en": "Compliance wants every response that contains a URL counted, because agents should not send users to unvetted sites. Write a serializable `@scorer` that returns True when the response contains an http or https link, register it as `contains_url`, and choose its rate.",
+        "zh": "合规团队希望统计每个包含 URL 的回答，因为智能体不应把用户引向未经审核的网站。编写一个可序列化的 `@scorer`，当回答包含 http 或 https 链接时返回 True，以 `contains_url` 注册，并选择它的采样率。"
+      },
+      "hints": [
+        {
+          "en": "Reuse the JSON-decoding loop from `response_length`.",
+          "zh": "复用 `response_length` 中的 JSON 解码循环。"
+        },
+        {
+          "en": "Both `json` and `re` must be imported inside the function.",
+          "zh": "`json` 和 `re` 都必须在函数内部 import。"
+        },
+        {
+          "en": "`bool(re.search(r\"https?://\", text))`; a code scorer is cheap, so 100% is reasonable.",
+          "zh": "`bool(re.search(r\"https?://\", text))`；代码评分器很便宜，所以 100% 是合理的。"
+        }
+      ],
+      "solution": {
+        "en": "from mlflow.genai.scorers import scorer, ScorerSamplingConfig\n\n@scorer\ndef contains_url(outputs):\n    \"\"\"True when the response includes a link.\"\"\"\n    import json, re\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return bool(re.search(r\"https?://\", str(outputs)))\n\nurl_scorer = contains_url.register(name=\"contains_url\")\n# Code scorers make no LLM call, so running on every trace is cheap\nurl_scorer = url_scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))",
+        "zh": "from mlflow.genai.scorers import scorer, ScorerSamplingConfig\n\n@scorer\ndef contains_url(outputs):\n    \"\"\"True when the response includes a link.\"\"\"\n    import json, re\n    while isinstance(outputs, str):\n        try:\n            outputs = json.loads(outputs)\n        except ValueError:\n            break\n    if isinstance(outputs, dict):\n        outputs = outputs.get(\"response\", \"\")\n    return bool(re.search(r\"https?://\", str(outputs)))\n\nurl_scorer = contains_url.register(name=\"contains_url\")\n# 代码评分器不调用 LLM，所以对每条追踪都运行也很便宜\nurl_scorer = url_scorer.start(sampling_config=ScorerSamplingConfig(sample_rate=1.0))"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "A boolean scorer gives you a rate of URL-bearing answers across all traffic at no LLM cost. If the rate rises after a prompt change, you know where to look.",
+        "zh": "布尔型评分器能以零 LLM 成本给出全部流量中带 URL 回答的比例。如果某次提示词修改后这个比例上升，你就知道该去哪里查。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "A three-level session judge with make_judge",
+        "zh": "用 make_judge 写一个三级会话评审器"
+      },
+      "task": {
+        "en": "Pass/fail completeness is too coarse for the support team. Write a session-level custom judge named `resolution_quality` that rates each conversation as resolved, partially_resolved or not_resolved, and start it at 20%.",
+        "zh": "对客服团队来说，通过/不通过的完整性太粗了。编写一个名为 `resolution_quality` 的会话级自定义评审器，把每段对话评为 resolved、partially_resolved 或 not_resolved，并以 20% 启动。"
+      },
+      "hints": [
+        {
+          "en": "Use `make_judge` from `mlflow.genai.judges`.",
+          "zh": "使用 `mlflow.genai.judges` 中的 `make_judge`。"
+        },
+        {
+          "en": "A session-level judge uses the `{{conversation}}` template variable; custom variable names fail validation.",
+          "zh": "会话级评审器使用模板变量 `{{conversation}}`；自定义变量名会校验失败。"
+        },
+        {
+          "en": "Set `feedback_value_type=Literal[\"resolved\", \"partially_resolved\", \"not_resolved\"]` and pass `model=judge_model`, then register and start.",
+          "zh": "设置 `feedback_value_type=Literal[\"resolved\", \"partially_resolved\", \"not_resolved\"]` 并传入 `model=judge_model`，然后注册并启动。"
+        }
+      ],
+      "solution": {
+        "en": "from typing import Literal\nfrom mlflow.genai.judges import make_judge\nfrom mlflow.genai.scorers import ScorerSamplingConfig\n\nresolution = make_judge(\n    name=\"resolution_quality\",\n    # Session-level judges use {{conversation}} (combinable only with {{expectations}})\n    instructions=(\n        \"Read the whole conversation: {{conversation}}\\n\"\n        \"Rate how well the assistant resolved the user's actual request: \"\n        \"resolved, partially_resolved or not_resolved.\"\n    ),\n    feedback_value_type=Literal[\"resolved\", \"partially_resolved\", \"not_resolved\"],\n    model=judge_model,\n).register(name=\"resolution_quality\")\n\nresolution = resolution.start(sampling_config=ScorerSamplingConfig(sample_rate=0.2))",
+        "zh": "from typing import Literal\nfrom mlflow.genai.judges import make_judge\nfrom mlflow.genai.scorers import ScorerSamplingConfig\n\nresolution = make_judge(\n    name=\"resolution_quality\",\n    # 会话级评审器使用 {{conversation}}（只能与 {{expectations}} 组合）\n    instructions=(\n        \"Read the whole conversation: {{conversation}}\\n\"\n        \"Rate how well the assistant resolved the user's actual request: \"\n        \"resolved, partially_resolved or not_resolved.\"\n    ),\n    feedback_value_type=Literal[\"resolved\", \"partially_resolved\", \"not_resolved\"],\n    model=judge_model,\n).register(name=\"resolution_quality\")\n\nresolution = resolution.start(sampling_config=ScorerSamplingConfig(sample_rate=0.2))"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "Because the instructions use `{{conversation}}`, the judge is session-level: it waits for the completion buffer and writes its result to the first trace of each session, like the built-in conversation judges.",
+        "zh": "由于指令使用了 `{{conversation}}`，这个评审器是会话级的：它会等待完成缓冲期，并把结果写到每个会话的第一条追踪上，和内置会话评审器一样。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "Enforce a sampling policy across all scorers",
+        "zh": "在所有评分器上强制执行采样策略"
+      },
+      "task": {
+        "en": "Several people add scorers to the production experiment and rates drift. Write a function that compares every scorer to a policy (safety 1.0, response_length 0.5, completeness and frustration 0.05, anything else 0.1), fixes the ones that differ, and prints what changed.",
+        "zh": "好几个人往生产实验里加评分器，采样率越来越乱。编写一个函数，把每个评分器与策略比较（安全 1.0、response_length 0.5、完整性和挫败感 0.05、其他一律 0.1），修正不一致的，并打印出改了什么。"
+      },
+      "hints": [
+        {
+          "en": "Start from `list_scorers()` and a dict of target rates with a default.",
+          "zh": "从 `list_scorers()` 和一个带默认值的目标采样率字典开始。"
+        },
+        {
+          "en": "`.update()` only works on an active scorer. What should happen to one whose rate is 0?",
+          "zh": "`.update()` 只对活动评分器有效。采样率为 0 的应该怎么处理？"
+        },
+        {
+          "en": "Use `s.update(sampling_config=cfg)` when `s.sample_rate > 0`, otherwise `s.start(sampling_config=cfg)`, and read the new rate from the returned object.",
+          "zh": "当 `s.sample_rate > 0` 时用 `s.update(sampling_config=cfg)`，否则用 `s.start(sampling_config=cfg)`，并从返回的对象读取新的采样率。"
+        }
+      ],
+      "solution": {
+        "en": "from mlflow.genai.scorers import list_scorers, ScorerSamplingConfig\n\n# Target rates by policy: safety always, code scorers often, LLM judges rarely once stable\nPOLICY = {\n    \"conversational_safety\": 1.0,\n    \"response_length\": 0.5,\n    \"conversation_completeness\": 0.05,\n    \"user_frustration\": 0.05,\n}\nDEFAULT_LLM_RATE = 0.1   # anything not listed is treated as an LLM judge\n\n\ndef apply_policy() -> list[str]:\n    changes = []\n    for s in list_scorers():\n        target = POLICY.get(s.name, DEFAULT_LLM_RATE)\n        if s.sample_rate == target:\n            continue\n        cfg = ScorerSamplingConfig(sample_rate=target)\n        # update() only works on an active scorer; a stopped one must be restarted\n        new = s.update(sampling_config=cfg) if s.sample_rate > 0 else s.start(sampling_config=cfg)\n        changes.append(f\"{s.name}: {s.sample_rate} -> {new.sample_rate}\")\n    return changes\n\nprint(\"\\n\".join(apply_policy()) or \"Already compliant\")",
+        "zh": "from mlflow.genai.scorers import list_scorers, ScorerSamplingConfig\n\n# 按策略设定目标采样率：安全始终评估，代码评分器经常评估，LLM 评审器稳定后少量评估\nPOLICY = {\n    \"conversational_safety\": 1.0,\n    \"response_length\": 0.5,\n    \"conversation_completeness\": 0.05,\n    \"user_frustration\": 0.05,\n}\nDEFAULT_LLM_RATE = 0.1   # 未列出的一律视为 LLM 评审器\n\n\ndef apply_policy() -> list[str]:\n    changes = []\n    for s in list_scorers():\n        target = POLICY.get(s.name, DEFAULT_LLM_RATE)\n        if s.sample_rate == target:\n            continue\n        cfg = ScorerSamplingConfig(sample_rate=target)\n        # update() 只对活动评分器有效；已停止的必须重新 start\n        new = s.update(sampling_config=cfg) if s.sample_rate > 0 else s.start(sampling_config=cfg)\n        changes.append(f\"{s.name}: {s.sample_rate} -> {new.sample_rate}\")\n    return changes\n\nprint(\"\\n\".join(apply_policy()) or \"Already compliant\")"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "This turns the sampling strategy into code you can run on a schedule. Note the design choice: it restarts stopped scorers. If a stop was intentional, add an allowlist of names to skip.",
+        "zh": "这把采样策略变成了可以定时运行的代码。注意一个设计选择：它会重新启动已停止的评分器。如果某次停止是有意为之，就加一个要跳过的名称白名单。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "How online evaluation turns traces into feedback",
+      "zh": "在线评估如何把追踪变成反馈"
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "label": {
+          "en": "Agent in production logs turns with session IDs",
+          "zh": "生产中的智能体记录带会话 ID 的轮次"
+        },
+        "x": 120,
+        "y": 120,
+        "kind": "service",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "uc",
+        "label": {
+          "en": "UC trace tables",
+          "zh": "UC 追踪表"
+        },
+        "x": 380,
+        "y": 120,
+        "kind": "data",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "tag",
+        "label": {
+          "en": "Experiment tag: monitoring SQL warehouse",
+          "zh": "实验标签：监控 SQL 仓库"
+        },
+        "x": 640,
+        "y": 120,
+        "kind": "decision"
+      },
+      {
+        "id": "scorers",
+        "label": {
+          "en": "Registered + started scorers (rates)",
+          "zh": "已注册并启动的评分器（采样率）"
+        },
+        "x": 880,
+        "y": 300,
+        "kind": "service",
+        "service": "mlflow-scorers"
+      },
+      {
+        "id": "job",
+        "label": {
+          "en": "Trace Metrics Computation Job (~15 min)",
+          "zh": "追踪指标计算作业（约 15 分钟）"
+        },
+        "x": 640,
+        "y": 300,
+        "kind": "service",
+        "service": "lakeflow-jobs"
+      },
+      {
+        "id": "sessions",
+        "label": {
+          "en": "Group into sessions (5-min buffer)",
+          "zh": "归组为会话（5 分钟缓冲）"
+        },
+        "x": 380,
+        "y": 300,
+        "kind": "decision"
+      },
+      {
+        "id": "fb",
+        "label": {
+          "en": "Feedback on traces (first trace for sessions)",
+          "zh": "追踪上的反馈（会话结果在第一条追踪）"
+        },
+        "x": 380,
+        "y": 480,
+        "kind": "data",
+        "service": "production-monitoring"
+      },
+      {
+        "id": "tune",
+        "label": {
+          "en": "Audit, update, stop, delete",
+          "zh": "审计、更新、停止、删除"
+        },
+        "x": 760,
+        "y": 480,
+        "kind": "user"
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "uc",
+        "label": {
+          "en": "traces",
+          "zh": "追踪"
+        }
+      },
+      {
+        "from": "tag",
+        "to": "job",
+        "label": {
+          "en": "which warehouse",
+          "zh": "用哪个仓库"
+        }
+      },
+      {
+        "from": "scorers",
+        "to": "job",
+        "label": {
+          "en": "what to run",
+          "zh": "运行什么"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "sessions",
+        "label": {
+          "en": "new traces",
+          "zh": "新追踪"
+        }
+      },
+      {
+        "from": "sessions",
+        "to": "job",
+        "label": {
+          "en": "sampled",
+          "zh": "采样"
+        }
+      },
+      {
+        "from": "job",
+        "to": "fb",
+        "label": {
+          "en": "assessments",
+          "zh": "评估结果"
+        }
+      },
+      {
+        "from": "fb",
+        "to": "tune",
+        "label": {
+          "en": "read, agree?",
+          "zh": "阅读，是否认同？"
+        }
+      },
+      {
+        "from": "tune",
+        "to": "scorers",
+        "label": {
+          "en": "new rates",
+          "zh": "新采样率"
+        },
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "Set the warehouse first, start scorers second, then let the job do the rest and tune from what you read.",
+      "zh": "先设置仓库，再启动评分器，然后让作业完成其余工作，并根据你读到的结果调优。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "app",
+          "uc"
+        ],
+        "text": {
+          "en": "The agent writes one trace per turn, each carrying a session ID.",
+          "zh": "智能体每轮写一条追踪，每条都带会话 ID。"
+        }
+      },
+      {
+        "nodes": [
+          "tag"
+        ],
+        "text": {
+          "en": "You tag the experiment with a SQL warehouse before any scorer exists.",
+          "zh": "在任何评分器存在之前，你先给实验打上 SQL 仓库标签。"
+        }
+      },
+      {
+        "nodes": [
+          "scorers",
+          "job"
+        ],
+        "text": {
+          "en": "The first .start() creates the job; every active scorer is part of each run.",
+          "zh": "第一次 .start() 创建作业；每个活动评分器都参与每次运行。"
+        }
+      },
+      {
+        "nodes": [
+          "sessions"
+        ],
+        "text": {
+          "en": "Traces are grouped into sessions once 5 quiet minutes have passed, then sampled.",
+          "zh": "安静 5 分钟后，追踪被归组为会话，然后采样。"
+        }
+      },
+      {
+        "nodes": [
+          "fb"
+        ],
+        "text": {
+          "en": "Assessments are written back; session results go on the first trace.",
+          "zh": "评估结果被写回；会话结果放在第一条追踪上。"
+        }
+      },
+      {
+        "nodes": [
+          "tune",
+          "scorers"
+        ],
+        "text": {
+          "en": "You read the results, lower stable judges, and stop or delete what is no longer needed.",
+          "zh": "你阅读结果，调低已稳定的评审器，并停止或删除不再需要的。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "Four scorer kinds: built-in judges, Guidelines judges, make_judge custom judges, and @scorer functions.",
+      "zh": "四种评分器：内置评审器、Guidelines 评审器、make_judge 自定义评审器和 @scorer 函数。"
+    },
+    {
+      "en": "Multi-turn judges evaluate sessions grouped by mlflow.trace.session and write to the first trace; none needs ground truth.",
+      "zh": "多轮评审器评估按 mlflow.trace.session 归组的会话，并把结果写到第一条追踪；都不需要标准答案。"
+    },
+    {
+      "en": "For UC-stored traces, call set_databricks_monitoring_sql_warehouse_id() before registering any scorer.",
+      "zh": "对于存放在 UC 中的追踪，在注册任何评分器之前调用 set_databricks_monitoring_sql_warehouse_id()。"
+    },
+    {
+      "en": "The first .start() creates the Trace Metrics Computation Job, which runs about every 15 minutes while any scorer is active.",
+      "zh": "第一次 .start() 会创建追踪指标计算作业，只要有评分器处于活动状态，它就大约每 15 分钟运行一次。"
+    },
+    {
+      "en": "Sample by risk: safety 100%, expensive LLM judges 5 to 20% once stable, 30 to 50% while developing.",
+      "zh": "按风险采样：安全 100%，昂贵的 LLM 评审器稳定后 5% 到 20%，开发期 30% 到 50%。"
+    },
+    {
+      "en": "Custom scorers must be self-contained: imports inside, no class-based scorers, no outside references.",
+      "zh": "自定义评分器必须自包含：import 写在内部、不用基于类的评分器、不引用外部变量。"
+    },
+    {
+      "en": "Lifecycle methods return new objects; always reassign. Stop keeps the scorer, delete removes it, and past assessments survive both.",
+      "zh": "生命周期方法返回新对象；始终重新赋值。stop 保留评分器，delete 删除它，过去的评估结果在两种情况下都会保留。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Setting MLFLOW_TRACING_SQL_WAREHOUSE_ID and expecting the monitoring job to use it. The job reads the experiment tag.",
+      "zh": "设置了 MLFLOW_TRACING_SQL_WAREHOUSE_ID 就以为监控作业会用它。作业读取的是实验标签。"
+    },
+    {
+      "en": "Thinking sample_rate controls how often the job runs. It controls the share of traces or sessions scored.",
+      "zh": "以为 sample_rate 控制作业运行频率。它控制的是被评分的追踪或会话所占比例。"
+    },
+    {
+      "en": "Looking for session-level results on every turn. They are only on the first trace of the session.",
+      "zh": "在每一轮上找会话级结果。它们只在会话的第一条追踪上。"
+    },
+    {
+      "en": "Running the job right after logging a conversation. The session is not complete until the 5-minute buffer passes.",
+      "zh": "刚记录完对话就运行作业。5 分钟缓冲期过去之前，会话还不算完成。"
+    },
+    {
+      "en": "Using Correctness on live traffic. It needs expectations that production traces do not have.",
+      "zh": "在实时流量上使用 Correctness。它需要生产追踪所没有的 expectations。"
+    },
+    {
+      "en": "Granting ALL_PRIVILEGES on trace tables to the job owner. SELECT and MODIFY must be explicit.",
+      "zh": "给作业所有者授予追踪表的 ALL_PRIVILEGES。SELECT 和 MODIFY 必须显式授予。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "Scorers were registered, but every monitoring run fails saying the mlflow.monitoring.sqlWarehouseId tag is missing. The notebook sets MLFLOW_TRACING_SQL_WAREHOUSE_ID. What fixes it?",
+        "zh": "评分器已注册，但每次监控运行都失败，提示缺少 mlflow.monitoring.sqlWarehouseId 标签。笔记本里设置了 MLFLOW_TRACING_SQL_WAREHOUSE_ID。怎么修？"
+      },
+      "options": [
+        {
+          "en": "Grant ALL_PRIVILEGES on the schema",
+          "zh": "对 schema 授予 ALL_PRIVILEGES"
+        },
+        {
+          "en": "Set the environment variable in the job instead",
+          "zh": "改为在作业中设置该环境变量"
+        },
+        {
+          "en": "Call set_databricks_monitoring_sql_warehouse_id() for the experiment",
+          "zh": "为该实验调用 set_databricks_monitoring_sql_warehouse_id()"
+        },
+        {
+          "en": "Lower every sample rate to 0.05",
+          "zh": "把所有采样率降到 0.05"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "The job runs separately and reads the warehouse from the experiment tag that this function sets; the environment variable only affects your process.",
+        "zh": "作业独立运行，从这个函数设置的实验标签中读取仓库；环境变量只影响你自己的进程。"
+      }
+    },
+    {
+      "q": {
+        "en": "Where does ConversationCompleteness write its result for a three-turn session?",
+        "zh": "ConversationCompleteness 对一个三轮会话的结果写在哪里？"
+      },
+      "options": [
+        {
+          "en": "On the first trace of the session",
+          "zh": "会话的第一条追踪上"
+        },
+        {
+          "en": "On every trace of the session",
+          "zh": "会话的每条追踪上"
+        },
+        {
+          "en": "On the last trace of the session",
+          "zh": "会话的最后一条追踪上"
+        },
+        {
+          "en": "In a separate MLflow run",
+          "zh": "一个单独的 MLflow run 中"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Multi-turn assessments attach to the first trace in the session.",
+        "zh": "多轮评估结果附在会话的第一条追踪上。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which custom scorer will fail when it runs remotely?",
+        "zh": "哪个自定义评分器在远端运行时会失败？"
+      },
+      "options": [
+        {
+          "en": "A @scorer that imports re inside the function",
+          "zh": "在函数内部 import re 的 @scorer"
+        },
+        {
+          "en": "A @scorer with aggregations=[\"mean\"]",
+          "zh": "带 aggregations=[\"mean\"] 的 @scorer"
+        },
+        {
+          "en": "A @scorer that returns a bool",
+          "zh": "返回 bool 的 @scorer"
+        },
+        {
+          "en": "A Scorer subclass that uses a module-level THRESHOLD constant",
+          "zh": "使用模块级 THRESHOLD 常量的 Scorer 子类"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Class-based scorers cannot be serialized for remote execution, and outside references are not allowed either.",
+        "zh": "基于类的评分器无法序列化以便远端执行，也不允许引用外部变量。"
+      }
+    },
+    {
+      "q": {
+        "en": "A team runs Safety at 100%, and an LLM completeness judge at 50% for two months with a flat pass rate. What is the most reasonable change?",
+        "zh": "某团队以 100% 运行 Safety，以 50% 运行一个 LLM 完整性评审器两个月，通过率一直平稳。最合理的调整是什么？"
+      },
+      "options": [
+        {
+          "en": "Lower Safety to 5%",
+          "zh": "把 Safety 降到 5%"
+        },
+        {
+          "en": "Lower completeness to about 5% with .update()",
+          "zh": "用 .update() 把完整性评审器降到约 5%"
+        },
+        {
+          "en": "Delete both and rely on traces",
+          "zh": "两个都删掉，只看追踪"
+        },
+        {
+          "en": "Raise completeness to 100%",
+          "zh": "把完整性评审器提高到 100%"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Stable LLM judges can drop to 5 to 20%; safety stays at 100% because missing a violation costs far more than scoring.",
+        "zh": "稳定的 LLM 评审器可以降到 5% 到 20%；安全保持 100%，因为漏掉违规的代价远高于评分成本。"
+      }
+    },
+    {
+      "q": {
+        "en": "After `s2 = s.update(sampling_config=ScorerSamplingConfig(sample_rate=0.1))`, what is `s.sample_rate` if it was 0.5?",
+        "zh": "执行 `s2 = s.update(sampling_config=ScorerSamplingConfig(sample_rate=0.1))` 后，如果原来是 0.5，`s.sample_rate` 是多少？"
+      },
+      "options": [
+        {
+          "en": "0.1",
+          "zh": "0.1"
+        },
+        {
+          "en": "0",
+          "zh": "0"
+        },
+        {
+          "en": "0.5",
+          "zh": "0.5"
+        },
+        {
+          "en": "None",
+          "zh": "None"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Lifecycle methods return a new object; the original object keeps its old values even though the server changed.",
+        "zh": "生命周期方法返回新对象；即使服务器上已改变，原对象仍保留旧值。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which statement about stop versus delete is correct?",
+        "zh": "关于 stop 与 delete，哪种说法正确？"
+      },
+      "options": [
+        {
+          "en": "Delete only works on stopped scorers",
+          "zh": "delete 只对已停止的评分器有效"
+        },
+        {
+          "en": "Stop removes past assessments from traces",
+          "zh": "stop 会从追踪上删除过去的评估结果"
+        },
+        {
+          "en": "Stop keeps the scorer registered and restartable; delete removes it; both keep past assessments",
+          "zh": "stop 保留评分器的注册并可重启；delete 删除它；两者都保留过去的评估结果"
+        },
+        {
+          "en": "Both keep the background job running",
+          "zh": "两者都会让后台作业继续运行"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "That is the lifecycle. The job stops once no scorer has a rate above 0.",
+        "zh": "这就是生命周期。当没有评分器的采样率大于 0 时，作业就会停止。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which judge needs ground truth, making it a poor fit for unlabeled production traffic?",
+        "zh": "哪个评审器需要标准答案，因此不适合无标签的生产流量？"
+      },
+      "options": [
+        {
+          "en": "Safety",
+          "zh": "Safety"
+        },
+        {
+          "en": "UserFrustration",
+          "zh": "UserFrustration"
+        },
+        {
+          "en": "RelevanceToQuery",
+          "zh": "RelevanceToQuery"
+        },
+        {
+          "en": "Correctness",
+          "zh": "Correctness"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Correctness compares against expected facts; the others judge the trace on its own.",
+        "zh": "Correctness 要与预期事实比较；其他评审器只根据追踪本身判断。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "f1",
+      "front": {
+        "en": "Scorer vs judge",
+        "zh": "评分器与评审器"
+      },
+      "back": {
+        "en": "A scorer is any assessment function; a judge is an LLM-based scorer.",
+        "zh": "评分器是任何评估函数；评审器是基于 LLM 的评分器。"
+      }
+    },
+    {
+      "id": "f2",
+      "front": {
+        "en": "First call before registering scorers on UC traces",
+        "zh": "在 UC 追踪上注册评分器之前的第一个调用"
+      },
+      "back": {
+        "en": "set_databricks_monitoring_sql_warehouse_id(sql_warehouse_id=...), saved as the mlflow.monitoring.sqlWarehouseId tag.",
+        "zh": "set_databricks_monitoring_sql_warehouse_id(sql_warehouse_id=...)，保存为 mlflow.monitoring.sqlWarehouseId 标签。"
+      }
+    },
+    {
+      "id": "f3",
+      "front": {
+        "en": "Three built-in conversation judges used in the lab",
+        "zh": "实验中用到的三个内置会话评审器"
+      },
+      "back": {
+        "en": "They are ConversationCompleteness, UserFrustration and ConversationalSafety.",
+        "zh": "三个分别是 ConversationCompleteness、UserFrustration、ConversationalSafety。"
+      }
+    },
+    {
+      "id": "f4",
+      "front": {
+        "en": "When is a session complete?",
+        "zh": "会话何时算完成？"
+      },
+      "back": {
+        "en": "After 5 minutes with no new trace (MLFLOW_ONLINE_SCORING_DEFAULT_SESSION_COMPLETION_BUFFER_SECONDS).",
+        "zh": "5 分钟内没有新追踪之后（MLFLOW_ONLINE_SCORING_DEFAULT_SESSION_COMPLETION_BUFFER_SECONDS）。"
+      }
+    },
+    {
+      "id": "f5",
+      "front": {
+        "en": "Sampling bands",
+        "zh": "采样区间"
+      },
+      "back": {
+        "en": "Safety 100%; stable LLM judges 5 to 20%; development 30 to 50%; code scorers high.",
+        "zh": "安全 100%；稳定的 LLM 评审器 5% 到 20%；开发期 30% 到 50%；代码评分器较高。"
+      }
+    },
+    {
+      "id": "f6",
+      "front": {
+        "en": "Who does the monitoring job run as?",
+        "zh": "监控作业以谁的身份运行？"
+      },
+      "back": {
+        "en": "The user who registered the first scorer; needs CAN USE (warehouse), CAN EDIT (experiment), SELECT + MODIFY (tables).",
+        "zh": "注册第一个评分器的用户；需要 CAN USE（仓库）、CAN EDIT（实验）、SELECT + MODIFY（表）。"
+      }
+    },
+    {
+      "id": "f7",
+      "front": {
+        "en": "Template variable for a session-level make_judge",
+        "zh": "会话级 make_judge 的模板变量"
+      },
+      "back": {
+        "en": "{{conversation}}, combinable only with {{expectations}}.",
+        "zh": "{{conversation}}，只能与 {{expectations}} 组合。"
+      }
+    },
+    {
+      "id": "f8",
+      "front": {
+        "en": "Maximum scorers per experiment",
+        "zh": "每个实验最多几个评分器"
+      },
+      "back": {
+        "en": "20.",
+        "zh": "20 个。"
+      }
+    },
+    {
+      "id": "f9",
+      "front": {
+        "en": "Fetch a UI-made scorer in code",
+        "zh": "在代码中获取界面创建的评分器"
+      },
+      "back": {
+        "en": "get_scorer(name=\"professional\"), against the active experiment.",
+        "zh": "get_scorer(name=\"professional\")，在当前活动实验中查找。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "Experiments host traces, scorers and assessments.",
+        "zh": "实验承载追踪、评分器和评估结果。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b05",
+      "anchor": "s-jobs",
+      "why": {
+        "en": "The trace metrics computation job is a Lakeflow job.",
+        "zh": "追踪指标计算作业是一个 Lakeflow 作业。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b04",
+      "anchor": "s-warehouse",
+      "why": {
+        "en": "The SQL warehouse the job reads traces through.",
+        "zh": "作业读取追踪所用的 SQL 仓库。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b09",
+      "anchor": "s-ops",
+      "why": {
+        "en": "Monitoring and cost control in day-to-day operations.",
+        "zh": "日常运维中的监控与成本控制。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac2",
+      "why": {
+        "en": "Production scorers: register, start, sample, backfill.",
+        "zh": "生产评分器：注册、启动、采样、回填。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac1",
+      "why": {
+        "en": "Offline gates and online monitoring as one loop.",
+        "zh": "离线关卡与在线监控构成一个闭环。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "ac3",
+      "why": {
+        "en": "make_judge, @scorer and Feedback rationales.",
+        "zh": "make_judge、@scorer 和 Feedback 理由。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.4",
+      "anchor": "s3",
+      "why": {
+        "en": "Evaluation versus monitoring.",
+        "zh": "评估与监控的区别。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h10",
+      "why": {
+        "en": "Guideline and custom judges built offline first.",
+        "zh": "先在离线环境中构建的准则评审器和自定义评审器。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h13",
+      "why": {
+        "en": "How the session IDs these judges rely on are set.",
+        "zh": "这些评审器所依赖的会话 ID 是如何设置的。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h15",
+      "why": {
+        "en": "Next: backfill scorers and query their results with SQL.",
+        "zh": "下一步：回填评分器，并用 SQL 查询它们的结果。"
+      }
+    }
+  ],
+  "services": [
+    "production-monitoring",
+    "mlflow-judges",
+    "mlflow-scorers",
+    "guidelines-judge",
+    "mlflow-tracing",
+    "lakeflow-jobs",
+    "unity-catalog"
+  ],
+  "sources": [
+    {
+      "title": "Production monitoring for GenAI",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/production-monitoring"
+    },
+    {
+      "title": "Scorers and judges: concepts",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/scorers"
+    },
+    {
+      "title": "Custom scorers",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-scorers"
+    },
+    {
+      "title": "MLflow 3 for GenAI concepts",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/concepts/"
+    },
+    {
+      "title": "Store traces in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/trace-unity-catalog"
+    }
+  ]
+}

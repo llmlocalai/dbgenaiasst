@@ -1,6 +1,6 @@
 // Server-only keyword retrieval over lessons, glossary and services. Used to ground the AI tutor
 // and as the offline fallback when no Anthropic credentials are configured.
-import { glossary, lessons, services } from './content';
+import { glossary, labs, lessons, services } from './content';
 import type { Bi } from './types';
 
 export interface Doc { id: string; kind: 'section' | 'keypoint' | 'trap' | 'term' | 'service'; task?: string; title: Bi; text: Bi; link: string }
@@ -24,6 +24,11 @@ function build() {
     for (const s of l.sections) d.push({ id: `${l.id}#${s.id}`, kind: 'section', task: l.id, title: s.heading, text: s.body, link: `/learn/${l.id}/` });
     l.keyPoints.forEach((k, i) => d.push({ id: `${l.id}#kp${i}`, kind: 'keypoint', task: l.id, title: { en: `Key point · ${l.id}`, zh: `要点 · ${l.id}` }, text: k, link: `/learn/${l.id}/` }));
     l.traps.forEach((k, i) => d.push({ id: `${l.id}#trap${i}`, kind: 'trap', task: l.id, title: { en: `Exam trap · ${l.id}`, zh: `考试陷阱 · ${l.id}` }, text: k, link: `/learn/${l.id}/` }));
+  }
+  // Hands-on labs: concepts and worked steps, so the tutor can point at runnable examples.
+  for (const l of labs()) {
+    for (const c of l.concepts) d.push({ id: `${l.id}#${c.id}`, kind: 'section', title: c.heading, text: c.body, link: `/labs/${l.id}/` });
+    for (const p of l.parts) for (const st of p.steps) d.push({ id: `${l.id}#${st.id}`, kind: 'section', title: { en: `Lab ${l.id.slice(1)} · ${st.title.en}`, zh: `实验 ${l.id.slice(1)} · ${st.title.zh}` }, text: { en: `${st.explain.en} ${st.pitfall?.en ?? ''}`, zh: `${st.explain.zh} ${st.pitfall?.zh ?? ''}` }, link: `/labs/${l.id}/?tab=worked#${st.id}` });
   }
   for (const t of glossary()) d.push({ id: `term:${t.id}`, kind: 'term', title: t.term, text: t.def, link: `/glossary/?q=${encodeURIComponent(t.term.en)}` });
   for (const s of services()) d.push({ id: `svc:${s.id}`, kind: 'service', title: { en: s.name, zh: s.zh || s.name }, text: { en: `${s.summary.en} Use when: ${s.useWhen.en} Not when: ${s.notWhen.en}`, zh: `${s.summary.zh} 适用：${s.useWhen.zh} 不适用：${s.notWhen.zh}` }, link: `/services/${s.id}/` });

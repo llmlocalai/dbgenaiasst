@@ -1,0 +1,1248 @@
+{
+ "id": "h01",
+ "course": {
+  "id": "5857",
+  "title": {
+   "en": "Building RAG Agents with Agent Bricks",
+   "zh": "Building RAG Agents with Agent Bricks（使用 Agent Bricks 构建 RAG 智能体）"
+  },
+  "notebooks": [
+   "01 Lecture - Retrieval Agents and Lakebase Search on Databricks",
+   "03 Lab - Information Retrieval with Lakebase Search",
+   "08 Lecture - APPENDIX"
+  ]
+ },
+ "title": {
+  "en": "Lakebase Search: vector, keyword and hybrid SQL",
+  "zh": "Lakebase Search：向量、关键词与混合 SQL 检索"
+ },
+ "summary": {
+  "en": "Search document chunks inside a Lakebase Postgres database. Embed a question with ai_query(), rank chunks by cosine distance with the pgvector <=> operator, rank them by BM25 with <@>, compare with classic ts_rank, then fuse both lists with Reciprocal Rank Fusion and with a weighted score.",
+  "zh": "在 Lakebase Postgres 数据库内部检索文档分块。用 ai_query() 把问题向量化，用 pgvector 的 <=> 运算符按余弦距离排序，用 <@> 按 BM25 排序，再与经典的 ts_rank 对比，最后用倒数排名融合（RRF）和加权分数把两份结果合并。"
+ },
+ "minutes": 50,
+ "level": 2,
+ "objectives": [
+  {
+   "en": "Create a Lakebase project with Lakebase Search enabled and explain what the setup builds",
+   "zh": "创建启用了 Lakebase Search 的 Lakebase 项目，并说明初始化脚本构建了什么"
+  },
+  {
+   "en": "Connect to Lakebase from a notebook with short-lived OAuth credentials",
+   "zh": "在 Notebook 中用短期 OAuth 凭据连接 Lakebase"
+  },
+  {
+   "en": "Run vector similarity search with the cosine distance operator <=> over a lakebase_ann index",
+   "zh": "在 lakebase_ann 索引上用余弦距离运算符 <=> 执行向量相似度检索"
+  },
+  {
+   "en": "Run keyword search with the lakebase_bm25 operator <@> and compare it with Postgres ts_rank",
+   "zh": "用 lakebase_bm25 的 <@> 运算符执行关键词检索，并与 Postgres 的 ts_rank 对比"
+  },
+  {
+   "en": "Combine both signals with Reciprocal Rank Fusion and with a normalized weighted score",
+   "zh": "用倒数排名融合（RRF）以及归一化后的加权分数合并两种信号"
+  },
+  {
+   "en": "Decide when Lakebase Search fits better than AI Search",
+   "zh": "判断何时 Lakebase Search 比 AI Search 更合适"
+  }
+ ],
+ "setup": {
+  "en": "- **Compute**: Serverless, environment version 6, for the notebook cells. The search SQL itself runs on Lakebase compute.\n- **Lakebase project**: open **Lakebase Postgres** from the app switcher, click **New Project**, name it `<your-user>-lb-search` (the first notebook cell prints the exact name), pick Postgres 18 and create it. Then open the project's **Settings** and click **Enable Lakebase Search**.\n- **Classroom setup** (`%run ./Includes/Classroom-Setup-03`) connects to that project, installs the extensions, loads a small table `doc_chunks` in `databricks_postgres.public` (Airbnb listing chunks with 1024-dimension embeddings and a tsvector column) and builds both search indexes.\n- **SQL editor**: either the Lakehouse **SQL Editor** with compute type **Lakebase Postgres** attached to your project, or the **SQL Editor** inside the Lakebase app.\n- **Embedding endpoint**: `databricks-qwen3-embedding-0-6b` (pay-per-token) for embedding the question.",
+  "zh": "- **计算资源**：Notebook 单元使用 Serverless，环境版本 6。检索 SQL 本身在 Lakebase 计算资源上运行。\n- **Lakebase 项目**：从应用切换器打开 **Lakebase Postgres**，点击 **New Project**，命名为 `<your-user>-lb-search`（Notebook 第一个单元会打印准确名称），选择 Postgres 18 后创建。然后打开项目的 **Settings**，点击 **Enable Lakebase Search**。\n- **课堂初始化**（`%run ./Includes/Classroom-Setup-03`）会连接该项目、安装扩展、在 `databricks_postgres.public` 中加载一张小表 `doc_chunks`（Airbnb 房源分块，带 1024 维向量和一个 tsvector 列），并构建两个检索索引。\n- **SQL 编辑器**：可以用 Lakehouse 的 **SQL Editor**，把计算类型选为 **Lakebase Postgres** 并附加到你的项目；也可以用 Lakebase 应用里的 **SQL Editor**。\n- **Embedding 端点**：用 `databricks-qwen3-embedding-0-6b`（按 token 计费）把问题向量化。"
+ },
+ "concepts": [
+  {
+   "id": "c-why",
+   "heading": {
+    "en": "Why search inside Postgres at all",
+    "zh": "为什么要在 Postgres 内部做检索"
+   },
+   "body": {
+    "en": "Managed retrieval such as Genie Agents or AI Search is a separate service: your app calls it, gets chunks back, then queries its own database for everything else. When the data already lives in an operational database (reviews, tickets, product rows), **Lakebase Search** lets one SQL statement search, JOIN and filter in the same transaction, with Postgres GRANTs on the same tables.\n\nIt ships as two managed extensions:\n- `lakebase_vector`: the `lakebase_ann` index type, pgvector-compatible syntax, IVF partitions with RaBitQ quantization. It scales past a billion vectors, builds much faster than HNSW and survives scale-to-zero.\n- `lakebase_text`: the `lakebase_bm25` index type over `tsvector` columns, with Block-Max WAND so only the top K rows are scored.",
+    "zh": "Genie Agents 或 AI Search 这类托管检索是一个独立服务：应用调用它，拿回分块，再去自己的数据库查其他数据。如果数据本来就在业务数据库里（评论、工单、商品行），**Lakebase Search** 能让一条 SQL 在同一个事务中完成检索、JOIN 和过滤，并且在同一批表上沿用 Postgres 的 GRANT 权限。\n\n它以两个托管扩展的形式提供：\n- `lakebase_vector`：提供 `lakebase_ann` 索引类型，语法与 pgvector 兼容，采用 IVF 分区加 RaBitQ 量化。可扩展到十亿级以上向量，构建速度远快于 HNSW，并且在缩容到零后依然保留。\n- `lakebase_text`：在 `tsvector` 列上提供 `lakebase_bm25` 索引类型，借助 Block-Max WAND 只为前 K 行打分。"
+   }
+  },
+  {
+   "id": "c-ops",
+   "heading": {
+    "en": "Two operators, two sort directions",
+    "zh": "两个运算符，两种排序方向"
+   },
+   "body": {
+    "en": "| Search | Operator | What it returns | Best first |\n|---|---|---|---|\n| Vector, cosine | `embedding <=> query_vector` | cosine **distance** (0 means identical direction) | `ORDER BY ... ASC` |\n| Vector, L2 | `<->` | Euclidean distance | ascending |\n| Vector, inner product | `<#>` | **negative** inner product | ascending |\n| Keyword, BM25 | `tsvector <@> to_bm25query(...)` | **negative** BM25 score | ascending |\n| Keyword, classic Postgres | `ts_rank(tsvector, tsquery)` | positive rank | `ORDER BY ... DESC` |\n\nThe operator class you index with must match the operator you query with: an index built with `vector_cosine_ops` serves `<=>`. Most text embedding models are meant for cosine.",
+    "zh": "| 检索方式 | 运算符 | 返回值 | 最佳结果在 |\n|---|---|---|---|\n| 向量，余弦 | `embedding <=> query_vector` | 余弦**距离**（0 表示方向完全一致） | `ORDER BY ... ASC` |\n| 向量，L2 | `<->` | 欧氏距离 | 升序 |\n| 向量，内积 | `<#>` | **负的**内积 | 升序 |\n| 关键词，BM25 | `tsvector <@> to_bm25query(...)` | **负的** BM25 分数 | 升序 |\n| 关键词，经典 Postgres | `ts_rank(tsvector, tsquery)` | 正的排名分 | `ORDER BY ... DESC` |\n\n建索引时用的运算符类必须与查询时的运算符一致：用 `vector_cosine_ops` 建的索引服务于 `<=>`。大多数文本 Embedding 模型都按余弦设计。"
+   }
+  },
+  {
+   "id": "c-fuse",
+   "heading": {
+    "en": "Fusing two rankings: RRF versus weighted scores",
+    "zh": "融合两份排名：RRF 与加权分数"
+   },
+   "body": {
+    "en": "Cosine distance and BM25 live on different scales, so you cannot simply add them.\n- **Reciprocal Rank Fusion (RRF)** ignores the raw scores and uses only positions: each list contributes `1 / (k + rank)`, with `k = 60` by convention. A chunk ranked well by either list surfaces; a chunk ranked well by both rises to the top. No tuning needed.\n- **Weighted scoring** keeps the scores: turn distance into similarity (`1 - distance`), flip and normalize BM25 to 0..1, then compute `w_vec * sim + w_kw * kw`. It lets you lean toward exact terms or meaning, but the weights need tuning and the normalization matters.",
+    "zh": "余弦距离和 BM25 的数值尺度不同，不能直接相加。\n- **倒数排名融合（RRF）**忽略原始分数，只看名次：每份列表贡献 `1 / (k + rank)`，惯例取 `k = 60`。任一列表中排名靠前的分块都会出现，两份列表都靠前的分块会升到最前。无需调参。\n- **加权打分**保留分数：把距离转为相似度（`1 - distance`），把 BM25 取反并归一化到 0..1，再计算 `w_vec * sim + w_kw * kw`。它可以让结果偏向精确词或语义，但权重需要调优，归一化方式也很关键。"
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "p-setup",
+   "title": {
+    "en": "Set up the project and inspect the table",
+    "zh": "搭建项目并查看数据表"
+   },
+   "intro": {
+    "en": "Create the Lakebase project the setup expects, see what the setup builds, and connect to it from Python.",
+    "zh": "创建初始化脚本所需的 Lakebase 项目，看清它构建了什么，并从 Python 连接上去。"
+   },
+   "steps": [
+    {
+     "id": "s-name",
+     "title": {
+      "en": "Compute your project name",
+      "zh": "计算项目名称"
+     },
+     "explain": {
+      "en": "The setup looks up a project by a name derived from your user name. Run this cell, copy the printed value, and use it as the project name when you click **New Project** in Lakebase Postgres. Then enable Lakebase Search in the project settings.",
+      "zh": "初始化脚本按照由用户名推导出的名称查找项目。运行这个单元，复制打印出的值，在 Lakebase Postgres 中点击 **New Project** 时用它作为项目名。然后在项目设置里启用 Lakebase Search。"
+     },
+     "code": {
+      "en": "# Derive the project name the setup script will look for\nusername = spark.sql(\"SELECT current_user()\").first()[0]\nprint(f\"{username.split('@')[0].replace('.', '-').replace('_', '-')}-lb-search\")",
+      "zh": "# 推导初始化脚本将要查找的项目名称\nusername = spark.sql(\"SELECT current_user()\").first()[0]\nprint(f\"{username.split('@')[0].replace('.', '-').replace('_', '-')}-lb-search\")"
+     },
+     "lang": "python",
+     "output": "labuser-123abc-lb-search",
+     "why": {
+      "en": "The setup is deterministic: it calls get_project on that exact slug. Getting the name right is the whole precondition for the rest of the lab.",
+      "zh": "初始化过程是确定性的：它按这个准确的名称调用 get_project。名称正确是后续所有步骤的前提。"
+     },
+     "pitfall": {
+      "en": "A typo or underscores instead of hyphens gives \"Lakebase project not found: labuser-xxx-lb-search\". Forgetting **Enable Lakebase Search** does not fail loudly: the setup falls back to plain pgvector with HNSW and GIN indexes, and the BM25 queries later will not work.",
+      "zh": "拼写错误或把连字符写成下划线，会报 \"Lakebase project not found: labuser-xxx-lb-search\"。忘记点 **Enable Lakebase Search** 则不会明显报错：初始化会退回到普通 pgvector 加 HNSW 和 GIN 索引，后面的 BM25 查询将无法运行。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b08",
+       "anchor": "s-lakebase",
+       "why": {
+        "en": "Where Lakebase lives in the app switcher and what a project is.",
+        "zh": "Lakebase 在应用切换器中的位置，以及项目是什么。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-ddl",
+     "title": {
+      "en": "See what the setup builds",
+      "zh": "看清初始化构建了什么"
+     },
+     "explain": {
+      "en": "This is the SQL the setup runs for you, trimmed. It installs both extensions, creates a table with a `vector(1024)` column and a `tsvector` column, loads the rows, and only then builds the two indexes. You can run the same statements on your own tables.",
+      "zh": "这是初始化替你执行的 SQL（已精简）。它安装两个扩展，建一张带 `vector(1024)` 列和 `tsvector` 列的表，加载数据，然后才构建两个索引。你也可以在自己的表上执行同样的语句。"
+     },
+     "code": {
+      "en": "-- Needs \"Enable Lakebase Search\" in the project settings\nCREATE EXTENSION IF NOT EXISTS lakebase_vector CASCADE;\nCREATE EXTENSION IF NOT EXISTS lakebase_text;\n\nCREATE TABLE doc_chunks (\n  chunk_id        TEXT PRIMARY KEY,\n  filename        TEXT,\n  chunk_text      TEXT,\n  doc_type        TEXT,\n  metadata        JSONB,\n  embedding_model TEXT,\n  embedding       vector(1024),\n  chunk_tsvector  tsvector\n);\n-- ... rows are inserted here ...\n\n-- Build the indexes after loading: BM25 computes corpus statistics at build time\nCREATE INDEX doc_chunks_emb_idx ON doc_chunks\n  USING lakebase_ann (embedding vector_cosine_ops);\nCREATE INDEX doc_chunks_ts_idx ON doc_chunks\n  USING lakebase_bm25 (chunk_tsvector);",
+      "zh": "-- 需要先在项目设置中点击 \"Enable Lakebase Search\"\nCREATE EXTENSION IF NOT EXISTS lakebase_vector CASCADE;\nCREATE EXTENSION IF NOT EXISTS lakebase_text;\n\nCREATE TABLE doc_chunks (\n  chunk_id        TEXT PRIMARY KEY,\n  filename        TEXT,\n  chunk_text      TEXT,\n  doc_type        TEXT,\n  metadata        JSONB,\n  embedding_model TEXT,\n  embedding       vector(1024),\n  chunk_tsvector  tsvector\n);\n-- ... 在这里插入数据行 ...\n\n-- 加载数据后再建索引：BM25 在构建时计算语料统计信息\nCREATE INDEX doc_chunks_emb_idx ON doc_chunks\n  USING lakebase_ann (embedding vector_cosine_ops);\nCREATE INDEX doc_chunks_ts_idx ON doc_chunks\n  USING lakebase_bm25 (chunk_tsvector);"
+     },
+     "lang": "sql",
+     "output": "Lakebase Search extensions installed (lakebase_vector, lakebase_text).\nTable doc_chunks created.\nInserted 4 rows into doc_chunks.\nlakebase_ann index built on doc_chunks.embedding (cosine).\nlakebase_bm25 index built on doc_chunks.chunk_tsvector.",
+     "why": {
+      "en": "Remember the index names. The BM25 query has to name its index (doc_chunks_ts_idx), and the cosine operator class decides which distance operator the ANN index can serve.",
+      "zh": "记住索引名称。BM25 查询必须写出它的索引名（doc_chunks_ts_idx），而余弦运算符类决定了 ANN 索引能服务哪个距离运算符。"
+     },
+     "pitfall": {
+      "en": "If CREATE EXTENSION fails with a message about shared_preload_libraries, Lakebase Search is not enabled on the project. Enable it in Settings rather than trying to install pgvector by hand.",
+      "zh": "如果 CREATE EXTENSION 报出与 shared_preload_libraries 有关的错误，说明项目没有启用 Lakebase Search。请在 Settings 中启用，而不是手动安装 pgvector。"
+     }
+    },
+    {
+     "id": "s-connect",
+     "title": {
+      "en": "Connect from Python and inspect the rows",
+      "zh": "从 Python 连接并查看数据行"
+     },
+     "explain": {
+      "en": "The setup hands you an `lb_connect` function. Each call asks the workspace for a fresh database credential and opens a psycopg connection, so you never paste a password. Use it to look at what is in the table.",
+      "zh": "初始化脚本给你一个 `lb_connect` 函数。每次调用都会向工作区申请一个新的数据库凭据并打开 psycopg 连接，所以你不需要粘贴任何密码。用它来看看表里有什么。"
+     },
+     "code": {
+      "en": "# What lb_connect does under the hood (from the course setup helpers)\ndef _connect():\n    cred = w.postgres.generate_database_credential(endpoint=endpoint_name)\n    return psycopg.connect(host=host, dbname=\"databricks_postgres\",\n                           user=user_email, password=cred.token,\n                           sslmode=\"require\", autocommit=True)\n\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(\"\"\"\n        SELECT chunk_id, filename, embedding_model,\n               vector_dims(embedding) AS dims, LEFT(chunk_text, 60) AS preview\n        FROM doc_chunks ORDER BY chunk_id LIMIT 4\"\"\")\n    for row in cur.fetchall():\n        print(row)",
+      "zh": "# lb_connect 的内部实现（来自课程初始化辅助代码）\ndef _connect():\n    cred = w.postgres.generate_database_credential(endpoint=endpoint_name)\n    return psycopg.connect(host=host, dbname=\"databricks_postgres\",\n                           user=user_email, password=cred.token,\n                           sslmode=\"require\", autocommit=True)\n\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(\"\"\"\n        SELECT chunk_id, filename, embedding_model,\n               vector_dims(embedding) AS dims, LEFT(chunk_text, 60) AS preview\n        FROM doc_chunks ORDER BY chunk_id LIMIT 4\"\"\")\n    for row in cur.fetchall():\n        print(row)"
+     },
+     "lang": "python",
+     "output": "('3891ca97...-0-2026...', 'dbfs:/Volumes/.../listings/airbnb_listings.pdf', 'databricks-agent-bricks-embedding-v1', 1024, 'Property ID: 958\\nSection Header: Bright, Modern Garden Unit')\n...",
+     "why": {
+      "en": "Two things to check before searching: the vector dimension (1024) that every query vector must match, and the embedding_model column that tells you which model produced the stored vectors.",
+      "zh": "检索前要确认两件事：向量维度（1024），所有查询向量都必须与之一致；以及 embedding_model 列，它告诉你存储的向量是由哪个模型生成的。"
+     },
+     "pitfall": {
+      "en": "The credential is a short-lived OAuth token (about an hour). Holding one connection open for a long job will eventually fail; call lb_connect() again instead of caching the token.",
+      "zh": "该凭据是短期 OAuth 令牌（约一小时）。长时间任务中一直保持同一个连接最终会失败；请重新调用 lb_connect()，而不是缓存令牌。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-vector",
+   "title": {
+    "en": "Vector similarity search",
+    "zh": "向量相似度检索"
+   },
+   "intro": {
+    "en": "Turn a natural-language question into a 1024-number vector, then let the lakebase_ann index find the closest chunks.",
+    "zh": "把自然语言问题转成 1024 个数字的向量，再让 lakebase_ann 索引找出最接近的分块。"
+   },
+   "steps": [
+    {
+     "id": "s-embed",
+     "title": {
+      "en": "Embed the question with ai_query()",
+      "zh": "用 ai_query() 把问题向量化"
+     },
+     "explain": {
+      "en": "`ai_query(endpoint, request)` calls a served model from SQL. Pointed at an embedding endpoint, it returns an array of floats. The lab then writes the array to a small `embedding.txt` file so you can paste it into the Lakebase SQL editor.",
+      "zh": "`ai_query(endpoint, request)` 在 SQL 中调用一个已部署的模型。指向 Embedding 端点时，它返回一个浮点数数组。实验随后把这个数组写入一个小文件 `embedding.txt`，方便你粘贴到 Lakebase 的 SQL 编辑器中。"
+     },
+     "code": {
+      "en": "import json\nembedding_df = spark.sql(\"\"\"\n  SELECT ai_query(\n    'databricks-qwen3-embedding-0-6b',\n    'I want a Victorian house in Hayes Valley for a month-long stay.'\n  ) AS embedding\n\"\"\")\nembedding = embedding_df.collect()[0][\"embedding\"]\nprint(len(embedding), embedding[:3])\n\n# Save it next to the notebook so you can paste it into the SQL editor\nwith open(\"./embedding.txt\", \"w\") as f:\n    f.write(json.dumps(list(embedding)))",
+      "zh": "import json\nembedding_df = spark.sql(\"\"\"\n  SELECT ai_query(\n    'databricks-qwen3-embedding-0-6b',\n    'I want a Victorian house in Hayes Valley for a month-long stay.'\n  ) AS embedding\n\"\"\")\nembedding = embedding_df.collect()[0][\"embedding\"]\nprint(len(embedding), embedding[:3])\n\n# 保存到 Notebook 同级目录，方便粘贴到 SQL 编辑器\nwith open(\"./embedding.txt\", \"w\") as f:\n    f.write(json.dumps(list(embedding)))"
+     },
+     "lang": "python",
+     "output": "1024 [0.0213, -0.0458, 0.0071]",
+     "why": {
+      "en": "The vector must have exactly as many numbers as the column, or Postgres rejects the comparison. That is why the lab asks you to read the column dimension first.",
+      "zh": "向量的数字个数必须与列的维度完全一致，否则 Postgres 会拒绝比较。这就是实验先让你查看列维度的原因。"
+     },
+     "pitfall": {
+      "en": "Matching dimensions is necessary but not sufficient. Distances only mean something when the question and the chunks were embedded by the same model. The lab table records databricks-agent-bricks-embedding-v1 in embedding_model while the question uses databricks-qwen3-embedding-0-6b; both give 1024 numbers so the SQL runs, but in your own projects embed queries with the model that built the index.",
+      "zh": "维度一致是必要条件，但不是充分条件。只有问题和分块由同一个模型向量化时，距离才有意义。实验表的 embedding_model 列记录的是 databricks-agent-bricks-embedding-v1，而问题用的是 databricks-qwen3-embedding-0-6b；两者都输出 1024 个数字，所以 SQL 能运行，但在你自己的项目中，请用构建索引的同一个模型来向量化查询。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "4.3",
+       "anchor": "s3",
+       "why": {
+        "en": "ai_query() is the same function used for batch inference over tables.",
+        "zh": "ai_query() 也是对表做批量推理时使用的函数。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-cosine",
+     "title": {
+      "en": "Rank chunks by cosine distance",
+      "zh": "按余弦距离给分块排序"
+     },
+     "explain": {
+      "en": "Run this in the Lakebase SQL editor, pasting the full vector between the quotes. `<=>` returns cosine distance, so the smallest number is the closest chunk.",
+      "zh": "在 Lakebase 的 SQL 编辑器中运行，把完整向量粘贴到引号之间。`<=>` 返回余弦距离，所以数值最小的就是最接近的分块。"
+     },
+     "code": {
+      "en": "SELECT chunk_id,\n       LEFT(chunk_text, 80) AS preview,\n       embedding <=> '[0.0213, -0.0458, 0.0071, ...]' AS distance  -- paste all 1024 numbers\nFROM doc_chunks\nORDER BY distance\nLIMIT 5;",
+      "zh": "SELECT chunk_id,\n       LEFT(chunk_text, 80) AS preview,\n       embedding <=> '[0.0213, -0.0458, 0.0071, ...]' AS distance  -- 粘贴全部 1024 个数字\nFROM doc_chunks\nORDER BY distance\nLIMIT 5;"
+     },
+     "lang": "sql",
+     "output": " chunk_id         | preview                                         | distance\n------------------+-------------------------------------------------+----------\n 3891ca97...-2-.. | Property ID: 1215 Section Header: Victorian ... | 0.501\n 3891ca97...-0-.. | Property ID: 958 Section Header: Bright, Mod... | 0.583\n ...",
+     "why": {
+      "en": "ORDER BY distance plus LIMIT is the shape the ANN index can accelerate: it walks only the nearest IVF partitions instead of scoring every row.",
+      "zh": "ORDER BY distance 加 LIMIT 正是 ANN 索引能够加速的写法：它只扫描最近的 IVF 分区，而不是给每一行打分。"
+     },
+     "pitfall": {
+      "en": "Do not sort DESC. Distance is not similarity: 0 is a perfect match and larger is worse. If you want a similarity score for display, show 1 - distance but keep ordering by the distance.",
+      "zh": "不要用 DESC 排序。距离不是相似度：0 是完全匹配，数值越大越差。如果想展示相似度，可以显示 1 - distance，但排序仍按距离。"
+     }
+    },
+    {
+     "id": "s-param",
+     "title": {
+      "en": "Pass the vector as a parameter from Python",
+      "zh": "从 Python 以参数形式传入向量"
+     },
+     "explain": {
+      "en": "Pasting 1024 numbers is fine once. In an app you bind the vector as a query parameter and cast it to `vector`. This also lets you mix the search with an ordinary filter in the same statement.",
+      "zh": "粘贴 1024 个数字只适合偶尔一次。在应用里，你应把向量作为查询参数绑定并转换为 `vector` 类型。这样还能在同一条语句中把检索与普通过滤条件结合起来。"
+     },
+     "code": {
+      "en": "sql = \"\"\"\n  SELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n         embedding <=> %(qvec)s::vector AS distance\n  FROM doc_chunks\n  WHERE doc_type = %(doc_type)s          -- ordinary SQL filter, same query\n  ORDER BY distance\n  LIMIT %(k)s\"\"\"\n\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(sql, {\"qvec\": json.dumps(list(embedding)), \"doc_type\": \"pdf\", \"k\": 3})\n    for chunk_id, preview, dist in cur.fetchall():\n        print(f\"{dist:.3f}  {preview}\")",
+      "zh": "sql = \"\"\"\n  SELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n         embedding <=> %(qvec)s::vector AS distance\n  FROM doc_chunks\n  WHERE doc_type = %(doc_type)s          -- 普通 SQL 过滤，同一条查询\n  ORDER BY distance\n  LIMIT %(k)s\"\"\"\n\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(sql, {\"qvec\": json.dumps(list(embedding)), \"doc_type\": \"pdf\", \"k\": 3})\n    for chunk_id, preview, dist in cur.fetchall():\n        print(f\"{dist:.3f}  {preview}\")"
+     },
+     "lang": "python",
+     "output": "0.501  Property ID: 1215 Section Header: Victorian ...\n0.583  Property ID: 958 Section Header: Bright, Modern ...\n0.611  Property ID: 2107 Section Header: ...",
+     "why": {
+      "en": "This is the main reason to pick Lakebase Search: search, filter and JOIN happen in one SQL statement against the same governed rows your app already uses.",
+      "zh": "这正是选择 Lakebase Search 的主要理由：检索、过滤和 JOIN 在一条 SQL 语句中完成，作用在应用已经在用、并受权限管控的同一批行上。"
+     },
+     "pitfall": {
+      "en": "Build the statement with parameters, never with f-strings around user text. And check the doc_type values first (SELECT DISTINCT doc_type) so the filter does not silently return nothing.",
+      "zh": "用参数绑定构造语句，绝不要用 f-string 包裹用户输入。另外先确认 doc_type 的取值（SELECT DISTINCT doc_type），以免过滤条件悄悄返回空结果。"
+     }
+    },
+    {
+     "id": "s-knobs",
+     "title": {
+      "en": "Know the ANN tuning knobs",
+      "zh": "了解 ANN 调优参数"
+     },
+     "explain": {
+      "en": "lakebase_ann has three session settings. All default to automatic behavior, and you change them per session when you need more recall for an evaluation run or less latency in serving.",
+      "zh": "lakebase_ann 有三个会话级设置。它们默认都是自动行为，当评估时需要更高召回率、或线上服务需要更低延迟时，再按会话调整。"
+     },
+     "code": {
+      "en": "SHOW lakebase_ann.probes;      -- IVF partitions scanned (default 'auto')\nSHOW lakebase_ann.epsilon;     -- how many candidates get a full-precision rerank\nSET  lakebase_ann.prefilter = on;  -- apply cheap, selective WHERE filters first\n\nSELECT chunk_id, embedding <=> '[...]' AS distance\nFROM doc_chunks\nWHERE filename LIKE '%airbnb_listings.pdf'\nORDER BY distance LIMIT 5;",
+      "zh": "SHOW lakebase_ann.probes;      -- 扫描的 IVF 分区数（默认 'auto'）\nSHOW lakebase_ann.epsilon;     -- 有多少候选会以全精度重新排序\nSET  lakebase_ann.prefilter = on;  -- 先应用代价低、选择性高的 WHERE 过滤\n\nSELECT chunk_id, embedding <=> '[...]' AS distance\nFROM doc_chunks\nWHERE filename LIKE '%airbnb_listings.pdf'\nORDER BY distance LIMIT 5;"
+     },
+     "lang": "sql",
+     "output": " lakebase_ann.probes\n---------------------\n auto\n...",
+     "why": {
+      "en": "More probes or a larger epsilon raise recall and cost time. prefilter helps when a cheap filter removes most rows before the expensive reranking.",
+      "zh": "更多的 probes 或更大的 epsilon 会提高召回率，但耗时更长。当一个代价低的过滤条件能在昂贵的重排序之前排除大部分行时，prefilter 很有帮助。"
+     },
+     "pitfall": {
+      "en": "On a 4-row teaching table none of these change anything you can see. Tune them on realistic volumes and measure recall against exact search before keeping a setting.",
+      "zh": "在只有 4 行的教学表上，这些设置不会带来任何可见变化。请在接近真实的数据量上调优，并与精确检索对比召回率后再决定是否保留。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-keyword",
+   "title": {
+    "en": "Keyword search",
+    "zh": "关键词检索"
+   },
+   "intro": {
+    "en": "Vectors find meaning; keywords find exact terms such as names, codes and IDs. Try BM25 first, then the classic Postgres ranking for comparison.",
+    "zh": "向量擅长找语义，关键词擅长找精确词，例如名称、代码和 ID。先试 BM25，再用经典 Postgres 排名做对比。"
+   },
+   "steps": [
+    {
+     "id": "s-bm25",
+     "title": {
+      "en": "Rank chunks with BM25",
+      "zh": "用 BM25 给分块排序"
+     },
+     "explain": {
+      "en": "`to_tsvector('english', ...)` tokenizes and stems the query, `to_bm25query(..., index_name)` ties it to the BM25 index, and `<@>` returns a negative BM25 score. Sort ascending to get the best match first.",
+      "zh": "`to_tsvector('english', ...)` 对查询分词并做词干还原，`to_bm25query(..., index_name)` 把它与 BM25 索引关联，`<@>` 返回负的 BM25 分数。按升序排序即可让最佳匹配排在最前。"
+     },
+     "code": "SELECT chunk_id,\n       LEFT(chunk_text, 80) AS preview,\n       chunk_tsvector <@> to_bm25query(\n         to_tsvector('english', 'Victorian'),\n         'doc_chunks_ts_idx'\n       ) AS score\nFROM doc_chunks\nORDER BY score\nLIMIT 5;",
+     "lang": "sql",
+     "output": " chunk_id         | preview                                         | score\n------------------+-------------------------------------------------+--------\n 3891ca97...-2-.. | Property ID: 1215 Section Header: Victorian ... | -0.556\n 3891ca97...-1-.. | Property ID: 1102 ...                           |  0\n ...",
+     "why": {
+      "en": "BM25 weighs term frequency, how rare the term is across the corpus, and document length. A rare word like a street name or listing ID carries a lot of weight, which is exactly where vectors are weak.",
+      "zh": "BM25 综合考虑词频、该词在整个语料中的稀有程度以及文档长度。像街道名或房源 ID 这样的稀有词权重很高，而这恰恰是向量检索的弱项。"
+     },
+     "pitfall": {
+      "en": "Two classic mistakes: sorting DESC (you get the worst matches first because scores are negative) and passing a column name or table name instead of the BM25 index name as the second argument of to_bm25query.",
+      "zh": "两个典型错误：用 DESC 排序（分数是负数，所以会先得到最差的匹配）；以及在 to_bm25query 的第二个参数里传入列名或表名，而不是 BM25 索引名。"
+     }
+    },
+    {
+     "id": "s-tsrank",
+     "title": {
+      "en": "Compare with classic ts_rank",
+      "zh": "与经典 ts_rank 对比"
+     },
+     "explain": {
+      "en": "Plain Postgres full-text search needs no extension: `@@` filters rows whose tsvector matches a tsquery, and `ts_rank` scores them, higher is better. It is useful to know, and it shows what BM25 improves on.",
+      "zh": "普通的 Postgres 全文检索不需要任何扩展：`@@` 过滤出 tsvector 与 tsquery 匹配的行，`ts_rank` 为它们打分，分数越高越好。了解它很有用，也能看出 BM25 改进了什么。"
+     },
+     "code": {
+      "en": "SELECT chunk_id,\n       LEFT(chunk_text, 80) AS preview,\n       ts_rank(chunk_tsvector, q) AS rank\nFROM doc_chunks,\n     plainto_tsquery('english', 'Victorian Hayes Valley') AS q\nWHERE chunk_tsvector @@ q            -- keep only rows that contain all terms\nORDER BY rank DESC                   -- note: higher is better here\nLIMIT 5;",
+      "zh": "SELECT chunk_id,\n       LEFT(chunk_text, 80) AS preview,\n       ts_rank(chunk_tsvector, q) AS rank\nFROM doc_chunks,\n     plainto_tsquery('english', 'Victorian Hayes Valley') AS q\nWHERE chunk_tsvector @@ q            -- 只保留包含所有词的行\nORDER BY rank DESC                   -- 注意：这里分数越高越好\nLIMIT 5;"
+     },
+     "lang": "sql",
+     "output": " chunk_id         | preview                                         | rank\n------------------+-------------------------------------------------+--------\n 3891ca97...-2-.. | Property ID: 1215 Section Header: Victorian ... | 0.0997",
+     "why": {
+      "en": "ts_rank only looks at the document in front of it. BM25 adds corpus-wide statistics (inverse document frequency) and length normalization, so its scores stay stable and meaningful as the table grows.",
+      "zh": "ts_rank 只看当前这一篇文档。BM25 增加了全语料统计（逆文档频率）和长度归一化，因此随着表变大，它的分数依然稳定且有意义。"
+     },
+     "pitfall": {
+      "en": "plainto_tsquery ANDs the words together, so one missing term removes the row entirely. The notebook objectives mention ts_rank, but the course solution uses lakebase_bm25; in production prefer BM25 whenever Lakebase Search is enabled.",
+      "zh": "plainto_tsquery 会用 AND 连接各个词，所以缺少任何一个词，该行就会被整个排除。Notebook 的学习目标提到了 ts_rank，但课程答案使用的是 lakebase_bm25；在生产中，只要启用了 Lakebase Search，就优先使用 BM25。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-hybrid",
+   "title": {
+    "en": "Hybrid search",
+    "zh": "混合检索"
+   },
+   "intro": {
+    "en": "Run both searches independently, keep the top candidates from each, and fuse them into one ranking.",
+    "zh": "两种检索各自独立运行，分别保留前若干候选，再融合成一份排名。"
+   },
+   "steps": [
+    {
+     "id": "s-rrf",
+     "title": {
+      "en": "Fuse with Reciprocal Rank Fusion",
+      "zh": "用倒数排名融合（RRF）合并"
+     },
+     "explain": {
+      "en": "Each CTE takes the top 40 from one search and turns its order into a RANK. The final SELECT adds `1/(60 + rank)` from each list, treating a missing rank as zero.",
+      "zh": "每个 CTE 从一种检索中取前 40 名，并把顺序转换为 RANK。最后的 SELECT 把两份列表各自的 `1/(60 + rank)` 相加，缺失的名次按 0 处理。"
+     },
+     "code": {
+      "en": "WITH vector_ranked AS (\n  SELECT chunk_id, RANK() OVER (ORDER BY dist) AS rank\n  FROM (SELECT chunk_id, embedding <=> '[...]' AS dist   -- your 1024 numbers\n        FROM doc_chunks ORDER BY dist LIMIT 40) v\n),\nkeyword_ranked AS (\n  SELECT chunk_id, RANK() OVER (ORDER BY score) AS rank\n  FROM (SELECT chunk_id,\n               chunk_tsvector <@> to_bm25query(\n                 to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx') AS score\n        FROM doc_chunks ORDER BY score LIMIT 40) k\n)\nSELECT d.chunk_id, LEFT(d.chunk_text, 120) AS preview,\n       COALESCE(1.0 / (60 + v.rank), 0) + COALESCE(1.0 / (60 + k.rank), 0) AS rrf_score\nFROM doc_chunks d\nLEFT JOIN vector_ranked  v ON d.chunk_id = v.chunk_id\nLEFT JOIN keyword_ranked k ON d.chunk_id = k.chunk_id\nWHERE v.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL\nORDER BY rrf_score DESC, d.chunk_id\nLIMIT 10;",
+      "zh": "WITH vector_ranked AS (\n  SELECT chunk_id, RANK() OVER (ORDER BY dist) AS rank\n  FROM (SELECT chunk_id, embedding <=> '[...]' AS dist   -- 你的 1024 个数字\n        FROM doc_chunks ORDER BY dist LIMIT 40) v\n),\nkeyword_ranked AS (\n  SELECT chunk_id, RANK() OVER (ORDER BY score) AS rank\n  FROM (SELECT chunk_id,\n               chunk_tsvector <@> to_bm25query(\n                 to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx') AS score\n        FROM doc_chunks ORDER BY score LIMIT 40) k\n)\nSELECT d.chunk_id, LEFT(d.chunk_text, 120) AS preview,\n       COALESCE(1.0 / (60 + v.rank), 0) + COALESCE(1.0 / (60 + k.rank), 0) AS rrf_score\nFROM doc_chunks d\nLEFT JOIN vector_ranked  v ON d.chunk_id = v.chunk_id\nLEFT JOIN keyword_ranked k ON d.chunk_id = k.chunk_id\nWHERE v.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL\nORDER BY rrf_score DESC, d.chunk_id\nLIMIT 10;"
+     },
+     "lang": "sql",
+     "output": " chunk_id         | preview                                         | rrf_score\n------------------+-------------------------------------------------+-----------\n 3891ca97...-2-.. | Property ID: 1215 Section Header: Victorian ... | 0.03279\n 3891ca97...-0-.. | Property ID: 958 Section Header: Bright, Mod... | 0.03226\n ...",
+     "why": {
+      "en": "The top score 0.03279 is 1/61 + 1/61: ranked first by both searches. RRF needs no score normalization and no weights, which is why it is the default fusion in both Lakebase Search and AI Search.",
+      "zh": "最高分 0.03279 等于 1/61 + 1/61：在两种检索中都排第一。RRF 不需要分数归一化，也不需要权重，这就是它成为 Lakebase Search 和 AI Search 默认融合方式的原因。"
+     },
+     "pitfall": {
+      "en": "Use LEFT JOINs plus COALESCE. With an INNER JOIN, a chunk found by only one search disappears, which defeats the purpose of hybrid search.",
+      "zh": "要用 LEFT JOIN 加 COALESCE。如果用 INNER JOIN，只被一种检索找到的分块会消失，混合检索也就失去了意义。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.3",
+       "anchor": "ac1",
+       "why": {
+        "en": "The same RRF idea, and the reranker that only AI Search adds on top.",
+        "zh": "同样的 RRF 思路，以及只有 AI Search 才额外提供的重排序器。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-weighted",
+     "title": {
+      "en": "Fuse with a normalized weighted score",
+      "zh": "用归一化加权分数合并"
+     },
+     "explain": {
+      "en": "When you want to lean toward meaning or toward exact terms, keep the scores. Convert distance to similarity, flip BM25 to positive and divide by the best keyword score so both sit in 0..1, then weight them.",
+      "zh": "当你希望结果偏向语义或偏向精确词时，就保留分数。把距离转为相似度，把 BM25 取反为正数并除以最佳关键词分数，使两者都落在 0..1 之间，然后加权。"
+     },
+     "code": {
+      "en": "WITH v AS (\n  SELECT chunk_id, 1 - (embedding <=> '[...]') AS vec_sim     -- 0..1, higher is better\n  FROM doc_chunks ORDER BY embedding <=> '[...]' LIMIT 40\n),\nk_raw AS (\n  SELECT chunk_id,\n         -(chunk_tsvector <@> to_bm25query(\n             to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx')) AS bm25\n  FROM doc_chunks ORDER BY bm25 DESC LIMIT 40\n),\nk AS (\n  SELECT chunk_id, bm25 / NULLIF(MAX(bm25) OVER (), 0) AS kw_norm  -- best keyword hit = 1\n  FROM k_raw\n)\nSELECT d.chunk_id, LEFT(d.chunk_text, 100) AS preview,\n       0.7 * COALESCE(v.vec_sim, 0) + 0.3 * COALESCE(k.kw_norm, 0) AS hybrid_score\nFROM doc_chunks d\nLEFT JOIN v ON d.chunk_id = v.chunk_id\nLEFT JOIN k ON d.chunk_id = k.chunk_id\nWHERE v.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL\nORDER BY hybrid_score DESC\nLIMIT 10;",
+      "zh": "WITH v AS (\n  SELECT chunk_id, 1 - (embedding <=> '[...]') AS vec_sim     -- 0..1，越高越好\n  FROM doc_chunks ORDER BY embedding <=> '[...]' LIMIT 40\n),\nk_raw AS (\n  SELECT chunk_id,\n         -(chunk_tsvector <@> to_bm25query(\n             to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx')) AS bm25\n  FROM doc_chunks ORDER BY bm25 DESC LIMIT 40\n),\nk AS (\n  SELECT chunk_id, bm25 / NULLIF(MAX(bm25) OVER (), 0) AS kw_norm  -- 最佳关键词命中 = 1\n  FROM k_raw\n)\nSELECT d.chunk_id, LEFT(d.chunk_text, 100) AS preview,\n       0.7 * COALESCE(v.vec_sim, 0) + 0.3 * COALESCE(k.kw_norm, 0) AS hybrid_score\nFROM doc_chunks d\nLEFT JOIN v ON d.chunk_id = v.chunk_id\nLEFT JOIN k ON d.chunk_id = k.chunk_id\nWHERE v.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL\nORDER BY hybrid_score DESC\nLIMIT 10;"
+     },
+     "lang": "sql",
+     "output": " chunk_id         | preview                                         | hybrid_score\n------------------+-------------------------------------------------+--------------\n 3891ca97...-2-.. | Property ID: 1215 Section Header: Victorian ... | 0.649\n 3891ca97...-0-.. | Property ID: 958 Section Header: Bright, Mod... | 0.292\n ...",
+     "why": {
+      "en": "0.7 and 0.3 mean \"mostly meaning, some exact terms\". Raise the keyword weight for queries full of IDs or proper nouns; lower it for vague natural-language questions.",
+      "zh": "0.7 和 0.3 表示“以语义为主，兼顾精确词”。如果查询中有大量 ID 或专有名词，就提高关键词权重；如果是模糊的自然语言问题，就降低它。"
+     },
+     "pitfall": {
+      "en": "Adding raw distance and raw BM25 is the most common bug: the BM25 score is negative and unbounded, distance is lower-is-better, so the sum ranks almost at random. Normalize first, and remember that NULLIF protects against a query with no keyword hits.",
+      "zh": "把原始距离和原始 BM25 直接相加是最常见的错误：BM25 分数是负数且没有上界，距离又是越小越好，相加后的排序几乎是随机的。要先归一化，并记住 NULLIF 能防止没有任何关键词命中时出现除零。"
+     }
+    }
+   ]
+  }
+ ],
+ "exercises": [
+  {
+   "id": "x-quiet",
+   "level": 1,
+   "title": {
+    "en": "A different question, as similarity",
+    "zh": "换一个问题，并以相似度展示"
+   },
+   "task": {
+    "en": "Embed the question \"quiet garden apartment near Duboce Park for a couple\" and return the top 3 chunks with a column `similarity` (higher is better), still ordered so the closest chunk comes first.",
+    "zh": "把问题 \"quiet garden apartment near Duboce Park for a couple\" 向量化，返回前 3 个分块，并带一列 `similarity`（越高越好），排序仍要让最接近的分块排在最前。"
+   },
+   "hints": [
+    {
+     "en": "You still need ai_query() with the same embedding endpoint.",
+     "zh": "你仍然需要用同一个 Embedding 端点调用 ai_query()。"
+    },
+    {
+     "en": "Similarity for cosine is 1 minus the distance.",
+     "zh": "余弦相似度等于 1 减去距离。"
+    },
+    {
+     "en": "Order by the distance expression ascending (or by similarity descending), then LIMIT 3.",
+     "zh": "按距离表达式升序排序（或按相似度降序），然后 LIMIT 3。"
+    }
+   ],
+   "solution": {
+    "en": "# 1. Embed the new question in a notebook\nqvec = spark.sql(\"\"\"SELECT ai_query('databricks-qwen3-embedding-0-6b',\n  'quiet garden apartment near Duboce Park for a couple') AS e\"\"\").first()[\"e\"]\n\n# 2. Search Lakebase with the vector as a parameter\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(\"\"\"\n      SELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n             1 - (embedding <=> %(q)s::vector) AS similarity\n      FROM doc_chunks\n      ORDER BY embedding <=> %(q)s::vector\n      LIMIT 3\"\"\", {\"q\": json.dumps(list(qvec))})\n    print(cur.fetchall())",
+    "zh": "# 1. 在 Notebook 中把新问题向量化\nqvec = spark.sql(\"\"\"SELECT ai_query('databricks-qwen3-embedding-0-6b',\n  'quiet garden apartment near Duboce Park for a couple') AS e\"\"\").first()[\"e\"]\n\n# 2. 以参数形式传入向量，检索 Lakebase\nwith lb_connect() as conn, conn.cursor() as cur:\n    cur.execute(\"\"\"\n      SELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n             1 - (embedding <=> %(q)s::vector) AS similarity\n      FROM doc_chunks\n      ORDER BY embedding <=> %(q)s::vector\n      LIMIT 3\"\"\", {\"q\": json.dumps(list(qvec))})\n    print(cur.fetchall())"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "The listing about the garden unit on a cul-de-sac by Duboce Park should come first. Showing similarity is cosmetic; the ORDER BY still uses the raw distance so the ANN index can help.",
+    "zh": "关于 Duboce Park 旁死胡同里花园单元的房源应该排在第一。显示相似度只是为了好看；ORDER BY 仍使用原始距离，这样 ANN 索引才能发挥作用。"
+   }
+  },
+  {
+   "id": "x-ip",
+   "level": 2,
+   "title": {
+    "en": "Switch to inner product",
+    "zh": "改用内积"
+   },
+   "task": {
+    "en": "Your embedding model outputs unit-length vectors. Create a second ANN index that uses inner product and rewrite the vector query to use it. What sign does the score have, and which way do you sort?",
+    "zh": "你的 Embedding 模型输出单位长度向量。创建第二个使用内积的 ANN 索引，并改写向量查询来使用它。分数的符号是什么，应该朝哪个方向排序？"
+   },
+   "hints": [
+    {
+     "en": "The operator class name follows the vector_xxx_ops pattern.",
+     "zh": "运算符类名称遵循 vector_xxx_ops 的模式。"
+    },
+    {
+     "en": "The inner product operator is <#>.",
+     "zh": "内积运算符是 <#>。"
+    },
+    {
+     "en": "pgvector returns the negative inner product so that ascending order still means best first.",
+     "zh": "pgvector 返回负的内积，这样升序排序仍表示最佳结果在前。"
+    }
+   ],
+   "solution": {
+    "en": "CREATE INDEX doc_chunks_emb_ip_idx ON doc_chunks\n  USING lakebase_ann (embedding vector_ip_ops);\n\nSELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n       embedding <#> '[...]' AS neg_inner_product   -- more negative = more similar\nFROM doc_chunks\nORDER BY neg_inner_product\nLIMIT 5;",
+    "zh": "CREATE INDEX doc_chunks_emb_ip_idx ON doc_chunks\n  USING lakebase_ann (embedding vector_ip_ops);\n\nSELECT chunk_id, LEFT(chunk_text, 80) AS preview,\n       embedding <#> '[...]' AS neg_inner_product   -- 越负表示越相似\nFROM doc_chunks\nORDER BY neg_inner_product\nLIMIT 5;"
+   },
+   "lang": "sql",
+   "explain": {
+    "en": "For unit-length vectors, inner product and cosine give the same ranking and inner product is cheaper. The score is negative, so ascending order still puts the best match first. The index operator class must match the operator, which is why you need a new index.",
+    "zh": "对于单位长度向量，内积与余弦给出相同排序，而且内积计算更便宜。分数为负数，所以升序排序仍然把最佳匹配放在最前。索引的运算符类必须与运算符一致，所以需要新建索引。"
+   }
+  },
+  {
+   "id": "x-id",
+   "level": 2,
+   "title": {
+    "en": "An exact-ID query that favors keywords",
+    "zh": "偏向关键词的精确 ID 查询"
+   },
+   "task": {
+    "en": "A support agent types \"Property ID 958 construction noise\". Write a weighted hybrid query that gives keywords 60% and vectors 40%, and return the top 3 with both component scores visible.",
+    "zh": "一名客服输入 \"Property ID 958 construction noise\"。写一个加权混合查询，关键词占 60%，向量占 40%，返回前 3 名，并同时显示两个分量分数。"
+   },
+   "hints": [
+    {
+     "en": "Start from the weighted query in the lab and swap the weights.",
+     "zh": "从实验里的加权查询开始，把权重对调。"
+    },
+    {
+     "en": "Embed the same text for the vector side and use the same text in to_tsvector for the keyword side.",
+     "zh": "向量一侧对同一段文本做 Embedding，关键词一侧在 to_tsvector 中也使用同一段文本。"
+    },
+    {
+     "en": "Select v.vec_sim and k.kw_norm next to the combined score.",
+     "zh": "在组合分数旁边同时选出 v.vec_sim 和 k.kw_norm。"
+    }
+   ],
+   "solution": "WITH v AS (\n  SELECT chunk_id, 1 - (embedding <=> '[...]') AS vec_sim\n  FROM doc_chunks ORDER BY embedding <=> '[...]' LIMIT 40\n),\nk_raw AS (\n  SELECT chunk_id,\n         -(chunk_tsvector <@> to_bm25query(\n             to_tsvector('english', 'Property ID 958 construction noise'),\n             'doc_chunks_ts_idx')) AS bm25\n  FROM doc_chunks ORDER BY bm25 DESC LIMIT 40\n),\nk AS (SELECT chunk_id, bm25 / NULLIF(MAX(bm25) OVER (), 0) AS kw_norm FROM k_raw)\nSELECT d.chunk_id, LEFT(d.chunk_text, 80) AS preview,\n       ROUND(COALESCE(v.vec_sim, 0)::numeric, 3) AS vec_sim,\n       ROUND(COALESCE(k.kw_norm, 0)::numeric, 3) AS kw_norm,\n       0.4 * COALESCE(v.vec_sim, 0) + 0.6 * COALESCE(k.kw_norm, 0) AS hybrid_score\nFROM doc_chunks d\nLEFT JOIN v ON d.chunk_id = v.chunk_id\nLEFT JOIN k ON d.chunk_id = k.chunk_id\nWHERE v.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL\nORDER BY hybrid_score DESC\nLIMIT 3;",
+   "lang": "sql",
+   "explain": {
+    "en": "The chunk for property 958 contains the rare tokens \"958\" and \"construction\", so BM25 pins it to the top even if another listing is semantically closer to \"noise\". Showing both components makes the trade-off visible when you tune weights.",
+    "zh": "房源 958 的分块包含稀有词 \"958\" 和 \"construction\"，所以即使另一条房源在语义上更接近 \"noise\"，BM25 也会把它固定在最前。同时显示两个分量，能在调权重时看清取舍。"
+   }
+  },
+  {
+   "id": "x-rrf-fn",
+   "level": 3,
+   "title": {
+    "en": "A reusable RRF function with a filter",
+    "zh": "带过滤条件的可复用 RRF 函数"
+   },
+   "task": {
+    "en": "Write a Python function hybrid_search(question, keywords, k=5, rrf_k=20) that embeds the question, runs RRF in one SQL statement with parameters, only searches chunks whose filename ends with airbnb_listings.pdf, and returns a list of (chunk_id, rrf_score).",
+    "zh": "写一个 Python 函数 hybrid_search(question, keywords, k=5, rrf_k=20)：对问题做 Embedding，在一条带参数的 SQL 语句中运行 RRF，只检索 filename 以 airbnb_listings.pdf 结尾的分块，并返回 (chunk_id, rrf_score) 列表。"
+   },
+   "hints": [
+    {
+     "en": "Put the filter inside both inner subqueries, not only in the outer SELECT, or filtered-out rows will consume your top-40 slots.",
+     "zh": "过滤条件要放进两个内层子查询，而不仅是外层 SELECT，否则被过滤掉的行会占用前 40 个候选名额。"
+    },
+    {
+     "en": "rrf_k replaces the constant 60; a smaller value gives the top ranks more influence.",
+     "zh": "rrf_k 替代常数 60；值越小，前几名的影响越大。"
+    },
+    {
+     "en": "Use named psycopg parameters (%(name)s) for the vector, the keywords, the filter pattern, rrf_k and k.",
+     "zh": "对向量、关键词、过滤模式、rrf_k 和 k 都使用 psycopg 命名参数（%(name)s）。"
+    }
+   ],
+   "solution": {
+    "en": "def hybrid_search(question, keywords, k=5, rrf_k=20):\n    qvec = spark.sql(\"SELECT ai_query('databricks-qwen3-embedding-0-6b', :q) AS e\",\n                     args={\"q\": question}).first()[\"e\"]\n    sql = \"\"\"\n    WITH v AS (\n      SELECT chunk_id, RANK() OVER (ORDER BY dist) AS r FROM (\n        SELECT chunk_id, embedding <=> %(qvec)s::vector AS dist FROM doc_chunks\n        WHERE filename LIKE %(pat)s ORDER BY dist LIMIT 40) a),\n    kw AS (\n      SELECT chunk_id, RANK() OVER (ORDER BY s) AS r FROM (\n        SELECT chunk_id, chunk_tsvector <@> to_bm25query(\n                 to_tsvector('english', %(kw)s), 'doc_chunks_ts_idx') AS s\n        FROM doc_chunks WHERE filename LIKE %(pat)s ORDER BY s LIMIT 40) b)\n    SELECT COALESCE(v.chunk_id, kw.chunk_id) AS chunk_id,\n           COALESCE(1.0 / (%(rk)s + v.r), 0) + COALESCE(1.0 / (%(rk)s + kw.r), 0) AS rrf\n    FROM v FULL OUTER JOIN kw ON v.chunk_id = kw.chunk_id\n    ORDER BY rrf DESC LIMIT %(k)s\"\"\"\n    params = {\"qvec\": json.dumps(list(qvec)), \"kw\": keywords,\n              \"pat\": \"%airbnb_listings.pdf\", \"rk\": rrf_k, \"k\": k}\n    with lb_connect() as conn, conn.cursor() as cur:   # fresh token every call\n        cur.execute(sql, params)\n        return cur.fetchall()\n\nprint(hybrid_search(\"Victorian house for a month-long stay\", \"Victorian Hayes Valley\"))",
+    "zh": "def hybrid_search(question, keywords, k=5, rrf_k=20):\n    qvec = spark.sql(\"SELECT ai_query('databricks-qwen3-embedding-0-6b', :q) AS e\",\n                     args={\"q\": question}).first()[\"e\"]\n    sql = \"\"\"\n    WITH v AS (\n      SELECT chunk_id, RANK() OVER (ORDER BY dist) AS r FROM (\n        SELECT chunk_id, embedding <=> %(qvec)s::vector AS dist FROM doc_chunks\n        WHERE filename LIKE %(pat)s ORDER BY dist LIMIT 40) a),\n    kw AS (\n      SELECT chunk_id, RANK() OVER (ORDER BY s) AS r FROM (\n        SELECT chunk_id, chunk_tsvector <@> to_bm25query(\n                 to_tsvector('english', %(kw)s), 'doc_chunks_ts_idx') AS s\n        FROM doc_chunks WHERE filename LIKE %(pat)s ORDER BY s LIMIT 40) b)\n    SELECT COALESCE(v.chunk_id, kw.chunk_id) AS chunk_id,\n           COALESCE(1.0 / (%(rk)s + v.r), 0) + COALESCE(1.0 / (%(rk)s + kw.r), 0) AS rrf\n    FROM v FULL OUTER JOIN kw ON v.chunk_id = kw.chunk_id\n    ORDER BY rrf DESC LIMIT %(k)s\"\"\"\n    params = {\"qvec\": json.dumps(list(qvec)), \"kw\": keywords,\n              \"pat\": \"%airbnb_listings.pdf\", \"rk\": rrf_k, \"k\": k}\n    with lb_connect() as conn, conn.cursor() as cur:   # 每次调用都获取新令牌\n        cur.execute(sql, params)\n        return cur.fetchall()\n\nprint(hybrid_search(\"Victorian house for a month-long stay\", \"Victorian Hayes Valley\"))"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "A FULL OUTER JOIN between the two ranked lists does the same job as the lab's LEFT JOINs from doc_chunks, without touching the base table again. Filtering inside each candidate list keeps all 40 slots for eligible chunks, and a fresh connection per call avoids expired tokens.",
+    "zh": "两份排名列表之间的 FULL OUTER JOIN 与实验中从 doc_chunks 出发的 LEFT JOIN 作用相同，但无需再次访问基表。在每份候选列表内部过滤，可以把 40 个名额全部留给符合条件的分块；每次调用都新建连接，可避免令牌过期。"
+   }
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Lakebase Search: one question, two indexes, one ranking",
+   "zh": "Lakebase Search：一个问题、两个索引、一份排名"
+  },
+  "nodes": [
+   {
+    "id": "q",
+    "label": {
+     "en": "User question",
+     "zh": "用户问题"
+    },
+    "x": 100,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "emb",
+    "label": {
+     "en": "ai_query() embedding endpoint",
+     "zh": "ai_query() Embedding 端点"
+    },
+    "x": 320,
+    "y": 160,
+    "kind": "service",
+    "service": "ai-query",
+    "note": {
+     "en": "Same model and dimension as the stored vectors (1024).",
+     "zh": "与已存储向量使用相同模型和维度（1024）。"
+    }
+   },
+   {
+    "id": "tsq",
+    "label": {
+     "en": "to_tsvector + to_bm25query",
+     "zh": "to_tsvector + to_bm25query"
+    },
+    "x": 320,
+    "y": 440,
+    "kind": "decision"
+   },
+   {
+    "id": "tbl",
+    "label": {
+     "en": "doc_chunks in Lakebase Postgres",
+     "zh": "Lakebase Postgres 中的 doc_chunks"
+    },
+    "x": 540,
+    "y": 300,
+    "kind": "data",
+    "service": "lakebase",
+    "note": {
+     "en": "vector(1024) and tsvector columns, governed by Postgres GRANTs.",
+     "zh": "包含 vector(1024) 和 tsvector 列，受 Postgres GRANT 权限管控。"
+    }
+   },
+   {
+    "id": "ann",
+    "label": {
+     "en": "lakebase_ann: embedding <=> vec",
+     "zh": "lakebase_ann：embedding <=> vec"
+    },
+    "x": 760,
+    "y": 160,
+    "kind": "service",
+    "service": "lakebase-search",
+    "note": {
+     "en": "Cosine distance, lower is better.",
+     "zh": "余弦距离，越小越好。"
+    }
+   },
+   {
+    "id": "bm25",
+    "label": {
+     "en": "lakebase_bm25: tsvector <@> query",
+     "zh": "lakebase_bm25：tsvector <@> query"
+    },
+    "x": 760,
+    "y": 440,
+    "kind": "service",
+    "service": "lakebase-search",
+    "note": {
+     "en": "Negative BM25 score, sort ascending.",
+     "zh": "负的 BM25 分数，按升序排序。"
+    }
+   },
+   {
+    "id": "fuse",
+    "label": {
+     "en": "RRF or weighted fusion",
+     "zh": "RRF 或加权融合"
+    },
+    "x": 900,
+    "y": 300,
+    "kind": "decision"
+   },
+   {
+    "id": "app",
+    "label": {
+     "en": "Top-k chunks to the app or LLM",
+     "zh": "前 k 个分块交给应用或 LLM"
+    },
+    "x": 900,
+    "y": 540,
+    "kind": "user"
+   }
+  ],
+  "edges": [
+   {
+    "from": "q",
+    "to": "emb",
+    "label": {
+     "en": "text",
+     "zh": "文本"
+    }
+   },
+   {
+    "from": "q",
+    "to": "tsq",
+    "label": {
+     "en": "keywords",
+     "zh": "关键词"
+    }
+   },
+   {
+    "from": "emb",
+    "to": "tbl",
+    "label": {
+     "en": "vector",
+     "zh": "向量"
+    }
+   },
+   {
+    "from": "tsq",
+    "to": "tbl"
+   },
+   {
+    "from": "tbl",
+    "to": "ann"
+   },
+   {
+    "from": "tbl",
+    "to": "bm25"
+   },
+   {
+    "from": "ann",
+    "to": "fuse",
+    "label": {
+     "en": "top 40",
+     "zh": "前 40"
+    }
+   },
+   {
+    "from": "bm25",
+    "to": "fuse",
+    "label": {
+     "en": "top 40",
+     "zh": "前 40"
+    }
+   },
+   {
+    "from": "fuse",
+    "to": "app"
+   }
+  ],
+  "caption": {
+   "en": "Both searches run on the same Postgres table, so filters and JOINs can sit in the same SQL statement.",
+   "zh": "两种检索都在同一张 Postgres 表上运行，所以过滤和 JOIN 可以写在同一条 SQL 语句中。"
+  },
+  "source": "5857 03 Lab, 08 Appendix",
+  "steps": [
+   {
+    "nodes": [
+     "q"
+    ],
+    "text": {
+     "en": "A user asks for a Victorian house in Hayes Valley for a month-long stay.",
+     "zh": "用户想找 Hayes Valley 一处可住一个月的维多利亚式房子。"
+    }
+   },
+   {
+    "nodes": [
+     "q",
+     "emb"
+    ],
+    "text": {
+     "en": "ai_query() turns the question into 1024 numbers with an embedding endpoint.",
+     "zh": "ai_query() 通过 Embedding 端点把问题转换为 1024 个数字。"
+    }
+   },
+   {
+    "nodes": [
+     "emb",
+     "tbl",
+     "ann"
+    ],
+    "text": {
+     "en": "The vector is compared with the embedding column through the lakebase_ann index using <=>, smallest distance first.",
+     "zh": "向量通过 lakebase_ann 索引用 <=> 与 embedding 列比较，距离最小的排在最前。"
+    }
+   },
+   {
+    "nodes": [
+     "q",
+     "tsq",
+     "tbl",
+     "bm25"
+    ],
+    "text": {
+     "en": "In parallel, the keywords become a BM25 query against the tsvector column; the negative score is sorted ascending.",
+     "zh": "同时，关键词被转换为针对 tsvector 列的 BM25 查询；负分数按升序排序。"
+    }
+   },
+   {
+    "nodes": [
+     "ann",
+     "bm25",
+     "fuse"
+    ],
+    "text": {
+     "en": "Each side keeps its top 40. RRF adds 1/(60+rank) from each list, or a weighted score combines normalized values.",
+     "zh": "每一侧保留前 40 名。RRF 把两份列表的 1/(60+rank) 相加，或者用加权分数合并归一化后的值。"
+    }
+   },
+   {
+    "nodes": [
+     "fuse",
+     "app"
+    ],
+    "text": {
+     "en": "The fused top-k chunks go back to the app, already filtered and joinable with operational rows.",
+     "zh": "融合后的前 k 个分块返回给应用，它们已经过滤，并且可以与业务数据行 JOIN。"
+    }
+   }
+  ]
+ },
+ "keyPoints": [
+  {
+   "en": "Lakebase Search is GA and adds search inside Lakebase Postgres through two extensions: lakebase_vector (lakebase_ann index) and lakebase_text (lakebase_bm25 index).",
+   "zh": "Lakebase Search 已 GA，通过两个扩展在 Lakebase Postgres 内部提供检索：lakebase_vector（lakebase_ann 索引）和 lakebase_text（lakebase_bm25 索引）。"
+  },
+  {
+   "en": "It must be switched on per project with Enable Lakebase Search in Settings before CREATE EXTENSION works.",
+   "zh": "必须先在项目 Settings 中点击 Enable Lakebase Search，CREATE EXTENSION 才能成功。"
+  },
+  {
+   "en": "<=> returns cosine distance and <@> returns a negative BM25 score: both sort ascending. ts_rank is the opposite: higher is better.",
+   "zh": "<=> 返回余弦距离，<@> 返回负的 BM25 分数：两者都按升序排序。ts_rank 正好相反：越高越好。"
+  },
+  {
+   "en": "The query vector must match the column dimension, and should come from the same embedding model that produced the stored vectors.",
+   "zh": "查询向量必须与列维度一致，并且应当来自生成已存储向量的同一个 Embedding 模型。"
+  },
+  {
+   "en": "Build the BM25 index after loading data, and name that index in to_bm25query().",
+   "zh": "在加载数据之后再建 BM25 索引，并在 to_bm25query() 中写出该索引的名称。"
+  },
+  {
+   "en": "RRF fuses by rank with 1/(60+rank) and needs no tuning; weighted fusion needs normalized scores and tuned weights.",
+   "zh": "RRF 按名次用 1/(60+rank) 融合，无需调参；加权融合需要归一化分数和调好的权重。"
+  },
+  {
+   "en": "Choose Lakebase Search when data already lives in Postgres and you need search, filter and JOIN in one transaction; choose AI Search for managed document RAG with a reranker.",
+   "zh": "数据已经在 Postgres 中，并且需要在一个事务中完成检索、过滤和 JOIN 时，选择 Lakebase Search；需要带重排序器的托管文档 RAG 时，选择 AI Search。"
+  }
+ ],
+ "traps": [
+  {
+   "en": "Sorting <=> or <@> results DESC. Both are lower-is-better, so DESC returns the worst matches first.",
+   "zh": "对 <=> 或 <@> 的结果用 DESC 排序。两者都是越小越好，用 DESC 会先返回最差的匹配。"
+  },
+  {
+   "en": "Adding raw cosine distance to raw BM25 score. Different scales and directions make the sum meaningless; use RRF or normalize first.",
+   "zh": "把原始余弦距离与原始 BM25 分数直接相加。尺度和方向都不同，相加毫无意义；请用 RRF 或先归一化。"
+  },
+  {
+   "en": "Using INNER JOIN between the two candidate lists, which silently drops chunks found by only one search.",
+   "zh": "在两份候选列表之间用 INNER JOIN，会悄悄丢掉只被一种检索找到的分块。"
+  },
+  {
+   "en": "Thinking Lakebase Search offers a managed reranker. Its modes are vector, BM25 and hybrid RRF; hybrid plus reranker is an AI Search feature.",
+   "zh": "以为 Lakebase Search 提供托管重排序器。它的模式只有向量、BM25 和混合 RRF；混合加重排序是 AI Search 的功能。"
+  },
+  {
+   "en": "Caching the Lakebase OAuth token in a long-running job. It expires after about an hour; mint a new one per connection.",
+   "zh": "在长时间运行的任务中缓存 Lakebase OAuth 令牌。它大约一小时后过期；每次连接都应重新获取。"
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A query returns `embedding <=> :q AS distance`. Which ORDER BY puts the best matches first?",
+    "zh": "查询返回 `embedding <=> :q AS distance`。哪种 ORDER BY 能让最佳匹配排在最前？"
+   },
+   "options": [
+    {
+     "en": "ORDER BY distance DESC",
+     "zh": "ORDER BY distance DESC"
+    },
+    {
+     "en": "ORDER BY distance ASC",
+     "zh": "ORDER BY distance ASC"
+    },
+    {
+     "en": "ORDER BY 1 - distance ASC",
+     "zh": "ORDER BY 1 - distance ASC"
+    },
+    {
+     "en": "No ORDER BY; the index already sorts",
+     "zh": "不需要 ORDER BY；索引已经排好序"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "<=> is cosine distance: 0 is identical, so ascending order is best first. 1 - distance ascending would invert it.",
+    "zh": "<=> 是余弦距离：0 表示完全一致，所以升序就是最佳在前。按 1 - distance 升序则会颠倒顺序。"
+   }
+  },
+  {
+   "q": {
+    "en": "CREATE EXTENSION lakebase_text fails with an error mentioning shared_preload_libraries. What is the fix?",
+    "zh": "CREATE EXTENSION lakebase_text 失败，错误中提到 shared_preload_libraries。如何修复？"
+   },
+   "options": [
+    {
+     "en": "Install pgvector manually",
+     "zh": "手动安装 pgvector"
+    },
+    {
+     "en": "Restart the SQL warehouse",
+     "zh": "重启 SQL 仓库"
+    },
+    {
+     "en": "Enable Lakebase Search in the project Settings",
+     "zh": "在项目 Settings 中启用 Lakebase Search"
+    },
+    {
+     "en": "Grant yourself databricks_superuser",
+     "zh": "给自己授予 databricks_superuser"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Lakebase Search is turned on per project in Settings. Until then the extensions cannot load, and the course setup falls back to pgvector with HNSW and GIN.",
+    "zh": "Lakebase Search 需要在每个项目的 Settings 中开启。在此之前扩展无法加载，课程初始化会退回到 pgvector 加 HNSW 和 GIN。"
+   }
+  },
+  {
+   "q": {
+    "en": "Why does the hybrid query use RRF instead of adding distance and BM25 score?",
+    "zh": "为什么混合查询使用 RRF，而不是把距离和 BM25 分数相加？"
+   },
+   "options": [
+    {
+     "en": "RRF is faster to compute than addition",
+     "zh": "RRF 的计算比加法更快"
+    },
+    {
+     "en": "The two scores have different scales and directions, while ranks are comparable",
+     "zh": "两种分数的尺度和方向不同，而名次可以直接比较"
+    },
+    {
+     "en": "BM25 scores cannot be read in SQL",
+     "zh": "BM25 分数无法在 SQL 中读取"
+    },
+    {
+     "en": "RRF also reranks with a cross-encoder",
+     "zh": "RRF 还会用交叉编码器重排序"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Cosine distance is bounded and lower-is-better; BM25 here is negative and unbounded. RRF only uses positions, so no normalization is needed.",
+    "zh": "余弦距离有界且越小越好；这里的 BM25 是负数且没有上界。RRF 只使用名次，所以不需要归一化。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which statement about to_bm25query(to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx') is correct?",
+    "zh": "关于 to_bm25query(to_tsvector('english', 'Victorian'), 'doc_chunks_ts_idx')，哪项说法正确？"
+   },
+   "options": [
+    {
+     "en": "The second argument is the name of the lakebase_bm25 index",
+     "zh": "第二个参数是 lakebase_bm25 索引的名称"
+    },
+    {
+     "en": "The second argument is the table name",
+     "zh": "第二个参数是表名"
+    },
+    {
+     "en": "It returns a positive score where higher is better",
+     "zh": "它返回正分数，越高越好"
+    },
+    {
+     "en": "It needs an embedding endpoint",
+     "zh": "它需要一个 Embedding 端点"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "The BM25 query is bound to a specific index, which holds the corpus statistics. Used with <@>, it yields a negative score sorted ascending.",
+    "zh": "BM25 查询绑定到一个特定索引，该索引保存了语料统计信息。与 <@> 一起使用时，结果是负分数，按升序排序。"
+   }
+  },
+  {
+   "q": {
+    "en": "An app must search customer support tickets and, in the same transaction, join them to the customer's open orders with Postgres permissions. Which option fits best?",
+    "zh": "一个应用需要检索客服工单，并在同一个事务中把它们与该客户的未完成订单 JOIN，同时使用 Postgres 权限。哪个方案最合适？"
+   },
+   "options": [
+    {
+     "en": "AI Search hybrid with reranker",
+     "zh": "AI Search 混合检索加重排序"
+    },
+    {
+     "en": "A Genie Agent over a volume",
+     "zh": "基于卷的 Genie Agent"
+    },
+    {
+     "en": "Direct Vector Access index",
+     "zh": "Direct Vector Access 索引"
+    },
+    {
+     "en": "Lakebase Search",
+     "zh": "Lakebase Search"
+    }
+   ],
+   "answer": 3,
+   "why": {
+    "en": "Only Lakebase Search runs inside the operational database, so search, JOIN and GRANT-based permissions happen in one SQL statement.",
+    "zh": "只有 Lakebase Search 在业务数据库内部运行，所以检索、JOIN 和基于 GRANT 的权限都能在一条 SQL 语句中完成。"
+   }
+  },
+  {
+   "q": {
+    "en": "A query vector from a new model has 768 numbers; the column is vector(1024). What happens?",
+    "zh": "新模型生成的查询向量有 768 个数字，而列是 vector(1024)。会发生什么？"
+   },
+   "options": [
+    {
+     "en": "Postgres pads it with zeros",
+     "zh": "Postgres 会用零补齐"
+    },
+    {
+     "en": "The comparison fails with a dimension error",
+     "zh": "比较会因维度错误而失败"
+    },
+    {
+     "en": "The ANN index silently re-embeds it",
+     "zh": "ANN 索引会悄悄重新做 Embedding"
+    },
+    {
+     "en": "Results come back but are ranked by BM25",
+     "zh": "会返回结果，但按 BM25 排序"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "pgvector-compatible operators require equal dimensions. Use the embedding model whose dimension, and ideally whose identity, matches the stored vectors.",
+    "zh": "与 pgvector 兼容的运算符要求维度相同。请使用维度一致、最好就是同一个的 Embedding 模型。"
+   }
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "h01-1",
+   "front": {
+    "en": "Two extensions behind Lakebase Search?",
+    "zh": "Lakebase Search 背后的两个扩展？"
+   },
+   "back": {
+    "en": "lakebase_vector (lakebase_ann index, pgvector syntax, IVF + RaBitQ) and lakebase_text (lakebase_bm25 index over tsvector, Block-Max WAND).",
+    "zh": "lakebase_vector（lakebase_ann 索引，pgvector 语法，IVF + RaBitQ）和 lakebase_text（基于 tsvector 的 lakebase_bm25 索引，Block-Max WAND）。"
+   }
+  },
+  {
+   "id": "h01-2",
+   "front": {
+    "en": "What does <=> return, and how do you sort it?",
+    "zh": "<=> 返回什么，如何排序？"
+   },
+   "back": {
+    "en": "Cosine distance (with vector_cosine_ops). Lower is better, so ORDER BY ascending.",
+    "zh": "余弦距离（配合 vector_cosine_ops）。越小越好，所以按升序排序。"
+   }
+  },
+  {
+   "id": "h01-3",
+   "front": {
+    "en": "What does tsvector <@> to_bm25query(...) return?",
+    "zh": "tsvector <@> to_bm25query(...) 返回什么？"
+   },
+   "back": {
+    "en": "A negative BM25 score. ORDER BY ascending for the best match first.",
+    "zh": "负的 BM25 分数。按升序排序，最佳匹配在前。"
+   }
+  },
+  {
+   "id": "h01-4",
+   "front": {
+    "en": "RRF score for a chunk ranked 1st by both searches (k = 60)?",
+    "zh": "在两种检索中都排第 1 的分块，RRF 分数是多少（k = 60）？"
+   },
+   "back": {
+    "en": "1/61 + 1/61, about 0.0328.",
+    "zh": "1/61 + 1/61，约为 0.0328。"
+   }
+  },
+  {
+   "id": "h01-5",
+   "front": {
+    "en": "ts_rank versus BM25?",
+    "zh": "ts_rank 与 BM25 的区别？"
+   },
+   "back": {
+    "en": "ts_rank scores each document alone, higher is better. BM25 adds corpus-wide IDF and length normalization, so scores stay stable as data grows.",
+    "zh": "ts_rank 单独为每篇文档打分，越高越好。BM25 增加了全语料 IDF 和长度归一化，数据增长时分数依然稳定。"
+   }
+  },
+  {
+   "id": "h01-6",
+   "front": {
+    "en": "Three lakebase_ann session settings?",
+    "zh": "lakebase_ann 的三个会话设置？"
+   },
+   "back": {
+    "en": "probes (partitions scanned), epsilon (candidates reranked at full precision), prefilter (apply cheap filters first).",
+    "zh": "probes（扫描的分区数）、epsilon（以全精度重排序的候选数）、prefilter（先应用代价低的过滤）。"
+   }
+  },
+  {
+   "id": "h01-7",
+   "front": {
+    "en": "Inner product operator and when to use it?",
+    "zh": "内积运算符是什么，何时使用？"
+   },
+   "back": {
+    "en": "<#> with vector_ip_ops. Returns the negative inner product; for pre-normalized vectors it ranks like cosine and is faster.",
+    "zh": "<#>，配合 vector_ip_ops。返回负的内积；对预先归一化的向量，排序与余弦相同且更快。"
+   }
+  },
+  {
+   "id": "h01-8",
+   "front": {
+    "en": "How does a notebook authenticate to Lakebase in the course?",
+    "zh": "课程中 Notebook 如何向 Lakebase 认证？"
+   },
+   "back": {
+    "en": "w.postgres.generate_database_credential(endpoint=...) mints a short-lived OAuth token used as the psycopg password; lb_connect() does this on every call.",
+    "zh": "w.postgres.generate_database_credential(endpoint=...) 生成一个短期 OAuth 令牌，作为 psycopg 的密码；lb_connect() 每次调用都会这样做。"
+   }
+  }
+ ],
+ "links": [
+  {
+   "kind": "101",
+   "id": "b08",
+   "anchor": "s-lakebase",
+   "why": {
+    "en": "What Lakebase is and how to open a project from the app switcher.",
+    "zh": "Lakebase 是什么，以及如何从应用切换器打开项目。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b06",
+   "anchor": "s-editor",
+   "why": {
+    "en": "The SQL editor you attach to Lakebase Postgres compute to run the search queries.",
+    "zh": "用于附加 Lakebase Postgres 计算资源并运行检索查询的 SQL 编辑器。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b07",
+   "anchor": "s-serving",
+   "why": {
+    "en": "The serving endpoints, such as the embedding model, that ai_query() calls.",
+    "zh": "ai_query() 调用的模型服务端点，例如 Embedding 模型。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "4.2",
+   "anchor": "ac2",
+   "why": {
+    "en": "AI Search versus Lakebase Search, operators and tuning knobs as the exam frames them.",
+    "zh": "考试视角下的 AI Search 与 Lakebase Search 对比、运算符与调优参数。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.3",
+   "anchor": "ac1",
+   "why": {
+    "en": "Vector, keyword and hybrid retrieval with RRF, and where the reranker fits.",
+    "zh": "向量、关键词与 RRF 混合检索，以及重排序器的位置。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "3.3",
+   "anchor": "ac1",
+   "why": {
+    "en": "Choosing an embedding model and why query and index must share it.",
+    "zh": "如何选择 Embedding 模型，以及为什么查询和索引必须使用同一个模型。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "4.4",
+   "anchor": "ac2",
+   "why": {
+    "en": "Lakebase also stores agent memory and state, the other big use of the same database.",
+    "zh": "Lakebase 也用于存储智能体的记忆和状态，这是同一数据库的另一大用途。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h02",
+   "why": {
+    "en": "A Genie Agent builds this same kind of Lakebase table for you when you index a volume.",
+    "zh": "当你为卷建立索引时，Genie Agent 会替你构建同样的 Lakebase 表。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h04",
+   "why": {
+    "en": "The managed alternative: an AI Search index with hybrid search and a reranker.",
+    "zh": "托管的替代方案：带混合检索和重排序器的 AI Search 索引。"
+   }
+  }
+ ],
+ "services": [
+  "lakebase-search",
+  "lakebase",
+  "ai-query",
+  "embedding-models",
+  "hybrid-search"
+ ],
+ "sources": [
+  {
+   "title": "Lakebase Search",
+   "url": "https://docs.databricks.com/aws/en/oltp/projects/lakebase-search"
+  },
+  {
+   "title": "Vector search with lakebase_vector",
+   "url": "https://docs.databricks.com/aws/en/oltp/projects/lakebase-vector"
+  },
+  {
+   "title": "Full-text search with lakebase_text",
+   "url": "https://docs.databricks.com/aws/en/oltp/projects/lakebase-text"
+  },
+  {
+   "title": "ai_query function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query"
+  }
+ ]
+}

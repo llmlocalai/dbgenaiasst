@@ -1,0 +1,36 @@
+{
+ "title": { "en": "Four courses, one pipeline", "zh": "四门课程，一条流水线" },
+ "nodes": [
+  { "id": "docs", "label": { "en": "PDFs and documents in a UC volume", "zh": "UC volume 中的 PDF 与文档" }, "x": 110, "y": 110, "kind": "data", "note": { "en": "Raw source documents land in a Unity Catalog volume.", "zh": "原始文档落地到 Unity Catalog volume。" } },
+  { "id": "parse", "label": { "en": "Labs 3–4: parse, extract, chunk, index", "zh": "实验 3–4：解析、抽取、分块、建索引" }, "x": 330, "y": 110, "kind": "service", "service": "ai-parse-document", "note": { "en": "ai_parse_document, ai_extract and ai_prep_search turn files into chunks and an AI Search index.", "zh": "ai_parse_document、ai_extract 和 ai_prep_search 把文件变成分块和 AI Search 索引。" } },
+  { "id": "retrieve", "label": { "en": "Labs 1–2: Lakebase Search and Genie Agents", "zh": "实验 1–2：Lakebase Search 与 Genie Agents" }, "x": 560, "y": 110, "kind": "service", "service": "lakebase-search", "note": { "en": "Vector, keyword and hybrid retrieval in Postgres, and Genie over documents.", "zh": "在 Postgres 中进行向量、关键词和混合检索，以及基于文档的 Genie。" } },
+  { "id": "tools", "label": { "en": "Labs 5–6: governed tools in UC and MCP", "zh": "实验 5–6：UC 中受治理的工具与 MCP" }, "x": 800, "y": 110, "kind": "service", "service": "uc-functions", "note": { "en": "SQL and Python functions become tools; their names and docstrings decide whether the agent uses them well.", "zh": "SQL 和 Python 函数成为工具；它们的名称和文档字符串决定智能体能否用好它们。" } },
+  { "id": "agents", "label": { "en": "Labs 7–8: agents with OpenAI Agents SDK, LangChain, DSPy", "zh": "实验 7–8：用 OpenAI Agents SDK、LangChain、DSPy 构建智能体" }, "x": 800, "y": 300, "kind": "service", "service": "openai-agents-sdk", "note": { "en": "Single agents, supervisors and handoffs, all traced by MLflow.", "zh": "单智能体、主管智能体与交接，全部由 MLflow 追踪。" } },
+  { "id": "eval", "label": { "en": "Labs 9–11: evaluate with judges and SME feedback", "zh": "实验 9–11：用评审器与专家反馈进行评估" }, "x": 560, "y": 300, "kind": "decision", "service": "mlflow-evaluate", "note": { "en": "Built-in, guideline and custom judges score the agent before it ships.", "zh": "内置、准则和自定义评审器在上线前为智能体打分。" } },
+  { "id": "deploy", "label": { "en": "Lab 12: deploy as a Databricks App with bundles", "zh": "实验 12：用 bundles 部署为 Databricks App" }, "x": 330, "y": 300, "kind": "service", "service": "databricks-apps", "note": { "en": "A bundle deploys the agent app; resources are injected and the app's service principal gets the grants.", "zh": "用 bundle 部署智能体应用；资源被注入，应用的服务主体获得授权。" } },
+  { "id": "trace", "label": { "en": "Lab 13: production tracing", "zh": "实验 13：生产环境追踪" }, "x": 110, "y": 300, "kind": "service", "service": "mlflow-tracing", "note": { "en": "Spans, attributes and session ids make every conversation searchable.", "zh": "Span、属性和会话 ID 让每段对话都可以被搜索。" } },
+  { "id": "monitor", "label": { "en": "Labs 14–15: online scorers, backfill, SQL on traces", "zh": "实验 14–15：在线评分器、回填、用 SQL 查询追踪" }, "x": 330, "y": 490, "kind": "service", "service": "production-monitoring", "note": { "en": "Scorers sample live traffic; results land in Unity Catalog where SQL can read them.", "zh": "评分器对线上流量抽样；结果写入 Unity Catalog，可用 SQL 读取。" } },
+  { "id": "fleet", "label": { "en": "Lab 16: Agent Bricks CLI and fleet operations", "zh": "实验 16：Agent Bricks CLI 与智能体集群运维" }, "x": 680, "y": 490, "kind": "user", "service": "agent-bricks", "note": { "en": "Scaffold, run and deploy agents from the command line, then govern many agents as one fleet.", "zh": "从命令行搭建、运行和部署智能体，再把众多智能体作为一个集群来治理。" } }
+ ],
+ "edges": [
+  { "from": "docs", "to": "parse" },
+  { "from": "parse", "to": "retrieve", "label": { "en": "chunks", "zh": "分块" } },
+  { "from": "retrieve", "to": "tools", "label": { "en": "retrieval as a tool", "zh": "检索即工具" } },
+  { "from": "tools", "to": "agents" },
+  { "from": "agents", "to": "eval", "label": { "en": "traces", "zh": "追踪" } },
+  { "from": "eval", "to": "deploy", "label": { "en": "passes the gate", "zh": "通过评估门槛" } },
+  { "from": "deploy", "to": "trace" },
+  { "from": "trace", "to": "monitor" },
+  { "from": "monitor", "to": "eval", "dashed": true, "label": { "en": "failures become eval rows", "zh": "失败案例成为评估数据" } },
+  { "from": "monitor", "to": "fleet", "dashed": true }
+ ],
+ "caption": { "en": "Build the data, give the agent tools, prove it works, ship it, then watch it and feed what you learn back into evaluation.", "zh": "准备数据，给智能体工具，证明它有效，发布上线，然后持续观察，并把学到的东西反馈到评估中。" },
+ "steps": [
+  { "nodes": ["docs", "parse"], "text": { "en": "Course 5857: turn documents into structured rows, chunks and an index.", "zh": "课程 5857：把文档变成结构化行、分块和索引。" } },
+  { "nodes": ["retrieve"], "text": { "en": "Course 5857: retrieve with Lakebase Search or let a Genie Agent answer over the documents.", "zh": "课程 5857：用 Lakebase Search 检索，或让 Genie Agent 基于文档回答。" } },
+  { "nodes": ["tools", "agents"], "text": { "en": "Course 5856: wrap logic as governed tools and orchestrate one or many agents.", "zh": "课程 5856：把逻辑封装成受治理的工具，并编排一个或多个智能体。" } },
+  { "nodes": ["eval"], "text": { "en": "Course 5062: score quality offline with judges and collect expert feedback.", "zh": "课程 5062：用评审器离线评估质量，并收集专家反馈。" } },
+  { "nodes": ["deploy", "trace"], "text": { "en": "Course 5855: deploy the agent as an app and trace every request.", "zh": "课程 5855：把智能体部署为应用，并追踪每一个请求。" } },
+  { "nodes": ["monitor", "fleet"], "text": { "en": "Course 5855: monitor online, backfill, query in SQL, and operate agents as a fleet.", "zh": "课程 5855：在线监控、回填、用 SQL 查询，并把智能体作为集群来运维。" } }
+ ]
+}

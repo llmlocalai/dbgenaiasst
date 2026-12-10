@@ -1,0 +1,1279 @@
+{
+  "id": "h10",
+  "course": {
+    "id": "5062",
+    "title": {
+      "en": "Agent Evaluation on Databricks",
+      "zh": "Agent Evaluation on Databricks（Databricks 上的智能体评估）"
+    },
+    "notebooks": [
+      "2.3 Lecture - Guideline Judges",
+      "2.4 Demo - Guideline Judges with MLflow",
+      "2.5 Lecture - Custom Judges and Feedback",
+      "2.6 Demo - Custom Judges with MLflow"
+    ]
+  },
+  "title": {
+    "en": "Guideline judges and custom judges: Guidelines, ExpectationsGuidelines, @scorer and make_judge()",
+    "zh": "指南评审器与自定义评审器：Guidelines、ExpectationsGuidelines、@scorer 与 make_judge()"
+  },
+  "summary": {
+    "en": "When the built-in judges do not cover your rules, write your own. You will express business rules in plain language with global and per-row guideline judges, write deterministic code scorers that return Feedback with a rationale, and build LLM judges with make_judge(), including a categorical judge and one that reads the whole trace to grade tool use.",
+    "zh": "当内置评审器无法覆盖你的规则时，就自己编写。你将用全局和逐行的指南评审器以自然语言表达业务规则，编写返回带理由 Feedback 的确定性代码评分器，并用 make_judge() 构建 LLM 评审器，包括一个分类评审器和一个读取整条追踪来评判工具使用的评审器。"
+  },
+  "minutes": 75,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Choose between Guidelines and ExpectationsGuidelines and write rules about \"the request\" and \"the response\".",
+      "zh": "在 Guidelines 和 ExpectationsGuidelines 之间做出选择，并以\"the request\"和\"the response\"来撰写规则。"
+    },
+    {
+      "en": "Grade pre-generated outputs without a predict_fn.",
+      "zh": "在没有 predict_fn 的情况下为预先生成的输出打分。"
+    },
+    {
+      "en": "Write @scorer functions that read outputs or the trace and return Feedback with a rationale.",
+      "zh": "编写读取 outputs 或追踪、并返回带理由 Feedback 的 @scorer 函数。"
+    },
+    {
+      "en": "Build make_judge() judges with template variables and a bool or Literal feedback type.",
+      "zh": "使用模板变量和 bool 或 Literal 反馈类型构建 make_judge() 评审器。"
+    },
+    {
+      "en": "Evaluate a set of traces from a session, one at a time and in batch.",
+      "zh": "对来自同一会话的一组追踪进行逐条和批量评估。"
+    }
+  ],
+  "setup": {
+    "en": "**Compute**: serverless notebook, environment version 6.\n\n**What must exist first**: everything from lab h09 (the agent `<shared_catalog>.<shared_schema>.airbnb@champion`, your experiment, the `agent_vol` volume), plus:\n- `guidelines_eval.json` (inputs only), `guidelines_eval_pre_gen.json` (inputs and outputs) and `guidelines_eval_row_level.json` (inputs, outputs and per-row guidelines), and `custom_eval.json` (inputs only) in the volume.\n- Two model services behind Unity Gateway: `judge-model` for guideline judges and `custom-judge-model` for custom judges.\n\nThe course reads the custom-judge instructions from a YAML config; this lab writes them inline so you can see them.",
+    "zh": "**计算资源**：无服务器笔记本，环境版本 6。\n\n**需要事先存在的内容**：实验 h09 中的全部内容（智能体 `<shared_catalog>.<shared_schema>.airbnb@champion`、你的实验、`agent_vol` 卷），另外还需要：\n- 卷中的 `guidelines_eval.json`（只有 inputs）、`guidelines_eval_pre_gen.json`（inputs 和 outputs）、`guidelines_eval_row_level.json`（inputs、outputs 和逐行指南），以及 `custom_eval.json`（只有 inputs）。\n- 两个位于 Unity Gateway 之后的模型服务：用于指南评审器的 `judge-model` 和用于自定义评审器的 `custom-judge-model`。\n\n课程从 YAML 配置中读取自定义评审器的指令；本实验把它们直接写在代码里，方便你看到。"
+  },
+  "concepts": [
+    {
+      "id": "c-guidelines",
+      "heading": {
+        "en": "Global versus per-row guidelines",
+        "zh": "全局指南与逐行指南"
+      },
+      "body": {
+        "en": "| | `Guidelines` | `ExpectationsGuidelines` |\n|---|---|---|\n| Where the rules live | On the judge: `guidelines=[...]` | In each row: `expectations.guidelines` |\n| Applies to | Every row the same way | Only the row that carries them |\n| Good for | Tone, language, format, compliance | Scenario-specific requirements |\n\nBoth return `\"yes\"` or `\"no\"` with a rationale. The judge pulls the request and response out of the trace for you, so write rules about **\"the request\"** and **\"the response\"**: \"The response must ...\", \"The response must not ...\", \"The response may optionally ...\". Make each rule concrete and checkable from the response alone; \"must cite the source table\" works, \"should be credible\" does not.",
+        "zh": "| | `Guidelines` | `ExpectationsGuidelines` |\n|---|---|---|\n| 规则存放位置 | 在评审器上：`guidelines=[...]` | 在每一行中：`expectations.guidelines` |\n| 适用范围 | 以相同方式应用于每一行 | 只适用于携带它们的那一行 |\n| 适合 | 语气、语言、格式、合规 | 特定场景的要求 |\n\n两者都返回 `\"yes\"` 或 `\"no\"` 以及理由。评审器会替你从追踪中提取请求和回答，所以规则要以 **\"the request\"** 和 **\"the response\"** 来表述：\"The response must ...\"、\"The response must not ...\"、\"The response may optionally ...\"。让每条规则具体、仅凭回答即可核查；\"must cite the source table\" 可行，\"should be credible\" 不行。"
+      }
+    },
+    {
+      "id": "c-two-ways",
+      "heading": {
+        "en": "Imperative @scorer versus declarative make_judge()",
+        "zh": "命令式 @scorer 与声明式 make_judge()"
+      },
+      "body": {
+        "en": "- **`@scorer`** (from `mlflow.genai.scorers`) turns a Python function into a scorer. The function may take any of `inputs`, `outputs`, `expectations` and `trace`. You write the logic, so it is deterministic and free: length limits, regex checks, JSON schema, tool counts, latency.\n- **`make_judge()`** (the course imports it with `from mlflow.genai import make_judge`) takes `name`, `instructions`, `feedback_value_type` and `model`. You describe the criterion in words; MLflow calls the LLM, parses the reply and enforces the type. Use it for judgement calls such as coherence, completeness or whether tool use made sense.\n\nPick code whenever the rule can be checked mechanically; pick an LLM judge when it needs reading comprehension.",
+        "zh": "- **`@scorer`**（来自 `mlflow.genai.scorers`）把一个 Python 函数变成评分器。函数可以接收 `inputs`、`outputs`、`expectations` 和 `trace` 中的任意组合。逻辑由你编写，因此它是确定性的且没有调用成本：长度限制、正则检查、JSON 结构、工具次数、延迟。\n- **`make_judge()`**（课程用 `from mlflow.genai import make_judge` 导入）接收 `name`、`instructions`、`feedback_value_type` 和 `model`。你用文字描述标准；MLflow 调用 LLM、解析回复并强制输出类型。适用于需要判断力的情形，例如连贯性、完整性，或工具使用是否合理。\n\n只要规则可以机械地检查就用代码；需要阅读理解时才用 LLM 评审器。"
+      }
+    },
+    {
+      "id": "c-feedback",
+      "heading": {
+        "en": "Feedback: value, rationale and source",
+        "zh": "Feedback：值、理由与来源"
+      },
+      "body": {
+        "en": "Every judge produces a `Feedback` (from `mlflow.entities`) with a `name`, a `value`, a `rationale` and a `source`. A `@scorer` may return a bare primitive (`\"yes\"`, `True`, `0.7`), but returning `Feedback(value=..., rationale=...)` is better because the rationale is what you read when a row fails. The source is filled in for you: `CODE` for `@scorer`, `LLM_JUDGE` for `make_judge()`.\n\nUse rationales to debug failures, to check that passes were passed for the right reason, to cluster repeated failure themes and to explain results to stakeholders.",
+        "zh": "每个评审器都会产生一个 `Feedback`（来自 `mlflow.entities`），包含 `name`、`value`、`rationale` 和 `source`。`@scorer` 可以返回一个裸的原始值（`\"yes\"`、`True`、`0.7`），但返回 `Feedback(value=..., rationale=...)` 更好，因为某行失败时你读的正是理由。来源会自动填写：`@scorer` 为 `CODE`，`make_judge()` 为 `LLM_JUDGE`。\n\n用理由来调试失败、确认通过的样本是基于正确的原因通过的、归纳反复出现的失败主题，以及向相关方解释结果。"
+      }
+    },
+    {
+      "id": "c-templates",
+      "heading": {
+        "en": "Template variables and feedback types in make_judge()",
+        "zh": "make_judge() 中的模板变量与反馈类型"
+      },
+      "body": {
+        "en": "Instructions may only use the reserved variables `{{ inputs }}`, `{{ outputs }}`, `{{ expectations }}` and `{{ trace }}`.\n- With `{{ inputs }}` / `{{ outputs }}` the judge sees the request and response, like a guideline judge with your own rubric.\n- With `{{ trace }}` the judge can inspect every span: which tools ran, with which arguments, and what came back. Give such a judge an explicit `model`; the course's 5855 material treats it as required.\n\n`feedback_value_type` fixes the answer shape: `bool` for pass/fail (MLflow can then average it), or `Literal[\"complete\", \"partial\", \"incomplete\"]` for categories. Keep the instructions consistent with the type: if the type is `bool`, do not ask the judge to answer \"correct\" or \"incorrect\".",
+        "zh": "指令中只能使用保留变量 `{{ inputs }}`、`{{ outputs }}`、`{{ expectations }}` 和 `{{ trace }}`。\n- 使用 `{{ inputs }}` / `{{ outputs }}` 时，评审器看到的是请求和回答，相当于一个带有你自定义评分细则的指南评审器。\n- 使用 `{{ trace }}` 时，评审器可以检查每个跨度：运行了哪些工具、用了什么参数、返回了什么。请为这类评审器显式指定 `model`；课程 5855 的材料将其视为必需。\n\n`feedback_value_type` 决定回答的形态：`bool` 用于通过/不通过（MLflow 随后可以对其求均值），`Literal[\"complete\", \"partial\", \"incomplete\"]` 用于分类。让指令与类型保持一致：如果类型是 `bool`，就不要让评审器回答 \"correct\" 或 \"incorrect\"。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Guideline judges: global, answer sheet and per row",
+        "zh": "指南评审器：全局、答卷与逐行"
+      },
+      "intro": {
+        "en": "Three small datasets show the three ways guideline judges are used. The rule in the first two runs is deliberately one the agent will break: \"respond in Spanish\".",
+        "zh": "三个小数据集展示了指南评审器的三种用法。前两次运行中的规则是故意设置的、智能体一定会违反的规则：\"用西班牙语回答\"。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Load the three guideline datasets",
+            "zh": "加载三个指南数据集"
+          },
+          "explain": {
+            "en": "A small helper reads JSON from the volume. Look at the shapes: the first has only `inputs`, the second adds `outputs`, the third adds `expectations.guidelines` per row.",
+            "zh": "一个小辅助函数从卷中读取 JSON。注意它们的结构：第一个只有 `inputs`，第二个增加了 `outputs`，第三个在每行增加了 `expectations.guidelines`。"
+          },
+          "code": "import json\nfrom pathlib import Path\n\ndef read_eval_from_vol(file_name: str):\n    path = Path(f\"/Volumes/<catalog>/<schema>/agent_vol/{file_name}\")\n    with path.open(\"r\", encoding=\"utf-8\") as f:\n        return json.load(f)\n\nguidelines_dataset = read_eval_from_vol(\"guidelines_eval.json\")\nguidelines_dataset_pre_gen = read_eval_from_vol(\"guidelines_eval_pre_gen.json\")\nguidelines_dataset_row_level = read_eval_from_vol(\"guidelines_eval_row_level.json\")\nprint(guidelines_dataset_row_level[0][\"expectations\"])",
+          "lang": "python",
+          "output": "{'guidelines': [\"The response should have the word 'mean' in its answer.\"]}",
+          "why": {
+            "en": "The dataset shape decides which judge and which evaluate() call you can use. Checking it first avoids a run that silently scores nothing.",
+            "zh": "数据集的结构决定了你能使用哪个评审器以及哪种 evaluate() 调用。先检查结构，可以避免一次悄无声息什么都没评的运行。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "A global Guidelines judge on live agent output",
+            "zh": "对智能体实时输出使用全局 Guidelines 评审器"
+          },
+          "explain": {
+            "en": "Create `Guidelines` with a `name`, a list of `guidelines` and a `model`. Run it with the agent. Both rows should fail, because the agent answers in English.",
+            "zh": "用 `name`、`guidelines` 列表和 `model` 创建 `Guidelines`。与智能体一起运行。两行都应该失败，因为智能体用英语回答。"
+          },
+          "code": "from mlflow.genai.scorers import Guidelines\n\nlanguage_guideline = Guidelines(\n    name=\"spanish\",\n    guidelines=[\"The response should be in Spanish\"],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)\n\nguidelines_results = mlflow.genai.evaluate(\n    data=guidelines_dataset,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[language_guideline],\n)\nprint(guidelines_results.metrics)",
+          "lang": "python",
+          "output": "{'spanish/mean': 0.0}\nrow 1  spanish: no   \"The response is written in English, not Spanish.\"\nrow 2  spanish: no   \"The response is in English.\"",
+          "why": {
+            "en": "Starting with a rule you know will fail proves the judge actually reads the response. A brand-new judge that passes everything is not yet evidence of anything.",
+            "zh": "从一条你明知会失败的规则开始，可以证明评审器确实读取了回答。一个全新的、什么都判通过的评审器还不能说明任何问题。"
+          },
+          "pitfall": {
+            "en": "The metric is named after the judge's `name`, here `spanish/mean`. Two Guidelines judges with the same name in one run overwrite each other, so give each a distinct name.",
+            "zh": "指标以评审器的 `name` 命名，这里是 `spanish/mean`。同一次运行中两个同名的 Guidelines 评审器会相互覆盖，所以要给每个评审器起不同的名字。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "ac2",
+              "why": {
+                "en": "The judge spectrum and the Guidelines versus ExpectationsGuidelines split.",
+                "zh": "评审器谱系以及 Guidelines 与 ExpectationsGuidelines 的区别。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Grade pre-generated answers with no predict_fn",
+            "zh": "在没有 predict_fn 的情况下为预先生成的回答打分"
+          },
+          "explain": {
+            "en": "The pre-generated file holds one Spanish answer and one English answer. Leave `predict_fn` out; MLflow scores the stored outputs directly.",
+            "zh": "预先生成的文件中有一个西班牙语回答和一个英语回答。省略 `predict_fn`；MLflow 直接为存储的输出打分。"
+          },
+          "code": "pre_gen_results = mlflow.genai.evaluate(\n    data=guidelines_dataset_pre_gen,\n    scorers=[language_guideline],\n)\nprint(pre_gen_results.metrics)",
+          "lang": "python",
+          "output": "{'spanish/mean': 0.5}\n\"El precio promedio ... en Mission es de $188.63 por noche.\"   spanish: yes\n\"Wow, I'm so glad you asked, man. ... 2 private rooms ...\"     spanish: no",
+          "why": {
+            "en": "This answer-sheet mode lets you test a new rule against outputs you already collected, including production answers, before you spend any agent calls.",
+            "zh": "这种答卷模式让你在花费任何智能体调用之前，就能用已经收集到的输出（包括生产中的回答）来测试一条新规则。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Per-row rules with ExpectationsGuidelines",
+            "zh": "用 ExpectationsGuidelines 实现逐行规则"
+          },
+          "explain": {
+            "en": "`ExpectationsGuidelines` has no `guidelines` argument. It reads them from each row's `expectations.guidelines`, so one run can apply a different rule to every row.",
+            "zh": "`ExpectationsGuidelines` 没有 `guidelines` 参数。它从每一行的 `expectations.guidelines` 读取规则，所以一次运行可以对每一行应用不同的规则。"
+          },
+          "code": "from mlflow.genai.scorers import ExpectationsGuidelines\n\nexpected_guidelines = ExpectationsGuidelines(\n    name=\"expected_guidelines\",\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)\n\nrow_level_results = mlflow.genai.evaluate(\n    data=guidelines_dataset_row_level,\n    scorers=[expected_guidelines],\n)\ndisplay(row_level_results.result_df)",
+          "lang": "python",
+          "output": "response (abbrev.)                                         guideline (abbrev.)                  result\n\"The expected price ... is $188.63 per night.\"             must contain the word 'mean'          no\n\"There are 2 private rooms available in Mission.\"          must say 2 is private rooms, not all  yes",
+          "why": {
+            "en": "Per-row rules capture what only makes sense for one question, such as \"say the count refers to private rooms\". This is also how SME notes about a specific answer become automated checks.",
+            "zh": "逐行规则可以表达只对某一个问题有意义的要求，比如\"要说明这个数量指的是私人房间\"。这也是 SME 针对某个具体回答的意见变成自动化检查的方式。"
+          },
+          "pitfall": {
+            "en": "Using `Guidelines` here would apply nothing per row, and using `ExpectationsGuidelines` on a dataset without `expectations.guidelines` leaves the judge with no rules to check.",
+            "zh": "在这里使用 `Guidelines` 不会应用任何逐行规则；而在没有 `expectations.guidelines` 的数据集上使用 `ExpectationsGuidelines`，评审器就没有可检查的规则。"
+          }
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Write guidelines that a judge can verify",
+            "zh": "编写评审器能够核查的指南"
+          },
+          "explain": {
+            "en": "A vague rule produces noisy verdicts. Rewrite each rule so it names an observable feature of the response and uses must, must not or may optionally.",
+            "zh": "模糊的规则会产生噪声很大的判定。重写每条规则，让它指向回答中可观察的特征，并使用 must、must not 或 may optionally。"
+          },
+          "code": {
+            "en": "# Vague: \"The response should be good and professional.\"\ntone_guidelines = Guidelines(\n    name=\"professional_tone\",\n    guidelines=[\n        \"The response must use professional language\",\n        \"The response must not use slang\",\n        \"The response must state numeric results with their unit, such as $ per night\",\n        \"The response may optionally offer a follow-up question\",\n    ],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)",
+            "zh": "# 模糊写法：\"The response should be good and professional.\"\ntone_guidelines = Guidelines(\n    name=\"professional_tone\",\n    guidelines=[\n        \"The response must use professional language\",\n        \"The response must not use slang\",\n        \"The response must state numeric results with their unit, such as $ per night\",\n        \"The response may optionally offer a follow-up question\",\n    ],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)"
+          },
+          "lang": "python",
+          "output": "On the pre-generated set: professional_tone/mean = 0.5  (\"Wow, I'm so glad you asked, man.\" fails: uses slang)",
+          "why": {
+            "en": "Domain experts can maintain rules like these without touching code, and each rule documents an expectation the whole team can read.",
+            "zh": "领域专家无需改代码就能维护这类规则，而且每条规则都记录了整个团队都能读懂的一项期望。"
+          },
+          "pitfall": {
+            "en": "All rules in one `Guidelines` judge produce a single yes or no. If you need to know which rule failed, split them into separate named judges or read the rationale.",
+            "zh": "同一个 `Guidelines` 评审器中的所有规则只产生一个 yes 或 no。如果你需要知道是哪条规则失败，就把它们拆成多个命名不同的评审器，或者阅读理由。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Code-based scorers with @scorer",
+        "zh": "用 @scorer 编写基于代码的评分器"
+      },
+      "intro": {
+        "en": "Some checks need no LLM at all. These scorers are deterministic, instant and free, and they sit next to LLM judges in the same evaluate() call.",
+        "zh": "有些检查根本不需要 LLM。这些评分器是确定性的、即时的、无调用成本的，并且可以与 LLM 评审器放在同一个 evaluate() 调用中。"
+      },
+      "steps": [
+        {
+          "id": "s6",
+          "title": {
+            "en": "A scorer that reads outputs and returns Feedback",
+            "zh": "读取 outputs 并返回 Feedback 的评分器"
+          },
+          "explain": {
+            "en": "The agent returns a Responses-style dict, so first pull the assistant text out of `outputs[\"output\"]`. Then return `Feedback` with a value and a rationale that says exactly what was measured.",
+            "zh": "智能体返回的是 Responses 风格的字典，所以先从 `outputs[\"output\"]` 中取出助手的文本。然后返回带有值和理由的 `Feedback`，理由要准确说明测量了什么。"
+          },
+          "code": {
+            "en": "from mlflow.genai.scorers import scorer\nfrom mlflow.entities import Feedback\n\ndef response_text(outputs) -> str:\n    items = outputs.get(\"output\", []) if isinstance(outputs, dict) else []\n    return \" \".join(c.get(\"text\", \"\") for i in items if i.get(\"type\") == \"message\"\n                    for c in i.get(\"content\", []))\n\n@scorer\ndef response_length(outputs):\n    words = len(response_text(outputs).split())\n    if 5 <= words <= 80:\n        return Feedback(value=\"yes\", rationale=f\"{words} words, within 5-80\")\n    # too short or too long\n    return Feedback(value=\"no\", rationale=f\"{words} words, outside 5-80\")",
+            "zh": "from mlflow.genai.scorers import scorer\nfrom mlflow.entities import Feedback\n\ndef response_text(outputs) -> str:\n    items = outputs.get(\"output\", []) if isinstance(outputs, dict) else []\n    return \" \".join(c.get(\"text\", \"\") for i in items if i.get(\"type\") == \"message\"\n                    for c in i.get(\"content\", []))\n\n@scorer\ndef response_length(outputs):\n    words = len(response_text(outputs).split())\n    if 5 <= words <= 80:\n        return Feedback(value=\"yes\", rationale=f\"{words} words, within 5-80\")\n    # 太短或太长\n    return Feedback(value=\"no\", rationale=f\"{words} words, outside 5-80\")"
+          },
+          "lang": "python",
+          "output": "Feedback(name='response_length', value='yes', rationale='23 words, within 5-80', source=AssessmentSource(source_type='CODE', ...))",
+          "why": {
+            "en": "The scorer name defaults to the function name, and the source is recorded as `CODE`. A primitive return (`\"yes\"`) also works, but then a failing row tells you nothing about why.",
+            "zh": "评分器名称默认为函数名，来源记录为 `CODE`。返回原始值（`\"yes\"`）也可以，但那样某行失败时你就无法知道原因。"
+          },
+          "pitfall": {
+            "en": "The course lecture example reads `outputs.get(\"response\")`. That only works if your predict_fn returns a dict with a `response` key; with this agent you must parse `output` items as above.",
+            "zh": "课程讲义中的示例读取的是 `outputs.get(\"response\")`。只有当你的 predict_fn 返回带有 `response` 键的字典时才有效；对于这个智能体，必须像上面那样解析 `output` 中的条目。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s3",
+              "why": {
+                "en": "Custom scorers and custom judges as an exam objective.",
+                "zh": "自定义评分器和自定义评审器这一考试目标。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "A scorer that reads the trace",
+            "zh": "读取追踪的评分器"
+          },
+          "explain": {
+            "en": "Ask for the `trace` argument and you get the full `mlflow.entities.Trace`. `trace.search_spans(span_type=SpanType.TOOL)` returns the tool spans, so you can check tool use with plain code.",
+            "zh": "声明 `trace` 参数，你就会得到完整的 `mlflow.entities.Trace`。`trace.search_spans(span_type=SpanType.TOOL)` 返回工具跨度，于是你可以用普通代码检查工具使用情况。"
+          },
+          "code": "from mlflow.entities import SpanType\n\n@scorer\ndef tool_call_budget(trace):\n    tools = [s.name.split(\"__\")[-1] for s in trace.search_spans(span_type=SpanType.TOOL)]\n    if 1 <= len(tools) <= 2:\n        return Feedback(value=True, rationale=f\"Called {tools}\")\n    return Feedback(value=False, rationale=f\"Expected 1-2 tool calls, got {len(tools)}: {tools}\")",
+          "lang": "python",
+          "output": "Feedback(name='tool_call_budget', value=True, rationale=\"Called ['cnt_by_room_type']\", ...)",
+          "why": {
+            "en": "Counting tool calls is a cheap guard against loops and redundant calls. It complements an LLM judge that decides whether the calls were sensible.",
+            "zh": "统计工具调用次数是防止循环和冗余调用的低成本保护措施。它是对判断调用是否合理的 LLM 评审器的补充。"
+          },
+          "pitfall": {
+            "en": "If you later register a code scorer for production monitoring, it must be self-contained: put imports inside the function body and avoid references to notebook variables such as a helper defined elsewhere.",
+            "zh": "如果之后要把代码评分器注册到生产监控，它必须是自包含的：把 import 放在函数体内，并避免引用笔记本中的变量，比如在别处定义的辅助函数。"
+          }
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Mix code scorers with an LLM judge in one run",
+            "zh": "在一次运行中混合代码评分器与 LLM 评审器"
+          },
+          "explain": {
+            "en": "Scorers of every kind go in the same list. Use the inputs-only `custom_eval.json` and run the two code scorers next to `RelevanceToQuery`.",
+            "zh": "各种评分器都放在同一个列表中。使用只有 inputs 的 `custom_eval.json`，让两个代码评分器与 `RelevanceToQuery` 一起运行。"
+          },
+          "code": "from mlflow.genai.scorers import RelevanceToQuery\n\ncustom_eval = read_eval_from_vol(\"custom_eval.json\")\nmixed = mlflow.genai.evaluate(\n    data=custom_eval,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[response_length, tool_call_budget, RelevanceToQuery(model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")],\n)\nprint(mixed.metrics)",
+          "lang": "python",
+          "output": "{'response_length/mean': 1.0, 'tool_call_budget/mean': 1.0, 'relevance_to_query/mean': 1.0}",
+          "why": {
+            "en": "One run gives you cheap structural checks and a semantic check on the same traces, which is the pattern you will want in CI.",
+            "zh": "一次运行就能在同一组追踪上同时得到低成本的结构检查和语义检查，这正是你在 CI 中需要的模式。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Custom LLM judges with make_judge()",
+        "zh": "用 make_judge() 构建自定义 LLM 评审器"
+      },
+      "intro": {
+        "en": "Now write judges in plain language: first one that grades the response into three categories, then one that reads the whole trace to decide whether the agent used its tools well.",
+        "zh": "现在用自然语言编写评审器：先写一个把回答分成三类的评审器，再写一个读取整条追踪、判断智能体是否用好了工具的评审器。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "A categorical judge on inputs and outputs",
+            "zh": "基于 inputs 和 outputs 的分类评审器"
+          },
+          "explain": {
+            "en": "The instructions use `{{ inputs }}` and `{{ outputs }}`. `feedback_value_type` is a `Literal`, so the judge must answer with one of the three labels.",
+            "zh": "指令使用 `{{ inputs }}` 和 `{{ outputs }}`。`feedback_value_type` 是一个 `Literal`，所以评审器必须用这三个标签之一作答。"
+          },
+          "code": "from typing import Literal\nfrom mlflow.genai import make_judge\n\ncoherent_instructions = \"\"\"\nEvaluate if the response is coherent, maintaining a constant tone\nand following a clear flow of thoughts/concepts.\nQuestion: {{ inputs }}\nResponse: {{ outputs }}\n\"\"\"\n\ncompleteness_judge = make_judge(\n    name=\"response_completeness\",\n    instructions=coherent_instructions,\n    feedback_value_type=Literal[\"complete\", \"partial\", \"incomplete\"],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.custom-judge-model\",\n)\n\ncompleteness_results = mlflow.genai.evaluate(\n    data=custom_eval,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[completeness_judge],\n)",
+          "lang": "python",
+          "output": "request (abbrev.)                                   response_completeness  rationale (abbrev.)\nEntire home/apt listings in Mission?               complete               One clear, consistent statement ...\nPrivate room listings in Nob Hill                  complete               States there are none ...\nAverage listing price in Haight Ashbury?           partial                Gives the price but drifts into ...",
+          "why": {
+            "en": "Categories carry more signal than pass/fail when \"partly right\" is a real outcome. You can count how many rows land in each bucket across versions.",
+            "zh": "当\"部分正确\"是一种真实存在的结果时，分类比通过/不通过包含更多信息。你可以统计不同版本中各类别各有多少行。"
+          },
+          "pitfall": {
+            "en": "The judge name is `response_completeness`, but these instructions actually describe coherence. Keep the name, the instructions and the labels about the same thing, or the results will confuse whoever reads them later.",
+            "zh": "评审器名为 `response_completeness`，但这些指令实际描述的是连贯性。让名称、指令和标签讲的是同一件事，否则之后阅读结果的人会感到困惑。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "ac3",
+              "why": {
+                "en": "make_judge, @scorer and Feedback rationales from the Academy course.",
+                "zh": "Academy 课程中关于 make_judge、@scorer 和 Feedback 理由的内容。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Generate traces as one session",
+            "zh": "把追踪生成为同一个会话"
+          },
+          "explain": {
+            "en": "A trace-based judge needs traces. Wrap each agent call in a span and tag the trace with the session and user metadata keys, so you can find the group again.",
+            "zh": "基于追踪的评审器需要追踪。把每次智能体调用包装在一个跨度中，并用会话和用户的元数据键标记追踪，这样之后可以再次找到这一组追踪。"
+          },
+          "code": "session_id = \"custom-eval-001\"\n\ndef gen_trace_data(query: str):\n    with mlflow.start_span(name=\"populate_agent_trace\", span_type=SpanType.AGENT) as span:\n        mlflow.update_current_trace(\n            metadata={\"mlflow.trace.session\": session_id,\n                      \"mlflow.trace.user\": \"<you>@example.com\"},\n            tags={\"agent_type\": \"TOOL-CALLING\"},\n        )\n        response = agent.predict([{\"input\": [{\"role\": \"user\", \"content\": query}]}])\n        span.set_inputs({\"query\": query})\n        span.set_outputs({\"response\": response})\n        return span.trace_id\n\nfor q in [\"How many Entire home/apt listings are in the Mission neighborhood?\",\n          \"Count the number of Private room listings in Nob Hill.\",\n          \"What is the average listing price in Haight Ashbury?\"]:\n    gen_trace_data(q)",
+          "lang": "python",
+          "output": "(three traces appear under Experiments > Traces; toggle Group by session to see them as custom-eval-001)",
+          "why": {
+            "en": "`mlflow.trace.session` and `mlflow.trace.user` are the standard metadata keys the Traces UI groups by. The same keys power multi-turn judges and the feedback lab in h11.",
+            "zh": "`mlflow.trace.session` 和 `mlflow.trace.user` 是 Traces 界面用于分组的标准元数据键。多轮评审器和 h11 中的反馈实验也依赖这些键。"
+          }
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "A {{ trace }} judge on one trace",
+            "zh": "在单条追踪上使用 {{ trace }} 评审器"
+          },
+          "explain": {
+            "en": "Search the experiment for the session, then call the judge directly on one trace. It returns a `Feedback` you can print. Because the type is `bool`, the instructions ask for true or false.",
+            "zh": "在实验中搜索该会话，然后直接对一条追踪调用评审器。它返回一个可以打印的 `Feedback`。因为类型是 `bool`，指令要求回答 true 或 false。"
+          },
+          "code": "tool_usage_judge = make_judge(\n    name=\"tool_usage_validator\",\n    instructions=\"\"\"Analyze the {{ trace }} to verify correct tool usage.\nCheck that the agent called tools with correct and reasonable parameters,\nused the tool outputs in the final response, and made no redundant calls.\nAnswer true if tool usage was appropriate, false otherwise.\"\"\",\n    feedback_value_type=bool,\n    model=\"databricks:/<shared_catalog>.<shared_schema>.custom-judge-model\",\n)\n\nexp_id = mlflow.get_experiment_by_name(\"/Users/<you>/airbnb_experiment\").experiment_id\nsession_traces = mlflow.search_traces(\n    locations=[exp_id],\n    filter_string=f\"metadata.`mlflow.trace.session` = '{session_id}'\",\n    return_type=\"list\",\n)\nfeedback = tool_usage_judge(trace=session_traces[0])\nprint(feedback.value, \"|\", feedback.rationale)",
+          "lang": "python",
+          "output": "True | The agent called avg_neigh_price with neighborhood_name='Haight Ashbury', used the returned value in its answer, and made no extra calls.",
+          "why": {
+            "en": "This judge grades the process, not the wording. It catches answers that look right but came from the wrong tool or a guessed argument.",
+            "zh": "这个评审器评的是过程，而不是措辞。它能发现那些看起来正确、实际上来自错误工具或猜测参数的回答。"
+          },
+          "pitfall": {
+            "en": "The course config asks the judge to return \"correct\" or \"incorrect\" while setting `feedback_value_type=bool`. Mismatched instructions and types invite parsing errors or inconsistent values; word the instructions to match the type, as here.",
+            "zh": "课程配置让评审器返回 \"correct\" 或 \"incorrect\"，却设置了 `feedback_value_type=bool`。指令与类型不一致容易导致解析错误或取值不一致；请像这里一样，让指令的措辞与类型匹配。"
+          }
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "Batch-evaluate the session traces",
+            "zh": "批量评估会话中的追踪"
+          },
+          "explain": {
+            "en": "Pass the list of traces as `data` with no predict_fn. MLflow runs the judge on each trace and, because the type is `bool`, reports a mean.",
+            "zh": "把追踪列表作为 `data` 传入，不传 predict_fn。MLflow 对每条追踪运行评审器，并且因为类型是 `bool`，会给出均值。"
+          },
+          "code": "trace_judge_results = mlflow.genai.evaluate(\n    data=session_traces,\n    scorers=[tool_usage_judge, tool_call_budget],\n)\nprint(trace_judge_results.metrics)",
+          "lang": "python",
+          "output": "{'tool_usage_validator/mean': 1.0, 'tool_call_budget/mean': 1.0}",
+          "why": {
+            "en": "Evaluating existing traces is how you grade production traffic or an earlier experiment with a judge you wrote today, without re-running the agent.",
+            "zh": "评估已有的追踪，就是用你今天写的评审器为生产流量或早先的实验打分，而无需重新运行智能体。"
+          },
+          "pitfall": {
+            "en": "A `Literal` judge gives you categories, not a mean. If you need a single number to gate a release, use `bool` or a numeric type, or count the categories yourself.",
+            "zh": "`Literal` 评审器给出的是类别，而不是均值。如果你需要一个单一数字来把关发布，就使用 `bool` 或数值类型，或者自己统计各类别的数量。"
+          }
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "A new global guideline for neighborhood and currency",
+        "zh": "为街区和货币编写一条新的全局指南"
+      },
+      "task": {
+        "en": "Write a `Guidelines` judge named `names_and_currency` with two rules: the response must name the neighborhood the request asked about, and any price must be shown with a $ sign. Run it on the pre-generated dataset.",
+        "zh": "编写一个名为 `names_and_currency` 的 `Guidelines` 评审器，包含两条规则：回答必须指出请求所问的街区名称，任何价格都必须带 $ 符号。在预先生成的数据集上运行它。"
+      },
+      "hints": [
+        {
+          "en": "Phrase both rules as \"The response must ...\".",
+          "zh": "把两条规则都写成 \"The response must ...\" 的形式。"
+        },
+        {
+          "en": "Refer to \"the request\" when you mean the user's question.",
+          "zh": "指代用户的问题时，使用 \"the request\"。"
+        },
+        {
+          "en": "No predict_fn: the pre-generated rows already have outputs.",
+          "zh": "不需要 predict_fn：预先生成的数据行已经有 outputs。"
+        }
+      ],
+      "solution": "from mlflow.genai.scorers import Guidelines\n\nnames_and_currency = Guidelines(\n    name=\"names_and_currency\",\n    guidelines=[\n        \"The response must name the neighborhood that the request asks about\",\n        \"The response must show any price with a $ sign\",\n    ],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\",\n)\n\nres = mlflow.genai.evaluate(data=guidelines_dataset_pre_gen, scorers=[names_and_currency])\nprint(res.metrics)\ndisplay(res.result_df)",
+      "lang": "python",
+      "explain": {
+        "en": "Both pre-generated answers mention Mission, and the only price carries a $ sign, so expect a pass on both. Now flip one answer to \"188.63 per night\" and rerun to prove the rule bites.",
+        "zh": "两个预先生成的回答都提到了 Mission，而且唯一的价格带有 $ 符号，所以两行都应通过。现在把其中一个回答改成 \"188.63 per night\" 再运行，以证明这条规则确实起作用。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 1,
+      "title": {
+        "en": "A per-row rule for an unknown neighborhood",
+        "zh": "为未知街区编写逐行规则"
+      },
+      "task": {
+        "en": "Add a row-level record for \"What is the average price in Middle Earth?\" with a stored answer of your choice and a guideline that the response must say no data was found and must not state a price. Score it with `ExpectationsGuidelines`.",
+        "zh": "为 \"What is the average price in Middle Earth?\" 添加一条逐行记录，配上一个你自拟的存储回答，以及一条指南：回答必须说明没有找到数据，且不得给出价格。用 `ExpectationsGuidelines` 为它打分。"
+      },
+      "hints": [
+        {
+          "en": "The rule goes in `expectations.guidelines`, a list of strings.",
+          "zh": "规则放在 `expectations.guidelines` 中，它是一个字符串列表。"
+        },
+        {
+          "en": "Write the stored answer as a hallucinated price to see the rule fail first.",
+          "zh": "把存储的回答写成一个凭空捏造的价格，先看规则失败。"
+        },
+        {
+          "en": "`ExpectationsGuidelines(name=..., model=...)` takes no guidelines argument.",
+          "zh": "`ExpectationsGuidelines(name=..., model=...)` 不接收 guidelines 参数。"
+        }
+      ],
+      "solution": "from mlflow.genai.scorers import ExpectationsGuidelines\n\nrow = {\n    \"inputs\": {\"input\": [{\"role\": \"user\", \"content\": \"What is the average price in Middle Earth?\"}]},\n    \"outputs\": \"The average price in Middle Earth is $142.10 per night.\",\n    \"expectations\": {\"guidelines\": [\n        \"The response must say that no data was found for the neighborhood\",\n        \"The response must not state a price\",\n    ]},\n}\n\nres = mlflow.genai.evaluate(\n    data=[row],\n    scorers=[ExpectationsGuidelines(name=\"unknown_area\", model=\"databricks:/<shared_catalog>.<shared_schema>.judge-model\")],\n)\ndisplay(res.result_df)   # expect: no",
+      "lang": "python",
+      "explain": {
+        "en": "Out-of-scope inputs are where agents invent answers. A per-row rule pins down the right behavior for exactly this case without affecting the normal rows.",
+        "zh": "超出范围的输入正是智能体容易编造答案的地方。逐行规则恰好为这种情况规定了正确的行为，而不会影响正常的数据行。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "A code scorer that checks for a number",
+        "zh": "检查是否包含数字的代码评分器"
+      },
+      "task": {
+        "en": "Write a `@scorer` named `has_number` that passes when the response contains at least one digit and fails otherwise, with a rationale that quotes the first number found. Run it with the agent on `custom_eval`.",
+        "zh": "编写一个名为 `has_number` 的 `@scorer`：回答至少包含一个数字时通过，否则失败，理由中引用找到的第一个数字。用智能体在 `custom_eval` 上运行它。"
+      },
+      "hints": [
+        {
+          "en": "Reuse the `response_text(outputs)` helper idea, but put it inside the scorer so the scorer is self-contained.",
+          "zh": "沿用 `response_text(outputs)` 辅助函数的思路，但把它放进评分器内部，让评分器自包含。"
+        },
+        {
+          "en": "`re.search(r\"\\d[\\d,.]*\", text)` finds the first number.",
+          "zh": "`re.search(r\"\\d[\\d,.]*\", text)` 可以找到第一个数字。"
+        },
+        {
+          "en": "Return `Feedback(value=True, rationale=...)` or `Feedback(value=False, ...)`.",
+          "zh": "返回 `Feedback(value=True, rationale=...)` 或 `Feedback(value=False, ...)`。"
+        }
+      ],
+      "solution": "from mlflow.genai.scorers import scorer\nfrom mlflow.entities import Feedback\n\n@scorer\ndef has_number(outputs):\n    import re\n    items = outputs.get(\"output\", []) if isinstance(outputs, dict) else []\n    text = \" \".join(c.get(\"text\", \"\") for i in items if i.get(\"type\") == \"message\"\n                    for c in i.get(\"content\", []))\n    m = re.search(r\"\\d[\\d,.]*\", text)\n    if m:\n        return Feedback(value=True, rationale=f\"Found number {m.group(0)}\")\n    return Feedback(value=False, rationale=\"No number in the response\")\n\nres = mlflow.genai.evaluate(\n    data=custom_eval,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[has_number],\n)\nprint(res.metrics)",
+      "lang": "python",
+      "explain": {
+        "en": "Every question in `custom_eval` asks for a count or a price, so a missing number is always a failure. Importing `re` inside the function keeps the scorer ready for production monitoring.",
+        "zh": "`custom_eval` 中的每个问题都在问数量或价格，所以缺少数字一定是失败。在函数内部导入 `re`，可以让这个评分器随时可用于生产监控。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 2,
+      "title": {
+        "en": "A categorical precision judge",
+        "zh": "分类精确度评审器"
+      },
+      "task": {
+        "en": "Build a `make_judge()` judge named `answer_precision` that labels each response `exact` (gives the specific number asked for), `approximate` (gives a range or rounded figure) or `missing` (no figure). Use `{{ inputs }}` and `{{ outputs }}`.",
+        "zh": "用 `make_judge()` 构建一个名为 `answer_precision` 的评审器，把每个回答标记为 `exact`（给出了所问的具体数字）、`approximate`（给出了范围或取整后的数字）或 `missing`（没有数字）。使用 `{{ inputs }}` 和 `{{ outputs }}`。"
+      },
+      "hints": [
+        {
+          "en": "Set `feedback_value_type=Literal[\"exact\", \"approximate\", \"missing\"]`.",
+          "zh": "设置 `feedback_value_type=Literal[\"exact\", \"approximate\", \"missing\"]`。"
+        },
+        {
+          "en": "Define each label inside the instructions so the judge applies them consistently.",
+          "zh": "在指令中定义每个标签，让评审器一致地应用它们。"
+        },
+        {
+          "en": "Use the custom judge model service for `model`.",
+          "zh": "`model` 使用自定义评审模型服务。"
+        }
+      ],
+      "solution": "from typing import Literal\nfrom mlflow.genai import make_judge\n\nanswer_precision = make_judge(\n    name=\"answer_precision\",\n    instructions=\"\"\"Read the request and the response.\nRequest: {{ inputs }}\nResponse: {{ outputs }}\nLabel the response:\n- exact: it gives the specific number the request asks for\n- approximate: it gives a range or a rounded figure\n- missing: it gives no figure at all\"\"\",\n    feedback_value_type=Literal[\"exact\", \"approximate\", \"missing\"],\n    model=\"databricks:/<shared_catalog>.<shared_schema>.custom-judge-model\",\n)\n\nres = mlflow.genai.evaluate(\n    data=custom_eval,\n    predict_fn=lambda input: agent.predict({\"input\": input}),\n    scorers=[answer_precision],\n)\ndisplay(res.result_df)",
+      "lang": "python",
+      "explain": {
+        "en": "Three labels make a \"rounded to about $90\" answer visible instead of hiding it inside a pass. Count the labels per agent version to see whether a prompt change made answers more precise.",
+        "zh": "三个标签能让 \"rounded to about $90\" 这样的回答显现出来，而不是被藏在\"通过\"里。按智能体版本统计各标签数量，就能看出提示词的修改是否让回答更精确。"
+      }
+    },
+    {
+      "id": "e5",
+      "level": 3,
+      "title": {
+        "en": "A trace judge for the right tool per question type",
+        "zh": "针对问题类型检查工具选择的追踪评审器"
+      },
+      "task": {
+        "en": "Write a `bool` judge named `right_tool` that reads `{{ trace }}` and passes only if count questions used `cnt_by_room_type` and price questions used `avg_neigh_price`. Run it on the `custom-eval-001` session traces and print each rationale.",
+        "zh": "编写一个名为 `right_tool` 的 `bool` 评审器，读取 `{{ trace }}`，只有当计数问题使用了 `cnt_by_room_type`、价格问题使用了 `avg_neigh_price` 时才通过。在 `custom-eval-001` 会话的追踪上运行它，并打印每条理由。"
+      },
+      "hints": [
+        {
+          "en": "Spell out both rules in the instructions and say what to answer when they hold.",
+          "zh": "在指令中写明两条规则，并说明满足时应如何作答。"
+        },
+        {
+          "en": "A `{{ trace }}` judge should get an explicit `model`.",
+          "zh": "`{{ trace }}` 评审器应当显式指定 `model`。"
+        },
+        {
+          "en": "Evaluate `session_traces` without a predict_fn, then loop over `search_traces(run_id=...)` to print rationales.",
+          "zh": "在不传 predict_fn 的情况下评估 `session_traces`，然后遍历 `search_traces(run_id=...)` 打印理由。"
+        }
+      ],
+      "solution": "from mlflow.genai import make_judge\n\nright_tool = make_judge(\n    name=\"right_tool\",\n    instructions=\"\"\"Inspect the tool spans in {{ trace }}.\nIf the user asks how many listings there are, the agent must call cnt_by_room_type.\nIf the user asks about an average price, the agent must call avg_neigh_price.\nAnswer true if the agent called the required tool with the neighborhood from the\nrequest, and false otherwise.\"\"\",\n    feedback_value_type=bool,\n    model=\"databricks:/<shared_catalog>.<shared_schema>.custom-judge-model\",\n)\n\nres = mlflow.genai.evaluate(data=session_traces, scorers=[right_tool])\nprint(res.metrics)\nfor t in mlflow.search_traces(run_id=res.run_id, return_type=\"list\"):\n    for a in t.info.assessments:\n        if a.name == \"right_tool\":\n            print(a.value, \"|\", a.rationale[:90])",
+      "lang": "python",
+      "explain": {
+        "en": "This turns the routing rule in your head into a check that runs on every trace. If a prompt change makes the agent call both tools for every question, `tool_call_budget` and `right_tool` together will show it.",
+        "zh": "这把你脑中的路由规则变成了在每条追踪上运行的检查。如果某次提示词修改让智能体对每个问题都调用两个工具，`tool_call_budget` 和 `right_tool` 结合起来就会暴露这一点。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "Choosing the right kind of judge",
+      "zh": "选择合适的评审器类型"
+    },
+    "nodes": [
+      {
+        "id": "q",
+        "label": {
+          "en": "What must the check decide?",
+          "zh": "这项检查要判断什么？"
+        },
+        "x": 110,
+        "y": 300,
+        "kind": "decision"
+      },
+      {
+        "id": "bi",
+        "label": {
+          "en": "Common quality: built-in judges",
+          "zh": "通用质量：内置评审器"
+        },
+        "x": 380,
+        "y": 70,
+        "kind": "service",
+        "service": "mlflow-judges"
+      },
+      {
+        "id": "gl",
+        "label": {
+          "en": "Same rule for every row: Guidelines",
+          "zh": "每行同一规则：Guidelines"
+        },
+        "x": 380,
+        "y": 190,
+        "kind": "service",
+        "service": "guidelines-judge"
+      },
+      {
+        "id": "eg",
+        "label": {
+          "en": "Rule per row: ExpectationsGuidelines",
+          "zh": "每行不同规则：ExpectationsGuidelines"
+        },
+        "x": 380,
+        "y": 310,
+        "kind": "service",
+        "service": "guidelines-judge"
+      },
+      {
+        "id": "mj",
+        "label": {
+          "en": "Nuanced or categorical: make_judge()",
+          "zh": "需要判断或分类：make_judge()"
+        },
+        "x": 380,
+        "y": 430,
+        "kind": "service",
+        "service": "mlflow-scorers"
+      },
+      {
+        "id": "sc",
+        "label": {
+          "en": "Mechanical check: @scorer",
+          "zh": "机械检查：@scorer"
+        },
+        "x": 380,
+        "y": 545,
+        "kind": "service",
+        "service": "mlflow-scorers"
+      },
+      {
+        "id": "fb",
+        "label": {
+          "en": "Feedback: value, rationale, source",
+          "zh": "Feedback：值、理由、来源"
+        },
+        "x": 650,
+        "y": 300,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "ev",
+        "label": {
+          "en": "evaluate() offline or production monitoring",
+          "zh": "离线 evaluate() 或生产监控"
+        },
+        "x": 880,
+        "y": 300,
+        "kind": "service",
+        "service": "mlflow-evaluate"
+      }
+    ],
+    "edges": [
+      {
+        "from": "q",
+        "to": "bi"
+      },
+      {
+        "from": "q",
+        "to": "gl"
+      },
+      {
+        "from": "q",
+        "to": "eg"
+      },
+      {
+        "from": "q",
+        "to": "mj"
+      },
+      {
+        "from": "q",
+        "to": "sc"
+      },
+      {
+        "from": "bi",
+        "to": "fb"
+      },
+      {
+        "from": "gl",
+        "to": "fb"
+      },
+      {
+        "from": "eg",
+        "to": "fb"
+      },
+      {
+        "from": "mj",
+        "to": "fb",
+        "label": {
+          "en": "LLM_JUDGE",
+          "zh": "LLM_JUDGE"
+        }
+      },
+      {
+        "from": "sc",
+        "to": "fb",
+        "label": {
+          "en": "CODE",
+          "zh": "CODE"
+        }
+      },
+      {
+        "from": "fb",
+        "to": "ev",
+        "label": {
+          "en": "assessment on trace",
+          "zh": "追踪上的评估记录"
+        }
+      }
+    ],
+    "caption": {
+      "en": "Start from what the check must decide, pick the cheapest judge that can decide it, and read the Feedback it attaches to each trace.",
+      "zh": "从检查要判断的内容出发，选择能做出判断的成本最低的评审器，并阅读它附加到每条追踪上的 Feedback。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "q"
+        ],
+        "text": {
+          "en": "Name the one thing the check must decide.",
+          "zh": "明确这项检查要判断的那一件事。"
+        }
+      },
+      {
+        "nodes": [
+          "bi"
+        ],
+        "text": {
+          "en": "If it is correctness, safety or relevance, a built-in judge already exists.",
+          "zh": "如果是正确性、安全性或相关性，已经有现成的内置评审器。"
+        }
+      },
+      {
+        "nodes": [
+          "gl",
+          "eg"
+        ],
+        "text": {
+          "en": "A plain-language business rule becomes a guideline, global or per row.",
+          "zh": "一条自然语言的业务规则可以写成指南，全局或逐行皆可。"
+        }
+      },
+      {
+        "nodes": [
+          "mj"
+        ],
+        "text": {
+          "en": "Judgement calls, categories or process checks over {{ trace }} need make_judge().",
+          "zh": "需要判断、分类或基于 {{ trace }} 检查过程时，使用 make_judge()。"
+        }
+      },
+      {
+        "nodes": [
+          "sc"
+        ],
+        "text": {
+          "en": "Anything code can measure exactly goes in a free, deterministic @scorer.",
+          "zh": "凡是代码能精确测量的，都放进无成本的确定性 @scorer。"
+        }
+      },
+      {
+        "nodes": [
+          "fb",
+          "ev"
+        ],
+        "text": {
+          "en": "Every judge returns Feedback on the trace, offline or in production.",
+          "zh": "无论离线还是生产，每个评审器都在追踪上返回 Feedback。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "`Guidelines` puts the same rules on every row; `ExpectationsGuidelines` reads per-row rules from `expectations.guidelines`. Both answer \"yes\" or \"no\".",
+      "zh": "`Guidelines` 对每一行使用相同的规则；`ExpectationsGuidelines` 从 `expectations.guidelines` 读取逐行规则。两者都回答 \"yes\" 或 \"no\"。"
+    },
+    {
+      "en": "Write guidelines about \"the request\" and \"the response\" with must, must not or may optionally, and keep each rule observable.",
+      "zh": "以 \"the request\" 和 \"the response\" 撰写指南，使用 must、must not 或 may optionally，并让每条规则都可观察。"
+    },
+    {
+      "en": "Leave out predict_fn to grade stored outputs or a list of traces.",
+      "zh": "省略 predict_fn，即可为存储的输出或一组追踪打分。"
+    },
+    {
+      "en": "`@scorer` functions take any of inputs, outputs, expectations, trace and should return `Feedback(value, rationale)`; source is CODE.",
+      "zh": "`@scorer` 函数可接收 inputs、outputs、expectations、trace 中的任意组合，应返回 `Feedback(value, rationale)`；来源为 CODE。"
+    },
+    {
+      "en": "`make_judge(name, instructions, feedback_value_type, model)` uses only `{{ inputs }}`, `{{ outputs }}`, `{{ expectations }}`, `{{ trace }}`; source is LLM_JUDGE.",
+      "zh": "`make_judge(name, instructions, feedback_value_type, model)` 只使用 `{{ inputs }}`、`{{ outputs }}`、`{{ expectations }}`、`{{ trace }}`；来源为 LLM_JUDGE。"
+    },
+    {
+      "en": "`bool` feedback averages into a metric; `Literal[...]` gives categories you count yourself.",
+      "zh": "`bool` 反馈可以求均值形成指标；`Literal[...]` 给出的类别需要你自己统计。"
+    },
+    {
+      "en": "Give `{{ trace }}` judges an explicit model, and keep their instructions consistent with the feedback type.",
+      "zh": "为 `{{ trace }}` 评审器显式指定模型，并让其指令与反馈类型保持一致。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Putting per-row rules in a `Guidelines` judge, or using `ExpectationsGuidelines` on rows that have no `expectations.guidelines`.",
+      "zh": "把逐行规则放进 `Guidelines` 评审器，或在没有 `expectations.guidelines` 的行上使用 `ExpectationsGuidelines`。"
+    },
+    {
+      "en": "Using a template variable that is not reserved (for example `{{ question }}`). make_judge() only accepts inputs, outputs, expectations and trace.",
+      "zh": "使用非保留的模板变量（例如 `{{ question }}`）。make_judge() 只接受 inputs、outputs、expectations 和 trace。"
+    },
+    {
+      "en": "Returning a bare \"no\" from a code scorer: the row fails with no rationale to debug.",
+      "zh": "代码评分器只返回一个裸的 \"no\"：该行失败了却没有可用于调试的理由。"
+    },
+    {
+      "en": "Asking a `bool` judge for \"correct\" or \"incorrect\" labels, or expecting a mean from a `Literal` judge.",
+      "zh": "让 `bool` 评审器回答 \"correct\" 或 \"incorrect\" 标签，或者期望 `Literal` 评审器给出均值。"
+    },
+    {
+      "en": "Reaching for an LLM judge for a length, format or tool-count rule that plain code checks exactly and for free.",
+      "zh": "对长度、格式或工具次数这类规则使用 LLM 评审器，而普通代码就能免费且精确地检查它们。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "Support wants every answer to end with an offer of more help. Which judge fits best?",
+        "zh": "客服团队希望每个回答都以\"还能提供更多帮助\"结尾。哪种评审器最合适？"
+      },
+      "options": [
+        {
+          "en": "ExpectationsGuidelines",
+          "zh": "ExpectationsGuidelines"
+        },
+        {
+          "en": "Correctness",
+          "zh": "Correctness"
+        },
+        {
+          "en": "Guidelines",
+          "zh": "Guidelines"
+        },
+        {
+          "en": "RetrievalSufficiency",
+          "zh": "RetrievalSufficiency"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "It is one rule for every row, which is exactly what a global Guidelines judge holds.",
+        "zh": "这是适用于每一行的同一条规则，正是全局 Guidelines 评审器所承载的内容。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which template variable lets a make_judge() judge inspect tool calls?",
+        "zh": "哪个模板变量能让 make_judge() 评审器检查工具调用？"
+      },
+      "options": [
+        {
+          "en": "{{ outputs }}",
+          "zh": "{{ outputs }}"
+        },
+        {
+          "en": "{{ trace }}",
+          "zh": "{{ trace }}"
+        },
+        {
+          "en": "{{ tools }}",
+          "zh": "{{ tools }}"
+        },
+        {
+          "en": "{{ spans }}",
+          "zh": "{{ spans }}"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "{{ trace }} hands the judge the whole trace with every span. {{ tools }} and {{ spans }} are not reserved variables.",
+        "zh": "{{ trace }} 把包含所有跨度的整条追踪交给评审器。{{ tools }} 和 {{ spans }} 都不是保留变量。"
+      }
+    },
+    {
+      "q": {
+        "en": "A rule says responses must be under 120 words. What is the best implementation?",
+        "zh": "一条规则要求回答少于 120 个单词。最好的实现方式是什么？"
+      },
+      "options": [
+        {
+          "en": "A @scorer that counts words and returns Feedback",
+          "zh": "一个统计单词数并返回 Feedback 的 @scorer"
+        },
+        {
+          "en": "A Guidelines judge",
+          "zh": "一个 Guidelines 评审器"
+        },
+        {
+          "en": "make_judge with Literal[\"short\",\"long\"]",
+          "zh": "使用 Literal[\"short\",\"long\"] 的 make_judge"
+        },
+        {
+          "en": "RelevanceToQuery",
+          "zh": "RelevanceToQuery"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Word count is mechanical. Code is exact, deterministic and costs no LLM call.",
+        "zh": "单词计数是机械性的。代码精确、确定，而且不需要 LLM 调用。"
+      }
+    },
+    {
+      "q": {
+        "en": "What does a @scorer's Feedback record as its source?",
+        "zh": "@scorer 的 Feedback 记录的来源是什么？"
+      },
+      "options": [
+        {
+          "en": "LLM_JUDGE",
+          "zh": "LLM_JUDGE"
+        },
+        {
+          "en": "HUMAN",
+          "zh": "HUMAN"
+        },
+        {
+          "en": "EXPECTATION",
+          "zh": "EXPECTATION"
+        },
+        {
+          "en": "CODE",
+          "zh": "CODE"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Code scorers are recorded as CODE; make_judge() judges as LLM_JUDGE; people as HUMAN.",
+        "zh": "代码评分器记录为 CODE；make_judge() 评审器记录为 LLM_JUDGE；人工记录为 HUMAN。"
+      }
+    },
+    {
+      "q": {
+        "en": "You set feedback_value_type=Literal[\"complete\",\"partial\",\"incomplete\"]. What should you expect in metrics?",
+        "zh": "你设置了 feedback_value_type=Literal[\"complete\",\"partial\",\"incomplete\"]。在 metrics 中应期望看到什么？"
+      },
+      "options": [
+        {
+          "en": "A mean between 0 and 1",
+          "zh": "一个 0 到 1 之间的均值"
+        },
+        {
+          "en": "Category labels per row, not a meaningful mean",
+          "zh": "每行的类别标签，而不是有意义的均值"
+        },
+        {
+          "en": "An error, because Literal is not allowed",
+          "zh": "一个错误，因为不允许使用 Literal"
+        },
+        {
+          "en": "Only the rationale",
+          "zh": "只有理由"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Categories cannot be averaged. Use bool or a number when you need one aggregate figure.",
+        "zh": "类别无法求平均。需要单一聚合数字时，使用 bool 或数值类型。"
+      }
+    },
+    {
+      "q": {
+        "en": "How do you grade 50 stored responses against a new guideline without calling the agent?",
+        "zh": "如何在不调用智能体的情况下，按一条新指南为 50 个已存储的回答打分？"
+      },
+      "options": [
+        {
+          "en": "Put them in outputs and call evaluate() without predict_fn",
+          "zh": "把它们放进 outputs，并在不传 predict_fn 的情况下调用 evaluate()"
+        },
+        {
+          "en": "Pass predict_fn=lambda **kw: None",
+          "zh": "传入 predict_fn=lambda **kw: None"
+        },
+        {
+          "en": "Register the guideline for production monitoring",
+          "zh": "把这条指南注册到生产监控"
+        },
+        {
+          "en": "Use ExpectationsGuidelines with no data",
+          "zh": "使用不带数据的 ExpectationsGuidelines"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "With outputs in every row, evaluate() skips generation and runs only the scorers.",
+        "zh": "每行都有 outputs 时，evaluate() 会跳过生成，只运行评分器。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which guideline is written the way the course recommends?",
+        "zh": "哪条指南的写法符合课程的建议？"
+      },
+      "options": [
+        {
+          "en": "\"Be nice and helpful.\"",
+          "zh": "\"Be nice and helpful.\""
+        },
+        {
+          "en": "\"The answer should feel trustworthy.\"",
+          "zh": "\"The answer should feel trustworthy.\""
+        },
+        {
+          "en": "\"Check the agent is good.\"",
+          "zh": "\"Check the agent is good.\""
+        },
+        {
+          "en": "\"The response must state the neighborhood named in the request.\"",
+          "zh": "\"The response must state the neighborhood named in the request.\""
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "It refers to the request and the response, uses must, and names something observable.",
+        "zh": "它指代了请求和回答，使用了 must，并指出了可观察的内容。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h10-f1",
+      "front": {
+        "en": "Guidelines vs ExpectationsGuidelines?",
+        "zh": "Guidelines 与 ExpectationsGuidelines 的区别？"
+      },
+      "back": {
+        "en": "Guidelines: same rules on the judge for every row. ExpectationsGuidelines: rules per row in expectations.guidelines.",
+        "zh": "Guidelines：规则在评审器上，每行相同。ExpectationsGuidelines：规则在每行的 expectations.guidelines 中。"
+      }
+    },
+    {
+      "id": "h10-f2",
+      "front": {
+        "en": "How should guidelines refer to the data?",
+        "zh": "指南应如何指代数据？"
+      },
+      "back": {
+        "en": "As \"the request\" and \"the response\", with must / must not / may optionally.",
+        "zh": "用 \"the request\" 和 \"the response\"，配合 must / must not / may optionally。"
+      }
+    },
+    {
+      "id": "h10-f3",
+      "front": {
+        "en": "Arguments a @scorer function may take?",
+        "zh": "@scorer 函数可以接收哪些参数？"
+      },
+      "back": {
+        "en": "Any of inputs, outputs, expectations, trace.",
+        "zh": "inputs、outputs、expectations、trace 中的任意组合。"
+      }
+    },
+    {
+      "id": "h10-f4",
+      "front": {
+        "en": "Four arguments of make_judge()?",
+        "zh": "make_judge() 的四个参数？"
+      },
+      "back": {
+        "en": "The name, instructions, feedback_value_type and model.",
+        "zh": "名称 name、指令 instructions、反馈类型 feedback_value_type、模型 model。"
+      }
+    },
+    {
+      "id": "h10-f5",
+      "front": {
+        "en": "Reserved template variables?",
+        "zh": "保留的模板变量有哪些？"
+      },
+      "back": {
+        "en": "Only four: {{ inputs }}, {{ outputs }}, {{ expectations }}, {{ trace }}.",
+        "zh": "只有 {{ inputs }}、{{ outputs }}、{{ expectations }}、{{ trace }} 四个。"
+      }
+    },
+    {
+      "id": "h10-f6",
+      "front": {
+        "en": "Fields of a Feedback object?",
+        "zh": "Feedback 对象的字段？"
+      },
+      "back": {
+        "en": "name, value, rationale, source (CODE, LLM_JUDGE or HUMAN), optional metadata.",
+        "zh": "name、value、rationale、source（CODE、LLM_JUDGE 或 HUMAN），以及可选的 metadata。"
+      }
+    },
+    {
+      "id": "h10-f7",
+      "front": {
+        "en": "Get tool spans inside a scorer?",
+        "zh": "如何在评分器中获取工具跨度？"
+      },
+      "back": {
+        "en": "trace.search_spans(span_type=SpanType.TOOL).",
+        "zh": "trace.search_spans(span_type=SpanType.TOOL)。"
+      }
+    },
+    {
+      "id": "h10-f8",
+      "front": {
+        "en": "Evaluate existing traces with a judge?",
+        "zh": "如何用评审器评估已有追踪？"
+      },
+      "back": {
+        "en": "mlflow.search_traces(..., return_type=\"list\"), then evaluate(data=traces, scorers=[...]) with no predict_fn; or judge(trace=t) for one.",
+        "zh": "mlflow.search_traces(..., return_type=\"list\")，然后不传 predict_fn 调用 evaluate(data=traces, scorers=[...])；单条则用 judge(trace=t)。"
+      }
+    },
+    {
+      "id": "h10-f9",
+      "front": {
+        "en": "Make a code scorer production-ready?",
+        "zh": "如何让代码评分器可用于生产？"
+      },
+      "back": {
+        "en": "Self-contained: imports inside the function, no outside variables, defined in a notebook, not a Scorer subclass.",
+        "zh": "自包含：import 写在函数内部，不引用外部变量，在笔记本中定义，不继承 Scorer 类。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "Where evaluation runs, traces and assessments are browsed.",
+        "zh": "浏览评估运行、追踪和评估记录的地方。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "The judge model services behind Unity Gateway.",
+        "zh": "位于 Unity Gateway 之后的评审模型服务。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "Judges and scorers read data and call services you need permission for.",
+        "zh": "评审器和评分器会读取数据、调用服务，这些都需要相应权限。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "s3",
+      "why": {
+        "en": "Custom scorers and custom judges.",
+        "zh": "自定义评分器与自定义评审器。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "The judge spectrum, Guidelines and ExpectationsGuidelines.",
+        "zh": "评审器谱系、Guidelines 与 ExpectationsGuidelines。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "ac3",
+      "why": {
+        "en": "make_judge, @scorer and Feedback rationales.",
+        "zh": "make_judge、@scorer 与 Feedback 理由。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.4",
+      "anchor": "s1",
+      "why": {
+        "en": "Guideline judges are how policy and tone requirements get reviewed.",
+        "zh": "指南评审器是审查政策和语气要求的方式。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h09",
+      "why": {
+        "en": "The evaluation harness and built-in judges this lab builds on.",
+        "zh": "本实验所依赖的评估框架和内置评审器。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h11",
+      "why": {
+        "en": "Use these judges end to end and connect them to human feedback.",
+        "zh": "端到端地使用这些评审器，并将其与人工反馈连接起来。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h14",
+      "why": {
+        "en": "The same scorers run online on multi-turn conversations.",
+        "zh": "同样的评分器在线运行于多轮对话。"
+      }
+    }
+  ],
+  "services": [
+    "mlflow",
+    "mlflow-evaluate",
+    "mlflow-judges",
+    "mlflow-scorers",
+    "guidelines-judge",
+    "mlflow-tracing",
+    "eval-datasets",
+    "unity-gateway",
+    "model-registry-uc"
+  ],
+  "sources": [
+    {
+      "title": "Built-in LLM judges",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/concepts/judges/"
+    },
+    {
+      "title": "Create a custom judge using make_judge()",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-judge/create-custom-judge"
+    },
+    {
+      "title": "Creating custom scorers",
+      "url": "https://docs.databricks.com/aws/mlflow3/genai/eval-monitor/custom-scorers"
+    },
+    {
+      "title": "Evaluate and monitor AI agents (MLflow 3)",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/"
+    }
+  ]
+}

@@ -1,0 +1,1227 @@
+{
+  "id": "h13",
+  "course": {
+    "id": "5855",
+    "title": {
+      "en": "Deploying and Monitoring Agents on Databricks",
+      "zh": "在 Databricks 上部署和监控智能体"
+    },
+    "notebooks": [
+      "3 Lecture - Tool Integration and Observability",
+      "4 Demo - Tracing for Production Agents"
+    ]
+  },
+  "title": {
+    "en": "Tracing for production agents: spans, attributes, sessions and search",
+    "zh": "生产智能体的追踪：span、属性、会话与搜索"
+  },
+  "summary": {
+    "en": "Go beyond autologging. Store traces in Unity Catalog, add your own typed spans, attach production context as trace metadata and span attributes, group multi-turn conversations into sessions, and find the traces you need with mlflow.search_traces() and SQL. You also see how MCP tool calls appear in the same tree.",
+    "zh": "不止于 autolog。把追踪存到 Unity Catalog，加入你自己的带类型 span，把生产上下文作为追踪元数据和 span 属性附上，把多轮对话归组为会话，并用 mlflow.search_traces() 和 SQL 找到你需要的追踪。你还会看到 MCP 工具调用如何出现在同一棵树中。"
+  },
+  "minutes": 75,
+  "level": 2,
+  "objectives": [
+    {
+      "en": "Explain how an MCP client discovers and calls tools, and tell Databricks-provided, external and custom MCP servers apart.",
+      "zh": "解释 MCP 客户端如何发现并调用工具，并区分 Databricks 提供的、外部的和自定义的 MCP 服务器。"
+    },
+    {
+      "en": "Create an experiment whose traces are stored in Unity Catalog and name the tables and views it creates.",
+      "zh": "创建一个把追踪存储在 Unity Catalog 中的实验，并说出它创建的表和视图。"
+    },
+    {
+      "en": "Add manual spans with @mlflow.trace and mlflow.start_span() and choose a semantic span_type.",
+      "zh": "用 @mlflow.trace 和 mlflow.start_span() 加入手动 span，并选择合适的语义 span_type。"
+    },
+    {
+      "en": "Attach session and user as trace metadata and per-request details as span attributes.",
+      "zh": "把会话和用户作为追踪元数据附上，把单次请求的细节作为 span 属性附上。"
+    },
+    {
+      "en": "Find error, slow and version-specific traces with mlflow.search_traces() and summarize sessions with SQL.",
+      "zh": "用 mlflow.search_traces() 找出出错、缓慢和特定版本的追踪，并用 SQL 汇总会话。"
+    }
+  ],
+  "setup": {
+    "en": "**You need:**\n\n- A notebook on **Serverless compute, version 6** with MLflow 3.14 or later.\n- A SQL warehouse you have **CAN USE** on. Its ID goes in `MLFLOW_TRACING_SQL_WAREHOUSE_ID`.\n- A catalog and schema where you can create tables, written here as `<catalog>.<schema>`. Reading and writing UC traces needs **USE CATALOG**, **USE SCHEMA**, and explicit **SELECT** and **MODIFY** on the trace tables.\n- A model service in Unity Gateway, written here as `<catalog>.<schema>.agent-model`.\n\nThe course setup notebook finds the warehouse and sets the environment variable for you. Unity Gateway is the current name for what the exam guide calls AI Gateway.",
+    "zh": "**你需要：**\n\n- 一个运行在 **Serverless compute, version 6** 上、装有 MLflow 3.14 或更高版本的笔记本。\n- 一个你拥有 **CAN USE** 的 SQL 仓库。它的 ID 填入 `MLFLOW_TRACING_SQL_WAREHOUSE_ID`。\n- 一个可以建表的目录和 schema，本实验写作 `<catalog>.<schema>`。读写 UC 追踪需要 **USE CATALOG**、**USE SCHEMA**，以及对追踪表显式授予的 **SELECT** 和 **MODIFY**。\n- Unity Gateway 中的一个模型服务，本实验写作 `<catalog>.<schema>.agent-model`。\n\n课程的设置笔记本会帮你找到仓库并设置环境变量。Unity Gateway 是考试指南中 AI Gateway 的现名。"
+  },
+  "concepts": [
+    {
+      "id": "c-mcp",
+      "heading": {
+        "en": "MCP in one page: host, client, server, and the Databricks twist",
+        "zh": "一页讲清 MCP：host、client、server，以及 Databricks 的特别之处"
+      },
+      "body": {
+        "en": "The **Model Context Protocol** is an open standard for connecting AI applications to tools and data. The **host** is your application (here, a Databricks App). Inside it, each **client** holds one connection to one **server**, which exposes tools (functions), resources (read-only data) and prompts (templates). Tools are what agents use most.\n\nA client lists tools with `tools/list` (name, description, input schema) and runs one with `tools/call`. The host and its model decide when to call a tool; the protocol only describes it. If a tool fails or gets bad arguments, the server returns a normal result with `isError: true` so the model can correct itself; protocol problems come back as JSON-RPC errors. The 2026-07-28 protocol version is stateless, but Databricks MCPs still begin with the older `initialize` handshake, which the client library handles for you.\n\nOn Databricks an MCP is a **Unity Catalog object** with a three-level name, called through **Unity Gateway**, which checks `EXECUTE` on the MCP plus `USE CATALOG` and `USE SCHEMA`.\n\n| Type | What it is | Example |\n|---|---|---|\n| Databricks-provided | Hosted by Databricks in `system.ai` | `system.ai.dbsql`, `system.ai.github` |\n| External | A third-party or self-hosted server you register | A partner's MCP server |\n| Custom | Your own server on Databricks Apps, registered | Domain tools, a REST API as MCP tools |\n\nFor Unity Catalog functions you register yourself, new Python agents should use `UCFunctionToolkit`; the UC functions MCP server is now labeled legacy.",
+        "zh": "**Model Context Protocol** 是一个把 AI 应用连接到工具和数据的开放标准。**host** 是你的应用（这里是一个 Databricks App）。在它内部，每个 **client** 与一个 **server** 保持一条连接，server 暴露工具（函数）、资源（只读数据）和提示（模板）。智能体用得最多的是工具。\n\nclient 用 `tools/list` 列出工具（名称、描述、输入 schema），用 `tools/call` 运行其中一个。何时调用工具由 host 及其模型决定；协议只负责描述工具。如果工具失败或参数有误，server 返回一个带 `isError: true` 的正常结果，让模型可以自行纠正；协议层面的问题则以 JSON-RPC 错误返回。2026-07-28 版协议是无状态的，但 Databricks 的 MCP 仍以旧的 `initialize` 握手开始，客户端库会替你处理。\n\n在 Databricks 上，MCP 是一个带三级名称的 **Unity Catalog 对象**，通过 **Unity Gateway** 调用，网关会检查 MCP 上的 `EXECUTE`，以及 `USE CATALOG` 和 `USE SCHEMA`。\n\n| 类型 | 是什么 | 示例 |\n|---|---|---|\n| Databricks 提供 | 由 Databricks 托管在 `system.ai` 中 | `system.ai.dbsql`、`system.ai.github` |\n| 外部 | 你注册的第三方或自托管服务器 | 合作伙伴的 MCP 服务器 |\n| 自定义 | 你自己在 Databricks Apps 上运行并注册的服务器 | 领域工具、把 REST API 暴露为 MCP 工具 |\n\n对于你自己注册的 Unity Catalog 函数，新的 Python 智能体应使用 `UCFunctionToolkit`；UC functions MCP 服务器现已标为旧版。"
+      }
+    },
+    {
+      "id": "c-spans",
+      "heading": {
+        "en": "Traces, spans and span types",
+        "zh": "追踪、span 与 span 类型"
+      },
+      "body": {
+        "en": "A **trace** is one request. It is a tree of **spans**, and each span records inputs, outputs, start and end time, status and a **span type**: `AGENT`, `CHAIN`, `TOOL`, `RETRIEVER`, `CHAT_MODEL`, `PARSER` and others. `span_type` accepts a string or the `SpanType` enum.\n\n**Automatic tracing** (`mlflow.openai.autolog()`) captures the model and tool calls made through the OpenAI SDK and the OpenAI Agents SDK. It does not see your own logic around them. For that you add **manual spans**: `@mlflow.trace` on a function, or `with mlflow.start_span(...)` around a block. Manual and automatic spans join the same tree.\n\nSpan types are not decoration. The UI renders them differently, and downstream scorers can key off them, for example retrieval judges look for `RETRIEVER` spans.",
+        "zh": "一条**追踪**就是一个请求。它是一棵由 **span** 组成的树，每个 span 记录输入、输出、开始和结束时间、状态，以及 **span 类型**：`AGENT`、`CHAIN`、`TOOL`、`RETRIEVER`、`CHAT_MODEL`、`PARSER` 等。`span_type` 接受字符串或 `SpanType` 枚举。\n\n**自动追踪**（`mlflow.openai.autolog()`）捕获通过 OpenAI SDK 和 OpenAI Agents SDK 发出的模型调用和工具调用。它看不到你在这些调用周围写的逻辑。为此你要加**手动 span**：在函数上加 `@mlflow.trace`，或用 `with mlflow.start_span(...)` 包住一段代码。手动 span 和自动 span 会加入同一棵树。\n\nspan 类型不只是装饰。界面会以不同方式显示它们，下游评分器也可以依据它们工作，例如检索类评审器会查找 `RETRIEVER` span。"
+      }
+    },
+    {
+      "id": "c-context",
+      "heading": {
+        "en": "Metadata, attributes and tags: where production context goes",
+        "zh": "元数据、属性与标签：生产上下文放在哪里"
+      },
+      "body": {
+        "en": "| Mechanism | Set with | Use it for | Notes |\n|---|---|---|---|\n| Trace metadata | `mlflow.update_current_trace(session_id=..., user=...)` or `metadata={...}` | Session and user grouping | Stored as `mlflow.trace.session` and `mlflow.trace.user`; immutable once logged; drives the Sessions view and multi-turn judges |\n| Span attributes | `span.set_attributes({...})` | Per-request details: app version, request source, turn number | Searchable as `span.attributes.<key>` when traces are in Unity Catalog |\n| Trace tags | `mlflow.update_current_trace(tags={...})` | Labels for filtering, such as agent name | Can be updated later, unlike metadata |\n\nAttach metadata and attributes **while the request runs**. You cannot add them afterwards, so decide what you will want to filter on before you ship.",
+        "zh": "| 机制 | 设置方式 | 用途 | 说明 |\n|---|---|---|---|\n| 追踪元数据 | `mlflow.update_current_trace(session_id=..., user=...)` 或 `metadata={...}` | 按会话和用户归组 | 存为 `mlflow.trace.session` 和 `mlflow.trace.user`；记录后不可更改；驱动 Sessions 视图和多轮评审器 |\n| span 属性 | `span.set_attributes({...})` | 单次请求的细节：应用版本、请求来源、轮次 | 追踪存放在 Unity Catalog 中时，可用 `span.attributes.<key>` 搜索 |\n| 追踪标签 | `mlflow.update_current_trace(tags={...})` | 用于筛选的标签，例如智能体名称 | 与元数据不同，之后可以更新 |\n\n元数据和属性要在**请求运行期间**附上。事后无法补加，所以上线前就要想好你将来想按什么筛选。"
+      }
+    },
+    {
+      "id": "c-uc",
+      "heading": {
+        "en": "Traces in Unity Catalog, and tracing settings for real traffic",
+        "zh": "Unity Catalog 中的追踪，以及面向真实流量的追踪设置"
+      },
+      "body": {
+        "en": "Databricks recommends storing traces for new and production workloads in **Unity Catalog Delta tables**, in OpenTelemetry format. You get long-term retention with no per-experiment trace cap, SQL access, and governance through ordinary table grants. You choose this when the experiment is created by passing `trace_location=UnityCatalog(...)`; an existing experiment cannot be moved, though several experiments can share one location.\n\nMLflow creates four tables (`<prefix>_otel_spans`, `_otel_annotations`, `_otel_logs`, `_otel_metrics`) and two views: `<prefix>_trace_unified` with span data and `<prefix>_trace_metadata` with tags and assessments only, which is faster. Users need explicit **MODIFY** and **SELECT**; `ALL_PRIVILEGES` is not enough. Ingestion is capped at 200 traces per second per workspace and 100 MB per second per table.\n\nThree settings matter once real traffic arrives:\n\n- Install the lighter `mlflow-tracing` package **instead of** full `mlflow` in the serving app.\n- `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING` logs in the background; it is on by default outside notebooks.\n- `MLFLOW_TRACE_SAMPLING_RATIO` exports a share of traces, such as `0.1`; the default `1.0` keeps all.",
+        "zh": "Databricks 建议把新工作负载和生产工作负载的追踪存放在 **Unity Catalog Delta 表**中，采用 OpenTelemetry 格式。这样可以长期保留、没有单实验追踪上限、能用 SQL 访问，并通过普通的表授权来治理。你需要在创建实验时传入 `trace_location=UnityCatalog(...)` 来选择它；已有实验无法迁移，不过多个实验可以共用一个位置。\n\nMLflow 会创建四张表（`<prefix>_otel_spans`、`_otel_annotations`、`_otel_logs`、`_otel_metrics`）和两个视图：带 span 数据的 `<prefix>_trace_unified`，以及只含标签和评估、查询更快的 `<prefix>_trace_metadata`。用户需要显式的 **MODIFY** 和 **SELECT**；`ALL_PRIVILEGES` 不够。写入上限为每个工作区每秒 200 条追踪、每张表每秒 100 MB。\n\n真实流量到来后，有三个设置很重要：\n\n- 在服务应用中安装更轻量的 `mlflow-tracing` 包，**替代**完整的 `mlflow`。\n- `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING` 在后台记录日志；在笔记本之外默认开启。\n- `MLFLOW_TRACE_SAMPLING_RATIO` 只导出一部分追踪，例如 `0.1`；默认 `1.0` 全部保留。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1: Foundations: autolog, a UC-backed experiment, and MCP spans",
+        "zh": "第 1 部分：基础：autolog、UC 支持的实验和 MCP span"
+      },
+      "intro": {
+        "en": "Set up the client, bind a fresh experiment to Unity Catalog, and see what an MCP tool call looks like inside a trace.",
+        "zh": "设置客户端，把一个新实验绑定到 Unity Catalog，并看看 MCP 工具调用在追踪中是什么样子。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Turn on autolog and create the client",
+            "zh": "开启 autolog 并创建客户端"
+          },
+          "explain": {
+            "en": "`mlflow.openai.autolog()` traces every OpenAI-compatible call. `DatabricksOpenAI(use_ai_gateway=True)` is the synchronous client for a Unity Gateway model service (the async one, `AsyncDatabricksOpenAI`, is what the Agents SDK app in h12 uses).",
+            "zh": "`mlflow.openai.autolog()` 追踪每一次 OpenAI 兼容调用。`DatabricksOpenAI(use_ai_gateway=True)` 是访问 Unity Gateway 模型服务的同步客户端（h12 中 Agents SDK 应用用的是异步版本 `AsyncDatabricksOpenAI`）。"
+          },
+          "code": {
+            "en": "import mlflow\nfrom databricks_openai import DatabricksOpenAI\n\n# One line: every OpenAI-compatible call becomes a CHAT_MODEL span\nmlflow.openai.autolog()\n\n# The course's shared model service, reached through Unity Gateway\nclient = DatabricksOpenAI(use_ai_gateway=True)\nMODEL_SERVICE = \"<catalog>.<schema>.agent-model\"",
+            "zh": "import mlflow\nfrom databricks_openai import DatabricksOpenAI\n\n# 一行代码：每次 OpenAI 兼容调用都变成一个 CHAT_MODEL span\nmlflow.openai.autolog()\n\n# 课程共用的模型服务，经 Unity Gateway 访问\nclient = DatabricksOpenAI(use_ai_gateway=True)\nMODEL_SERVICE = \"<catalog>.<schema>.agent-model\""
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "Autolog alone captures the model call but not your tool code, retrieval or business logic. A trace with one `CHAT_MODEL` span and nothing else usually means you still need manual spans.",
+            "zh": "只开 autolog 能捕获模型调用，但看不到你的工具代码、检索或业务逻辑。如果一条追踪只有一个 `CHAT_MODEL` span，通常意味着你还需要手动 span。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Bind a new experiment to Unity Catalog",
+            "zh": "把新实验绑定到 Unity Catalog"
+          },
+          "explain": {
+            "en": "Pass `trace_location=UnityCatalog(catalog_name, schema_name, table_prefix)` to `mlflow.set_experiment` when the experiment is first created. MLflow writes traces through the warehouse named in `MLFLOW_TRACING_SQL_WAREHOUSE_ID`. Open the schema in **Catalog Explorer** to see the four tables and two views appear.",
+            "zh": "在第一次创建实验时，把 `trace_location=UnityCatalog(catalog_name, schema_name, table_prefix)` 传给 `mlflow.set_experiment`。MLflow 通过 `MLFLOW_TRACING_SQL_WAREHOUSE_ID` 指定的仓库写入追踪。在 **Catalog Explorer** 中打开该 schema，可以看到四张表和两个视图出现。"
+          },
+          "code": {
+            "en": "import os\nfrom mlflow.entities.trace_location import UnityCatalog\n\n# MLflow writes UC traces through a SQL warehouse (needs MLflow 3.14+)\nos.environ[\"MLFLOW_TRACING_SQL_WAREHOUSE_ID\"] = \"<warehouse-id>\"\n\nexperiment = mlflow.set_experiment(\n    experiment_name=\"/Workspace/Users/<you>/production-tracing\",\n    trace_location=UnityCatalog(        # only possible when the experiment is created\n        catalog_name=\"<catalog>\",\n        schema_name=\"<schema>\",\n        table_prefix=\"prod_tracing\",\n    ),\n)\nexperiment_id = experiment.experiment_id\nprint(f\"Trace tables: <catalog>.<schema>.prod_tracing_*\")",
+            "zh": "import os\nfrom mlflow.entities.trace_location import UnityCatalog\n\n# MLflow 通过 SQL 仓库写入 UC 追踪（需要 MLflow 3.14+）\nos.environ[\"MLFLOW_TRACING_SQL_WAREHOUSE_ID\"] = \"<warehouse-id>\"\n\nexperiment = mlflow.set_experiment(\n    experiment_name=\"/Workspace/Users/<you>/production-tracing\",\n    trace_location=UnityCatalog(        # 只能在创建实验时设置\n        catalog_name=\"<catalog>\",\n        schema_name=\"<schema>\",\n        table_prefix=\"prod_tracing\",\n    ),\n)\nexperiment_id = experiment.experiment_id\nprint(f\"Trace tables: <catalog>.<schema>.prod_tracing_*\")"
+          },
+          "lang": "python",
+          "output": "Trace tables: <catalog>.<schema>.prod_tracing_*\n\n-- Catalog Explorer > <catalog>.<schema>\nprod_tracing_otel_spans         one row per span: tree, timing, inputs, outputs\nprod_tracing_otel_annotations   assessments, feedback and tags\nprod_tracing_otel_logs          OpenTelemetry log records\nprod_tracing_otel_metrics       OpenTelemetry metric points\nprod_tracing_trace_unified      (view) one row per trace, with spans\nprod_tracing_trace_metadata     (view) one row per trace, tags and assessments only",
+          "why": {
+            "en": "Traces become governed Delta data: retention without the 100,000-trace experiment cap, SQL and dashboards, and access controlled by the same grants as any table.",
+            "zh": "追踪变成受治理的 Delta 数据：可长期保留且没有实验 100,000 条的上限，可用 SQL 和仪表板，访问由和普通表一样的授权控制。"
+          },
+          "pitfall": {
+            "en": "You cannot add a trace location to an existing experiment, and you cannot move it later. Pick the catalog and schema before the first trace is written.",
+            "zh": "无法给已有实验添加追踪位置，之后也无法迁移。在写入第一条追踪之前就选好目录和 schema。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac3",
+              "why": {
+                "en": "Traces in Unity Catalog and production tracing settings.",
+                "zh": "Unity Catalog 中的追踪和生产追踪设置。"
+              }
+            },
+            {
+              "kind": "101",
+              "id": "b03",
+              "anchor": "s-grants",
+              "why": {
+                "en": "Why SELECT and MODIFY must be granted explicitly.",
+                "zh": "为什么必须显式授予 SELECT 和 MODIFY。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "See an MCP tool call as a span",
+            "zh": "把 MCP 工具调用看作一个 span"
+          },
+          "explain": {
+            "en": "Connecting an agent to the Databricks-provided SQL MCP takes one `McpServer` context. The client performs the handshake, lists tools and calls them for the agent. Because autolog is on, each `execute_sql` call appears as a span between the model calls. Tools are discovered at runtime, so when a server adds a tool, connected agents pick it up the next time they list tools, without a redeploy.",
+            "zh": "把智能体连接到 Databricks 提供的 SQL MCP，只需一个 `McpServer` 上下文。客户端替智能体完成握手、列出工具并调用工具。由于开启了 autolog，每次 `execute_sql` 调用都作为一个 span 出现在模型调用之间。工具是在运行时发现的，所以服务器新增工具后，已连接的智能体下次列出工具时就会拿到，无需重新部署。"
+          },
+          "code": {
+            "en": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client, set_trace_processors\nfrom databricks.sdk import WorkspaceClient\nfrom databricks_openai import AsyncDatabricksOpenAI\nfrom databricks_openai.agents import McpServer\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\nset_trace_processors([])        # traces go to MLflow, not OpenAI\nmlflow.openai.autolog()\n\nw = WorkspaceClient()\nasync with McpServer(\n    url=f\"{w.config.host}/ai-gateway/mcp-services/system.ai.dbsql\",\n    workspace_client=w,\n    name=\"dbsql\",\n) as dbsql:\n    # The MCP client sends tools/list and tools/call for the agent\n    agent = Agent(name=\"my_agent\", model=MODEL_SERVICE, mcp_servers=[dbsql])\n    result = await Runner.run(agent, \"What is the average listing price in the Mission?\")",
+            "zh": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client, set_trace_processors\nfrom databricks.sdk import WorkspaceClient\nfrom databricks_openai import AsyncDatabricksOpenAI\nfrom databricks_openai.agents import McpServer\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\nset_trace_processors([])        # 追踪发往 MLflow，而不是 OpenAI\nmlflow.openai.autolog()\n\nw = WorkspaceClient()\nasync with McpServer(\n    url=f\"{w.config.host}/ai-gateway/mcp-services/system.ai.dbsql\",\n    workspace_client=w,\n    name=\"dbsql\",\n) as dbsql:\n    # MCP 客户端替智能体发送 tools/list 和 tools/call\n    agent = Agent(name=\"my_agent\", model=MODEL_SERVICE, mcp_servers=[dbsql])\n    result = await Runner.run(agent, \"What is the average listing price in the Mission?\")"
+          },
+          "lang": "python",
+          "output": "my_agent                    AGENT\n├── Response                CHAT_MODEL   decides to call execute_sql\n├── execute_sql             TOOL         {\"query\": \"SELECT AVG(price) ...\"} -> rows\n└── Response                CHAT_MODEL   \"The average price is ...\"\n(If a tool fails, its span shows the error result; the model can read it and retry.)",
+          "pitfall": {
+            "en": "Granting the MCP but not the data. The caller needs `EXECUTE` on the MCP and `USE CATALOG`/`USE SCHEMA`, and the tool still needs access to whatever it touches, such as `SELECT` on the table it queries.",
+            "zh": "只授权了 MCP 却没授权数据。调用方需要 MCP 的 `EXECUTE` 以及 `USE CATALOG`/`USE SCHEMA`，而工具仍然需要访问它所接触的数据，例如所查询表的 `SELECT`。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "ac1",
+              "why": {
+                "en": "MCPs as Unity Catalog objects behind Unity Gateway.",
+                "zh": "MCP 作为 Unity Gateway 之后的 Unity Catalog 对象。"
+              }
+            },
+            {
+              "kind": "lab",
+              "id": "h05",
+              "why": {
+                "en": "Building UC function and MCP tools in the first place.",
+                "zh": "最初如何构建 UC 函数工具和 MCP 工具。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2: Manual spans",
+        "zh": "第 2 部分：手动 span"
+      },
+      "intro": {
+        "en": "Instrument a small travel agent so the trace shows your tool and your orchestration, not just the model call.",
+        "zh": "给一个小型旅行智能体加埋点，让追踪显示你的工具和编排逻辑，而不只是模型调用。"
+      },
+      "steps": [
+        {
+          "id": "s4",
+          "title": {
+            "en": "Decorate a tool and an orchestrator",
+            "zh": "装饰一个工具和一个编排函数"
+          },
+          "explain": {
+            "en": "`@mlflow.trace(span_type=\"TOOL\")` on `lookup_weather` and `@mlflow.trace(span_type=\"CHAIN\")` on `travel_agent` are all it takes. Calling `travel_agent` opens the root span; the tool call and the autologged model call nest under it automatically because they run inside it.",
+            "zh": "在 `lookup_weather` 上加 `@mlflow.trace(span_type=\"TOOL\")`，在 `travel_agent` 上加 `@mlflow.trace(span_type=\"CHAIN\")`，就够了。调用 `travel_agent` 会打开根 span；工具调用和自动记录的模型调用在它内部运行，所以会自动嵌套在它下面。"
+          },
+          "code": {
+            "en": "import json\n\n@mlflow.trace(span_type=\"TOOL\")\ndef lookup_weather(city: str) -> dict:\n    \"\"\"Simulated weather tool.\"\"\"\n    weather = {\"tokyo\": {\"temp_f\": 72, \"condition\": \"partly cloudy\", \"humidity\": 65},\n               \"london\": {\"temp_f\": 58, \"condition\": \"rainy\", \"humidity\": 80}}\n    return weather.get(city.lower(), {\"temp_f\": 0, \"condition\": \"unknown\", \"humidity\": 0})\n\n\n@mlflow.trace(span_type=\"CHAIN\")\ndef travel_agent(user_query: str) -> str:\n    weather_info = lookup_weather(\"tokyo\")          # child TOOL span\n    response = client.chat.completions.create(       # child CHAT_MODEL span (autolog)\n        model=MODEL_SERVICE,\n        messages=[\n            {\"role\": \"system\", \"content\": \"You are a travel assistant. Use the weather data.\"},\n            {\"role\": \"user\", \"content\": f\"{user_query}\\n\\nCurrent weather: {json.dumps(weather_info)}\"},\n        ],\n        max_tokens=500,\n    )\n    return response.choices[0].message.content\n\nprint(travel_agent(\"Should I pack an umbrella for Tokyo this weekend?\"))",
+            "zh": "import json\n\n@mlflow.trace(span_type=\"TOOL\")\ndef lookup_weather(city: str) -> dict:\n    \"\"\"Simulated weather tool.\"\"\"\n    weather = {\"tokyo\": {\"temp_f\": 72, \"condition\": \"partly cloudy\", \"humidity\": 65},\n               \"london\": {\"temp_f\": 58, \"condition\": \"rainy\", \"humidity\": 80}}\n    return weather.get(city.lower(), {\"temp_f\": 0, \"condition\": \"unknown\", \"humidity\": 0})\n\n\n@mlflow.trace(span_type=\"CHAIN\")\ndef travel_agent(user_query: str) -> str:\n    weather_info = lookup_weather(\"tokyo\")          # 子 TOOL span\n    response = client.chat.completions.create(       # 子 CHAT_MODEL span（autolog）\n        model=MODEL_SERVICE,\n        messages=[\n            {\"role\": \"system\", \"content\": \"You are a travel assistant. Use the weather data.\"},\n            {\"role\": \"user\", \"content\": f\"{user_query}\\n\\nCurrent weather: {json.dumps(weather_info)}\"},\n        ],\n        max_tokens=500,\n    )\n    return response.choices[0].message.content\n\nprint(travel_agent(\"Should I pack an umbrella for Tokyo this weekend?\"))"
+          },
+          "lang": "python",
+          "output": "Partly cloudy and 72°F with 65% humidity, so rain is not forecast. A compact umbrella is optional ..."
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Read the span tree",
+            "zh": "阅读 span 树"
+          },
+          "explain": {
+            "en": "Open the trace in the experiment. The tree reads top to bottom in execution order. Click `lookup_weather` to see the exact city it was called with and what it returned; click the model span to see the full prompt, including the weather JSON you injected.",
+            "zh": "在实验中打开这条追踪。树按执行顺序从上到下排列。点击 `lookup_weather`，可以看到调用时传入的城市和返回值；点击模型 span，可以看到完整提示词，包括你注入的天气 JSON。"
+          },
+          "output": "travel_agent                CHAIN       3.1 s   OK\n│  inputs:  {\"user_query\": \"Should I pack an umbrella for Tokyo this weekend?\"}\n├── lookup_weather          TOOL        0.0 s   OK\n│      inputs:  {\"city\": \"tokyo\"}\n│      outputs: {\"temp_f\": 72, \"condition\": \"partly cloudy\", \"humidity\": 65}\n└── Completions             CHAT_MODEL  3.0 s   OK   (auto-captured prompt and response)",
+          "why": {
+            "en": "When an answer is wrong, the tree tells you whether the tool returned bad data, the prompt was assembled badly, or the model ignored good context.",
+            "zh": "答案出错时，这棵树能告诉你是工具返回了坏数据、提示词拼装有问题，还是模型忽略了正确的上下文。"
+          },
+          "pitfall": {
+            "en": "The tool is hard-coded to \"tokyo\" here. Traces make that bug obvious: the TOOL span input never changes no matter what the user asks.",
+            "zh": "这里的工具被硬编码成 \"tokyo\"。追踪让这个 bug 一目了然：无论用户问什么，TOOL span 的输入都不变。"
+          }
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Wrap a block with start_span",
+            "zh": "用 start_span 包住一段代码"
+          },
+          "explain": {
+            "en": "Not every step deserves its own function. `with mlflow.start_span(name=..., span_type=...) as span:` creates a span for a block, and `span.set_inputs` / `span.set_outputs` record what went in and out. It joins whatever trace is active.",
+            "zh": "不是每一步都值得单独写成函数。`with mlflow.start_span(name=..., span_type=...) as span:` 为一段代码创建 span，`span.set_inputs` / `span.set_outputs` 记录进出的内容。它会加入当前活动的追踪。"
+          },
+          "code": {
+            "en": "import re\n\n@mlflow.trace(span_type=\"AGENT\")\ndef handle_request(user_message: str) -> str:\n    # A span for a block of code that is not its own function\n    with mlflow.start_span(name=\"preprocessing\", span_type=\"PARSER\") as span:\n        cleaned = re.sub(r\"\\s+\", \" \", user_message).strip()\n        span.set_inputs({\"raw\": user_message})\n        span.set_outputs({\"cleaned\": cleaned})\n    return travel_agent(cleaned)\n\nhandle_request(\"   Is   London   rainy   today? \")",
+            "zh": "import re\n\n@mlflow.trace(span_type=\"AGENT\")\ndef handle_request(user_message: str) -> str:\n    # 给一段不是独立函数的代码块建一个 span\n    with mlflow.start_span(name=\"preprocessing\", span_type=\"PARSER\") as span:\n        cleaned = re.sub(r\"\\s+\", \" \", user_message).strip()\n        span.set_inputs({\"raw\": user_message})\n        span.set_outputs({\"cleaned\": cleaned})\n    return travel_agent(cleaned)\n\nhandle_request(\"   Is   London   rainy   today? \")"
+          },
+          "lang": "python",
+          "output": "handle_request              AGENT\n├── preprocessing           PARSER    {\"raw\": \"   Is   London   rainy   today? \"} -> {\"cleaned\": \"Is London rainy today?\"}\n└── travel_agent            CHAIN\n    ├── lookup_weather      TOOL\n    └── Completions         CHAT_MODEL",
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s1",
+              "why": {
+                "en": "How traces feed the evaluation loop.",
+                "zh": "追踪如何进入评估闭环。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3: Production context and sessions",
+        "zh": "第 3 部分：生产上下文与会话"
+      },
+      "intro": {
+        "en": "Attach who, which conversation and which version to each trace, then run a three-turn conversation and see it grouped.",
+        "zh": "给每条追踪附上是谁、哪个会话、哪个版本，然后运行一个三轮对话并查看它如何被归组。"
+      },
+      "steps": [
+        {
+          "id": "s7",
+          "title": {
+            "en": "Session and user as metadata, version as attributes",
+            "zh": "会话和用户作为元数据，版本作为属性"
+          },
+          "explain": {
+            "en": "Inside the traced function, `mlflow.update_current_trace(session_id=..., user=...)` writes trace metadata, and `mlflow.get_current_active_span().set_attributes({...})` writes span attributes on the root span. After running, open the trace: the metadata panel shows session and user, and the root span's **Attributes** tab shows the version and source.",
+            "zh": "在被追踪的函数内部，`mlflow.update_current_trace(session_id=..., user=...)` 写入追踪元数据，`mlflow.get_current_active_span().set_attributes({...})` 在根 span 上写入 span 属性。运行后打开追踪：元数据面板显示会话和用户，根 span 的 **Attributes** 标签页显示版本和来源。"
+          },
+          "code": {
+            "en": "@mlflow.trace(span_type=\"CHAIN\")\ndef travel_agent_with_context(user_query: str, user_id: str, session_id: str) -> str:\n    # Trace metadata: who and which conversation (used by the Sessions view)\n    mlflow.update_current_trace(session_id=session_id, user=user_id)\n\n    # Span attributes: per-request details you want to filter on\n    span = mlflow.get_current_active_span()\n    span.set_attributes({\"app_version\": \"1.2.0\", \"request_source\": \"web_ui\"})\n\n    weather_info = lookup_weather(\"london\")\n    response = client.chat.completions.create(\n        model=MODEL_SERVICE,\n        messages=[{\"role\": \"system\", \"content\": \"You are a travel assistant.\"},\n                  {\"role\": \"user\", \"content\": f\"{user_query}\\n\\nWeather: {json.dumps(weather_info)}\"}],\n        max_tokens=500,\n    )\n    return response.choices[0].message.content\n\ntravel_agent_with_context(\"What should I wear in London tomorrow?\", user_id=\"user_42\", session_id=\"sess_abc123\")",
+            "zh": "@mlflow.trace(span_type=\"CHAIN\")\ndef travel_agent_with_context(user_query: str, user_id: str, session_id: str) -> str:\n    # 追踪元数据：谁、哪个会话（Sessions 视图会用到）\n    mlflow.update_current_trace(session_id=session_id, user=user_id)\n\n    # span 属性：你想用来筛选的单次请求细节\n    span = mlflow.get_current_active_span()\n    span.set_attributes({\"app_version\": \"1.2.0\", \"request_source\": \"web_ui\"})\n\n    weather_info = lookup_weather(\"london\")\n    response = client.chat.completions.create(\n        model=MODEL_SERVICE,\n        messages=[{\"role\": \"system\", \"content\": \"You are a travel assistant.\"},\n                  {\"role\": \"user\", \"content\": f\"{user_query}\\n\\nWeather: {json.dumps(weather_info)}\"}],\n        max_tokens=500,\n    )\n    return response.choices[0].message.content\n\ntravel_agent_with_context(\"What should I wear in London tomorrow?\", user_id=\"user_42\", session_id=\"sess_abc123\")"
+          },
+          "lang": "python",
+          "output": "Trace metadata                      Root span Attributes tab\nmlflow.trace.session = sess_abc123  app_version    = 1.2.0\nmlflow.trace.user    = user_42      request_source = web_ui",
+          "pitfall": {
+            "en": "Putting session or user into span attributes instead of metadata. The Sessions view and multi-turn judges group by `mlflow.trace.session` metadata only.",
+            "zh": "把会话或用户放进 span 属性而不是元数据。Sessions 视图和多轮评审器只按 `mlflow.trace.session` 元数据归组。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "Experiments are where traces, sessions and assessments come together.",
+                "zh": "实验是追踪、会话和评估汇聚的地方。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Trace a three-turn conversation",
+            "zh": "追踪一个三轮对话"
+          },
+          "explain": {
+            "en": "Each call to `chat_turn` creates its own trace, but all three share one `session_id`. The conversation history lives in your code; the session ID is what lets MLflow reassemble it. In the experiment, open **Traces** and switch the Traces/Sessions toggle to **Sessions**, then expand the session to see its three turns.",
+            "zh": "每次调用 `chat_turn` 都会产生一条独立的追踪，但三条共用一个 `session_id`。对话历史保存在你的代码里；会话 ID 让 MLflow 能把它们重新拼起来。在实验中打开 **Traces**，把 Traces/Sessions 切换到 **Sessions**，再展开该会话即可看到三轮。"
+          },
+          "code": {
+            "en": "import uuid\n\nsession_id = str(uuid.uuid4())\nhistory = [{\"role\": \"system\", \"content\": \"You are a travel assistant. Be concise.\"}]\n\n\n@mlflow.trace(span_type=\"CHAIN\", name=\"conversation_turn\")\ndef chat_turn(user_message: str, turn_number: int, user_id: str = \"demo_user\") -> str:\n    # Same session_id on every turn, so MLflow groups them\n    mlflow.update_current_trace(session_id=session_id, user=user_id)\n    mlflow.get_current_active_span().set_attributes({\"turn_number\": turn_number})\n\n    history.append({\"role\": \"user\", \"content\": user_message})\n    reply = client.chat.completions.create(model=MODEL_SERVICE, messages=history,\n                                           max_tokens=300).choices[0].message.content\n    history.append({\"role\": \"assistant\", \"content\": reply})\n    return reply\n\nprint(\"Turn 1:\", chat_turn(\"I'm planning a trip to Japan in April.\", 1))\nprint(\"Turn 2:\", chat_turn(\"Will I catch the cherry blossoms?\", 2))\nprint(\"Turn 3:\", chat_turn(\"What else should I do in Kyoto?\", 3))",
+            "zh": "import uuid\n\nsession_id = str(uuid.uuid4())\nhistory = [{\"role\": \"system\", \"content\": \"You are a travel assistant. Be concise.\"}]\n\n\n@mlflow.trace(span_type=\"CHAIN\", name=\"conversation_turn\")\ndef chat_turn(user_message: str, turn_number: int, user_id: str = \"demo_user\") -> str:\n    # 每一轮都用同一个 session_id，MLflow 才能把它们归组\n    mlflow.update_current_trace(session_id=session_id, user=user_id)\n    mlflow.get_current_active_span().set_attributes({\"turn_number\": turn_number})\n\n    history.append({\"role\": \"user\", \"content\": user_message})\n    reply = client.chat.completions.create(model=MODEL_SERVICE, messages=history,\n                                           max_tokens=300).choices[0].message.content\n    history.append({\"role\": \"assistant\", \"content\": reply})\n    return reply\n\nprint(\"Turn 1:\", chat_turn(\"I'm planning a trip to Japan in April.\", 1))\nprint(\"Turn 2:\", chat_turn(\"Will I catch the cherry blossoms?\", 2))\nprint(\"Turn 3:\", chat_turn(\"What else should I do in Kyoto?\", 3))"
+          },
+          "lang": "python",
+          "output": "Turn 1: April is a great time to visit Japan. Are you thinking Tokyo, Kyoto or both? ...\nTurn 2: Very likely. Early April is usually peak bloom in Tokyo and Kyoto ...\nTurn 3: Visit Fushimi Inari early, walk the Philosopher's Path, and see Kinkaku-ji ...\n\nTraces tab > Sessions\nSession 7f3c...e21   user: demo_user   3 traces\n  conversation_turn  turn_number=1\n  conversation_turn  turn_number=2\n  conversation_turn  turn_number=3",
+          "why": {
+            "en": "Sessions are what multi-turn judges evaluate in h14. Without a shared session ID, a conversation is just three unrelated traces.",
+            "zh": "会话正是 h14 中多轮评审器评估的对象。没有共享的会话 ID，一段对话只是三条互不相关的追踪。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4: Find traces with Python and SQL",
+        "zh": "第 4 部分：用 Python 和 SQL 查找追踪"
+      },
+      "intro": {
+        "en": "In production you search, you do not scroll. Use mlflow.search_traces() for interactive debugging and SQL on the trace views for dashboards and reports.",
+        "zh": "在生产中你要搜索，而不是滚动浏览。交互式排查用 mlflow.search_traces()，仪表板和报表用追踪视图上的 SQL。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "Search the last hour",
+            "zh": "搜索最近一小时"
+          },
+          "explain": {
+            "en": "`mlflow.search_traces(locations=[experiment_id], filter_string=..., max_results=...)` returns a pandas DataFrame. For UC-stored traces, always add a `trace.timestamp_ms` window so each search scans less data. New traces can take a few seconds to appear.",
+            "zh": "`mlflow.search_traces(locations=[experiment_id], filter_string=..., max_results=...)` 返回一个 pandas DataFrame。对存放在 UC 中的追踪，始终加上 `trace.timestamp_ms` 时间窗口，让每次搜索扫描更少的数据。新追踪可能要几秒后才出现。"
+          },
+          "code": {
+            "en": "import time\n\n# Search only the last hour, so the scan over the UC tables stays small\none_hour_ago_ms = int(time.time() * 1000) - 60 * 60 * 1000\n\ntraces_df = mlflow.search_traces(\n    locations=[experiment_id],\n    filter_string=f\"trace.timestamp_ms > {one_hour_ago_ms}\",\n    max_results=10,\n)\ndisplay(traces_df[[\"client_request_id\", \"trace_id\", \"request_time\", \"state\", \"execution_duration\"]])",
+            "zh": "import time\n\n# 只搜索最近一小时，让对 UC 表的扫描保持在小范围\none_hour_ago_ms = int(time.time() * 1000) - 60 * 60 * 1000\n\ntraces_df = mlflow.search_traces(\n    locations=[experiment_id],\n    filter_string=f\"trace.timestamp_ms > {one_hour_ago_ms}\",\n    max_results=10,\n)\ndisplay(traces_df[[\"client_request_id\", \"trace_id\", \"request_time\", \"state\", \"execution_duration\"]])"
+          },
+          "lang": "python",
+          "output": "client_request_id  trace_id      request_time             state  execution_duration\nnull               tr-4a1c...    2026-12-09 10:42:07.311  OK     2214\nnull               tr-9be0...    2026-12-09 10:41:55.902  OK     1873\nnull               tr-03d2...    2026-12-09 10:41:40.120  OK     2951\n...  (10 rows)"
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Filter by status, latency and attribute",
+            "zh": "按状态、延迟和属性筛选"
+          },
+          "explain": {
+            "en": "Three everyday production questions: which requests failed (`trace.status = 'ERROR'`), which were slow (`trace.execution_time_ms > 5000`), and which came from a given release (`span.attributes.app_version = '1.2.0'`). Combine conditions with `AND`.",
+            "zh": "三个日常生产问题：哪些请求失败了（`trace.status = 'ERROR'`），哪些很慢（`trace.execution_time_ms > 5000`），哪些来自某个版本（`span.attributes.app_version = '1.2.0'`）。用 `AND` 组合条件。"
+          },
+          "code": {
+            "en": "window = f\"trace.timestamp_ms > {one_hour_ago_ms}\"\n\nerrors = mlflow.search_traces(locations=[experiment_id],\n                              filter_string=f\"trace.status = 'ERROR' AND {window}\", max_results=100)\nslow = mlflow.search_traces(locations=[experiment_id],\n                            filter_string=f\"trace.execution_time_ms > 5000 AND {window}\", max_results=100)\n# Span attribute filters work because these traces live in Unity Catalog\nv120 = mlflow.search_traces(locations=[experiment_id],\n                            filter_string=f\"span.attributes.app_version = '1.2.0' AND {window}\", max_results=100)\n\nprint(f\"Error traces: {len(errors)}  Slow (>5s): {len(slow)}  App 1.2.0: {len(v120)}\")",
+            "zh": "window = f\"trace.timestamp_ms > {one_hour_ago_ms}\"\n\nerrors = mlflow.search_traces(locations=[experiment_id],\n                              filter_string=f\"trace.status = 'ERROR' AND {window}\", max_results=100)\nslow = mlflow.search_traces(locations=[experiment_id],\n                            filter_string=f\"trace.execution_time_ms > 5000 AND {window}\", max_results=100)\n# 因为这些追踪存放在 Unity Catalog 中，所以可以按 span 属性筛选\nv120 = mlflow.search_traces(locations=[experiment_id],\n                            filter_string=f\"span.attributes.app_version = '1.2.0' AND {window}\", max_results=100)\n\nprint(f\"Error traces: {len(errors)}  Slow (>5s): {len(slow)}  App 1.2.0: {len(v120)}\")"
+          },
+          "lang": "python",
+          "output": "Error traces: 0  Slow (>5s): 1  App 1.2.0: 1",
+          "pitfall": {
+            "en": "Span attribute filters work here because the experiment stores traces in Unity Catalog. Attributes you never set cannot be searched later, so add them in code first.",
+            "zh": "这里能按 span 属性筛选，是因为实验把追踪存放在 Unity Catalog 中。从未设置过的属性以后也无法搜索，所以要先在代码里加上。"
+          }
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Summarize sessions with SQL",
+            "zh": "用 SQL 汇总会话"
+          },
+          "explain": {
+            "en": "The views are ordinary Unity Catalog objects. `trace_metadata` is a map, so `trace_metadata:['mlflow.trace.session']::STRING` extracts the session ID. This query needs durations, so it uses the unified view; for tags and assessments only, the metadata view is faster. Run it in a notebook with `spark.sql` or in the SQL editor.",
+            "zh": "这些视图是普通的 Unity Catalog 对象。`trace_metadata` 是一个映射，所以 `trace_metadata:['mlflow.trace.session']::STRING` 可以取出会话 ID。这个查询需要耗时数据，所以用 unified 视图；如果只需要标签和评估，metadata 视图更快。可以在笔记本中用 `spark.sql` 运行，也可以在 SQL 编辑器中运行。"
+          },
+          "code": {
+            "en": "-- One row per session: how many turns, how long each took on average\nSELECT trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       COUNT(*)                                       AS turns,\n       ROUND(AVG(execution_duration_ms))              AS avg_duration_ms\nFROM <catalog>.<schema>.prod_tracing_trace_unified\nWHERE trace_metadata:['mlflow.trace.session'] IS NOT NULL\nGROUP BY 1",
+            "zh": "-- 每个会话一行：多少轮、平均每轮耗时\nSELECT trace_metadata:['mlflow.trace.session']::STRING AS session_id,\n       COUNT(*)                                       AS turns,\n       ROUND(AVG(execution_duration_ms))              AS avg_duration_ms\nFROM <catalog>.<schema>.prod_tracing_trace_unified\nWHERE trace_metadata:['mlflow.trace.session'] IS NOT NULL\nGROUP BY 1"
+          },
+          "lang": "sql",
+          "output": "session_id                              turns  avg_duration_ms\nsess_abc123                             1      2954\n7f3c...e21                              3      2410",
+          "why": {
+            "en": "Use Python for interactive digging and SQL for anything scheduled or shared: AI/BI dashboards, alerts and reports read the same tables.",
+            "zh": "交互式深挖用 Python，任何定时或共享的东西用 SQL：AI/BI 仪表板、告警和报表读取的是同样的表。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b06",
+              "anchor": "s-dash",
+              "why": {
+                "en": "Turning a SQL query over traces into a dashboard.",
+                "zh": "把针对追踪的 SQL 查询变成仪表板。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a RETRIEVER span to a FAQ agent",
+        "zh": "为 FAQ 智能体加一个 RETRIEVER span"
+      },
+      "task": {
+        "en": "Write a tiny FAQ agent whose lookup step shows up as a `RETRIEVER` span with the documents it found, and whose top-level function is a `CHAIN` span. Ask \"How do refunds work?\" and check the tree.",
+        "zh": "写一个很小的 FAQ 智能体：查找步骤显示为带有所找到文档的 `RETRIEVER` span，顶层函数是一个 `CHAIN` span。问“How do refunds work?”，然后检查这棵树。"
+      },
+      "hints": [
+        {
+          "en": "Use the same decorator as for the weather tool, with a different span type.",
+          "zh": "用和天气工具相同的装饰器，只是 span 类型不同。"
+        },
+        {
+          "en": "Return a list of dicts with `page_content` and `metadata`, the shape retrieval spans expect.",
+          "zh": "返回一个由带 `page_content` 和 `metadata` 的字典组成的列表，这是检索 span 期望的形状。"
+        },
+        {
+          "en": "`@mlflow.trace(span_type=\"RETRIEVER\")` on the lookup and `@mlflow.trace(span_type=\"CHAIN\")` on the agent function.",
+          "zh": "在查找函数上用 `@mlflow.trace(span_type=\"RETRIEVER\")`，在智能体函数上用 `@mlflow.trace(span_type=\"CHAIN\")`。"
+        }
+      ],
+      "solution": {
+        "en": "FAQ = {\n    \"baggage\": \"Each passenger may check one bag up to 23 kg.\",\n    \"refunds\": \"Refunds are issued to the original payment method within 7 days.\",\n}\n\n@mlflow.trace(span_type=\"RETRIEVER\")\ndef search_faq(question: str) -> list[dict]:\n    # RETRIEVER spans should return a list of documents\n    hits = [{\"page_content\": text, \"metadata\": {\"doc_uri\": f\"faq/{key}\"}}\n            for key, text in FAQ.items() if key.rstrip(\"s\") in question.lower()]\n    return hits\n\n@mlflow.trace(span_type=\"CHAIN\")\ndef faq_agent(question: str) -> str:\n    docs = search_faq(question)\n    context = \"\\n\".join(d[\"page_content\"] for d in docs) or \"No matching FAQ.\"\n    return client.chat.completions.create(\n        model=MODEL_SERVICE,\n        messages=[{\"role\": \"system\", \"content\": f\"Answer only from this FAQ:\\n{context}\"},\n                  {\"role\": \"user\", \"content\": question}],\n        max_tokens=200,\n    ).choices[0].message.content\n\nprint(faq_agent(\"How do refunds work?\"))",
+        "zh": "FAQ = {\n    \"baggage\": \"Each passenger may check one bag up to 23 kg.\",\n    \"refunds\": \"Refunds are issued to the original payment method within 7 days.\",\n}\n\n@mlflow.trace(span_type=\"RETRIEVER\")\ndef search_faq(question: str) -> list[dict]:\n    # RETRIEVER span 应该返回一个文档列表\n    hits = [{\"page_content\": text, \"metadata\": {\"doc_uri\": f\"faq/{key}\"}}\n            for key, text in FAQ.items() if key.rstrip(\"s\") in question.lower()]\n    return hits\n\n@mlflow.trace(span_type=\"CHAIN\")\ndef faq_agent(question: str) -> str:\n    docs = search_faq(question)\n    context = \"\\n\".join(d[\"page_content\"] for d in docs) or \"No matching FAQ.\"\n    return client.chat.completions.create(\n        model=MODEL_SERVICE,\n        messages=[{\"role\": \"system\", \"content\": f\"Answer only from this FAQ:\\n{context}\"},\n                  {\"role\": \"user\", \"content\": question}],\n        max_tokens=200,\n    ).choices[0].message.content\n\nprint(faq_agent(\"How do refunds work?\"))"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "The tree now reads CHAIN > RETRIEVER + CHAT_MODEL, and the RETRIEVER span lists the matched FAQ entry. Retrieval judges such as RetrievalGroundedness look for exactly this span type.",
+        "zh": "现在树的结构是 CHAIN > RETRIEVER + CHAT_MODEL，RETRIEVER span 列出了匹配的 FAQ 条目。RetrievalGroundedness 这类检索评审器找的正是这种 span 类型。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Group turns with a context block instead of per-turn calls",
+        "zh": "用上下文块而不是每轮调用来归组"
+      },
+      "task": {
+        "en": "Your support bot's turn function is shared with other code and you would rather not add `update_current_trace` inside it. Trace two turns of one conversation so they still land in one session for `user_7`.",
+        "zh": "你的客服机器人的轮次函数被其他代码共用，你不想在里面加 `update_current_trace`。追踪同一段对话的两轮，让它们仍然归入 `user_7` 的同一个会话。"
+      },
+      "hints": [
+        {
+          "en": "MLflow 3.11+ can apply a session to every trace created inside a block.",
+          "zh": "MLflow 3.11+ 可以把一个会话应用到代码块内创建的每条追踪上。"
+        },
+        {
+          "en": "Wrap the function with `mlflow.trace(fn, ...)` instead of decorating its definition.",
+          "zh": "用 `mlflow.trace(fn, ...)` 包装函数，而不是在定义处加装饰器。"
+        },
+        {
+          "en": "`with mlflow.tracing.context(session_id=sid, user=\"user_7\"):` around both calls.",
+          "zh": "在两次调用外面加上 `with mlflow.tracing.context(session_id=sid, user=\"user_7\"):`。"
+        }
+      ],
+      "solution": {
+        "en": "import uuid\n\ndef ask(question: str, history: list) -> str:\n    history.append({\"role\": \"user\", \"content\": question})\n    reply = client.chat.completions.create(model=MODEL_SERVICE, messages=history,\n                                           max_tokens=200).choices[0].message.content\n    history.append({\"role\": \"assistant\", \"content\": reply})\n    return reply\n\ntraced_ask = mlflow.trace(ask, span_type=\"CHAIN\", name=\"support_turn\")\n\nsid, hist = f\"support-{uuid.uuid4()}\", [{\"role\": \"system\", \"content\": \"You are a support agent.\"}]\n# Every trace created inside the block gets this session and user (MLflow 3.11+)\nwith mlflow.tracing.context(session_id=sid, user=\"user_7\"):\n    traced_ask(\"My order hasn't arrived.\", hist)\n    traced_ask(\"It was order 1182, placed on Monday.\", hist)",
+        "zh": "import uuid\n\ndef ask(question: str, history: list) -> str:\n    history.append({\"role\": \"user\", \"content\": question})\n    reply = client.chat.completions.create(model=MODEL_SERVICE, messages=history,\n                                           max_tokens=200).choices[0].message.content\n    history.append({\"role\": \"assistant\", \"content\": reply})\n    return reply\n\ntraced_ask = mlflow.trace(ask, span_type=\"CHAIN\", name=\"support_turn\")\n\nsid, hist = f\"support-{uuid.uuid4()}\", [{\"role\": \"system\", \"content\": \"You are a support agent.\"}]\n# 代码块中创建的每条追踪都会带上这个会话和用户（MLflow 3.11+）\nwith mlflow.tracing.context(session_id=sid, user=\"user_7\"):\n    traced_ask(\"My order hasn't arrived.\", hist)\n    traced_ask(\"It was order 1182, placed on Monday.\", hist)"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "Both traces carry the same `mlflow.trace.session` metadata, so the Sessions view shows one conversation with two turns, and the shared function stays untouched.",
+        "zh": "两条追踪带有相同的 `mlflow.trace.session` 元数据，所以 Sessions 视图显示一段有两轮的对话，而共用函数保持不变。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Find slow successful web requests from the last day",
+        "zh": "找出最近一天里慢但成功的网页请求"
+      },
+      "task": {
+        "en": "Latency complaints came only from web users, and none of their requests errored. Find successful traces from the last 24 hours with `request_source = web_ui` that took longer than 3 seconds.",
+        "zh": "只有网页用户抱怨延迟，而且他们的请求都没有报错。找出最近 24 小时内 `request_source = web_ui`、状态成功、耗时超过 3 秒的追踪。"
+      },
+      "hints": [
+        {
+          "en": "You need four conditions joined with AND.",
+          "zh": "你需要用 AND 连接四个条件。"
+        },
+        {
+          "en": "Status is `trace.status`, latency is `trace.execution_time_ms`, the source is a span attribute.",
+          "zh": "状态是 `trace.status`，延迟是 `trace.execution_time_ms`，来源是一个 span 属性。"
+        },
+        {
+          "en": "The full filter: `span.attributes.request_source = 'web_ui' AND trace.status = 'OK' AND trace.execution_time_ms > 3000 AND trace.timestamp_ms > {one_day_ago_ms}`",
+          "zh": "完整的筛选条件：`span.attributes.request_source = 'web_ui' AND trace.status = 'OK' AND trace.execution_time_ms > 3000 AND trace.timestamp_ms > {one_day_ago_ms}`"
+        }
+      ],
+      "solution": "one_day_ago_ms = int(time.time() * 1000) - 24 * 60 * 60 * 1000\n\nslow_web = mlflow.search_traces(\n    locations=[experiment_id],\n    filter_string=(\n        \"span.attributes.request_source = 'web_ui' \"\n        \"AND trace.status = 'OK' \"\n        \"AND trace.execution_time_ms > 3000 \"\n        f\"AND trace.timestamp_ms > {one_day_ago_ms}\"\n    ),\n    max_results=50,\n)\ndisplay(slow_web[[\"trace_id\", \"request_time\", \"execution_duration\"]])",
+      "lang": "python",
+      "explain": {
+        "en": "The time window keeps the scan small, and the attribute filter only works because you set `request_source` in code back in Part 3. Open the slowest result and look at which span took the time.",
+        "zh": "时间窗口让扫描范围保持很小，而属性筛选之所以可用，是因为你在第 3 部分的代码里设置了 `request_source`。打开最慢的那条结果，看看时间花在了哪个 span 上。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "A per-user latency report in SQL",
+        "zh": "用 SQL 做按用户的延迟报表"
+      },
+      "task": {
+        "en": "Build a query for a dashboard tile: for each user, the number of sessions, the number of traces and the 95th percentile trace duration, slowest users first.",
+        "zh": "为一个仪表板图块写查询：对每个用户，给出会话数、追踪数和追踪耗时的第 95 百分位，最慢的用户排在前面。"
+      },
+      "hints": [
+        {
+          "en": "User and session both live in the `trace_metadata` map.",
+          "zh": "用户和会话都在 `trace_metadata` 映射中。"
+        },
+        {
+          "en": "Count sessions with `COUNT(DISTINCT ...)`; durations need the unified view.",
+          "zh": "用 `COUNT(DISTINCT ...)` 统计会话；耗时数据需要 unified 视图。"
+        },
+        {
+          "en": "`percentile_approx(execution_duration_ms, 0.95)` gives the p95.",
+          "zh": "`percentile_approx(execution_duration_ms, 0.95)` 给出 p95。"
+        }
+      ],
+      "solution": {
+        "en": "-- Per user: sessions, traces, and the 95th percentile trace duration\nSELECT trace_metadata:['mlflow.trace.user']::STRING                     AS user_id,\n       COUNT(DISTINCT trace_metadata:['mlflow.trace.session']::STRING)  AS sessions,\n       COUNT(*)                                                         AS traces,\n       ROUND(percentile_approx(execution_duration_ms, 0.95))            AS p95_ms\nFROM <catalog>.<schema>.prod_tracing_trace_unified\nWHERE trace_metadata:['mlflow.trace.user'] IS NOT NULL\nGROUP BY 1\nORDER BY p95_ms DESC",
+        "zh": "-- 按用户：会话数、追踪数，以及追踪耗时的第 95 百分位\nSELECT trace_metadata:['mlflow.trace.user']::STRING                     AS user_id,\n       COUNT(DISTINCT trace_metadata:['mlflow.trace.session']::STRING)  AS sessions,\n       COUNT(*)                                                         AS traces,\n       ROUND(percentile_approx(execution_duration_ms, 0.95))            AS p95_ms\nFROM <catalog>.<schema>.prod_tracing_trace_unified\nWHERE trace_metadata:['mlflow.trace.user'] IS NOT NULL\nGROUP BY 1\nORDER BY p95_ms DESC"
+      },
+      "lang": "sql",
+      "explain": {
+        "en": "This is the kind of query you schedule or put on an AI/BI dashboard. It reads straight from the trace view, so there is no copy to keep in sync and access follows Unity Catalog grants.",
+        "zh": "这类查询适合定时运行或放到 AI/BI 仪表板上。它直接读取追踪视图，没有需要同步的副本，访问权限遵循 Unity Catalog 授权。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "One request, many spans, three ways to find it",
+      "zh": "一个请求、许多 span、三种找到它的方法"
+    },
+    "nodes": [
+      {
+        "id": "req",
+        "label": {
+          "en": "User request (turn n of a session)",
+          "zh": "用户请求（某会话的第 n 轮）"
+        },
+        "x": 120,
+        "y": 120,
+        "kind": "user"
+      },
+      {
+        "id": "root",
+        "label": {
+          "en": "Root span: CHAIN or AGENT, metadata + attributes",
+          "zh": "根 span：CHAIN 或 AGENT，元数据 + 属性"
+        },
+        "x": 380,
+        "y": 120,
+        "kind": "service",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "tool",
+        "label": {
+          "en": "TOOL span (your code or MCP execute_sql)",
+          "zh": "TOOL span（你的代码或 MCP execute_sql）"
+        },
+        "x": 260,
+        "y": 300,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "llm",
+        "label": {
+          "en": "CHAT_MODEL span (autolog)",
+          "zh": "CHAT_MODEL span（autolog）"
+        },
+        "x": 500,
+        "y": 300,
+        "kind": "service",
+        "service": "mlflow-tracing"
+      },
+      {
+        "id": "uc",
+        "label": {
+          "en": "UC tables: otel_spans, otel_annotations ...",
+          "zh": "UC 表：otel_spans、otel_annotations ……"
+        },
+        "x": 700,
+        "y": 120,
+        "kind": "data",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "sess",
+        "label": {
+          "en": "Sessions view (mlflow.trace.session)",
+          "zh": "Sessions 视图（mlflow.trace.session）"
+        },
+        "x": 880,
+        "y": 300,
+        "kind": "decision"
+      },
+      {
+        "id": "py",
+        "label": {
+          "en": "mlflow.search_traces()",
+          "zh": "mlflow.search_traces()"
+        },
+        "x": 700,
+        "y": 480,
+        "kind": "decision"
+      },
+      {
+        "id": "sql",
+        "label": {
+          "en": "SQL on trace_unified / trace_metadata",
+          "zh": "在 trace_unified / trace_metadata 上用 SQL"
+        },
+        "x": 380,
+        "y": 480,
+        "kind": "decision",
+        "service": "unity-catalog"
+      }
+    ],
+    "edges": [
+      {
+        "from": "req",
+        "to": "root",
+        "label": {
+          "en": "@mlflow.trace",
+          "zh": "@mlflow.trace"
+        }
+      },
+      {
+        "from": "root",
+        "to": "tool",
+        "label": {
+          "en": "child",
+          "zh": "子"
+        }
+      },
+      {
+        "from": "root",
+        "to": "llm",
+        "label": {
+          "en": "child",
+          "zh": "子"
+        }
+      },
+      {
+        "from": "root",
+        "to": "uc",
+        "label": {
+          "en": "written via warehouse",
+          "zh": "经仓库写入"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "sess",
+        "label": {
+          "en": "group by session",
+          "zh": "按会话归组"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "py",
+        "label": {
+          "en": "filter_string",
+          "zh": "filter_string"
+        }
+      },
+      {
+        "from": "uc",
+        "to": "sql",
+        "label": {
+          "en": "views",
+          "zh": "视图"
+        }
+      }
+    ],
+    "caption": {
+      "en": "Instrument once, then read the same data in the UI, in Python and in SQL.",
+      "zh": "埋点一次，然后在界面、Python 和 SQL 中读取同一份数据。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "req",
+          "root"
+        ],
+        "text": {
+          "en": "The entry function opens a root span and records session, user and version.",
+          "zh": "入口函数打开根 span，并记录会话、用户和版本。"
+        }
+      },
+      {
+        "nodes": [
+          "tool",
+          "llm"
+        ],
+        "text": {
+          "en": "Tool calls and model calls become typed child spans, manual or automatic.",
+          "zh": "工具调用和模型调用成为带类型的子 span，手动或自动产生。"
+        }
+      },
+      {
+        "nodes": [
+          "uc"
+        ],
+        "text": {
+          "en": "MLflow writes the trace to Delta tables in your schema through a SQL warehouse.",
+          "zh": "MLflow 通过 SQL 仓库把追踪写入你 schema 中的 Delta 表。"
+        }
+      },
+      {
+        "nodes": [
+          "sess"
+        ],
+        "text": {
+          "en": "Traces that share a session ID appear as one conversation.",
+          "zh": "共享会话 ID 的追踪显示为一段对话。"
+        }
+      },
+      {
+        "nodes": [
+          "py",
+          "sql"
+        ],
+        "text": {
+          "en": "Search in Python for debugging, query the views in SQL for dashboards.",
+          "zh": "排查时用 Python 搜索，做仪表板时用 SQL 查询视图。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "An MCP client lists tools with tools/list and runs them with tools/call; the host and model decide when. Tool failures return isError: true so the model can retry.",
+      "zh": "MCP 客户端用 tools/list 列出工具、用 tools/call 运行；何时调用由 host 和模型决定。工具失败会返回 isError: true，让模型可以重试。"
+    },
+    {
+      "en": "On Databricks an MCP is a Unity Catalog object called through Unity Gateway; types are Databricks-provided, external and custom.",
+      "zh": "在 Databricks 上，MCP 是经 Unity Gateway 调用的 Unity Catalog 对象；类型有 Databricks 提供、外部和自定义。"
+    },
+    {
+      "en": "Autolog captures model and SDK tool calls; @mlflow.trace and mlflow.start_span() capture your own logic, with span types like TOOL, CHAIN, RETRIEVER and PARSER.",
+      "zh": "autolog 捕获模型调用和 SDK 工具调用；@mlflow.trace 和 mlflow.start_span() 捕获你自己的逻辑，span 类型有 TOOL、CHAIN、RETRIEVER、PARSER 等。"
+    },
+    {
+      "en": "Session and user go in trace metadata with update_current_trace(session_id=..., user=...); per-request details go in span attributes.",
+      "zh": "会话和用户通过 update_current_trace(session_id=..., user=...) 放入追踪元数据；单次请求的细节放入 span 属性。"
+    },
+    {
+      "en": "Unity Catalog trace storage is chosen at experiment creation and gives four otel tables plus trace_unified and trace_metadata views.",
+      "zh": "Unity Catalog 追踪存储在创建实验时选定，会生成四张 otel 表以及 trace_unified 和 trace_metadata 两个视图。"
+    },
+    {
+      "en": "UC traces need explicit SELECT and MODIFY (ALL_PRIVILEGES is not enough) and a SQL warehouse ID.",
+      "zh": "UC 追踪需要显式的 SELECT 和 MODIFY（ALL_PRIVILEGES 不够），以及一个 SQL 仓库 ID。"
+    },
+    {
+      "en": "Always bound UC trace searches with a trace.timestamp_ms window.",
+      "zh": "对 UC 追踪的搜索始终加上 trace.timestamp_ms 时间窗口。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Expecting autolog to show your custom tool or retrieval code. It only sees calls through supported SDKs.",
+      "zh": "指望 autolog 显示你的自定义工具或检索代码。它只能看到通过受支持 SDK 发出的调用。"
+    },
+    {
+      "en": "Storing session ID as a span attribute or tag. Grouping and multi-turn judges read the mlflow.trace.session metadata.",
+      "zh": "把会话 ID 存为 span 属性或标签。归组和多轮评审器读取的是 mlflow.trace.session 元数据。"
+    },
+    {
+      "en": "Trying to switch an existing experiment to Unity Catalog storage. The location is fixed at creation.",
+      "zh": "试图把已有实验切换到 Unity Catalog 存储。存储位置在创建时就固定了。"
+    },
+    {
+      "en": "Granting ALL_PRIVILEGES on the trace tables and expecting writes to work. MODIFY and SELECT must be explicit.",
+      "zh": "对追踪表授予 ALL_PRIVILEGES，就以为可以写入。MODIFY 和 SELECT 必须显式授予。"
+    },
+    {
+      "en": "Installing mlflow-tracing alongside full mlflow in a serving app. It replaces it.",
+      "zh": "在服务应用中把 mlflow-tracing 和完整的 mlflow 一起安装。它是用来替代后者的。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "Which call makes three separate turn traces appear as one conversation in the Sessions view?",
+        "zh": "哪个调用能让三条独立的轮次追踪在 Sessions 视图中显示为同一段对话？"
+      },
+      "options": [
+        {
+          "en": "span.set_attributes({\"session\": sid})",
+          "zh": "span.set_attributes({\"session\": sid})"
+        },
+        {
+          "en": "mlflow.update_current_trace(session_id=sid, user=uid)",
+          "zh": "mlflow.update_current_trace(session_id=sid, user=uid)"
+        },
+        {
+          "en": "mlflow.set_tag(\"session\", sid)",
+          "zh": "mlflow.set_tag(\"session\", sid)"
+        },
+        {
+          "en": "mlflow.start_run(run_name=sid)",
+          "zh": "mlflow.start_run(run_name=sid)"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Grouping uses the mlflow.trace.session metadata, which update_current_trace(session_id=...) sets.",
+        "zh": "归组使用 mlflow.trace.session 元数据，由 update_current_trace(session_id=...) 设置。"
+      }
+    },
+    {
+      "q": {
+        "en": "A team wants to store an existing experiment's traces in Unity Catalog. What do you tell them?",
+        "zh": "一个团队想把已有实验的追踪存到 Unity Catalog。你怎么告诉他们？"
+      },
+      "options": [
+        {
+          "en": "Call set_experiment again with trace_location",
+          "zh": "带上 trace_location 再调用一次 set_experiment"
+        },
+        {
+          "en": "Enable trace archival on the experiment",
+          "zh": "在实验上启用追踪归档"
+        },
+        {
+          "en": "Grant ALL_PRIVILEGES on the schema",
+          "zh": "对 schema 授予 ALL_PRIVILEGES"
+        },
+        {
+          "en": "Create a new experiment with trace_location; the location is set only at creation",
+          "zh": "新建一个带 trace_location 的实验；存储位置只能在创建时设置"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "An experiment can only be bound to a UC location when it is created, and it cannot be reassigned later.",
+        "zh": "实验只能在创建时绑定到 UC 位置，之后无法重新指定。"
+      }
+    },
+    {
+      "q": {
+        "en": "An MCP tool receives invalid arguments. What does the server return?",
+        "zh": "MCP 工具收到了无效参数。服务器返回什么？"
+      },
+      "options": [
+        {
+          "en": "A normal result with isError: true, so the model can correct itself",
+          "zh": "一个带 isError: true 的正常结果，让模型可以自行纠正"
+        },
+        {
+          "en": "A JSON-RPC protocol error",
+          "zh": "一个 JSON-RPC 协议错误"
+        },
+        {
+          "en": "Nothing; the connection is closed",
+          "zh": "什么都不返回；连接被关闭"
+        },
+        {
+          "en": "An UnsupportedProtocolVersionError",
+          "zh": "一个 UnsupportedProtocolVersionError"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Tool failures and bad arguments come back as results flagged isError; unknown tools and malformed requests are JSON-RPC errors.",
+        "zh": "工具失败和错误参数以标记 isError 的结果返回；未知工具和格式错误的请求才是 JSON-RPC 错误。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which span_type fits a function that returns the top three document chunks for a query?",
+        "zh": "一个为查询返回前三个文档块的函数，适合哪个 span_type？"
+      },
+      "options": [
+        {
+          "en": "TOOL",
+          "zh": "TOOL"
+        },
+        {
+          "en": "CHAIN",
+          "zh": "CHAIN"
+        },
+        {
+          "en": "RETRIEVER",
+          "zh": "RETRIEVER"
+        },
+        {
+          "en": "PARSER",
+          "zh": "PARSER"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "RETRIEVER marks retrieval steps; the UI and retrieval judges rely on it.",
+        "zh": "RETRIEVER 标记检索步骤；界面和检索评审器都依赖它。"
+      }
+    },
+    {
+      "q": {
+        "en": "You only need each trace's session ID and its assessments. Which source is the better choice?",
+        "zh": "你只需要每条追踪的会话 ID 和评估结果。选哪个数据源更好？"
+      },
+      "options": [
+        {
+          "en": "<prefix>_trace_unified",
+          "zh": "<prefix>_trace_unified"
+        },
+        {
+          "en": "<prefix>_otel_logs",
+          "zh": "<prefix>_otel_logs"
+        },
+        {
+          "en": "<prefix>_otel_metrics",
+          "zh": "<prefix>_otel_metrics"
+        },
+        {
+          "en": "<prefix>_trace_metadata",
+          "zh": "<prefix>_trace_metadata"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "The metadata view has tags and assessments without span data, so it is faster when you do not need spans.",
+        "zh": "metadata 视图有标签和评估，但没有 span 数据，所以不需要 span 时它更快。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which setting exports only 10% of traces from a high-traffic app?",
+        "zh": "哪个设置能让高流量应用只导出 10% 的追踪？"
+      },
+      "options": [
+        {
+          "en": "MLFLOW_ENABLE_ASYNC_TRACE_LOGGING=false",
+          "zh": "MLFLOW_ENABLE_ASYNC_TRACE_LOGGING=false"
+        },
+        {
+          "en": "MLFLOW_TRACE_SAMPLING_RATIO=0.1",
+          "zh": "MLFLOW_TRACE_SAMPLING_RATIO=0.1"
+        },
+        {
+          "en": "ScorerSamplingConfig(sample_rate=0.1)",
+          "zh": "ScorerSamplingConfig(sample_rate=0.1)"
+        },
+        {
+          "en": "max_results=10 in search_traces",
+          "zh": "search_traces 中的 max_results=10"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "The tracing sampling ratio controls export; ScorerSamplingConfig controls how many traces a scorer evaluates, which is a different thing.",
+        "zh": "追踪采样比例控制导出；ScorerSamplingConfig 控制评分器评估多少追踪，两者不是一回事。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "f1",
+      "front": {
+        "en": "MCP participants",
+        "zh": "MCP 的参与方"
+      },
+      "back": {
+        "en": "Host (the app), client (one connection), server (exposes tools, resources, prompts).",
+        "zh": "host（应用）、client（一条连接）、server（暴露工具、资源、提示）。"
+      }
+    },
+    {
+      "id": "f2",
+      "front": {
+        "en": "Three MCP types on Databricks",
+        "zh": "Databricks 上的三类 MCP"
+      },
+      "back": {
+        "en": "Databricks-provided (system.ai.*), external (registered third-party), custom (your server on Databricks Apps).",
+        "zh": "Databricks 提供（system.ai.*）、外部（注册的第三方）、自定义（你在 Databricks Apps 上的服务器）。"
+      }
+    },
+    {
+      "id": "f3",
+      "front": {
+        "en": "Manual span APIs",
+        "zh": "手动 span 的 API"
+      },
+      "back": {
+        "en": "@mlflow.trace(span_type=...) for functions; with mlflow.start_span(name=..., span_type=...) for blocks.",
+        "zh": "函数用 @mlflow.trace(span_type=...)；代码块用 with mlflow.start_span(name=..., span_type=...)。"
+      }
+    },
+    {
+      "id": "f4",
+      "front": {
+        "en": "Metadata vs attributes vs tags",
+        "zh": "元数据、属性与标签"
+      },
+      "back": {
+        "en": "Metadata: session and user, immutable. Attributes: per-request details on a span. Tags: mutable labels on the trace.",
+        "zh": "元数据：会话和用户，不可变。属性：span 上的单次请求细节。标签：追踪上可变的标记。"
+      }
+    },
+    {
+      "id": "f5",
+      "front": {
+        "en": "Tables and views from a UC trace location",
+        "zh": "UC 追踪位置生成的表和视图"
+      },
+      "back": {
+        "en": "<prefix>_otel_spans, _otel_annotations, _otel_logs, _otel_metrics; views <prefix>_trace_unified and <prefix>_trace_metadata.",
+        "zh": "<prefix>_otel_spans、_otel_annotations、_otel_logs、_otel_metrics；视图 <prefix>_trace_unified 和 <prefix>_trace_metadata。"
+      }
+    },
+    {
+      "id": "f6",
+      "front": {
+        "en": "Filter for traces from release 1.2.0",
+        "zh": "筛选 1.2.0 版本的追踪"
+      },
+      "back": {
+        "en": "span.attributes.app_version = '1.2.0', plus a trace.timestamp_ms window.",
+        "zh": "span.attributes.app_version = '1.2.0'，再加一个 trace.timestamp_ms 时间窗口。"
+      }
+    },
+    {
+      "id": "f7",
+      "front": {
+        "en": "Three production tracing settings",
+        "zh": "三个生产追踪设置"
+      },
+      "back": {
+        "en": "mlflow-tracing package (instead of mlflow), MLFLOW_ENABLE_ASYNC_TRACE_LOGGING, MLFLOW_TRACE_SAMPLING_RATIO.",
+        "zh": "mlflow-tracing 包（替代 mlflow）、MLFLOW_ENABLE_ASYNC_TRACE_LOGGING、MLFLOW_TRACE_SAMPLING_RATIO。"
+      }
+    },
+    {
+      "id": "f8",
+      "front": {
+        "en": "UC trace ingestion limits",
+        "zh": "UC 追踪写入上限"
+      },
+      "back": {
+        "en": "200 traces per second per workspace; 100 MB per second per table.",
+        "zh": "每个工作区每秒 200 条追踪；每张表每秒 100 MB。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "Experiments, the Traces tab and the Sessions view.",
+        "zh": "实验、Traces 标签页和 Sessions 视图。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "The grants that govern trace tables.",
+        "zh": "管理追踪表的授权。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b06",
+      "anchor": "s-dash",
+      "why": {
+        "en": "Dashboards over the trace views.",
+        "zh": "基于追踪视图的仪表板。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "Unity Gateway in front of models and MCPs.",
+        "zh": "位于模型和 MCP 之前的 Unity Gateway。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac3",
+      "why": {
+        "en": "Traces in Unity Catalog and production tracing settings.",
+        "zh": "Unity Catalog 中的追踪和生产追踪设置。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.4",
+      "anchor": "s2",
+      "why": {
+        "en": "Managed, external and custom MCP servers.",
+        "zh": "托管、外部和自定义 MCP 服务器。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "s1",
+      "why": {
+        "en": "Traces as the input to evaluation.",
+        "zh": "追踪作为评估的输入。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "From prototype tool to governed MCP tool.",
+        "zh": "从原型工具到受治理的 MCP 工具。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h12",
+      "why": {
+        "en": "The deployed app whose traces you are now refining.",
+        "zh": "你正在完善其追踪的已部署应用。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h14",
+      "why": {
+        "en": "Next: score these sessions automatically.",
+        "zh": "下一步：自动为这些会话评分。"
+      }
+    }
+  ],
+  "services": [
+    "mlflow-tracing",
+    "mcp-managed",
+    "mcp-external",
+    "mcp-custom",
+    "unity-catalog",
+    "uc-functions",
+    "unity-gateway",
+    "delta-lake"
+  ],
+  "sources": [
+    {
+      "title": "MLflow Tracing overview",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/overview"
+    },
+    {
+      "title": "Manual tracing",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/manual-tracing"
+    },
+    {
+      "title": "Store traces in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/trace-unity-catalog"
+    },
+    {
+      "title": "MCP on Databricks",
+      "url": "https://docs.databricks.com/aws/en/agents/mcp-tools/"
+    },
+    {
+      "title": "Unity Catalog functions MCP server (legacy)",
+      "url": "https://docs.databricks.com/aws/en/agents/mcp-tools/uc-functions"
+    }
+  ]
+}

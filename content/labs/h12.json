@@ -1,0 +1,1294 @@
+{
+  "id": "h12",
+  "course": {
+    "id": "5855",
+    "title": {
+      "en": "Deploying and Monitoring Agents on Databricks",
+      "zh": "在 Databricks 上部署和监控智能体"
+    },
+    "notebooks": [
+      "1 Lecture - Agent Deployment on Databricks",
+      "2 Demo - Deploying an Observable Agent"
+    ]
+  },
+  "title": {
+    "en": "Deploying an observable agent as a Databricks App with bundles",
+    "zh": "用 bundle 把可观测的智能体部署为 Databricks App"
+  },
+  "summary": {
+    "en": "Take a small OpenAI Agents SDK chatbot from three files on disk to a running Databricks App, then grow it in two redeploys: first MLflow tracing, then a SQL tool through the Databricks-provided MCP. Along the way you learn exactly what databricks.yml, app.yaml and the app service principal each do.",
+    "zh": "把一个用 OpenAI Agents SDK 写的小聊天机器人从磁盘上的三个文件变成一个运行中的 Databricks App，然后通过两次重新部署让它长大：先加 MLflow 追踪，再通过 Databricks 提供的 MCP 加一个 SQL 工具。过程中你会弄清 databricks.yml、app.yaml 和应用服务主体各自负责什么。"
+  },
+  "minutes": 80,
+  "level": 2,
+  "objectives": [
+    {
+      "en": "Outline the four stages of the agent lifecycle on Databricks and say where each one lives.",
+      "zh": "概述 Databricks 上智能体生命周期的四个阶段，并说出每个阶段在哪里完成。"
+    },
+    {
+      "en": "Choose between Databricks Apps and Model Serving for a custom agent and justify the choice.",
+      "zh": "为自定义智能体在 Databricks Apps 和 Model Serving 之间做出选择，并说明理由。"
+    },
+    {
+      "en": "Write databricks.yml and app.yaml so that resources are granted to the app and injected as environment variables.",
+      "zh": "编写 databricks.yml 和 app.yaml，让资源授权给应用并以环境变量注入。"
+    },
+    {
+      "en": "Deploy with the two-step flow: bundle deploy for resources, apps deploy for source code.",
+      "zh": "用两步流程部署：bundle deploy 管资源，apps deploy 管源代码。"
+    },
+    {
+      "en": "Add MLflow tracing to a deployed agent with autolog, a root span and trace tags.",
+      "zh": "用 autolog、根 span 和追踪标签为已部署的智能体加上 MLflow 追踪。"
+    },
+    {
+      "en": "Connect the agent to the system.ai.dbsql MCP and give the service principal only the grants its tool needs.",
+      "zh": "把智能体连接到 system.ai.dbsql MCP，并只给服务主体它的工具所需的授权。"
+    }
+  ],
+  "setup": {
+    "en": "**You need:**\n\n- A workspace where you can create Databricks Apps. Run the helper cells on **Serverless compute, version 6**.\n- The project files in a **Git folder** if you want the bundle UI (the rocket icon). Without a Git folder you can still follow along with the **Apps UI** and add each resource by hand.\n- The Databricks CLI, if you prefer the terminal to the UI.\n- A model service in Unity Gateway, written here as `<catalog>.<schema>.agent-model`, that you can grant **EXECUTE** on.\n- For Part 3: a SQL warehouse you can grant **CAN_USE** on and a table `<catalog>.agent_deployment.sf_airbnb_listings`.\n\n**Starting point:** a folder `simple-agent/` with six files, `agent.py`, `server.py`, `pyproject.toml`, `app.yaml`, `databricks.yml` and `requirements.txt`, plus an optional `chat.html` page.\n\n**Names in this lab:** Declarative Automation Bundles were called Databricks Asset Bundles (DABs) in the exam guide, and Unity Gateway was called AI Gateway. The YAML and CLI are the same.",
+    "zh": "**你需要：**\n\n- 一个可以创建 Databricks Apps 的工作区。辅助单元格在 **Serverless compute, version 6** 上运行。\n- 如果想用 bundle 界面（火箭图标），项目文件要放在 **Git 文件夹**中。没有 Git 文件夹也能跟着做，只是要用 **Apps 界面**手动添加每个资源。\n- 如果你更喜欢终端而不是界面，需要 Databricks CLI。\n- Unity Gateway 中的一个模型服务，本实验写作 `<catalog>.<schema>.agent-model`，你能为它授予 **EXECUTE**。\n- 第 3 部分还需要：一个你能授予 **CAN_USE** 的 SQL 仓库，以及表 `<catalog>.agent_deployment.sf_airbnb_listings`。\n\n**起点：** 文件夹 `simple-agent/`，内含六个文件：`agent.py`、`server.py`、`pyproject.toml`、`app.yaml`、`databricks.yml` 和 `requirements.txt`，另加一个可选的 `chat.html` 页面。\n\n**本实验中的名称：** Declarative Automation Bundles 在考试指南中叫 Databricks Asset Bundles（DABs），Unity Gateway 在考试指南中叫 AI Gateway。YAML 和 CLI 完全一样。"
+  },
+  "concepts": [
+    {
+      "id": "c-lifecycle",
+      "heading": {
+        "en": "The agent lifecycle: deploy, observe, evaluate, monitor",
+        "zh": "智能体生命周期：部署、观测、评估、监控"
+      },
+      "body": {
+        "en": "A notebook prototype is only the start. In production an agent goes through four stages, and this course gives each one its own lab:\n\n1. **Deploy** (this lab): package the agent and run it as a Databricks App with a bundle.\n2. **Observe** (this lab and h13): every request becomes an MLflow trace.\n3. **Evaluate** (h14): scorers attached to the experiment judge those traces automatically.\n4. **Monitor** (h15): manage scorers over time, backfill old traces, and query traces in Unity Catalog with SQL.\n\nThe stages are not a strict sequence. You can trace before you deploy, attach a scorer to an agent that has been live for weeks, or backfill a judge onto last month's traffic.",
+        "zh": "笔记本里的原型只是开始。在生产中，智能体要经过四个阶段，本课程为每个阶段各安排了一个实验：\n\n1. **部署**（本实验）：打包智能体，用 bundle 把它作为 Databricks App 运行。\n2. **观测**（本实验和 h13）：每个请求都成为一条 MLflow 追踪。\n3. **评估**（h14）：挂在实验上的评分器自动评判这些追踪。\n4. **监控**（h15）：长期管理评分器，回填旧追踪，并用 SQL 查询 Unity Catalog 中的追踪。\n\n这些阶段不是严格的先后顺序。你可以先追踪再部署，可以给已上线数周的智能体挂上评分器，也可以把评审器回填到上个月的流量上。"
+      }
+    },
+    {
+      "id": "c-apps-vs-serving",
+      "heading": {
+        "en": "Agent as an app, or agent as a model",
+        "zh": "智能体是应用，还是模型"
+      },
+      "body": {
+        "en": "Databricks offers two homes for a custom agent, and they treat it differently.\n\n| | Model Serving | Databricks Apps |\n|---|---|---|\n| What you deploy | A logged, registered model version | A codebase |\n| Versioning | Model versions in Unity Catalog | Git commits and branches |\n| Who owns the server | Databricks, you fit its interface | You write the routes; Databricks hosts them |\n| Iteration | Repackage and redeploy each change | Edit code and redeploy in seconds |\n| Interaction shape | Request and response | Can be long-running, async or streaming |\n| Identity | Endpoint owner, or on behalf of the user | App service principal, the user, or both |\n| Front end | Separate, such as the Review App | Can ship its own chat UI |\n\nAgents loop, call tools, keep state and change often, so they behave more like software than like a model artifact. That is why Databricks recommends Apps for new custom agents and publishes a migration path from Model Serving. Two things do not change: MLflow tracing and evaluation work the same on both, and the LLMs the agent calls still sit behind serving endpoints.",
+        "zh": "Databricks 为自定义智能体提供两个“家”，它们看待智能体的方式不同。\n\n| | Model Serving | Databricks Apps |\n|---|---|---|\n| 部署的是什么 | 一个已记录、已注册的模型版本 | 一个代码库 |\n| 版本管理 | Unity Catalog 中的模型版本 | Git 提交和分支 |\n| 服务器归谁 | Databricks，你去适配它的接口 | 你写路由，Databricks 托管 |\n| 迭代 | 每次修改都要重新打包、重新部署 | 改代码，几秒内重新部署 |\n| 交互形态 | 请求与响应 | 可以长时间运行、异步或流式 |\n| 身份 | 端点所有者，或代表用户 | 应用服务主体、用户，或两者 |\n| 前端 | 独立的，例如 Review App | 可以自带聊天界面 |\n\n智能体会循环、调用工具、保存状态，而且经常变化，所以它更像软件而不像模型制品。这就是 Databricks 推荐新的自定义智能体用 Apps、并提供从 Model Serving 迁移路径的原因。有两点不变：MLflow 追踪和评估在两者上用法相同，智能体调用的 LLM 仍然在服务端点之后。"
+      }
+    },
+    {
+      "id": "c-injection",
+      "heading": {
+        "en": "Three files, two deploy steps, one identity",
+        "zh": "三个文件、两步部署、一个身份"
+      },
+      "body": {
+        "en": "- **databricks.yml** declares the bundle: the app, any resources the bundle should create (such as an MLflow experiment), and a `resources` list on the app. Each entry in that list has a **name** (the resource key), a resource type and a **permission**. Deploying it grants that permission to the app's **service principal**.\n- **app.yaml** is the runtime manifest: the start `command` and a top-level `env:` list. `valueFrom: <resource key>` turns a declared resource into an environment variable, such as the model service's full name or the experiment ID. A plain `value:` sets a literal.\n- **Your code** reads `os.getenv(...)` and never hard-codes a workspace, catalog or ID, so the same code runs in dev, staging and prod.\n\nDeploying is two independent steps. `databricks bundle deploy` creates or updates the app and its resource grants. `databricks apps deploy` (or **Deploy** on the app page) pushes source code to the running app. You can redeploy code without touching resources, and the other way round.\n\nModel calls go through **Unity Gateway**, so rate limits, guardrails, usage tracking and traffic splitting are configured on the model service, not in your code.",
+        "zh": "- **databricks.yml** 声明 bundle：应用本身、bundle 需要创建的资源（例如一个 MLflow 实验），以及应用上的 `resources` 列表。列表中每一项都有 **name**（资源键）、资源类型和 **permission**。部署时会把该权限授予应用的**服务主体**。\n- **app.yaml** 是运行时清单：启动 `command` 和顶层的 `env:` 列表。`valueFrom: <资源键>` 把已声明的资源变成环境变量，例如模型服务的全名或实验 ID。普通的 `value:` 则设置一个字面值。\n- **你的代码**读取 `os.getenv(...)`，从不硬编码工作区、目录或 ID，因此同一份代码能在 dev、staging 和 prod 中运行。\n\n部署分为两个独立步骤。`databricks bundle deploy` 创建或更新应用及其资源授权。`databricks apps deploy`（或应用页面上的 **Deploy**）把源代码推送到运行中的应用。你可以只重新部署代码而不动资源，反之亦然。\n\n模型调用经过 **Unity Gateway**，所以速率限制、护栏、用量跟踪和流量拆分都配置在模型服务上，而不是写在代码里。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1: A bare agent on Databricks Apps",
+        "zh": "第 1 部分：Databricks Apps 上的最简智能体"
+      },
+      "intro": {
+        "en": "Start with the smallest agent that can run as an app: one agent file, one server file, and the two YAML files that tell Databricks what to grant and how to start it.",
+        "zh": "从能作为应用运行的最小智能体开始：一个智能体文件、一个服务器文件，再加两个 YAML 文件，告诉 Databricks 要授予什么、如何启动。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Write agent.py and point the SDK at Databricks",
+            "zh": "编写 agent.py，让 SDK 指向 Databricks"
+          },
+          "explain": {
+            "en": "The OpenAI Agents SDK talks to OpenAI by default. Two calls redirect it: `set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))` sends every model call to a Unity Gateway model service, and `set_default_openai_api(\"responses\")` uses the Responses API, which handles tool calls with reasoning models. The model name comes from the environment, not from the code.",
+            "zh": "OpenAI Agents SDK 默认连接 OpenAI。两个调用把它重定向：`set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))` 把每次模型调用发往 Unity Gateway 的模型服务，`set_default_openai_api(\"responses\")` 使用 Responses API，它能配合推理模型处理工具调用。模型名称来自环境变量，而不是代码。"
+          },
+          "code": {
+            "en": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport os\n\n# Model service name, injected by the app at runtime\nMODEL_SERVICE = os.getenv(\"MODEL_SERVICE\")\n\n# Send every model call through Unity Gateway, not api.openai.com\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\n\nagent = Agent(\n    name=\"Simple Chatbot\",\n    instructions=\"You are a helpful assistant. Answer clearly and concisely.\",\n    model=MODEL_SERVICE,\n)\n\n\nasync def run_agent(messages: list[dict]) -> str:\n    result = await Runner.run(agent, messages)\n    return result.final_output",
+            "zh": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport os\n\n# 模型服务名称，由应用在运行时注入\nMODEL_SERVICE = os.getenv(\"MODEL_SERVICE\")\n\n# 所有模型调用都经过 Unity Gateway，而不是 api.openai.com\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\n\nagent = Agent(\n    name=\"Simple Chatbot\",\n    instructions=\"You are a helpful assistant. Answer clearly and concisely.\",\n    model=MODEL_SERVICE,\n)\n\n\nasync def run_agent(messages: list[dict]) -> str:\n    result = await Runner.run(agent, messages)\n    return result.final_output"
+          },
+          "lang": "python",
+          "why": {
+            "en": "Because the code only names a model service, the platform team can change rate limits, guardrails or the backing model without a code change or redeploy.",
+            "zh": "因为代码只写了模型服务的名字，平台团队可以修改速率限制、护栏或背后的模型，而无需改代码或重新部署。"
+          },
+          "pitfall": {
+            "en": "Forget `set_default_openai_client` and the SDK tries api.openai.com and fails asking for an OpenAI API key. Forget the environment variable and `model=None` fails only on the first request.",
+            "zh": "忘了 `set_default_openai_client`，SDK 会去连 api.openai.com，并因缺少 OpenAI API 密钥而失败。忘了环境变量，`model=None` 要到第一个请求时才报错。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-gateway",
+              "why": {
+                "en": "What Unity Gateway is and why model calls go through it.",
+                "zh": "Unity Gateway 是什么，以及模型调用为何要经过它。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Wrap it in a small FastAPI server",
+            "zh": "用一个小 FastAPI 服务器包装它"
+          },
+          "explain": {
+            "en": "`server.py` exposes `POST /invocations` (and `GET /` for the chat page). It must listen on the port Databricks Apps provides in `DATABRICKS_APP_PORT`. In `pyproject.toml`, the `[project.scripts]` entry turns `server:main` into a `start-server` command that `app.yaml` will call. The course hand-writes this server so every piece is visible; production templates use MLflow `AgentServer`, which adds the standard Responses API, streaming and a built-in chat UI.",
+            "zh": "`server.py` 暴露 `POST /invocations`（以及用于聊天页面的 `GET /`）。它必须监听 Databricks Apps 在 `DATABRICKS_APP_PORT` 中给出的端口。在 `pyproject.toml` 中，`[project.scripts]` 把 `server:main` 变成 `start-server` 命令，供 `app.yaml` 调用。课程手写这个服务器是为了让每个部分都看得见；生产模板使用 MLflow `AgentServer`，它提供标准 Responses API、流式输出和内置聊天界面。"
+          },
+          "code": {
+            "en": "# server.py (trimmed)\nimport os\nimport uvicorn\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\nfrom agent import run_agent\n\napp = FastAPI()\n\nclass ChatRequest(BaseModel):\n    input: list[dict]\n\n@app.post(\"/invocations\")\nasync def invocations(request: ChatRequest):\n    return {\"output\": await run_agent(request.input)}\n\ndef main():\n    # Databricks Apps tells the server which port to bind\n    port = int(os.getenv(\"DATABRICKS_APP_PORT\", 8000))\n    uvicorn.run(\"server:app\", host=\"0.0.0.0\", port=port)\n\n# pyproject.toml turns main() into a command:\n# [project.scripts]\n# start-server = \"server:main\"",
+            "zh": "# server.py（精简版）\nimport os\nimport uvicorn\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\nfrom agent import run_agent\n\napp = FastAPI()\n\nclass ChatRequest(BaseModel):\n    input: list[dict]\n\n@app.post(\"/invocations\")\nasync def invocations(request: ChatRequest):\n    return {\"output\": await run_agent(request.input)}\n\ndef main():\n    # Databricks Apps 告诉服务器要绑定哪个端口\n    port = int(os.getenv(\"DATABRICKS_APP_PORT\", 8000))\n    uvicorn.run(\"server:app\", host=\"0.0.0.0\", port=port)\n\n# pyproject.toml 把 main() 变成一个命令：\n# [project.scripts]\n# start-server = \"server:main\""
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "Binding to a fixed port or to `127.0.0.1` makes the app look healthy in logs but unreachable from its URL. Bind `0.0.0.0` on `DATABRICKS_APP_PORT`.",
+            "zh": "绑定固定端口或 `127.0.0.1`，日志里看起来一切正常，但通过 URL 无法访问。应在 `DATABRICKS_APP_PORT` 上绑定 `0.0.0.0`。"
+          }
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Declare the start command and the injected variable in app.yaml",
+            "zh": "在 app.yaml 中声明启动命令和注入变量"
+          },
+          "explain": {
+            "en": "`app.yaml` has two jobs. `command` starts the server with `uv run start-server`, which is why `requirements.txt` installs `uv` (Databricks Apps runs `pip install -r requirements.txt` during deployment). The `env:` list maps `MODEL_SERVICE` to the resource key `model-service` with `valueFrom`, so the full model service name is filled in at runtime.",
+            "zh": "`app.yaml` 有两个任务。`command` 用 `uv run start-server` 启动服务器，这就是 `requirements.txt` 要安装 `uv` 的原因（Databricks Apps 在部署时会执行 `pip install -r requirements.txt`）。`env:` 列表用 `valueFrom` 把 `MODEL_SERVICE` 映射到资源键 `model-service`，模型服务的全名在运行时填入。"
+          },
+          "code": {
+            "en": "# app.yaml: how the running app starts and what it receives\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service   # a resource key from databricks.yml\n\ncommand: [\"uv\", \"run\", \"start-server\"]\n\n# requirements.txt contains one line, so uv exists at startup:\n# uv",
+            "zh": "# app.yaml：运行中的应用如何启动、接收什么\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service   # databricks.yml 中的资源键\n\ncommand: [\"uv\", \"run\", \"start-server\"]\n\n# requirements.txt 只有一行，确保启动时有 uv：\n# uv"
+          },
+          "lang": "yaml",
+          "pitfall": {
+            "en": "`valueFrom` takes the resource **key** you chose in databricks.yml (`model-service`), not the Unity Catalog name of the model service. A typo leaves the variable empty.",
+            "zh": "`valueFrom` 接收的是你在 databricks.yml 中定义的资源**键**（`model-service`），而不是模型服务在 Unity Catalog 中的名称。写错一个字，变量就为空。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Declare the app and its grant in databricks.yml",
+            "zh": "在 databricks.yml 中声明应用及其授权"
+          },
+          "explain": {
+            "en": "The bundle names the app with substitutions (`${workspace.current_user.id}`, `${bundle.target}`) so every learner and every target gets its own app. The app's `resources` list has one entry: `EXECUTE` on the model service, under the key `model-service`. The `dev` target uses `mode: development` and is the default.",
+            "zh": "bundle 用替换变量（`${workspace.current_user.id}`、`${bundle.target}`）给应用命名，这样每个学员、每个目标都有自己的应用。应用的 `resources` 列表只有一项：在键 `model-service` 下对模型服务授予 `EXECUTE`。`dev` 目标使用 `mode: development`，并设为默认。"
+          },
+          "code": {
+            "en": "bundle:\n  name: simple_chatbot\n\nresources:\n  apps:\n    simple_chatbot:\n      # one app per user and per target\n      name: agent-${workspace.current_user.id}-${bundle.target}\n      description: \"Simple chatbot agent\"\n      source_code_path: ./\n      resources:\n        - name: model-service          # the key app.yaml points at\n          uc_securable:\n            securable_full_name: <catalog>.<schema>.agent-model\n            securable_type: MODEL_SERVICE\n            permission: EXECUTE\n\ntargets:\n  dev:\n    mode: development\n    default: true",
+            "zh": "bundle:\n  name: simple_chatbot\n\nresources:\n  apps:\n    simple_chatbot:\n      # 每个用户、每个目标各一个应用\n      name: agent-${workspace.current_user.id}-${bundle.target}\n      description: \"Simple chatbot agent\"\n      source_code_path: ./\n      resources:\n        - name: model-service          # app.yaml 引用的键\n          uc_securable:\n            securable_full_name: <catalog>.<schema>.agent-model\n            securable_type: MODEL_SERVICE\n            permission: EXECUTE\n\ntargets:\n  dev:\n    mode: development\n    default: true"
+          },
+          "lang": "yaml",
+          "why": {
+            "en": "Each resource entry is both a grant to the app service principal and a value app.yaml can inject. One declaration does both jobs.",
+            "zh": "每个资源项既是对应用服务主体的授权，又是 app.yaml 可以注入的值。一次声明完成两件事。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b05",
+              "anchor": "s-bundles",
+              "why": {
+                "en": "How bundles turn click-ops into code you can version and promote.",
+                "zh": "bundle 如何把手工点击变成可以版本化和推广的代码。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "title": {
+            "en": "Deploy in two steps and open the app",
+            "zh": "两步部署并打开应用"
+          },
+          "explain": {
+            "en": "**CLI:** validate, run `databricks bundle deploy`, then `databricks apps deploy` with the source path.\n\n**Bundle UI (Git folder):** open any project file, click the rocket icon, click **Deploy** in **Deployments**, confirm, open the app from **Bundle resource**, click **Start**, then **Deploy** with the folder's full path as the source code path.\n\n**Apps UI (no Git folder):** **+ New > App > Create a custom app**, then **Edit > Resources > + Add resource > Model**, pick the model service with **Can execute** and resource key `model-service`, save, and **Deploy** from the folder.\n\nWhen the app shows **Running**, open its URL and ask \"Please tell me about Apache Spark.\"",
+            "zh": "**CLI：** 先校验，运行 `databricks bundle deploy`，再带上源路径运行 `databricks apps deploy`。\n\n**Bundle 界面（Git 文件夹）：** 打开任意项目文件，点击火箭图标，在 **Deployments** 中点击 **Deploy** 并确认，从 **Bundle resource** 打开应用，点击 **Start**，再点击 **Deploy**，把文件夹的完整路径作为源代码路径。\n\n**Apps 界面（无 Git 文件夹）：** **+ New > App > Create a custom app**，然后 **Edit > Resources > + Add resource > Model**，选择模型服务，权限选 **Can execute**，资源键填 `model-service`，保存后从该文件夹 **Deploy**。\n\n应用显示 **Running** 后，打开它的 URL，问“Please tell me about Apache Spark.”。"
+          },
+          "code": {
+            "en": "# from the project folder (a Git folder in the workspace, or a local clone)\ndatabricks bundle validate\ndatabricks bundle deploy            # step 1: create or update the app and its resources\n\n# step 2: push the source code to the running app\ndatabricks apps deploy agent-<user-id>-dev \\\n  --source-code-path /Workspace/Users/<you>/simple-agent",
+            "zh": "# 在项目文件夹中执行（工作区里的 Git 文件夹，或本地克隆）\ndatabricks bundle validate\ndatabricks bundle deploy            # 第 1 步：创建或更新应用及其资源\n\n# 第 2 步：把源代码推送到运行中的应用\ndatabricks apps deploy agent-<user-id>-dev \\\n  --source-code-path /Workspace/Users/<you>/simple-agent"
+          },
+          "lang": "bash",
+          "output": "Name: simple_chatbot\nTarget: dev\nValidation OK!\nUploading bundle files to /Workspace/Users/<you>/.bundle/simple_chatbot/dev/files...\nDeploying resources...\nUpdating deployment state...\nDeployment complete!\n...\n{\n  \"deployment_id\": \"01f0...\",\n  \"mode\": \"SNAPSHOT\",\n  \"status\": { \"state\": \"SUCCEEDED\", \"message\": \"App started successfully\" }\n}",
+          "why": {
+            "en": "Splitting resources from code keeps iteration fast: most changes are code-only and need just the second step.",
+            "zh": "把资源和代码分开，迭代就快：大多数修改只涉及代码，只需第二步。"
+          },
+          "pitfall": {
+            "en": "`bundle deploy` alone does not start the app or push your latest code. If the app page shows an old version or **Stopped**, you skipped **Start** or the apps deploy step.",
+            "zh": "只运行 `bundle deploy` 并不会启动应用，也不会推送最新代码。如果应用页面显示旧版本或 **Stopped**，说明你漏了 **Start** 或 apps deploy 这一步。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.5",
+              "anchor": "ac1",
+              "why": {
+                "en": "The two-step bundle deploy as the exam lesson teaches it.",
+                "zh": "考试课程中讲解的两步 bundle 部署。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2: Add MLflow tracing",
+        "zh": "第 2 部分：加入 MLflow 追踪"
+      },
+      "intro": {
+        "en": "Now make every request observable. Four files change: agent.py gets tracing, databricks.yml gets an experiment, app.yaml injects its ID, and pyproject.toml adds mlflow.",
+        "zh": "现在让每个请求都可观测。四个文件会变：agent.py 加入追踪，databricks.yml 加入实验，app.yaml 注入实验 ID，pyproject.toml 加入 mlflow。"
+      },
+      "steps": [
+        {
+          "id": "s6",
+          "title": {
+            "en": "Instrument agent.py",
+            "zh": "为 agent.py 加入埋点"
+          },
+          "explain": {
+            "en": "Five additions:\n\n- `set_trace_processors([])` stops the Agents SDK from exporting its own traces to OpenAI.\n- `mlflow.openai.autolog()` records each SDK step, such as the agent run and each model call, as child spans.\n- `mlflow.set_experiment(experiment_id=...)` targets the experiment the bundle created, using the injected ID.\n- `@mlflow.trace(name=..., span_type=\"AGENT\")` wraps each request in a root span with inputs, outputs and timing.\n- `mlflow.update_current_trace(tags=...)` tags the trace with the agent and model service so you can filter later.",
+            "zh": "五处新增：\n\n- `set_trace_processors([])` 阻止 Agents SDK 把自己的追踪导出到 OpenAI。\n- `mlflow.openai.autolog()` 把 SDK 的每一步（例如智能体运行和每次模型调用）记录为子 span。\n- `mlflow.set_experiment(experiment_id=...)` 使用注入的 ID，指向 bundle 创建的实验。\n- `@mlflow.trace(name=..., span_type=\"AGENT\")` 把每个请求包在一个根 span 中，带输入、输出和耗时。\n- `mlflow.update_current_trace(tags=...)` 给追踪打上智能体和模型服务的标签，便于之后筛选。"
+          },
+          "code": {
+            "en": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client\nfrom agents.tracing import set_trace_processors\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport mlflow, os\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\n\n# Keep traces in Databricks: turn off the SDK's own exporter, then autolog\nset_trace_processors([])\nmlflow.set_tracking_uri(\"databricks\")\nmlflow.openai.autolog()\n\nMODEL_SERVICE = os.getenv(\"MODEL_SERVICE\")\nmlflow.set_experiment(experiment_id=os.getenv(\"MLFLOW_EXPERIMENT_ID\"))\n\nagent = Agent(name=\"Simple Chatbot\", instructions=\"You are a helpful assistant.\", model=MODEL_SERVICE)\n\n\n# Root span for every request; autolog spans nest under it\n@mlflow.trace(name=\"mlflow_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": agent.name, \"model_service\": MODEL_SERVICE})\n    result = await Runner.run(agent, messages)\n    return result.final_output",
+            "zh": "from agents import Agent, Runner, set_default_openai_api, set_default_openai_client\nfrom agents.tracing import set_trace_processors\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport mlflow, os\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))\nset_default_openai_api(\"responses\")\n\n# 让追踪留在 Databricks：关闭 SDK 自带的导出器，再开启 autolog\nset_trace_processors([])\nmlflow.set_tracking_uri(\"databricks\")\nmlflow.openai.autolog()\n\nMODEL_SERVICE = os.getenv(\"MODEL_SERVICE\")\nmlflow.set_experiment(experiment_id=os.getenv(\"MLFLOW_EXPERIMENT_ID\"))\n\nagent = Agent(name=\"Simple Chatbot\", instructions=\"You are a helpful assistant.\", model=MODEL_SERVICE)\n\n\n# 每个请求一个根 span；autolog 的 span 嵌套在它下面\n@mlflow.trace(name=\"mlflow_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": agent.name, \"model_service\": MODEL_SERVICE})\n    result = await Runner.run(agent, messages)\n    return result.final_output"
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "If you forget to add `mlflow` to pyproject.toml, the app crashes on startup with an import error. Check the app **Logs** tab before blaming the code.",
+            "zh": "如果忘了在 pyproject.toml 中加入 `mlflow`，应用会在启动时因导入错误而崩溃。怪代码之前先看应用的 **Logs** 标签页。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "s2",
+              "why": {
+                "en": "Traces are the raw material for production monitoring.",
+                "zh": "追踪是生产监控的原材料。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Create the experiment from the bundle and inject its ID",
+            "zh": "由 bundle 创建实验并注入其 ID"
+          },
+          "explain": {
+            "en": "Add an `experiments` resource so the bundle creates the experiment on deploy, then add an `experiment` entry to the app's resources with `CAN_EDIT` so the service principal can write traces. `${resources.experiments.chatbot_experiment.id}` wires the two together. In app.yaml, `MLFLOW_EXPERIMENT_ID` gets `valueFrom: app-experiment`. Redeploy with both steps; the bundle name and app name stay the same, so the app is updated in place.",
+            "zh": "加入 `experiments` 资源，让 bundle 在部署时创建实验，再在应用的 resources 中加入一项带 `CAN_EDIT` 的 `experiment`，让服务主体能写入追踪。`${resources.experiments.chatbot_experiment.id}` 把两者连起来。在 app.yaml 中，`MLFLOW_EXPERIMENT_ID` 使用 `valueFrom: app-experiment`。两步都重新执行；bundle 名和应用名不变，所以应用是原地更新。"
+          },
+          "code": {
+            "en": "resources:\n  experiments:\n    chatbot_experiment:              # the bundle creates this experiment\n      name: /Users/${workspace.current_user.userName}/simple-chatbot-experiment\n  apps:\n    simple_chatbot:\n      # name, description, source_code_path unchanged\n      resources:\n        - name: model-service\n          uc_securable: { securable_full_name: <catalog>.<schema>.agent-model,\n                          securable_type: MODEL_SERVICE, permission: EXECUTE }\n        - name: app-experiment       # lets the app write traces\n          experiment:\n            experiment_id: ${resources.experiments.chatbot_experiment.id}\n            permission: CAN_EDIT\n---\n# app.yaml gains one entry\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: app-experiment\ncommand: [\"uv\", \"run\", \"start-server\"]\n# pyproject.toml: add \"mlflow==3.16.1\" to dependencies",
+            "zh": "resources:\n  experiments:\n    chatbot_experiment:              # 由 bundle 创建这个实验\n      name: /Users/${workspace.current_user.userName}/simple-chatbot-experiment\n  apps:\n    simple_chatbot:\n      # name、description、source_code_path 不变\n      resources:\n        - name: model-service\n          uc_securable: { securable_full_name: <catalog>.<schema>.agent-model,\n                          securable_type: MODEL_SERVICE, permission: EXECUTE }\n        - name: app-experiment       # 让应用可以写入追踪\n          experiment:\n            experiment_id: ${resources.experiments.chatbot_experiment.id}\n            permission: CAN_EDIT\n---\n# app.yaml 增加一项\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: app-experiment\ncommand: [\"uv\", \"run\", \"start-server\"]\n# pyproject.toml：在 dependencies 中加入 \"mlflow==3.16.1\""
+          },
+          "lang": "yaml",
+          "pitfall": {
+            "en": "If the experiment stores traces in Unity Catalog (the Apps UI path offers this), the service principal also needs **Can select and modify** on the four `<prefix>_otel_*` tables. Without it the app runs, answers, and silently writes no traces.",
+            "zh": "如果实验把追踪存储在 Unity Catalog 中（Apps 界面路径提供这个选项），服务主体还需要对四张 `<prefix>_otel_*` 表拥有 **Can select and modify**。缺少它，应用照常运行、照常回答，却悄无声息地不写任何追踪。"
+          }
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Send a message and read the trace",
+            "zh": "发送一条消息并阅读追踪"
+          },
+          "explain": {
+            "en": "Ask the same question again, then open **Experiments**, find `[dev <you>] simple-chatbot-experiment` and click **Traces**. The root span `mlflow_chatbot_run` holds the whole request. Under it, autolog added the agent span and the model call. The two tags are on the trace. There is no tool span yet, because the agent can only chat.",
+            "zh": "再问一遍同样的问题，然后打开 **Experiments**，找到 `[dev <you>] simple-chatbot-experiment`，点击 **Traces**。根 span `mlflow_chatbot_run` 包含整个请求。在它下面，autolog 加入了智能体 span 和模型调用。两个标签在这条追踪上。现在还没有工具 span，因为智能体只能聊天。"
+          },
+          "output": "Experiment: [dev <you>] simple-chatbot-experiment  >  Traces\nRequest: \"Please tell me about Apache Spark.\"\nmlflow_chatbot_run            AGENT   2.4 s   OK\n└── Simple Chatbot                    2.3 s\n    └── Response                      2.2 s\nTags: agent_name = Simple Chatbot\n      model_service = <catalog>.<schema>.agent-model",
+          "why": {
+            "en": "The app records each request as a **trace**, not as an MLflow run. Traces are what scorers evaluate in h14.",
+            "zh": "应用把每个请求记录为一条**追踪**，而不是 MLflow run。h14 中评分器评估的正是追踪。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "Where experiments and their Traces tab live in the workspace.",
+                "zh": "实验及其 Traces 标签页在工作区中的位置。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3: Add a SQL tool through MCP",
+        "zh": "第 3 部分：通过 MCP 加入 SQL 工具"
+      },
+      "intro": {
+        "en": "Give the agent a real tool: the Databricks-provided SQL MCP `system.ai.dbsql`, whose `execute_sql` tool runs queries on a SQL warehouse. The tracing code does not change at all.",
+        "zh": "给智能体一个真正的工具：Databricks 提供的 SQL MCP `system.ai.dbsql`，它的 `execute_sql` 工具在 SQL 仓库上执行查询。追踪代码完全不用改。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "Open an MCP connection per request",
+            "zh": "每个请求打开一个 MCP 连接"
+          },
+          "explain": {
+            "en": "A `WorkspaceClient()` inside the app authenticates as the app's service principal. The MCP URL is the workspace host plus `/ai-gateway/mcp-services/system.ai.dbsql`, so tool calls also go through Unity Gateway. `async with McpServer(...)` opens the connection for one request and closes it afterwards; the agent receives it through `mcp_servers=[...]` and lists its tools at runtime. The table name is injected, and the instructions name it so the agent knows what to query.",
+            "zh": "应用内的 `WorkspaceClient()` 以应用服务主体的身份认证。MCP 的 URL 是工作区主机加上 `/ai-gateway/mcp-services/system.ai.dbsql`，所以工具调用也经过 Unity Gateway。`async with McpServer(...)` 为一个请求打开连接，结束后关闭；智能体通过 `mcp_servers=[...]` 拿到它，并在运行时列出其工具。表名是注入的，指令里写出了表名，智能体才知道该查什么。"
+          },
+          "code": {
+            "en": "from databricks.sdk import WorkspaceClient\nfrom databricks_openai.agents import McpServer\n# ... imports, Unity Gateway client and tracing setup as before ...\n\nLISTINGS_TABLE = os.getenv(\"LISTINGS_TABLE\")   # injected from a table resource\nws = WorkspaceClient()                         # authenticates as the app's service principal\nDBSQL_URL = f\"{ws.config.host}/ai-gateway/mcp-services/system.ai.dbsql\"\n\nINSTRUCTIONS = (\"You are a helpful assistant. \"\n                f\"For questions about San Francisco listings, query {LISTINGS_TABLE} with the execute_sql tool.\")\n\n\n@mlflow.trace(name=\"tool_calling_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": \"Tool-calling Chatbot\", \"model_service\": MODEL_SERVICE})\n    # One MCP connection per request; leaving the block closes it\n    async with McpServer(url=DBSQL_URL, workspace_client=ws, name=\"dbsql\", timeout=60.0) as mcp_server:\n        agent = Agent(name=\"Simple Chatbot\", instructions=INSTRUCTIONS,\n                      model=MODEL_SERVICE, mcp_servers=[mcp_server])\n        result = await Runner.run(agent, messages)\n    return result.final_output",
+            "zh": "from databricks.sdk import WorkspaceClient\nfrom databricks_openai.agents import McpServer\n# ……导入、Unity Gateway 客户端与追踪设置同前……\n\nLISTINGS_TABLE = os.getenv(\"LISTINGS_TABLE\")   # 由表资源注入\nws = WorkspaceClient()                         # 以应用的服务主体身份认证\nDBSQL_URL = f\"{ws.config.host}/ai-gateway/mcp-services/system.ai.dbsql\"\n\nINSTRUCTIONS = (\"You are a helpful assistant. \"\n                f\"For questions about San Francisco listings, query {LISTINGS_TABLE} with the execute_sql tool.\")\n\n\n@mlflow.trace(name=\"tool_calling_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": \"Tool-calling Chatbot\", \"model_service\": MODEL_SERVICE})\n    # 每个请求一个 MCP 连接；离开代码块即关闭\n    async with McpServer(url=DBSQL_URL, workspace_client=ws, name=\"dbsql\", timeout=60.0) as mcp_server:\n        agent = Agent(name=\"Simple Chatbot\", instructions=INSTRUCTIONS,\n                      model=MODEL_SERVICE, mcp_servers=[mcp_server])\n        result = await Runner.run(agent, messages)\n    return result.final_output"
+          },
+          "lang": "python",
+          "pitfall": {
+            "en": "Opening one MCP connection at import time and sharing it across requests causes failures under concurrent traffic. Keep the `async with` inside the request handler.",
+            "zh": "在导入时打开一个 MCP 连接并在多个请求间共享，并发流量下会出错。把 `async with` 放在请求处理函数内部。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "s2",
+              "why": {
+                "en": "Managed, external and custom MCP servers.",
+                "zh": "托管、外部和自定义 MCP 服务器。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Grant only what the tool touches",
+            "zh": "只授予工具实际用到的权限"
+          },
+          "explain": {
+            "en": "Add a `variables` block: `catalog_name` for your catalog, and `warehouse_id`, which looks up the warehouse by name. Then add two app resources: `SELECT` on the listings table and `CAN_USE` on the warehouse where `execute_sql` runs. No grant is needed for `system.ai.dbsql` itself, because every workspace user can call the Databricks-provided MCPs. Map `LISTINGS_TABLE` with `valueFrom: listings-table` in app.yaml and redeploy, passing your catalog with `--var`.",
+            "zh": "加入 `variables` 块：`catalog_name` 表示你的目录，`warehouse_id` 按名称查找仓库。然后加入两个应用资源：对房源表的 `SELECT`，以及对 `execute_sql` 所用仓库的 `CAN_USE`。`system.ai.dbsql` 本身不需要授权，因为工作区所有用户都能调用 Databricks 提供的 MCP。在 app.yaml 中用 `valueFrom: listings-table` 映射 `LISTINGS_TABLE`，然后用 `--var` 传入你的目录并重新部署。"
+          },
+          "code": {
+            "en": "variables:\n  catalog_name:\n    description: \"Catalog that holds the listings table\"\n  warehouse_id:\n    lookup:\n      warehouse: \"shared_warehouse\"   # resolved to an ID at deploy time\n\nresources:\n  apps:\n    simple_chatbot:\n      resources:\n        # model-service and app-experiment as before, then:\n        - name: listings-table\n          uc_securable:\n            securable_full_name: ${var.catalog_name}.agent_deployment.sf_airbnb_listings\n            securable_type: TABLE\n            permission: SELECT\n        - name: sql-warehouse\n          sql_warehouse:\n            id: ${var.warehouse_id}\n            permission: CAN_USE\n# app.yaml: add  - name: LISTINGS_TABLE / valueFrom: listings-table",
+            "zh": "variables:\n  catalog_name:\n    description: \"Catalog that holds the listings table\"\n  warehouse_id:\n    lookup:\n      warehouse: \"shared_warehouse\"   # 部署时解析为 ID\n\nresources:\n  apps:\n    simple_chatbot:\n      resources:\n        # model-service 和 app-experiment 同前，然后：\n        - name: listings-table\n          uc_securable:\n            securable_full_name: ${var.catalog_name}.agent_deployment.sf_airbnb_listings\n            securable_type: TABLE\n            permission: SELECT\n        - name: sql-warehouse\n          sql_warehouse:\n            id: ${var.warehouse_id}\n            permission: CAN_USE\n# app.yaml：新增  - name: LISTINGS_TABLE / valueFrom: listings-table"
+          },
+          "lang": "yaml",
+          "output": "databricks bundle deploy --var=\"catalog_name=<catalog>\"\ndatabricks apps deploy agent-<user-id>-dev --source-code-path /Workspace/Users/<you>/simple-agent",
+          "why": {
+            "en": "The service principal can read exactly one table on exactly one warehouse. If the agent writes a query against another table, Unity Catalog refuses it, whatever the prompt says.",
+            "zh": "服务主体只能在一个仓库上读取一张表。如果智能体写了查询其他表的 SQL，无论提示词怎么写，Unity Catalog 都会拒绝。"
+          },
+          "pitfall": {
+            "en": "Leaving `catalog_name` without a default and without `--var` makes the deploy fail on an unresolved variable. In the course file the default is a placeholder you must fill in.",
+            "zh": "`catalog_name` 既没有默认值又没有 `--var`，部署会因变量无法解析而失败。课程文件里的默认值是一个必须填写的占位符。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.3",
+              "anchor": "ac2",
+              "why": {
+                "en": "Service principal and resource injection as an access-control pattern.",
+                "zh": "服务主体和资源注入作为访问控制模式。"
+              }
+            },
+            {
+              "kind": "101",
+              "id": "b08",
+              "anchor": "s-apps",
+              "why": {
+                "en": "Why apps already know who you are, and how their identity works.",
+                "zh": "为什么应用“已经知道你是谁”，以及应用身份如何运作。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Verify tool spans, then filter by tag",
+            "zh": "验证工具 span，再按标签筛选"
+          },
+          "explain": {
+            "en": "Ask \"What is the average price for listings in the Mission neighborhood?\" The new trace shows `execute_sql` spans between model calls; click one to see the SQL the agent wrote and the rows it got back. The agent often runs a quick look at the table first, then the real query. Send a mix of chat and tool questions, then filter the Traces list by `agent_name` or `model_service`, or search programmatically as below.",
+            "zh": "问“What is the average price for listings in the Mission neighborhood?”。新追踪在模型调用之间出现了 `execute_sql` span；点开一个，可以看到智能体写的 SQL 和返回的行。智能体通常先快速看一眼表，再执行真正的查询。发几条聊天问题和工具问题，然后在 Traces 列表中按 `agent_name` 或 `model_service` 筛选，或者像下面这样用代码搜索。"
+          },
+          "code": {
+            "en": "import mlflow\n\nexp = mlflow.get_experiment_by_name(\"/Users/<you>/simple-chatbot-experiment\")\ntool_runs = mlflow.search_traces(\n    locations=[exp.experiment_id],\n    filter_string=\"tags.agent_name = 'Tool-calling Chatbot'\",   # set by update_current_trace\n    max_results=20,\n)\nprint(len(tool_runs), \"traces from the tool-calling version\")",
+            "zh": "import mlflow\n\nexp = mlflow.get_experiment_by_name(\"/Users/<you>/simple-chatbot-experiment\")\ntool_runs = mlflow.search_traces(\n    locations=[exp.experiment_id],\n    filter_string=\"tags.agent_name = 'Tool-calling Chatbot'\",   # 由 update_current_trace 设置\n    max_results=20,\n)\nprint(len(tool_runs), \"traces from the tool-calling version\")"
+          },
+          "lang": "python",
+          "output": "Request: \"What is the average price for listings in the Mission neighborhood?\"\ntool_calling_chatbot_run          AGENT   6.8 s   OK\n└── Simple Chatbot                        6.7 s\n    ├── Response                          1.1 s\n    ├── execute_sql                       1.9 s   SELECT * FROM <catalog>.agent_deployment.sf_airbnb_listings LIMIT 5\n    ├── Response                          0.9 s\n    ├── execute_sql                       1.6 s   SELECT AVG(price) ... WHERE neighbourhood_cleansed = 'Mission'\n    └── Response                          1.0 s   \"The average listing price in the Mission is about $2xx per night.\"",
+          "why": {
+            "en": "Adding a tool added spans without touching the tracing code: autolog records MCP tool calls as part of the same tree.",
+            "zh": "加入工具只增加了 span，而没有改动追踪代码：autolog 把 MCP 工具调用记录在同一棵树中。"
+          }
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "Clean up",
+            "zh": "清理"
+          },
+          "explain": {
+            "en": "If you deployed with the CLI, `databricks bundle destroy` removes the app and the bundle-created experiment together. Otherwise delete the app from the **Apps** page (three dots > **Delete**) and delete the experiment if you no longer need its traces.",
+            "zh": "如果你用 CLI 部署，`databricks bundle destroy` 会一起删除应用和 bundle 创建的实验。否则就在 **Apps** 页面删除应用（三个点 > **Delete**），如果不再需要那些追踪，也删除实验。"
+          },
+          "output": "$ databricks bundle destroy\nThe following resources will be deleted:\n  delete app simple_chatbot\n  delete experiment chatbot_experiment\nAll files and directories at the following location will be deleted: /Workspace/Users/<you>/.bundle/simple_chatbot/dev\nWould you like to proceed? [y/n]: y\nDestroy complete!",
+          "pitfall": {
+            "en": "Destroy deletes the experiment the bundle created, and its traces with it. Export or keep anything you want to evaluate later before you run it.",
+            "zh": "destroy 会删除 bundle 创建的实验，追踪也随之删除。如果以后还要评估，运行前先导出或保留。"
+          }
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a staging target with its own model service",
+        "zh": "加一个使用独立模型服务的 staging 目标"
+      },
+      "task": {
+        "en": "Your platform team created `<catalog>.<schema>.agent-model-staging` for pre-production. Change databricks.yml so the model service is a variable, keep `dev` as the default target, and add a `staging` target that uses the staging model service. Agent code and app.yaml must not change.",
+        "zh": "平台团队为预生产环境创建了 `<catalog>.<schema>.agent-model-staging`。修改 databricks.yml，让模型服务成为一个变量，保持 `dev` 为默认目标，并加一个使用 staging 模型服务的 `staging` 目标。智能体代码和 app.yaml 都不能改。"
+      },
+      "hints": [
+        {
+          "en": "Bundles let a target override a variable's value.",
+          "zh": "bundle 允许目标覆盖变量的值。"
+        },
+        {
+          "en": "Declare `variables.model_service` with a default, and use `${var.model_service}` as `securable_full_name`.",
+          "zh": "声明带默认值的 `variables.model_service`，并把 `${var.model_service}` 用作 `securable_full_name`。"
+        },
+        {
+          "en": "Under `targets.staging`, add `variables: { model_service: <catalog>.<schema>.agent-model-staging }`. The app name already contains `${bundle.target}`, so it will not clash with dev.",
+          "zh": "在 `targets.staging` 下加 `variables: { model_service: <catalog>.<schema>.agent-model-staging }`。应用名已经包含 `${bundle.target}`，不会与 dev 冲突。"
+        }
+      ],
+      "solution": {
+        "en": "variables:\n  model_service:\n    description: \"Model service the agent calls\"\n    default: <catalog>.<schema>.agent-model\n\nresources:\n  apps:\n    simple_chatbot:\n      name: agent-${workspace.current_user.id}-${bundle.target}\n      source_code_path: ./\n      resources:\n        - name: model-service\n          uc_securable:\n            securable_full_name: ${var.model_service}\n            securable_type: MODEL_SERVICE\n            permission: EXECUTE\n\ntargets:\n  dev:\n    mode: development\n    default: true\n  staging:\n    variables:\n      model_service: <catalog>.<schema>.agent-model-staging   # only this target changes",
+        "zh": "variables:\n  model_service:\n    description: \"Model service the agent calls\"\n    default: <catalog>.<schema>.agent-model\n\nresources:\n  apps:\n    simple_chatbot:\n      name: agent-${workspace.current_user.id}-${bundle.target}\n      source_code_path: ./\n      resources:\n        - name: model-service\n          uc_securable:\n            securable_full_name: ${var.model_service}\n            securable_type: MODEL_SERVICE\n            permission: EXECUTE\n\ntargets:\n  dev:\n    mode: development\n    default: true\n  staging:\n    variables:\n      model_service: <catalog>.<schema>.agent-model-staging   # 只有这个目标不同"
+      },
+      "lang": "yaml",
+      "explain": {
+        "en": "Deploy with `databricks bundle deploy -t staging`. app.yaml still says `valueFrom: model-service`, so the agent reads whichever service the target granted. This is resource injection doing its job: one codebase, different infrastructure per target.",
+        "zh": "用 `databricks bundle deploy -t staging` 部署。app.yaml 仍然写着 `valueFrom: model-service`，所以智能体读取的是该目标授权的那个服务。这正是资源注入的作用：一份代码，不同目标对应不同基础设施。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Tag every trace with the agent version",
+        "zh": "给每条追踪打上智能体版本标签"
+      },
+      "task": {
+        "en": "You want to compare traces before and after a prompt change. Add an `AGENT_VERSION` environment variable that is a plain value (no resource behind it), and add it as a third tag on every trace.",
+        "zh": "你想比较提示词修改前后的追踪。加一个 `AGENT_VERSION` 环境变量，它是一个普通值（背后没有资源），并把它作为每条追踪的第三个标签。"
+      },
+      "hints": [
+        {
+          "en": "app.yaml supports both `valueFrom:` and `value:`.",
+          "zh": "app.yaml 同时支持 `valueFrom:` 和 `value:`。"
+        },
+        {
+          "en": "Read it with `os.getenv(\"AGENT_VERSION\", \"unknown\")` so local runs do not crash.",
+          "zh": "用 `os.getenv(\"AGENT_VERSION\", \"unknown\")` 读取，这样本地运行不会崩溃。"
+        },
+        {
+          "en": "Add `\"agent_version\": AGENT_VERSION` to the dict you already pass to `mlflow.update_current_trace(tags=...)`.",
+          "zh": "把 `\"agent_version\": AGENT_VERSION` 加到你已经传给 `mlflow.update_current_trace(tags=...)` 的字典中。"
+        }
+      ],
+      "solution": {
+        "en": "# app.yaml: a literal value next to the injected ones\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: app-experiment\n  - name: AGENT_VERSION\n    value: \"1.3.0\"            # plain value, no resource behind it\ncommand: [\"uv\", \"run\", \"start-server\"]\n---\n# agent.py: put the version on every trace\nAGENT_VERSION = os.getenv(\"AGENT_VERSION\", \"unknown\")\n\n@mlflow.trace(name=\"mlflow_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": agent.name,\n                                      \"model_service\": MODEL_SERVICE,\n                                      \"agent_version\": AGENT_VERSION})\n    result = await Runner.run(agent, messages)\n    return result.final_output",
+        "zh": "# app.yaml：在注入值旁边放一个字面值\nenv:\n  - name: MODEL_SERVICE\n    valueFrom: model-service\n  - name: MLFLOW_EXPERIMENT_ID\n    valueFrom: app-experiment\n  - name: AGENT_VERSION\n    value: \"1.3.0\"            # 纯值，背后没有资源\ncommand: [\"uv\", \"run\", \"start-server\"]\n---\n# agent.py：把版本号放到每条追踪上\nAGENT_VERSION = os.getenv(\"AGENT_VERSION\", \"unknown\")\n\n@mlflow.trace(name=\"mlflow_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"agent_name\": agent.name,\n                                      \"model_service\": MODEL_SERVICE,\n                                      \"agent_version\": AGENT_VERSION})\n    result = await Runner.run(agent, messages)\n    return result.final_output"
+      },
+      "lang": "python",
+      "explain": {
+        "en": "A literal value needs no grant, so it lives only in app.yaml. Bump it with each release and filter traces by `tags.agent_version` to compare versions side by side. Code-only changes like this need only the apps deploy step.",
+        "zh": "字面值不需要授权，所以只写在 app.yaml 中。每次发布时更新它，再按 `tags.agent_version` 筛选追踪，就能并排比较不同版本。这种只改代码的修改只需执行 apps deploy 这一步。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Let the agent read a second table, and nothing else",
+        "zh": "让智能体再读一张表，且仅此一张"
+      },
+      "task": {
+        "en": "Product wants the agent to answer questions about guest reviews in `<catalog>.agent_deployment.sf_airbnb_reviews`. Grant read access to that table only, inject its name, and update the instructions. Which existing resource lets `execute_sql` run against the new table without another change?",
+        "zh": "产品团队希望智能体能回答 `<catalog>.agent_deployment.sf_airbnb_reviews` 中关于住客评论的问题。只授予该表的读取权限，注入它的名称，并更新指令。哪个已有资源让 `execute_sql` 无需再改就能查询新表？"
+      },
+      "hints": [
+        {
+          "en": "It is the same pattern as `listings-table`: a `uc_securable` of type `TABLE`.",
+          "zh": "和 `listings-table` 是同一个模式：类型为 `TABLE` 的 `uc_securable`。"
+        },
+        {
+          "en": "Pick a new resource key, such as `reviews-table`, and map it in app.yaml.",
+          "zh": "选一个新的资源键，例如 `reviews-table`，并在 app.yaml 中映射它。"
+        },
+        {
+          "en": "The warehouse grant (`sql-warehouse`, `CAN_USE`) already covers any query the MCP runs; only the table grant is new.",
+          "zh": "仓库授权（`sql-warehouse`，`CAN_USE`）已经覆盖 MCP 执行的任何查询；只有表授权是新增的。"
+        }
+      ],
+      "solution": {
+        "en": "# databricks.yml (inside the app's resources list)\n        - name: reviews-table\n          uc_securable:\n            securable_full_name: ${var.catalog_name}.agent_deployment.sf_airbnb_reviews\n            securable_type: TABLE\n            permission: SELECT\n---\n# app.yaml\n  - name: REVIEWS_TABLE\n    valueFrom: reviews-table\n---\n# agent.py\nREVIEWS_TABLE = os.getenv(\"REVIEWS_TABLE\")\nINSTRUCTIONS = (\"You are a helpful assistant. \"\n                f\"Listings live in {LISTINGS_TABLE}; guest reviews live in {REVIEWS_TABLE}. \"\n                \"Use the execute_sql tool and query only these two tables.\")",
+        "zh": "# databricks.yml（放在应用的 resources 列表中）\n        - name: reviews-table\n          uc_securable:\n            securable_full_name: ${var.catalog_name}.agent_deployment.sf_airbnb_reviews\n            securable_type: TABLE\n            permission: SELECT\n---\n# app.yaml\n  - name: REVIEWS_TABLE\n    valueFrom: reviews-table\n---\n# agent.py\nREVIEWS_TABLE = os.getenv(\"REVIEWS_TABLE\")\nINSTRUCTIONS = (\"You are a helpful assistant. \"\n                f\"Listings live in {LISTINGS_TABLE}; guest reviews live in {REVIEWS_TABLE}. \"\n                \"Use the execute_sql tool and query only these two tables.\")"
+      },
+      "lang": "yaml",
+      "explain": {
+        "en": "Two grants work together: the warehouse grant lets queries run at all, and each table grant decides which data they may read. Redeploy with both steps, because databricks.yml changed.",
+        "zh": "两种授权配合使用：仓库授权决定查询能否运行，每个表授权决定能读哪些数据。由于 databricks.yml 改了，两步都要重新部署。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "Fail fast when an injected variable is missing",
+        "zh": "注入变量缺失时快速失败"
+      },
+      "task": {
+        "en": "A teammate renamed a resource key in databricks.yml but not in app.yaml. The app started, then every request failed with a confusing error. Write a startup check in agent.py that reads all injected variables once, crashes with a clear message if any is missing, and puts the table name on each trace as a tag.",
+        "zh": "一位同事改了 databricks.yml 中的资源键，却没有改 app.yaml。应用启动了，但每个请求都报出令人困惑的错误。在 agent.py 中写一个启动检查：一次性读取所有注入变量，任何一个缺失就带着清晰的信息崩溃，并把表名作为标签放到每条追踪上。"
+      },
+      "hints": [
+        {
+          "en": "`os.getenv` returns `None` for a missing variable; collect the names that are falsy.",
+          "zh": "`os.getenv` 对缺失的变量返回 `None`；收集所有为假值的变量名。"
+        },
+        {
+          "en": "Raise at import time so the failure shows in the app **Logs** during startup, not on the first user request.",
+          "zh": "在导入时抛出异常，这样失败会在启动期间显示在应用 **Logs** 中，而不是在第一个用户请求时。"
+        },
+        {
+          "en": "Return a dict, then use it both in `mlflow.set_experiment` and in `mlflow.update_current_trace(tags=...)`.",
+          "zh": "返回一个字典，然后同时用于 `mlflow.set_experiment` 和 `mlflow.update_current_trace(tags=...)`。"
+        }
+      ],
+      "solution": {
+        "en": "import os, mlflow\n\nREQUIRED = [\"MODEL_SERVICE\", \"MLFLOW_EXPERIMENT_ID\", \"LISTINGS_TABLE\"]\n\n\ndef load_config() -> dict:\n    \"\"\"Read every injected variable once, and stop the app if one is missing.\"\"\"\n    missing = [k for k in REQUIRED if not os.getenv(k)]\n    if missing:\n        # A clear crash in the app logs beats a vague error on the first request\n        raise RuntimeError(f\"Missing app env vars: {missing}. Check app.yaml valueFrom keys \"\n                           \"against the resource names in databricks.yml.\")\n    return {k: os.environ[k] for k in REQUIRED}\n\n\nCONFIG = load_config()\nmlflow.set_experiment(experiment_id=CONFIG[\"MLFLOW_EXPERIMENT_ID\"])\n\n\n@mlflow.trace(name=\"tool_calling_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"model_service\": CONFIG[\"MODEL_SERVICE\"],\n                                      \"listings_table\": CONFIG[\"LISTINGS_TABLE\"]})\n    ...",
+        "zh": "import os, mlflow\n\nREQUIRED = [\"MODEL_SERVICE\", \"MLFLOW_EXPERIMENT_ID\", \"LISTINGS_TABLE\"]\n\n\ndef load_config() -> dict:\n    \"\"\"Read every injected variable once, and stop the app if one is missing.\"\"\"\n    missing = [k for k in REQUIRED if not os.getenv(k)]\n    if missing:\n        # 在应用日志里明确崩溃，好过在第一个请求时报一个含糊的错误\n        raise RuntimeError(f\"Missing app env vars: {missing}. Check app.yaml valueFrom keys \"\n                           \"against the resource names in databricks.yml.\")\n    return {k: os.environ[k] for k in REQUIRED}\n\n\nCONFIG = load_config()\nmlflow.set_experiment(experiment_id=CONFIG[\"MLFLOW_EXPERIMENT_ID\"])\n\n\n@mlflow.trace(name=\"tool_calling_chatbot_run\", span_type=\"AGENT\")\nasync def run_agent(messages: list[dict]) -> str:\n    mlflow.update_current_trace(tags={\"model_service\": CONFIG[\"MODEL_SERVICE\"],\n                                      \"listings_table\": CONFIG[\"LISTINGS_TABLE\"]})\n    ..."
+      },
+      "lang": "python",
+      "explain": {
+        "en": "The app now refuses to start with a message that names the missing key and where to look. Tagging the table name also tells you, from any trace, which data the agent was allowed to read at the time.",
+        "zh": "现在应用会拒绝启动，并在信息中指出缺失的键和该去哪里查。给追踪打上表名标签，还能让你从任何一条追踪看出当时智能体被允许读取哪份数据。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "From project folder to an observable app",
+      "zh": "从项目文件夹到可观测的应用"
+    },
+    "nodes": [
+      {
+        "id": "code",
+        "label": {
+          "en": "Project folder: agent.py, server.py, app.yaml, databricks.yml",
+          "zh": "项目文件夹：agent.py、server.py、app.yaml、databricks.yml"
+        },
+        "x": 150,
+        "y": 120,
+        "kind": "data",
+        "service": "ci-cd"
+      },
+      {
+        "id": "bundle",
+        "label": {
+          "en": "databricks bundle deploy",
+          "zh": "databricks bundle deploy"
+        },
+        "x": 410,
+        "y": 120,
+        "kind": "service",
+        "service": "dabs",
+        "note": {
+          "en": "Creates the app and the experiment, and grants each declared resource to the app service principal.",
+          "zh": "创建应用和实验，并把每个已声明资源授权给应用服务主体。"
+        }
+      },
+      {
+        "id": "apps",
+        "label": {
+          "en": "databricks apps deploy",
+          "zh": "databricks apps deploy"
+        },
+        "x": 670,
+        "y": 120,
+        "kind": "service",
+        "service": "databricks-apps",
+        "note": {
+          "en": "Pushes the source code to the running app.",
+          "zh": "把源代码推送到运行中的应用。"
+        }
+      },
+      {
+        "id": "app",
+        "label": {
+          "en": "Running app (service principal, env vars)",
+          "zh": "运行中的应用（服务主体、环境变量）"
+        },
+        "x": 670,
+        "y": 320,
+        "kind": "service",
+        "service": "databricks-apps"
+      },
+      {
+        "id": "user",
+        "label": {
+          "en": "User in the chat UI",
+          "zh": "聊天界面中的用户"
+        },
+        "x": 410,
+        "y": 320,
+        "kind": "user"
+      },
+      {
+        "id": "model",
+        "label": {
+          "en": "Model service via Unity Gateway (EXECUTE)",
+          "zh": "经 Unity Gateway 的模型服务（EXECUTE）"
+        },
+        "x": 410,
+        "y": 500,
+        "kind": "service",
+        "service": "unity-gateway"
+      },
+      {
+        "id": "mcp",
+        "label": {
+          "en": "system.ai.dbsql MCP: execute_sql",
+          "zh": "system.ai.dbsql MCP：execute_sql"
+        },
+        "x": 670,
+        "y": 500,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "data",
+        "label": {
+          "en": "SQL warehouse (CAN_USE) + table (SELECT)",
+          "zh": "SQL 仓库（CAN_USE）+ 表（SELECT）"
+        },
+        "x": 900,
+        "y": 500,
+        "kind": "data",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "exp",
+        "label": {
+          "en": "MLflow experiment: traces (CAN_EDIT)",
+          "zh": "MLflow 实验：追踪（CAN_EDIT）"
+        },
+        "x": 900,
+        "y": 300,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      }
+    ],
+    "edges": [
+      {
+        "from": "code",
+        "to": "bundle",
+        "label": {
+          "en": "step 1",
+          "zh": "第 1 步"
+        }
+      },
+      {
+        "from": "bundle",
+        "to": "apps",
+        "label": {
+          "en": "step 2",
+          "zh": "第 2 步"
+        }
+      },
+      {
+        "from": "apps",
+        "to": "app",
+        "label": {
+          "en": "source code",
+          "zh": "源代码"
+        }
+      },
+      {
+        "from": "user",
+        "to": "app",
+        "label": {
+          "en": "/invocations",
+          "zh": "/invocations"
+        }
+      },
+      {
+        "from": "app",
+        "to": "model",
+        "label": {
+          "en": "Responses API",
+          "zh": "Responses API"
+        }
+      },
+      {
+        "from": "app",
+        "to": "mcp",
+        "label": {
+          "en": "tool call",
+          "zh": "工具调用"
+        }
+      },
+      {
+        "from": "mcp",
+        "to": "data",
+        "label": {
+          "en": "SQL",
+          "zh": "SQL"
+        }
+      },
+      {
+        "from": "app",
+        "to": "exp",
+        "label": {
+          "en": "traces",
+          "zh": "追踪"
+        },
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "Bundle deploy manages resources and grants; apps deploy manages code. Everything the app touches is a declared, granted resource.",
+      "zh": "bundle deploy 管资源和授权；apps deploy 管代码。应用接触的一切都是已声明、已授权的资源。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "code"
+        ],
+        "text": {
+          "en": "You write the agent, the server and two YAML files in a Git folder.",
+          "zh": "你在 Git 文件夹中编写智能体、服务器和两个 YAML 文件。"
+        }
+      },
+      {
+        "nodes": [
+          "bundle"
+        ],
+        "text": {
+          "en": "Bundle deploy creates the app and experiment and grants the declared resources.",
+          "zh": "bundle deploy 创建应用和实验，并授予已声明的资源。"
+        }
+      },
+      {
+        "nodes": [
+          "apps",
+          "app"
+        ],
+        "text": {
+          "en": "Apps deploy pushes the code; the app starts with injected environment variables.",
+          "zh": "apps deploy 推送代码；应用带着注入的环境变量启动。"
+        }
+      },
+      {
+        "nodes": [
+          "user",
+          "app",
+          "model"
+        ],
+        "text": {
+          "en": "A user message reaches the agent, which calls the model service through Unity Gateway.",
+          "zh": "用户消息到达智能体，智能体经 Unity Gateway 调用模型服务。"
+        }
+      },
+      {
+        "nodes": [
+          "mcp",
+          "data"
+        ],
+        "text": {
+          "en": "For data questions the agent calls execute_sql, which runs on the warehouse against the granted table.",
+          "zh": "遇到数据问题时，智能体调用 execute_sql，它在仓库上查询已授权的表。"
+        }
+      },
+      {
+        "nodes": [
+          "exp"
+        ],
+        "text": {
+          "en": "Every request lands in the experiment as a trace, with tool calls as child spans.",
+          "zh": "每个请求都作为一条追踪进入实验，工具调用是子 span。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "The agent lifecycle on Databricks is deploy, observe, evaluate, monitor, and the stages can be added in any order.",
+      "zh": "Databricks 上的智能体生命周期是部署、观测、评估、监控，各阶段可以按任意顺序加入。"
+    },
+    {
+      "en": "Databricks Apps treats the agent as software (Git, routes, UI, fast redeploys); Model Serving treats it as a registered model. Apps is recommended for new custom agents.",
+      "zh": "Databricks Apps 把智能体当作软件（Git、路由、界面、快速重新部署）；Model Serving 把它当作已注册的模型。新的自定义智能体推荐用 Apps。"
+    },
+    {
+      "en": "Each entry in the app's `resources` list in databricks.yml is a grant to the app service principal and a key app.yaml can inject with `valueFrom`.",
+      "zh": "databricks.yml 中应用 `resources` 列表的每一项，既是对应用服务主体的授权，也是 app.yaml 可以用 `valueFrom` 注入的键。"
+    },
+    {
+      "en": "Deploy is two steps: `databricks bundle deploy` for resources, `databricks apps deploy` for code.",
+      "zh": "部署分两步：`databricks bundle deploy` 管资源，`databricks apps deploy` 管代码。"
+    },
+    {
+      "en": "Tracing a deployed Agents SDK app takes `set_trace_processors([])`, `mlflow.openai.autolog()`, the injected experiment ID and a root `@mlflow.trace` span.",
+      "zh": "为已部署的 Agents SDK 应用加追踪，需要 `set_trace_processors([])`、`mlflow.openai.autolog()`、注入的实验 ID 和一个根 `@mlflow.trace` span。"
+    },
+    {
+      "en": "The SQL MCP needs no grant itself, but its tool needs `CAN_USE` on the warehouse and `SELECT` on each table it reads.",
+      "zh": "SQL MCP 本身不需要授权，但它的工具需要仓库的 `CAN_USE` 和所读每张表的 `SELECT`。"
+    },
+    {
+      "en": "Open the MCP connection inside each request with `async with McpServer(...)`.",
+      "zh": "在每个请求内用 `async with McpServer(...)` 打开 MCP 连接。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Thinking `bundle deploy` also ships new code. It does not; run apps deploy (or Deploy on the app page) as well.",
+      "zh": "以为 `bundle deploy` 也会发布新代码。不会；还要运行 apps deploy（或在应用页面点 Deploy）。"
+    },
+    {
+      "en": "Putting the Unity Catalog name of a resource in `valueFrom`. It takes the resource key you chose, such as `model-service`.",
+      "zh": "在 `valueFrom` 里写资源在 Unity Catalog 中的名称。它接收的是你定义的资源键，例如 `model-service`。"
+    },
+    {
+      "en": "Granting `EXECUTE` on `system.ai.dbsql` but forgetting the warehouse and table grants. The MCP is reachable but every query fails.",
+      "zh": "给 `system.ai.dbsql` 授予了 `EXECUTE`，却忘了仓库和表的授权。MCP 能连上，但每个查询都失败。"
+    },
+    {
+      "en": "Assuming a traced app logs MLflow runs. It logs traces, which is what scorers need.",
+      "zh": "以为加了追踪的应用会记录 MLflow run。它记录的是追踪，而评分器需要的正是追踪。"
+    },
+    {
+      "en": "Expecting databricks.yml `env` and app.yaml `env` to look the same. In databricks.yml it sits under `config.env`; in app.yaml it is a top-level `env:` list.",
+      "zh": "以为 databricks.yml 的 `env` 和 app.yaml 的 `env` 写法相同。在 databricks.yml 中它在 `config.env` 下；在 app.yaml 中它是顶层的 `env:` 列表。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "You changed only agent.py. What is the minimum you must run to see the change in the deployed app?",
+        "zh": "你只改了 agent.py。要让已部署的应用体现这次修改，最少需要运行什么？"
+      },
+      "options": [
+        {
+          "en": "databricks bundle deploy",
+          "zh": "databricks bundle deploy"
+        },
+        {
+          "en": "databricks apps deploy (or Deploy on the app page)",
+          "zh": "databricks apps deploy（或在应用页面点 Deploy）"
+        },
+        {
+          "en": "databricks bundle destroy, then deploy again",
+          "zh": "先 databricks bundle destroy，再重新部署"
+        },
+        {
+          "en": "Register a new model version",
+          "zh": "注册一个新的模型版本"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Code goes to the running app through the apps deploy step. Resource declarations did not change, so bundle deploy is not needed.",
+        "zh": "代码通过 apps deploy 这一步进入运行中的应用。资源声明没有变，所以不需要 bundle deploy。"
+      }
+    },
+    {
+      "q": {
+        "en": "In app.yaml, `valueFrom: app-experiment` resolves to what?",
+        "zh": "在 app.yaml 中，`valueFrom: app-experiment` 解析成什么？"
+      },
+      "options": [
+        {
+          "en": "The experiment path typed in app.yaml",
+          "zh": "app.yaml 中手写的实验路径"
+        },
+        {
+          "en": "The current user's default experiment",
+          "zh": "当前用户的默认实验"
+        },
+        {
+          "en": "The ID of the experiment declared under the app resource named app-experiment",
+          "zh": "在名为 app-experiment 的应用资源下声明的实验的 ID"
+        },
+        {
+          "en": "A secret scope called app-experiment",
+          "zh": "一个叫 app-experiment 的 secret scope"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "`valueFrom` points at a resource key from the app's resources list; for an experiment resource it yields the experiment ID.",
+        "zh": "`valueFrom` 指向应用 resources 列表中的资源键；对实验资源而言，得到的是实验 ID。"
+      }
+    },
+    {
+      "q": {
+        "en": "The tool-calling agent returns \"permission denied\" from execute_sql. The app has EXECUTE on the model service and CAN_EDIT on the experiment. What is missing?",
+        "zh": "调用工具的智能体从 execute_sql 收到“permission denied”。应用已有模型服务的 EXECUTE 和实验的 CAN_EDIT。缺了什么？"
+      },
+      "options": [
+        {
+          "en": "EXECUTE on system.ai.dbsql",
+          "zh": "system.ai.dbsql 的 EXECUTE"
+        },
+        {
+          "en": "A personal access token in app.yaml",
+          "zh": "app.yaml 中的个人访问令牌"
+        },
+        {
+          "en": "A Model Serving endpoint for the agent",
+          "zh": "给智能体的 Model Serving 端点"
+        },
+        {
+          "en": "CAN_USE on the SQL warehouse and SELECT on the table",
+          "zh": "SQL 仓库的 CAN_USE 和表的 SELECT"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Databricks-provided MCPs are callable by all workspace users; the tool still needs warehouse and table access through the service principal.",
+        "zh": "Databricks 提供的 MCP 所有工作区用户都能调用；工具仍需要通过服务主体获得仓库和表的访问权。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the traced agent call `set_trace_processors([])`?",
+        "zh": "加了追踪的智能体为什么要调用 `set_trace_processors([])`？"
+      },
+      "options": [
+        {
+          "en": "To stop the Agents SDK from exporting its own traces to OpenAI",
+          "zh": "阻止 Agents SDK 把自己的追踪导出到 OpenAI"
+        },
+        {
+          "en": "To turn off MLflow autologging",
+          "zh": "关闭 MLflow autolog"
+        },
+        {
+          "en": "To sample 0% of traces in production",
+          "zh": "在生产中采样 0% 的追踪"
+        },
+        {
+          "en": "To disable tool calls",
+          "zh": "禁用工具调用"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The SDK has its own trace exporter. Clearing it keeps traces inside Databricks, where `mlflow.openai.autolog()` records them.",
+        "zh": "SDK 自带追踪导出器。清空它可以让追踪留在 Databricks 内，由 `mlflow.openai.autolog()` 记录。"
+      }
+    },
+    {
+      "q": {
+        "en": "A team wants Git-based versioning, a custom chat UI and streaming responses for a new agent. Which deployment fits best?",
+        "zh": "一个团队希望新智能体有基于 Git 的版本管理、自定义聊天界面和流式响应。哪种部署最合适？"
+      },
+      "options": [
+        {
+          "en": "Model Serving with a registered pyfunc",
+          "zh": "带已注册 pyfunc 的 Model Serving"
+        },
+        {
+          "en": "Databricks Apps with a bundle",
+          "zh": "用 bundle 部署的 Databricks Apps"
+        },
+        {
+          "en": "A Lakeflow Job that runs the agent hourly",
+          "zh": "每小时运行一次智能体的 Lakeflow Job"
+        },
+        {
+          "en": "A SQL warehouse with ai_query()",
+          "zh": "带 ai_query() 的 SQL 仓库"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Apps treats the agent as a codebase you version in Git, and you own the server, so routes, UI and streaming are yours to build.",
+        "zh": "Apps 把智能体当作在 Git 中版本化的代码库，服务器归你，所以路由、界面和流式输出都由你实现。"
+      }
+    },
+    {
+      "q": {
+        "en": "Where are rate limits for the agent's model calls configured?",
+        "zh": "智能体模型调用的速率限制在哪里配置？"
+      },
+      "options": [
+        {
+          "en": "In agent.py",
+          "zh": "在 agent.py 中"
+        },
+        {
+          "en": "In app.yaml",
+          "zh": "在 app.yaml 中"
+        },
+        {
+          "en": "On the model service in Unity Gateway",
+          "zh": "在 Unity Gateway 的模型服务上"
+        },
+        {
+          "en": "In the MLflow experiment",
+          "zh": "在 MLflow 实验中"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "The code only names the model service; guardrails, rate limits and usage tracking live on the service, so they change without a redeploy.",
+        "zh": "代码只写模型服务的名字；护栏、速率限制和用量跟踪都在服务上，修改时无需重新部署。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "f1",
+      "front": {
+        "en": "Four stages of the agent lifecycle on Databricks",
+        "zh": "Databricks 上智能体生命周期的四个阶段"
+      },
+      "back": {
+        "en": "Deploy, observe, evaluate, monitor. Incremental, not strictly sequential.",
+        "zh": "部署、观测、评估、监控。可以逐步加入，不必严格按顺序。"
+      }
+    },
+    {
+      "id": "f2",
+      "front": {
+        "en": "databricks.yml vs app.yaml",
+        "zh": "databricks.yml 与 app.yaml"
+      },
+      "back": {
+        "en": "databricks.yml declares the app, resources and grants. app.yaml holds the start command and the env list that injects resources with valueFrom.",
+        "zh": "databricks.yml 声明应用、资源和授权。app.yaml 包含启动命令，以及用 valueFrom 注入资源的 env 列表。"
+      }
+    },
+    {
+      "id": "f3",
+      "front": {
+        "en": "The two deploy steps",
+        "zh": "两个部署步骤"
+      },
+      "back": {
+        "en": "`databricks bundle deploy` (resources and grants), then `databricks apps deploy` (source code).",
+        "zh": "`databricks bundle deploy`（资源和授权），然后 `databricks apps deploy`（源代码）。"
+      }
+    },
+    {
+      "id": "f4",
+      "front": {
+        "en": "What `valueFrom` references",
+        "zh": "`valueFrom` 引用的是什么"
+      },
+      "back": {
+        "en": "A resource key (the `name`) from the app's resources list in databricks.yml.",
+        "zh": "databricks.yml 中应用 resources 列表里的资源键（`name`）。"
+      }
+    },
+    {
+      "id": "f5",
+      "front": {
+        "en": "Who the app runs as",
+        "zh": "应用以谁的身份运行"
+      },
+      "back": {
+        "en": "Its own service principal. Every declared resource is granted to it on deploy.",
+        "zh": "它自己的服务主体。每个已声明的资源在部署时都授权给它。"
+      }
+    },
+    {
+      "id": "f6",
+      "front": {
+        "en": "Grants for the system.ai.dbsql tool",
+        "zh": "system.ai.dbsql 工具所需授权"
+      },
+      "back": {
+        "en": "None on the MCP itself; CAN_USE on the warehouse and SELECT on each table it queries.",
+        "zh": "MCP 本身不需要；仓库的 CAN_USE 和所查询每张表的 SELECT。"
+      }
+    },
+    {
+      "id": "f7",
+      "front": {
+        "en": "Minimum tracing setup for an Agents SDK app",
+        "zh": "Agents SDK 应用的最小追踪设置"
+      },
+      "back": {
+        "en": "set_trace_processors([]), mlflow.openai.autolog(), mlflow.set_experiment(experiment_id=env), and @mlflow.trace on the entry point.",
+        "zh": "set_trace_processors([])、mlflow.openai.autolog()、mlflow.set_experiment(experiment_id=env)，以及入口函数上的 @mlflow.trace。"
+      }
+    },
+    {
+      "id": "f8",
+      "front": {
+        "en": "Model Serving vs Apps in one line",
+        "zh": "一句话区分 Model Serving 和 Apps"
+      },
+      "back": {
+        "en": "Serving hosts an artifact; Apps runs software. Choose Apps for most new custom agents.",
+        "zh": "Serving 托管制品；Apps 运行软件。大多数新的自定义智能体选 Apps。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b08",
+      "anchor": "s-apps",
+      "why": {
+        "en": "What a Databricks App is and how its identity works.",
+        "zh": "Databricks App 是什么，以及它的身份如何运作。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b05",
+      "anchor": "s-bundles",
+      "why": {
+        "en": "Bundles and CI/CD from the workspace point of view.",
+        "zh": "从工作区角度看 bundle 和 CI/CD。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "Unity Gateway, the layer between the app and its models.",
+        "zh": "Unity Gateway，应用和模型之间的一层。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b09",
+      "anchor": "s-agent",
+      "why": {
+        "en": "Where this deployment fits in the end-to-end agent journey.",
+        "zh": "这次部署在端到端智能体流程中的位置。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.3",
+      "anchor": "ac1",
+      "why": {
+        "en": "Agent as a model versus agent as an app.",
+        "zh": "智能体作为模型与作为应用的对比。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.5",
+      "anchor": "ac1",
+      "why": {
+        "en": "The two-step bundle deploy and promotion across environments.",
+        "zh": "两步 bundle 部署以及跨环境推广。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.4",
+      "anchor": "s2",
+      "why": {
+        "en": "MCP server types the agent can call.",
+        "zh": "智能体可调用的 MCP 服务器类型。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac3",
+      "why": {
+        "en": "Traces in Unity Catalog and production tracing settings.",
+        "zh": "Unity Catalog 中的追踪和生产追踪设置。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h13",
+      "why": {
+        "en": "Next: go deeper into spans, attributes, sessions and trace search.",
+        "zh": "下一步：深入 span、属性、会话和追踪搜索。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h07",
+      "why": {
+        "en": "The OpenAI Agents SDK patterns this app is built on.",
+        "zh": "本应用所基于的 OpenAI Agents SDK 模式。"
+      }
+    }
+  ],
+  "services": [
+    "databricks-apps",
+    "dabs",
+    "unity-gateway",
+    "mcp-managed",
+    "mlflow-tracing",
+    "unity-catalog",
+    "openai-agents-sdk",
+    "ci-cd"
+  ],
+  "sources": [
+    {
+      "title": "Databricks Apps key concepts",
+      "url": "https://docs.databricks.com/aws/en/dev-tools/databricks-apps/key-concepts"
+    },
+    {
+      "title": "Manage Databricks apps using Declarative Automation Bundles (tutorial)",
+      "url": "https://docs.databricks.com/aws/en/dev-tools/bundles/apps-tutorial"
+    },
+    {
+      "title": "Databricks Apps environment variables and resource injection",
+      "url": "https://docs.databricks.com/aws/en/dev-tools/databricks-apps/environment-variables"
+    },
+    {
+      "title": "Deploy agents on Databricks",
+      "url": "https://docs.databricks.com/aws/en/agents/deploy"
+    },
+    {
+      "title": "Migrate an agent from Model Serving to Databricks Apps",
+      "url": "https://docs.databricks.com/aws/en/agents/custom-agents/migrate-agent-to-apps"
+    },
+    {
+      "title": "Tracing the OpenAI Agents SDK",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/integrations/openai-agent"
+    }
+  ]
+}

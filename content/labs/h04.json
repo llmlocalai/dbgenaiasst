@@ -1,0 +1,1395 @@
+{
+ "id": "h04",
+ "course": {
+  "id": "5857",
+  "title": {
+   "en": "Building RAG Agents with Agent Bricks",
+   "zh": "Building RAG Agents with Agent Bricks（使用 Agent Bricks 构建 RAG 智能体）"
+  },
+  "notebooks": [
+   "04 Lecture - Document Parsing and Chunking Strategies",
+   "06 Lecture - AI Search on Databricks",
+   "07 Lab - Chunking PDFs and AI Search",
+   "08 Lecture - APPENDIX"
+  ]
+ },
+ "title": {
+  "en": "Chunking PDFs and building an AI Search index",
+  "zh": "为 PDF 分块并构建 AI Search 索引"
+ },
+ "summary": {
+  "en": "Take a PDF through parse, ai_prep_search and AI Search (formerly Mosaic AI Vector Search): write chunks to a Delta table with Change Data Feed, create a Delta Sync index with managed databricks-gte-large-en embeddings on an endpoint, then query it with vector, hybrid and full-text search, filters and a reranker.",
+  "zh": "让一个 PDF 走完解析、ai_prep_search 和 AI Search（原 Mosaic AI Vector Search）的全流程：把分块写入启用 Change Data Feed 的 Delta 表，在端点上创建使用托管 databricks-gte-large-en Embedding 的 Delta Sync 索引，然后用向量、混合和全文检索查询，并加入过滤和重排序器。"
+ },
+ "minutes": 60,
+ "level": 2,
+ "objectives": [
+  {
+   "en": "Chunk a parsed PDF with ai_prep_search and explain chunk_to_embed versus chunk_to_retrieve",
+   "zh": "用 ai_prep_search 为解析后的 PDF 分块，并解释 chunk_to_embed 与 chunk_to_retrieve 的区别"
+  },
+  {
+   "en": "Write chunks to a Delta table with a primary key and Change Data Feed enabled",
+   "zh": "把分块写入带主键并启用 Change Data Feed 的 Delta 表"
+  },
+  {
+   "en": "Tell an AI Search endpoint from an index, and pick an index type and sync mode",
+   "zh": "区分 AI Search 端点与索引，并选择索引类型和同步模式"
+  },
+  {
+   "en": "Create a Delta Sync index with managed embeddings using AISearchClient",
+   "zh": "用 AISearchClient 创建使用托管 Embedding 的 Delta Sync 索引"
+  },
+  {
+   "en": "Query the index with ANN, hybrid and FULL_TEXT search, and add filters and a reranker",
+   "zh": "用 ANN、混合和 FULL_TEXT 检索查询索引，并加入过滤和重排序器"
+  }
+ ],
+ "setup": {
+  "en": "- **Compute**: Serverless, environment version 6. The setup installs the `databricks-ai-search` Python package.\n- **Classroom setup**: `%run ./Includes/Classroom-Setup-07` sets `catalog_name` and `schema_name`.\n- **Source file**: `/Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf` (about 300 parsed elements).\n- **AI Search endpoint**: the shared endpoint `vs_all_demo`, created by the workspace setup. Check it under **Compute > AI Search**. In your own workspace, create one or ask for **CAN USE** on an existing endpoint.\n- **Embedding model**: the pay-per-token endpoint `databricks-gte-large-en`.\n- **Feature status**: the notebook is marked as using Beta features; full-text keyword search (`FULL_TEXT`) is Beta.",
+  "zh": "- **计算资源**：Serverless，环境版本 6。初始化会安装 `databricks-ai-search` Python 包。\n- **课堂初始化**：`%run ./Includes/Classroom-Setup-07` 会设置 `catalog_name` 和 `schema_name`。\n- **源文件**：`/Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf`（解析后约 300 个元素）。\n- **AI Search 端点**：由工作区初始化创建的共享端点 `vs_all_demo`。可在 **Compute > AI Search** 中查看。在你自己的工作区中，请自行创建一个，或申请现有端点的 **CAN USE** 权限。\n- **Embedding 模型**：按 token 计费的端点 `databricks-gte-large-en`。\n- **功能状态**：该 Notebook 标注使用了 Beta 功能；全文关键词检索（`FULL_TEXT`）为 Beta。"
+ },
+ "concepts": [
+  {
+   "id": "c-blocks",
+   "heading": {
+    "en": "Endpoints, indexes and three ways to provide embeddings",
+    "zh": "端点、索引与提供 Embedding 的三种方式"
+   },
+   "body": {
+    "en": "AI Search (formerly Mosaic AI Vector Search) is built from two objects:\n- An **endpoint** is the compute that serves queries. **Standard** endpoints target low latency; **storage-optimized** endpoints target very large, cheaper indexes. Access is controlled with **endpoint ACLs**.\n- An **index** is a Unity Catalog object (`catalog.schema.index`) that holds vectors plus the columns you sync. Access is controlled with **UC privileges**. Lookups use HNSW approximate nearest neighbors.\n\nThree index types differ in who makes the vectors:\n| Type | Source | Embeddings | Sync |\n|---|---|---|---|\n| Delta Sync, managed embeddings | Delta table | Databricks calls the model you name | automatic from the table |\n| Delta Sync, self-managed | Delta table with a vector column | you precompute them | automatic from the table |\n| Direct Vector Access | none | you write vectors via API or SDK | none, you upsert |\n\nYou cannot convert a self-managed index into a managed one later; you recreate it. A **full-text index (Beta)** needs no embeddings at all and runs on storage-optimized endpoints. This lab uses the first type.",
+    "zh": "AI Search（原 Mosaic AI Vector Search）由两类对象组成：\n- **端点**是服务查询的计算资源。**标准**端点面向低延迟；**存储优化**端点面向超大规模且更便宜的索引。访问通过**端点 ACL** 控制。\n- **索引**是一个 Unity Catalog 对象（`catalog.schema.index`），保存向量以及你同步过去的列。访问通过 **UC 权限**控制。查找使用 HNSW 近似最近邻算法。\n\n三种索引类型的区别在于由谁生成向量：\n| 类型 | 数据源 | Embedding | 同步 |\n|---|---|---|---|\n| Delta Sync，托管 Embedding | Delta 表 | Databricks 调用你指定的模型 | 从表自动同步 |\n| Delta Sync，自管理 | 带向量列的 Delta 表 | 由你预先计算 | 从表自动同步 |\n| Direct Vector Access | 无 | 你通过 API 或 SDK 写入向量 | 无，由你 upsert |\n\n自管理索引以后不能转换为托管索引；只能重建。**全文索引（Beta）**完全不需要 Embedding，运行在存储优化端点上。本实验使用第一种类型。"
+   }
+  },
+  {
+   "id": "c-two-texts",
+   "heading": {
+    "en": "Embed one text, retrieve another",
+    "zh": "嵌入一段文本，检索返回另一段"
+   },
+   "body": {
+    "en": "`ai_prep_search` splits a parsed document at semantic boundaries and gives you two strings per chunk:\n- `chunk_to_embed`: the chunk text with document context prepended (title, section headers, page, captions). It answers \"what is this chunk about?\", so the vector lands in the right place. \"The fee is $50\" means nothing alone; with \"House Rules > Pets\" in front it becomes findable.\n- `chunk_to_retrieve`: the clean original text. It answers \"what should the LLM read?\" without wasting tokens on headers.\n\nRule of thumb: **optimize for findability when embedding, for readability when retrieving.** General chunking advice still applies: chunks must fit the embedding model's window (text past the limit is silently truncated), 10 to 20% overlap protects boundaries, and smaller chunks are precise while larger ones keep context.",
+    "zh": "`ai_prep_search` 在语义边界处切分解析后的文档，并为每个分块提供两段字符串：\n- `chunk_to_embed`：在分块文本前加上文档上下文（标题、章节标题、页码、图注）。它回答“这个分块讲的是什么？”，让向量落在正确的位置。“费用为 50 美元”单独看毫无意义；前面加上 “House Rules > Pets” 后就能被检索到。\n- `chunk_to_retrieve`：干净的原始文本。它回答“LLM 应该读什么？”，不会把 token 浪费在标题上。\n\n经验法则：**嵌入时为可检索性优化，检索时为可读性优化。**通用的分块建议依然适用：分块必须放得进 Embedding 模型的窗口（超出部分会被悄悄截断），10% 到 20% 的重叠能保护边界信息，小分块更精确，大分块保留更多上下文。"
+   }
+  },
+  {
+   "id": "c-sync-query",
+   "heading": {
+    "en": "Keeping in sync and choosing a query type",
+    "zh": "保持同步与选择查询类型"
+   },
+   "body": {
+    "en": "A Delta Sync index reads the source table's **Change Data Feed**. On standard endpoints CDF is required, and it makes each sync process only inserted, updated and deleted rows. Deletes matter: a retracted policy left in the index will be retrieved and cited.\n- `pipeline_type=\"TRIGGERED\"`: syncs when you call `index.sync()` or click sync in the UI. Good for batch updates.\n- `pipeline_type=\"CONTINUOUS\"`: syncs as the table changes. Fresher, more compute.\n\nAt query time `similarity_search` takes a `query_type`:\n- default (ANN): semantic similarity;\n- `\"hybrid\"`: vector plus BM25 keyword, fused with Reciprocal Rank Fusion;\n- `\"FULL_TEXT\"` (Beta): BM25 keywords only, no embeddings.\nOnly AI Search adds a **reranker** on top of hybrid results.",
+    "zh": "Delta Sync 索引读取源表的 **Change Data Feed**。在标准端点上 CDF 是必需的，它让每次同步只处理新增、更新和删除的行。删除很重要：一条已撤回的政策如果留在索引中，就会被检索出来并被引用。\n- `pipeline_type=\"TRIGGERED\"`：调用 `index.sync()` 或在界面中点击同步时才同步。适合批量更新。\n- `pipeline_type=\"CONTINUOUS\"`：随表的变化自动同步。更新鲜，但计算开销更大。\n\n查询时，`similarity_search` 接受一个 `query_type`：\n- 默认（ANN）：语义相似度；\n- `\"hybrid\"`：向量加 BM25 关键词，用倒数排名融合（RRF）合并；\n- `\"FULL_TEXT\"`（Beta）：只用 BM25 关键词，不用 Embedding。\n只有 AI Search 在混合结果之上还提供**重排序器**。"
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "p-chunk",
+   "title": {
+    "en": "Parse and chunk",
+    "zh": "解析与分块"
+   },
+   "intro": {
+    "en": "Parse the house rules PDF, then let ai_prep_search produce retrieval-ready chunks.",
+    "zh": "解析住房规则 PDF，再让 ai_prep_search 生成可直接用于检索的分块。"
+   },
+   "steps": [
+    {
+     "id": "s-vars",
+     "title": {
+      "en": "Set the lab variables",
+      "zh": "设置实验变量"
+     },
+     "explain": {
+      "en": "Every later cell uses these names. The table and the index both get three-level Unity Catalog names in your schema; the endpoint is a workspace-level name.",
+      "zh": "后面每个单元都会用到这些名称。表和索引都在你的模式中使用 Unity Catalog 三级名称；端点则是工作区级别的名称。"
+     },
+     "code": {
+      "en": "HOUSE_RULES_PDF = \"/Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf\"\nCHUNKS_TABLE    = f\"{catalog_name}.{schema_name}.house_rules_chunks\"   # UC table\nEMBEDDING_MODEL = \"databricks-gte-large-en\"                             # serving endpoint\nVS_ENDPOINT     = \"vs_all_demo\"                                         # AI Search endpoint\nVS_INDEX        = f\"{catalog_name}.{schema_name}.house_rules_index\"    # UC index name\nprint(CHUNKS_TABLE, VS_INDEX, sep=\"\\n\")",
+      "zh": "HOUSE_RULES_PDF = \"/Volumes/dbacademy/rag_all/vol_all/additional_listing_info/airbnb_house_rules.pdf\"\nCHUNKS_TABLE    = f\"{catalog_name}.{schema_name}.house_rules_chunks\"   # UC 表\nEMBEDDING_MODEL = \"databricks-gte-large-en\"                             # 模型服务端点\nVS_ENDPOINT     = \"vs_all_demo\"                                         # AI Search 端点\nVS_INDEX        = f\"{catalog_name}.{schema_name}.house_rules_index\"    # UC 索引名称\nprint(CHUNKS_TABLE, VS_INDEX, sep=\"\\n\")"
+     },
+     "lang": "python",
+     "output": "labuser_123abc.rag_schema.house_rules_chunks\nlabuser_123abc.rag_schema.house_rules_index",
+     "why": {
+      "en": "The index is governed like a table: it lives in a schema and inherits UC privileges. The endpoint is separate compute with its own ACL, often shared by many indexes.",
+      "zh": "索引像表一样受治理：它位于某个模式中，并继承 UC 权限。端点是独立的计算资源，有自己的 ACL，通常由多个索引共享。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b03",
+       "anchor": "s-hierarchy",
+       "why": {
+        "en": "Where an index sits in catalog.schema.object.",
+        "zh": "索引在 catalog.schema.object 中的位置。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-parse",
+     "title": {
+      "en": "Parse and explode the elements",
+      "zh": "解析并展开元素"
+     },
+     "explain": {
+      "en": "Same pattern as lab h03: read the file as bytes, parse with a pinned version, explode the elements, and save them so you can inspect element types without re-parsing.",
+      "zh": "与实验 h03 的模式相同：以字节读取文件，以固定版本解析，展开元素，并保存下来，以便无需重新解析就能查看元素类型。"
+     },
+     "code": "parsed_df = spark.sql(f\"\"\"\n  WITH parsed AS (\n    SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('{HOUSE_RULES_PDF}', format => 'binaryFile')\n  )\n  SELECT path,\n         element.value:type::STRING    AS element_type,\n         element.value:content::STRING AS content\n  FROM parsed,\n       LATERAL variant_explode(parsed.parsed:document:elements) AS element\n  WHERE element.value:content IS NOT NULL\n\"\"\")\nparsed_df.write.mode(\"overwrite\").saveAsTable(\"parsed_house_rules\")\nspark.sql(\"SELECT element_type, COUNT(*) FROM parsed_house_rules GROUP BY 1\").show()",
+     "lang": "python",
+     "output": "+--------------+--------+\n|  element_type|count(1)|\n+--------------+--------+\n|          text|     201|\n|section_header|      74|\n|         table|      12|\n|           ...|     ...|",
+     "why": {
+      "en": "Seeing the element mix (text, headers, tables) helps you judge the chunks later: tables and headers should end up attached to the text they describe, not as orphan chunks.",
+      "zh": "看清元素构成（正文、标题、表格）有助于之后评判分块质量：表格和标题应当与它们所描述的正文合在一起，而不是成为孤立的分块。"
+     },
+     "links": [
+      {
+       "kind": "lab",
+       "id": "h03",
+       "why": {
+        "en": "The full walkthrough of ai_parse_document, variant_explode and reading VARIANT.",
+        "zh": "ai_parse_document、variant_explode 与读取 VARIANT 的完整讲解。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-prep",
+     "title": {
+      "en": "Chunk with ai_prep_search",
+      "zh": "用 ai_prep_search 分块"
+     },
+     "explain": {
+      "en": "Pass the **whole parsed VARIANT** to `ai_prep_search`, then explode `prepped:document:contents` to get one row per chunk with its id, position and the two texts.",
+      "zh": "把**完整的解析 VARIANT** 传给 `ai_prep_search`，再展开 `prepped:document:contents`，为每个分块得到一行，包含其 id、位置和两段文本。"
+     },
+     "code": {
+      "en": "chunks_df = spark.sql(f\"\"\"\n  WITH parsed AS (\n    SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('{HOUSE_RULES_PDF}', format => 'binaryFile')\n  ),\n  prepped AS (\n    SELECT path, ai_prep_search(parsed) AS prepped   -- full document, not exploded rows\n    FROM parsed\n  )\n  SELECT p.path,\n         chunk.value:chunk_id::STRING          AS chunk_id,\n         chunk.value:chunk_position::INT       AS chunk_position,\n         chunk.value:chunk_to_retrieve::STRING AS chunk_to_retrieve,\n         chunk.value:chunk_to_embed::STRING    AS chunk_to_embed\n  FROM prepped p,\n       LATERAL variant_explode(p.prepped:document:contents) AS chunk\n\"\"\")\nchunks_df.write.mode(\"overwrite\").option(\"mergeSchema\", \"true\").saveAsTable(\"house_rules_chunks\")",
+      "zh": "chunks_df = spark.sql(f\"\"\"\n  WITH parsed AS (\n    SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n    FROM READ_FILES('{HOUSE_RULES_PDF}', format => 'binaryFile')\n  ),\n  prepped AS (\n    SELECT path, ai_prep_search(parsed) AS prepped   -- 完整文档，而不是展开后的行\n    FROM parsed\n  )\n  SELECT p.path,\n         chunk.value:chunk_id::STRING          AS chunk_id,\n         chunk.value:chunk_position::INT       AS chunk_position,\n         chunk.value:chunk_to_retrieve::STRING AS chunk_to_retrieve,\n         chunk.value:chunk_to_embed::STRING    AS chunk_to_embed\n  FROM prepped p,\n       LATERAL variant_explode(p.prepped:document:contents) AS chunk\n\"\"\")\nchunks_df.write.mode(\"overwrite\").option(\"mergeSchema\", \"true\").saveAsTable(\"house_rules_chunks\")"
+     },
+     "lang": "python",
+     "output": " chunk_position | chunk_to_retrieve                         | chunk_to_embed\n----------------+-------------------------------------------+-----------------------------------------------\n 0              | Check-in is after 4:00 PM. Check-out ...  | Document: Airbnb House Rules | Section: Check-in\n                |                                           |  and Check-out | Check-in is after 4:00 PM ...\n 7              | Pets are allowed with prior approval ...  | Document: Airbnb House Rules | Section: Pets ...\n ...",
+     "why": {
+      "en": "You do not choose a character count; the function splits at semantic boundaries and adds the context for you. That is both less code and usually better retrieval than fixed-size splitting.",
+      "zh": "你无需选择字符数；该函数在语义边界处切分，并替你加好上下文。这样既少写代码，检索效果通常也优于固定长度切分。"
+     },
+     "pitfall": {
+      "en": "Feeding the flattened parsed_house_rules rows to ai_prep_search is the classic mistake: it needs the full ai_parse_document VARIANT per document to see structure and headers. Re-run the parse inside the query, as here.",
+      "zh": "把展开后的 parsed_house_rules 行传给 ai_prep_search 是典型错误：它需要每个文档完整的 ai_parse_document VARIANT，才能看到结构和标题。像这里一样，在查询中重新执行解析。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.2",
+       "anchor": "ac1",
+       "why": {
+        "en": "ai_prep_search and the embed-versus-retrieve split as the exam lesson frames it.",
+        "zh": "考试课程中对 ai_prep_search 以及嵌入与检索分离的讲解。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-compare",
+     "title": {
+      "en": "Compare the two texts for one chunk",
+      "zh": "对比同一分块的两段文本"
+     },
+     "explain": {
+      "en": "Pick one chunk and look at both columns side by side, plus their lengths. The embed text is longer because of the prepended context.",
+      "zh": "选一个分块，把两列并排查看，并比较它们的长度。嵌入文本更长，因为前面加了上下文。"
+     },
+     "code": "SELECT chunk_position,\n       LENGTH(chunk_to_retrieve) AS retrieve_len,\n       LENGTH(chunk_to_embed)    AS embed_len,\n       chunk_to_embed\nFROM house_rules_chunks\nWHERE chunk_to_retrieve ILIKE '%pet%'\nORDER BY chunk_position\nLIMIT 3;",
+     "lang": "sql",
+     "output": " chunk_position | retrieve_len | embed_len | chunk_to_embed\n----------------+--------------+-----------+-------------------------------------------\n 7              | 412          | 486       | Document: Airbnb House Rules | Section: Pets ...\n ...",
+     "why": {
+      "en": "This is the column choice you make in the next step: chunk_to_embed goes to the embedding model, chunk_to_retrieve goes to the LLM.",
+      "zh": "这就是下一步要做的列选择：chunk_to_embed 交给 Embedding 模型，chunk_to_retrieve 交给 LLM。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-write",
+   "title": {
+    "en": "Write the chunks table",
+    "zh": "写入分块表"
+   },
+   "intro": {
+    "en": "Give every chunk a primary key, name the columns for their roles, and turn on Change Data Feed.",
+    "zh": "为每个分块分配主键，按用途为列命名，并开启 Change Data Feed。"
+   },
+   "steps": [
+    {
+     "id": "s-table",
+     "title": {
+      "en": "Map columns and enable CDF",
+      "zh": "映射列并启用 CDF"
+     },
+     "explain": {
+      "en": "The lab renames `chunk_to_embed` to `chunk_text` (the column AI Search will embed) and `chunk_to_retrieve` to `retrieval_text`, adds a `chunk_id` primary key, writes Delta, and sets `delta.enableChangeDataFeed`.",
+      "zh": "实验把 `chunk_to_embed` 重命名为 `chunk_text`（AI Search 将要嵌入的列），把 `chunk_to_retrieve` 重命名为 `retrieval_text`，添加 `chunk_id` 主键，写成 Delta 表，并设置 `delta.enableChangeDataFeed`。"
+     },
+     "code": {
+      "en": "from pyspark.sql.functions import expr, col\n\nchunks_with_id = (\n    chunks_df\n    .withColumn(\"chunk_id\", expr(\"uuid()\"))                 # primary key for table and index\n    .select(\"chunk_id\",\n            col(\"chunk_to_embed\").alias(\"chunk_text\"),      # what gets embedded\n            col(\"chunk_to_retrieve\").alias(\"retrieval_text\"),\n            col(\"path\").alias(\"source_path\"))\n)\n(chunks_with_id.write.format(\"delta\").mode(\"overwrite\")\n    .option(\"overwriteSchema\", \"true\")\n    .option(\"delta.enableChangeDataFeed\", \"true\")\n    .saveAsTable(CHUNKS_TABLE))\nspark.sql(f\"ALTER TABLE {CHUNKS_TABLE} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)\")",
+      "zh": "from pyspark.sql.functions import expr, col\n\nchunks_with_id = (\n    chunks_df\n    .withColumn(\"chunk_id\", expr(\"uuid()\"))                 # 表和索引的主键\n    .select(\"chunk_id\",\n            col(\"chunk_to_embed\").alias(\"chunk_text\"),      # 被嵌入的内容\n            col(\"chunk_to_retrieve\").alias(\"retrieval_text\"),\n            col(\"path\").alias(\"source_path\"))\n)\n(chunks_with_id.write.format(\"delta\").mode(\"overwrite\")\n    .option(\"overwriteSchema\", \"true\")\n    .option(\"delta.enableChangeDataFeed\", \"true\")\n    .saveAsTable(CHUNKS_TABLE))\nspark.sql(f\"ALTER TABLE {CHUNKS_TABLE} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)\")"
+     },
+     "lang": "python",
+     "output": "Chunks table written: labuser_123abc.rag_schema.house_rules_chunks\nchunk_id                             | chunk_text                         | retrieval_text            | source_path\n8f1c...-...                          | Document: Airbnb House Rules | ... | Check-in is after 4:00 PM | dbfs:/Volumes/...",
+     "why": {
+      "en": "The primary key is how the index tracks which row each vector belongs to, and CDF is how a sync learns which rows changed. Without both, a Delta Sync index on a standard endpoint cannot be created.",
+      "zh": "主键让索引知道每个向量属于哪一行，CDF 让同步知道哪些行发生了变化。两者缺一，就无法在标准端点上创建 Delta Sync 索引。"
+     },
+     "pitfall": {
+      "en": "uuid() makes new ids on every overwrite, so every rerun looks like \"all rows deleted, all rows inserted\" and the next sync re-embeds the whole corpus. Fine for a lab; in production use a deterministic key, such as the chunk_id from ai_prep_search or a hash of path and position, and MERGE changes in (exercise 3).",
+      "zh": "uuid() 每次覆盖写入都会生成新的 id，所以每次重跑看起来都像“删除全部行、插入全部行”，下一次同步会重新嵌入整个语料。实验中可以接受；在生产中请使用确定性的键，例如 ai_prep_search 给出的 chunk_id，或 path 与 position 的哈希，并用 MERGE 合并变更（见练习 3）。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.2",
+       "anchor": "ac2",
+       "why": {
+        "en": "Writing chunks and keeping the index in sync with CDF.",
+        "zh": "写入分块，并用 CDF 让索引保持同步。"
+       }
+      },
+      {
+       "kind": "101",
+       "id": "b03",
+       "anchor": "s-delta",
+       "why": {
+        "en": "Delta table properties such as Change Data Feed.",
+        "zh": "Change Data Feed 等 Delta 表属性。"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p-index",
+   "title": {
+    "en": "Create the index",
+    "zh": "创建索引"
+   },
+   "intro": {
+    "en": "Confirm the endpoint is online, then create a Delta Sync index with managed embeddings and let it sync.",
+    "zh": "确认端点在线，然后创建使用托管 Embedding 的 Delta Sync 索引，并让它完成同步。"
+   },
+   "steps": [
+    {
+     "id": "s-endpoint",
+     "title": {
+      "en": "Check that the endpoint is ONLINE",
+      "zh": "确认端点为 ONLINE"
+     },
+     "explain": {
+      "en": "`AISearchClient()` picks up your notebook credentials. Poll the endpoint until its state is ONLINE before creating an index on it.",
+      "zh": "`AISearchClient()` 会自动使用 Notebook 的凭据。在其上创建索引之前，先轮询端点，直到状态变为 ONLINE。"
+     },
+     "code": {
+      "en": "from databricks.ai_search.client import AISearchClient\nimport time\n\nclient = AISearchClient()\nfor _ in range(150):\n    try:\n        state = client.get_endpoint(VS_ENDPOINT).get(\"endpoint_status\", {}).get(\"state\", \"\")\n        if state == \"ONLINE\":\n            print(f\"Endpoint '{VS_ENDPOINT}' is ONLINE.\"); break\n        print(f\"  Endpoint status: {state} - waiting...\")\n    except Exception:\n        print(\"  Endpoint not found yet - waiting...\")   # may still be provisioning\n    time.sleep(10)",
+      "zh": "from databricks.ai_search.client import AISearchClient\nimport time\n\nclient = AISearchClient()\nfor _ in range(150):\n    try:\n        state = client.get_endpoint(VS_ENDPOINT).get(\"endpoint_status\", {}).get(\"state\", \"\")\n        if state == \"ONLINE\":\n            print(f\"Endpoint '{VS_ENDPOINT}' is ONLINE.\"); break\n        print(f\"  Endpoint status: {state} - waiting...\")\n    except Exception:\n        print(\"  Endpoint not found yet - waiting...\")   # 可能仍在预配中\n    time.sleep(10)"
+     },
+     "lang": "python",
+     "output": "Endpoint 'vs_all_demo' is ONLINE.",
+     "why": {
+      "en": "Endpoint creation takes minutes and is a separate lifecycle from indexes. Many teams create one endpoint per environment and put many indexes on it.",
+      "zh": "创建端点需要几分钟，且其生命周期与索引相互独立。很多团队为每个环境创建一个端点，并在其上放置多个索引。"
+     },
+     "pitfall": {
+      "en": "An index cannot be created on an endpoint you lack CAN USE on, and creating an endpoint in a script you rerun often will fail with \"already exists\". Check first, create only if missing.",
+      "zh": "在你没有 CAN USE 权限的端点上无法创建索引；在经常重跑的脚本中创建端点会因“已存在”而失败。先检查，缺失时才创建。"
+     }
+    },
+    {
+     "id": "s-create",
+     "title": {
+      "en": "Create the Delta Sync index",
+      "zh": "创建 Delta Sync 索引"
+     },
+     "explain": {
+      "en": "Name the endpoint, the source table and the index, choose TRIGGERED sync, set the primary key, point `embedding_source_column` at the context-enriched text, and name the embedding model. `columns_to_sync` decides what a search can return.",
+      "zh": "指定端点、源表和索引名称，选择 TRIGGERED 同步，设置主键，把 `embedding_source_column` 指向带上下文的文本，并指定 Embedding 模型。`columns_to_sync` 决定一次检索能返回哪些列。"
+     },
+     "code": {
+      "en": "try:\n    index = client.create_delta_sync_index(\n        endpoint_name=VS_ENDPOINT,\n        source_table_name=CHUNKS_TABLE,\n        index_name=VS_INDEX,\n        pipeline_type=\"TRIGGERED\",                    # sync on demand\n        primary_key=\"chunk_id\",\n        embedding_source_column=\"chunk_text\",         # chunk_to_embed\n        embedding_model_endpoint_name=EMBEDDING_MODEL,\n        columns_to_sync=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n    )\nexcept Exception as e:\n    if \"already exists\" not in str(e):\n        raise\n    index = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX)\n    index.sync()                                      # rerun-safe: just refresh\nprint(index.describe())",
+      "zh": "try:\n    index = client.create_delta_sync_index(\n        endpoint_name=VS_ENDPOINT,\n        source_table_name=CHUNKS_TABLE,\n        index_name=VS_INDEX,\n        pipeline_type=\"TRIGGERED\",                    # 按需同步\n        primary_key=\"chunk_id\",\n        embedding_source_column=\"chunk_text\",         # chunk_to_embed\n        embedding_model_endpoint_name=EMBEDDING_MODEL,\n        columns_to_sync=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n    )\nexcept Exception as e:\n    if \"already exists\" not in str(e):\n        raise\n    index = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX)\n    index.sync()                                      # 可安全重跑：仅刷新\nprint(index.describe())"
+     },
+     "lang": "python",
+     "output": "{'name': 'labuser_123abc.rag_schema.house_rules_index',\n 'endpoint_name': 'vs_all_demo', 'primary_key': 'chunk_id',\n 'index_type': 'DELTA_SYNC',\n 'delta_sync_index_spec': {'source_table': '...house_rules_chunks', 'pipeline_type': 'TRIGGERED',\n   'embedding_source_columns': [{'name': 'chunk_text', 'embedding_model_endpoint_name': 'databricks-gte-large-en'}], ...},\n 'status': {'detailed_state': 'PROVISIONING_INITIAL_SNAPSHOT', 'ready': False, ...}}",
+     "why": {
+      "en": "Creation reads the table, calls the embedding model on every chunk_text, builds the ANN index and stores the synced columns. The first sync can take several minutes.",
+      "zh": "创建时会读取表、对每个 chunk_text 调用 Embedding 模型、构建 ANN 索引并保存同步的列。首次同步可能需要几分钟。"
+     },
+     "pitfall": {
+      "en": "Look at columns_to_sync: the lab syncs chunk_text, which is the context-enriched embed text, but not retrieval_text. A search can only return synced columns, so as written the LLM would read the embed text. Add \"retrieval_text\" to columns_to_sync and request it in queries if you want the clean text for generation (exercise 4).",
+      "zh": "注意 columns_to_sync：实验同步了 chunk_text（即带上下文的嵌入文本），却没有同步 retrieval_text。检索只能返回已同步的列，所以按原样写，LLM 读到的会是嵌入文本。如果想在生成时使用干净的文本，请把 \"retrieval_text\" 加入 columns_to_sync，并在查询中请求它（见练习 4）。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "4.2",
+       "anchor": "s3",
+       "why": {
+        "en": "Creating and querying an index in code, parameter by parameter.",
+        "zh": "用代码创建并查询索引，逐个参数讲解。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-wait",
+     "title": {
+      "en": "Wait for ready, then sync when the table changes",
+      "zh": "等待就绪，表变化时再同步"
+     },
+     "explain": {
+      "en": "Read the detailed state from `describe()`. With TRIGGERED, nothing happens after the first snapshot until you call `index.sync()`, typically from the job that rewrites the chunks table.",
+      "zh": "从 `describe()` 中读取详细状态。使用 TRIGGERED 时，首次快照之后，直到你调用 `index.sync()` 之前都不会再有变化；通常由重写分块表的作业来调用。"
+     },
+     "code": {
+      "en": "index = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX)\nstatus = index.describe().get(\"status\", {})\nprint(status.get(\"detailed_state\"), status.get(\"ready\"))\n\n# After new rows land in CHUNKS_TABLE (for example in a scheduled job):\nindex.sync()",
+      "zh": "index = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX)\nstatus = index.describe().get(\"status\", {})\nprint(status.get(\"detailed_state\"), status.get(\"ready\"))\n\n# 新行写入 CHUNKS_TABLE 之后（例如在定时作业中）：\nindex.sync()"
+     },
+     "lang": "python",
+     "output": "ONLINE_NO_PENDING_UPDATE True",
+     "why": {
+      "en": "TRIGGERED keeps cost predictable for documents that change in batches. Choose CONTINUOUS only when the index must reflect changes within seconds and the extra compute is worth it.",
+      "zh": "TRIGGERED 让批量变化的文档成本可预测。只有当索引必须在几秒内反映变化，且额外的计算开销值得时，才选择 CONTINUOUS。"
+     },
+     "pitfall": {
+      "en": "Querying while the state is still PROVISIONING returns errors or partial results. And forgetting index.sync() after a table refresh is the most common reason \"the new policy is not found\".",
+      "zh": "在状态仍为 PROVISIONING 时查询，会返回错误或不完整的结果。而在表刷新后忘记调用 index.sync()，是“找不到新政策”最常见的原因。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b05",
+       "anchor": "s-jobs",
+       "why": {
+        "en": "Scheduling the refresh-and-sync as a Lakeflow Job.",
+        "zh": "把刷新与同步安排为 Lakeflow 作业。"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p-query",
+   "title": {
+    "en": "Query the index",
+    "zh": "查询索引"
+   },
+   "intro": {
+    "en": "Ask the same question three ways, then sharpen the results with a filter and a reranker.",
+    "zh": "用三种方式问同一个问题，再用过滤和重排序器提升结果。"
+   },
+   "steps": [
+    {
+     "id": "s-ann",
+     "title": {
+      "en": "Similarity search (ANN, the default)",
+      "zh": "相似度检索（ANN，默认）"
+     },
+     "explain": {
+      "en": "With managed embeddings you pass plain `query_text`; AI Search embeds it with the same model it used for the chunks. Each row in `data_array` holds the requested columns plus a score at the end.",
+      "zh": "使用托管 Embedding 时，你只需传入普通的 `query_text`；AI Search 会用嵌入分块时的同一个模型来嵌入它。`data_array` 中的每一行包含所请求的列，末尾还有一个分数。"
+     },
+     "code": "results = index.similarity_search(\n    query_text=\"What are the house rules about pets?\",\n    columns=[\"chunk_id\", \"chunk_text\"],\n    num_results=3,\n)\nfor row in results.get(\"result\", {}).get(\"data_array\", []):\n    print(round(row[-1], 3), row[1][:90])",
+     "lang": "python",
+     "output": "0.006 Document: Airbnb House Rules | Section: Pets | Pets are allowed with prior approval...\n0.005 Document: Airbnb House Rules | Section: Damage and Liability | Guests are responsible...\n0.005 Document: Airbnb House Rules | Section: Additional Fees | A pet fee of ...",
+     "why": {
+      "en": "Vector search matches meaning: \"pets\" also finds chunks about animals, fees for animals and damage caused by animals, even without the exact word.",
+      "zh": "向量检索匹配的是语义：“宠物”也能找到关于动物、动物相关费用以及动物造成损坏的分块，即使其中没有这个确切的词。"
+     },
+     "pitfall": {
+      "en": "Do not compare scores across query types or indexes. They are relevance scores for ranking within one result set, not calibrated probabilities.",
+      "zh": "不要跨查询类型或跨索引比较分数。它们只是用于在单个结果集内部排序的相关性分数，并不是校准过的概率。"
+     }
+    },
+    {
+     "id": "s-hybrid",
+     "title": {
+      "en": "Hybrid search",
+      "zh": "混合检索"
+     },
+     "explain": {
+      "en": "Add `query_type=\"hybrid\"`. AI Search runs the vector search and a BM25 keyword search and fuses them with Reciprocal Rank Fusion.",
+      "zh": "加上 `query_type=\"hybrid\"`。AI Search 会同时运行向量检索和 BM25 关键词检索，并用倒数排名融合（RRF）合并结果。"
+     },
+     "code": "results_hybrid = index.similarity_search(\n    query_text=\"What are the house rules about pets?\",\n    columns=[\"chunk_id\", \"chunk_text\"],\n    num_results=3,\n    query_type=\"hybrid\",\n)\nfor row in results_hybrid.get(\"result\", {}).get(\"data_array\", []):\n    print(row[1][:90])",
+     "lang": "python",
+     "output": "Document: Airbnb House Rules | Section: Pets | Pets are allowed with prior approval...\nDocument: Airbnb House Rules | Section: Additional Fees | A pet fee of ...\n...",
+     "why": {
+      "en": "Hybrid is a strong default when questions mix intent with specific terms such as names, codes or fee types, because exact words get a vote alongside meaning.",
+      "zh": "当问题既有意图又含具体词（例如名称、代码或费用类型）时，混合检索是很好的默认选择，因为精确词和语义都能参与排序。"
+     },
+     "pitfall": {
+      "en": "Hybrid uses noticeably more resources than ANN and can cut throughput. If a scenario says latency is the most critical metric under high traffic, keep plain ANN.",
+      "zh": "混合检索比 ANN 明显消耗更多资源，并可能降低吞吐量。如果场景说明在高流量下延迟是最关键的指标，就保持使用普通 ANN。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "4.2",
+       "anchor": "s5",
+       "why": {
+        "en": "Hybrid, full-text and reranker trade-offs for exam scenarios.",
+        "zh": "考试场景中混合、全文与重排序器的权衡。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-fulltext",
+     "title": {
+      "en": "Full-text keyword search (Beta)",
+      "zh": "全文关键词检索（Beta）"
+     },
+     "explain": {
+      "en": "`query_type=\"FULL_TEXT\"` uses BM25 only: no embedding of the query, no semantic matching.",
+      "zh": "`query_type=\"FULL_TEXT\"` 只使用 BM25：不嵌入查询，也不做语义匹配。"
+     },
+     "code": "results_keyword = index.similarity_search(\n    query_text=\"What are the house rules about pets?\",\n    columns=[\"chunk_id\", \"chunk_text\"],\n    num_results=3,\n    query_type=\"FULL_TEXT\",\n)\nfor row in results_keyword.get(\"result\", {}).get(\"data_array\", []):\n    print(row[1][:90])",
+     "lang": "python",
+     "output": "Document: Airbnb House Rules | Section: Pets | Pets are allowed with prior approval...\nDocument: Airbnb House Rules | Section: House Rules Overview | These house rules apply...\n...",
+     "why": {
+      "en": "Keyword-only search shines for exact tokens like codes and SKUs. For a natural-language question it can be pulled toward chunks that merely repeat \"house rules\", which is why the lab asks you to compare the three modes.",
+      "zh": "纯关键词检索在代码、SKU 这类精确词上表现出色。但面对自然语言问题，它可能被那些只是反复出现 “house rules” 的分块带偏，这就是实验让你对比三种模式的原因。"
+     },
+     "pitfall": {
+      "en": "FULL_TEXT is Beta. A dedicated full-text index (no embeddings at all) is a separate Beta index type that runs on storage-optimized endpoints with triggered sync; do not confuse it with this query type on a vector index.",
+      "zh": "FULL_TEXT 为 Beta。专用的全文索引（完全不用 Embedding）是另一种 Beta 索引类型，运行在存储优化端点上并使用触发式同步；不要把它与向量索引上的这种查询类型混为一谈。"
+     }
+    },
+    {
+     "id": "s-rerank",
+     "title": {
+      "en": "Add a filter and a reranker",
+      "zh": "加入过滤和重排序器"
+     },
+     "explain": {
+      "en": "Filters restrict candidates by synced metadata columns; on standard endpoints they are a dictionary. A reranker re-scores the hybrid candidates with a stronger model before the top results come back. This is an extension beyond the notebook, based on the AI Search query docs.",
+      "zh": "过滤按已同步的元数据列限制候选范围；在标准端点上，它们以字典形式给出。重排序器在返回前几名结果之前，用更强的模型对混合检索的候选重新打分。这一步是在 Notebook 之外的延伸，依据 AI Search 的查询文档。"
+     },
+     "code": {
+      "en": "# Import path in the current SDK; older SDKs used databricks.vector_search.reranker\nfrom databricks.ai_search.reranker import DatabricksReranker\n\nsource = spark.table(CHUNKS_TABLE).select(\"source_path\").first()[0]\nreranked = index.similarity_search(\n    query_text=\"Can I bring my dog, and is there an extra fee?\",\n    columns=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n    num_results=5,\n    query_type=\"hybrid\",\n    filters={\"source_path\": source},                       # standard endpoint: dict filter\n    reranker=DatabricksReranker(columns_to_rerank=[\"chunk_text\"]),\n)\nfor row in reranked.get(\"result\", {}).get(\"data_array\", []):\n    print(row[1][:90])",
+      "zh": "# 当前 SDK 的导入路径；较早的 SDK 使用 databricks.vector_search.reranker\nfrom databricks.ai_search.reranker import DatabricksReranker\n\nsource = spark.table(CHUNKS_TABLE).select(\"source_path\").first()[0]\nreranked = index.similarity_search(\n    query_text=\"Can I bring my dog, and is there an extra fee?\",\n    columns=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n    num_results=5,\n    query_type=\"hybrid\",\n    filters={\"source_path\": source},                       # 标准端点：字典形式的过滤\n    reranker=DatabricksReranker(columns_to_rerank=[\"chunk_text\"]),\n)\nfor row in reranked.get(\"result\", {}).get(\"data_array\", []):\n    print(row[1][:90])"
+     },
+     "lang": "python",
+     "output": "Document: Airbnb House Rules | Section: Pets | Pets are allowed with prior approval...\nDocument: Airbnb House Rules | Section: Additional Fees | A pet fee of ...\n...",
+     "why": {
+      "en": "Hybrid widens recall; the reranker fixes the order so the two chunks that actually answer \"dog\" and \"fee\" come first. Databricks reports roughly a 10% quality gain for a small latency cost.",
+      "zh": "混合检索扩大召回范围；重排序器修正顺序，让真正回答“狗”和“费用”的两个分块排在最前。Databricks 报告称它能带来约 10% 的质量提升，延迟代价很小。"
+     },
+     "pitfall": {
+      "en": "Only synced columns can be filtered or reranked, and the reranker reads only the columns in `columns_to_rerank`, in order, with a limited text budget per result, so list the most informative column first. Storage-optimized endpoints take a SQL-like filter string instead of a dict. If the import fails in your SDK version, check the package docs rather than guessing.",
+      "zh": "只有已同步的列才能用于过滤或重排序，而且重排序器只读取 `columns_to_rerank` 中列出的列，按顺序读取，每条结果的文本量有限，因此要把信息最丰富的列放在最前面。存储优化端点接受类似 SQL 的过滤字符串，而不是字典。如果在你的 SDK 版本中导入失败，请查阅包的文档，不要靠猜。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.3",
+       "anchor": "s2",
+       "why": {
+        "en": "Where re-ranking fits in the retrieval process and how to judge it.",
+        "zh": "重排序在检索流程中的位置，以及如何评估它。"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "exercises": [
+  {
+   "id": "x-compare",
+   "level": 1,
+   "title": {
+    "en": "Compare modes on an exact-term question",
+    "zh": "在精确词问题上对比各模式"
+   },
+   "task": {
+    "en": "Ask \"What time is check-out?\" with ANN, hybrid and FULL_TEXT, five results each, and print a table of rank, mode and the first 60 characters of each chunk. Which mode puts the check-out rule first?",
+    "zh": "用 ANN、混合和 FULL_TEXT 三种方式各提问 \"What time is check-out?\"，每种返回五条结果，打印一张包含名次、模式和每个分块前 60 个字符的表。哪种模式把退房规则排在第一？"
+   },
+   "hints": [
+    {
+     "en": "Loop over a list of query types; pass None for the default ANN by leaving the argument out.",
+     "zh": "遍历一个查询类型列表；对于默认的 ANN，不传该参数即可。"
+    },
+    {
+     "en": "Build the keyword arguments as a dict and add query_type only when it is set.",
+     "zh": "把关键字参数构造成字典，只有设置了 query_type 时才加入。"
+    },
+    {
+     "en": "enumerate(data_array, 1) gives you the rank.",
+     "zh": "enumerate(data_array, 1) 能给出名次。"
+    }
+   ],
+   "solution": {
+    "en": "question = \"What time is check-out?\"\nfor mode in [None, \"hybrid\", \"FULL_TEXT\"]:\n    kwargs = dict(query_text=question, columns=[\"chunk_id\", \"chunk_text\"], num_results=5)\n    if mode:\n        kwargs[\"query_type\"] = mode          # omit for default ANN\n    rows = index.similarity_search(**kwargs).get(\"result\", {}).get(\"data_array\", [])\n    for rank, row in enumerate(rows, 1):\n        print(f\"{rank} {mode or 'ANN':9} {row[1][:60]}\")",
+    "zh": "question = \"What time is check-out?\"\nfor mode in [None, \"hybrid\", \"FULL_TEXT\"]:\n    kwargs = dict(query_text=question, columns=[\"chunk_id\", \"chunk_text\"], num_results=5)\n    if mode:\n        kwargs[\"query_type\"] = mode          # 默认 ANN 时不传\n    rows = index.similarity_search(**kwargs).get(\"result\", {}).get(\"data_array\", [])\n    for rank, row in enumerate(rows, 1):\n        print(f\"{rank} {mode or 'ANN':9} {row[1][:60]}\")"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "\"check-out\" is an exact term, so hybrid and FULL_TEXT usually lift the check-out chunk to rank 1, while ANN may also rank check-in or late-arrival chunks highly. That is the kind of evidence you use to choose a default query type.",
+    "zh": "\"check-out\" 是一个精确词，所以混合检索和 FULL_TEXT 通常会把退房分块提升到第 1 名，而 ANN 可能也会把入住或晚到相关的分块排得很靠前。这正是你选择默认查询类型时所依据的证据。"
+   }
+  },
+  {
+   "id": "x-second-doc",
+   "level": 2,
+   "title": {
+    "en": "Add a second document and filter by source",
+    "zh": "添加第二份文档并按来源过滤"
+   },
+   "task": {
+    "en": "Chunk /Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf the same way, append it to CHUNKS_TABLE, sync the index, and run a hybrid search for \"quiet neighborhood near a park\" restricted to the listings PDF.",
+    "zh": "用同样的方法为 /Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf 分块，追加到 CHUNKS_TABLE，同步索引，然后对 \"quiet neighborhood near a park\" 做一次只限于房源 PDF 的混合检索。"
+   },
+   "hints": [
+    {
+     "en": "Reuse the ai_prep_search query with the new path and the same column mapping, but write with mode(\"append\").",
+     "zh": "用新路径复用 ai_prep_search 查询和相同的列映射，但写入时使用 mode(\"append\")。"
+    },
+    {
+     "en": "The index is TRIGGERED, so nothing changes until you call index.sync() and the state is ready again.",
+     "zh": "索引是 TRIGGERED 的，所以在你调用 index.sync() 并且状态再次就绪之前，什么都不会变。"
+    },
+    {
+     "en": "source_path is synced, so filters={\"source_path\": <listings path>} works; read the exact value from the table first.",
+     "zh": "source_path 已同步，所以 filters={\"source_path\": <房源路径>} 可用；请先从表中读出确切的值。"
+    }
+   ],
+   "solution": {
+    "en": "LISTINGS_PDF = \"/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf\"\nnew_chunks = spark.sql(f\"\"\"\n  WITH parsed AS (SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n                  FROM READ_FILES('{LISTINGS_PDF}', format => 'binaryFile')),\n       prepped AS (SELECT path, ai_prep_search(parsed) AS prepped FROM parsed)\n  SELECT uuid() AS chunk_id,\n         c.value:chunk_to_embed::STRING    AS chunk_text,\n         c.value:chunk_to_retrieve::STRING AS retrieval_text,\n         p.path AS source_path\n  FROM prepped p, LATERAL variant_explode(p.prepped:document:contents) AS c\"\"\")\nnew_chunks.write.format(\"delta\").mode(\"append\").saveAsTable(CHUNKS_TABLE)\n\nindex.sync()                                   # TRIGGERED: pick up the appended rows\nlistings_path = new_chunks.select(\"source_path\").first()[0]\nres = index.similarity_search(query_text=\"quiet neighborhood near a park\",\n                              columns=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n                              num_results=3, query_type=\"hybrid\",\n                              filters={\"source_path\": listings_path})\nprint([r[1][:70] for r in res[\"result\"][\"data_array\"]])",
+    "zh": "LISTINGS_PDF = \"/Volumes/dbacademy/rag_all/vol_all/listings/airbnb_listings.pdf\"\nnew_chunks = spark.sql(f\"\"\"\n  WITH parsed AS (SELECT path, ai_parse_document(content, MAP('version', '2.0')) AS parsed\n                  FROM READ_FILES('{LISTINGS_PDF}', format => 'binaryFile')),\n       prepped AS (SELECT path, ai_prep_search(parsed) AS prepped FROM parsed)\n  SELECT uuid() AS chunk_id,\n         c.value:chunk_to_embed::STRING    AS chunk_text,\n         c.value:chunk_to_retrieve::STRING AS retrieval_text,\n         p.path AS source_path\n  FROM prepped p, LATERAL variant_explode(p.prepped:document:contents) AS c\"\"\")\nnew_chunks.write.format(\"delta\").mode(\"append\").saveAsTable(CHUNKS_TABLE)\n\nindex.sync()                                   # TRIGGERED：拾取追加的行\nlistings_path = new_chunks.select(\"source_path\").first()[0]\nres = index.similarity_search(query_text=\"quiet neighborhood near a park\",\n                              columns=[\"chunk_id\", \"chunk_text\", \"source_path\"],\n                              num_results=3, query_type=\"hybrid\",\n                              filters={\"source_path\": listings_path})\nprint([r[1][:70] for r in res[\"result\"][\"data_array\"]])"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "Appending writes only new rows to the Change Data Feed, so the sync embeds just the listings chunks. The filter keeps house-rules chunks out even though \"quiet\" appears in the quiet-hours rule.",
+    "zh": "追加写入只会把新行记入 Change Data Feed，所以同步只嵌入房源分块。即使 “quiet” 出现在安静时段规则中，过滤条件也能把住房规则分块挡在外面。"
+   }
+  },
+  {
+   "id": "x-merge",
+   "level": 3,
+   "title": {
+    "en": "Deterministic keys and MERGE for cheap re-syncs",
+    "zh": "确定性主键加 MERGE，让重新同步更便宜"
+   },
+   "task": {
+    "en": "Replace the uuid() key with a deterministic one and load chunks with MERGE, so re-running the pipeline on an unchanged PDF produces no changes for the index to re-embed, and removed chunks are deleted.",
+    "zh": "用确定性的键替换 uuid() 键，并用 MERGE 加载分块，使得在 PDF 未变化时重跑管道不会产生任何需要索引重新嵌入的变更，而被删除的分块会被删掉。"
+   },
+   "hints": [
+    {
+     "en": "A hash of source path and chunk position is stable across runs: sha2(concat_ws('|', path, CAST(chunk_position AS STRING)), 256).",
+     "zh": "源路径和分块位置的哈希在多次运行之间保持稳定：sha2(concat_ws('|', path, CAST(chunk_position AS STRING)), 256)。"
+    },
+    {
+     "en": "Update only when the text actually changed.",
+     "zh": "只有当文本确实变化时才更新。"
+    },
+    {
+     "en": "Delta MERGE supports WHEN NOT MATCHED BY SOURCE THEN DELETE; scope it to the same source file.",
+     "zh": "Delta MERGE 支持 WHEN NOT MATCHED BY SOURCE THEN DELETE；把它限定在同一个源文件上。"
+    }
+   ],
+   "solution": {
+    "en": "-- staged_chunks: today's ai_prep_search output (path, chunk_position, chunk_to_embed, chunk_to_retrieve)\nMERGE INTO <catalog>.<schema>.house_rules_chunks AS t\nUSING (\n  SELECT sha2(concat_ws('|', path, CAST(chunk_position AS STRING)), 256) AS chunk_id,\n         chunk_to_embed    AS chunk_text,\n         chunk_to_retrieve AS retrieval_text,\n         path              AS source_path\n  FROM staged_chunks\n) AS s\nON t.chunk_id = s.chunk_id\nWHEN MATCHED AND t.chunk_text <> s.chunk_text THEN\n  UPDATE SET t.chunk_text = s.chunk_text, t.retrieval_text = s.retrieval_text\nWHEN NOT MATCHED THEN\n  INSERT (chunk_id, chunk_text, retrieval_text, source_path)\n  VALUES (s.chunk_id, s.chunk_text, s.retrieval_text, s.source_path)\nWHEN NOT MATCHED BY SOURCE AND t.source_path = '<this file path>' THEN\n  DELETE;",
+    "zh": "-- staged_chunks：今天 ai_prep_search 的输出（path、chunk_position、chunk_to_embed、chunk_to_retrieve）\nMERGE INTO <catalog>.<schema>.house_rules_chunks AS t\nUSING (\n  SELECT sha2(concat_ws('|', path, CAST(chunk_position AS STRING)), 256) AS chunk_id,\n         chunk_to_embed    AS chunk_text,\n         chunk_to_retrieve AS retrieval_text,\n         path              AS source_path\n  FROM staged_chunks\n) AS s\nON t.chunk_id = s.chunk_id\nWHEN MATCHED AND t.chunk_text <> s.chunk_text THEN\n  UPDATE SET t.chunk_text = s.chunk_text, t.retrieval_text = s.retrieval_text\nWHEN NOT MATCHED THEN\n  INSERT (chunk_id, chunk_text, retrieval_text, source_path)\n  VALUES (s.chunk_id, s.chunk_text, s.retrieval_text, s.source_path)\nWHEN NOT MATCHED BY SOURCE AND t.source_path = '<this file path>' THEN\n  DELETE;"
+   },
+   "lang": "sql",
+   "explain": {
+    "en": "Stable keys plus a conditional UPDATE mean an unchanged document writes nothing to the Change Data Feed, so index.sync() has nothing to embed. Changed chunks are updated, new ones inserted, and chunks that vanished from the file are deleted, so retracted text cannot be retrieved. Note that a chunk shifting position gets a new key; that is acceptable for most documents.",
+    "zh": "稳定的键加上有条件的 UPDATE，意味着未变化的文档不会向 Change Data Feed 写入任何内容，因此 index.sync() 没有需要嵌入的东西。变化的分块被更新，新分块被插入，从文件中消失的分块被删除，所以已撤回的文本不会再被检索到。注意，位置发生移动的分块会得到新键；对大多数文档来说这是可以接受的。"
+   }
+  },
+  {
+   "id": "x-retrieve",
+   "level": 2,
+   "title": {
+    "en": "Return the clean text to the LLM",
+    "zh": "把干净的文本交给 LLM"
+   },
+   "task": {
+    "en": "Create a second index, house_rules_index_v2, that still embeds chunk_text but also syncs retrieval_text. Then write a function build_context(question, k=3) that returns the top-k retrieval_text values from a hybrid search joined into one prompt-ready string with numbered sources.",
+    "zh": "创建第二个索引 house_rules_index_v2，它仍然嵌入 chunk_text，但同时同步 retrieval_text。然后写一个函数 build_context(question, k=3)，从一次混合检索中返回前 k 个 retrieval_text 值，并拼接成一段带编号来源、可直接放进提示词的字符串。"
+   },
+   "hints": [
+    {
+     "en": "Only columns_to_sync and the index name change in create_delta_sync_index.",
+     "zh": "在 create_delta_sync_index 中只需改动 columns_to_sync 和索引名称。"
+    },
+    {
+     "en": "Request retrieval_text in columns and read it by position from data_array.",
+     "zh": "在 columns 中请求 retrieval_text，并按位置从 data_array 中读取。"
+    },
+    {
+     "en": "Format each chunk as \"[n] text\" and join with blank lines.",
+     "zh": "把每个分块格式化为 \"[n] text\"，用空行连接。"
+    }
+   ],
+   "solution": {
+    "en": "VS_INDEX_V2 = f\"{catalog_name}.{schema_name}.house_rules_index_v2\"\nclient.create_delta_sync_index(\n    endpoint_name=VS_ENDPOINT, source_table_name=CHUNKS_TABLE, index_name=VS_INDEX_V2,\n    pipeline_type=\"TRIGGERED\", primary_key=\"chunk_id\",\n    embedding_source_column=\"chunk_text\",                 # still embed the enriched text\n    embedding_model_endpoint_name=EMBEDDING_MODEL,\n    columns_to_sync=[\"chunk_id\", \"chunk_text\", \"retrieval_text\", \"source_path\"],\n)\nindex_v2 = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX_V2)\n\ndef build_context(question, k=3):\n    res = index_v2.similarity_search(query_text=question,\n                                     columns=[\"chunk_id\", \"retrieval_text\"],\n                                     num_results=k, query_type=\"hybrid\")\n    rows = res.get(\"result\", {}).get(\"data_array\", [])\n    return \"\\n\\n\".join(f\"[{i}] {row[1]}\" for i, row in enumerate(rows, 1))\n\nprint(build_context(\"Are parties allowed, and how many guests can stay?\"))",
+    "zh": "VS_INDEX_V2 = f\"{catalog_name}.{schema_name}.house_rules_index_v2\"\nclient.create_delta_sync_index(\n    endpoint_name=VS_ENDPOINT, source_table_name=CHUNKS_TABLE, index_name=VS_INDEX_V2,\n    pipeline_type=\"TRIGGERED\", primary_key=\"chunk_id\",\n    embedding_source_column=\"chunk_text\",                 # 仍然嵌入带上下文的文本\n    embedding_model_endpoint_name=EMBEDDING_MODEL,\n    columns_to_sync=[\"chunk_id\", \"chunk_text\", \"retrieval_text\", \"source_path\"],\n)\nindex_v2 = client.get_index(endpoint_name=VS_ENDPOINT, index_name=VS_INDEX_V2)\n\ndef build_context(question, k=3):\n    res = index_v2.similarity_search(query_text=question,\n                                     columns=[\"chunk_id\", \"retrieval_text\"],\n                                     num_results=k, query_type=\"hybrid\")\n    rows = res.get(\"result\", {}).get(\"data_array\", [])\n    return \"\\n\\n\".join(f\"[{i}] {row[1]}\" for i, row in enumerate(rows, 1))\n\nprint(build_context(\"Are parties allowed, and how many guests can stay?\"))"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "Embedding and retrieval now use different columns from the same row: chunk_to_embed for findability, chunk_to_retrieve for the prompt. Numbered sources make it easy for the LLM to cite, and for an evaluation judge to check groundedness later.",
+    "zh": "现在嵌入和检索使用同一行中的不同列：chunk_to_embed 负责可检索性，chunk_to_retrieve 负责提示词。带编号的来源便于 LLM 引用，也便于之后由评估评判器检查回答是否有依据。"
+   }
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "From PDF to AI Search results",
+   "zh": "从 PDF 到 AI Search 检索结果"
+  },
+  "nodes": [
+   {
+    "id": "pdf",
+    "label": {
+     "en": "PDF in a UC volume",
+     "zh": "UC 卷中的 PDF"
+    },
+    "x": 100,
+    "y": 100,
+    "kind": "data",
+    "service": "uc-volumes"
+   },
+   {
+    "id": "parse",
+    "label": {
+     "en": "ai_parse_document (full VARIANT)",
+     "zh": "ai_parse_document（完整 VARIANT）"
+    },
+    "x": 330,
+    "y": 100,
+    "kind": "service",
+    "service": "ai-parse-document"
+   },
+   {
+    "id": "prep",
+    "label": {
+     "en": "ai_prep_search: embed + retrieve texts",
+     "zh": "ai_prep_search：嵌入与检索两段文本"
+    },
+    "x": 570,
+    "y": 100,
+    "kind": "service",
+    "service": "ai-functions"
+   },
+   {
+    "id": "tbl",
+    "label": {
+     "en": "Chunks Delta table + CDF, PK chunk_id",
+     "zh": "分块 Delta 表 + CDF，主键 chunk_id"
+    },
+    "x": 820,
+    "y": 100,
+    "kind": "data",
+    "service": "change-data-feed"
+   },
+   {
+    "id": "emb",
+    "label": {
+     "en": "databricks-gte-large-en",
+     "zh": "databricks-gte-large-en"
+    },
+    "x": 820,
+    "y": 300,
+    "kind": "service",
+    "service": "embedding-models",
+    "note": {
+     "en": "Embeds chunk_text at sync and the query at search time.",
+     "zh": "同步时嵌入 chunk_text，检索时嵌入查询。"
+    }
+   },
+   {
+    "id": "idx",
+    "label": {
+     "en": "Delta Sync index (TRIGGERED)",
+     "zh": "Delta Sync 索引（TRIGGERED）"
+    },
+    "x": 570,
+    "y": 300,
+    "kind": "service",
+    "service": "delta-sync-index",
+    "note": {
+     "en": "UC object; synced columns decide what can be returned.",
+     "zh": "UC 对象；同步的列决定能返回什么。"
+    }
+   },
+   {
+    "id": "ep",
+    "label": {
+     "en": "AI Search endpoint vs_all_demo",
+     "zh": "AI Search 端点 vs_all_demo"
+    },
+    "x": 330,
+    "y": 300,
+    "kind": "service",
+    "service": "ai-search-endpoint",
+    "note": {
+     "en": "Serving compute with its own ACL.",
+     "zh": "有独立 ACL 的服务计算资源。"
+    }
+   },
+   {
+    "id": "q",
+    "label": {
+     "en": "similarity_search: ANN / hybrid / FULL_TEXT",
+     "zh": "similarity_search：ANN / 混合 / FULL_TEXT"
+    },
+    "x": 330,
+    "y": 490,
+    "kind": "user"
+   },
+   {
+    "id": "rr",
+    "label": {
+     "en": "Filters + reranker, then top-k to the LLM",
+     "zh": "过滤 + 重排序，再把前 k 个交给 LLM"
+    },
+    "x": 620,
+    "y": 490,
+    "kind": "decision",
+    "service": "reranker"
+   }
+  ],
+  "edges": [
+   {
+    "from": "pdf",
+    "to": "parse"
+   },
+   {
+    "from": "parse",
+    "to": "prep"
+   },
+   {
+    "from": "prep",
+    "to": "tbl"
+   },
+   {
+    "from": "tbl",
+    "to": "idx",
+    "label": {
+     "en": "CDF sync",
+     "zh": "CDF 同步"
+    }
+   },
+   {
+    "from": "emb",
+    "to": "idx",
+    "label": {
+     "en": "vectors",
+     "zh": "向量"
+    }
+   },
+   {
+    "from": "idx",
+    "to": "ep",
+    "label": {
+     "en": "served by",
+     "zh": "由其服务"
+    }
+   },
+   {
+    "from": "q",
+    "to": "ep"
+   },
+   {
+    "from": "ep",
+    "to": "rr"
+   }
+  ],
+  "caption": {
+   "en": "The table is the source of truth; the index is a synced, searchable copy served by an endpoint.",
+   "zh": "表是唯一事实来源；索引是由端点提供服务、经过同步的可检索副本。"
+  },
+  "source": "5857 04 Lecture, 06 Lecture, 07 Lab",
+  "steps": [
+   {
+    "nodes": [
+     "pdf",
+     "parse"
+    ],
+    "text": {
+     "en": "The PDF is read as bytes and parsed once into a full VARIANT document.",
+     "zh": "PDF 以字节形式读取，并一次性解析为完整的 VARIANT 文档。"
+    }
+   },
+   {
+    "nodes": [
+     "parse",
+     "prep"
+    ],
+    "text": {
+     "en": "ai_prep_search takes the whole parsed document and returns chunks with chunk_to_embed and chunk_to_retrieve.",
+     "zh": "ai_prep_search 接收完整的解析文档，返回带 chunk_to_embed 和 chunk_to_retrieve 的分块。"
+    }
+   },
+   {
+    "nodes": [
+     "prep",
+     "tbl"
+    ],
+    "text": {
+     "en": "Chunks land in a Delta table with a primary key and Change Data Feed enabled.",
+     "zh": "分块写入一张带主键并启用 Change Data Feed 的 Delta 表。"
+    }
+   },
+   {
+    "nodes": [
+     "tbl",
+     "emb",
+     "idx"
+    ],
+    "text": {
+     "en": "Creating the Delta Sync index embeds chunk_text with databricks-gte-large-en and stores the synced columns; later syncs only process changed rows.",
+     "zh": "创建 Delta Sync 索引时，用 databricks-gte-large-en 嵌入 chunk_text 并保存同步的列；之后的同步只处理变化的行。"
+    }
+   },
+   {
+    "nodes": [
+     "idx",
+     "ep"
+    ],
+    "text": {
+     "en": "The index is served by an AI Search endpoint, which has its own ACL and sizing.",
+     "zh": "索引由 AI Search 端点提供服务，端点有自己的 ACL 和规格。"
+    }
+   },
+   {
+    "nodes": [
+     "q",
+     "ep"
+    ],
+    "text": {
+     "en": "A query arrives as ANN, hybrid (RRF) or FULL_TEXT; managed embeddings embed the query text with the same model.",
+     "zh": "查询以 ANN、混合（RRF）或 FULL_TEXT 形式到达；托管 Embedding 用同一个模型嵌入查询文本。"
+    }
+   },
+   {
+    "nodes": [
+     "ep",
+     "rr"
+    ],
+    "text": {
+     "en": "Filters narrow the candidates, an optional reranker reorders them, and the top-k chunks go to the LLM.",
+     "zh": "过滤缩小候选范围，可选的重排序器调整顺序，前 k 个分块交给 LLM。"
+    }
+   }
+  ]
+ },
+ "keyPoints": [
+  {
+   "en": "AI Search (formerly Mosaic AI Vector Search) = endpoints (serving compute, endpoint ACLs) + indexes (UC objects, UC privileges).",
+   "zh": "AI Search（原 Mosaic AI Vector Search）= 端点（服务计算资源，端点 ACL）+ 索引（UC 对象，UC 权限）。"
+  },
+  {
+   "en": "Three index types: Delta Sync with managed embeddings, Delta Sync with self-managed embeddings, and Direct Vector Access; self-managed cannot be converted to managed later.",
+   "zh": "三种索引类型：使用托管 Embedding 的 Delta Sync、使用自管理 Embedding 的 Delta Sync，以及 Direct Vector Access；自管理索引以后不能转换为托管索引。"
+  },
+  {
+   "en": "ai_prep_search needs the full parsed VARIANT and returns chunk_to_embed (context-enriched) and chunk_to_retrieve (clean text).",
+   "zh": "ai_prep_search 需要完整的解析 VARIANT，返回 chunk_to_embed（带上下文）和 chunk_to_retrieve（干净文本）。"
+  },
+  {
+   "en": "A Delta Sync index needs a primary key and, on standard endpoints, Change Data Feed on the source table.",
+   "zh": "Delta Sync 索引需要主键，并且在标准端点上，源表必须启用 Change Data Feed。"
+  },
+  {
+   "en": "TRIGGERED syncs on index.sync() or the UI; CONTINUOUS syncs automatically at higher cost.",
+   "zh": "TRIGGERED 在调用 index.sync() 或在界面操作时同步；CONTINUOUS 自动同步，但成本更高。"
+  },
+  {
+   "en": "Only columns in columns_to_sync can be returned, filtered or reranked; sync the clean retrieval text if the LLM should read it.",
+   "zh": "只有 columns_to_sync 中的列才能被返回、过滤或重排序；如果希望 LLM 读到干净的检索文本，就要同步它。"
+  },
+  {
+   "en": "query_type: default ANN, \"hybrid\" (vector + BM25 fused with RRF), \"FULL_TEXT\" (BM25 only, Beta); the reranker is an AI Search extra on top.",
+   "zh": "query_type：默认 ANN、\"hybrid\"（向量 + BM25，用 RRF 融合）、\"FULL_TEXT\"（仅 BM25，Beta）；重排序器是 AI Search 额外提供的功能。"
+  },
+  {
+   "en": "Embed queries with the same model as the index; managed embeddings do this for you when you pass query_text.",
+   "zh": "用与索引相同的模型嵌入查询；传入 query_text 时，托管 Embedding 会替你完成。"
+  }
+ ],
+ "traps": [
+  {
+   "en": "Passing exploded element rows to ai_prep_search instead of the full parsed document.",
+   "zh": "把展开后的元素行而不是完整的解析文档传给 ai_prep_search。"
+  },
+  {
+   "en": "Forgetting Change Data Feed on the chunks table, or forgetting index.sync() after refreshing it in TRIGGERED mode.",
+   "zh": "忘记在分块表上启用 Change Data Feed，或在 TRIGGERED 模式下刷新表后忘记调用 index.sync()。"
+  },
+  {
+   "en": "Regenerating uuid() keys on every overwrite, which turns each sync into a full re-embed.",
+   "zh": "每次覆盖写入都重新生成 uuid() 键，导致每次同步都变成全量重新嵌入。"
+  },
+  {
+   "en": "Expecting a search to return a column that is not in columns_to_sync, such as retrieval_text in the lab index.",
+   "zh": "期望检索返回一个不在 columns_to_sync 中的列，例如实验索引中的 retrieval_text。"
+  },
+  {
+   "en": "Turning on hybrid and the reranker when the requirement says latency under heavy traffic is the most critical metric.",
+   "zh": "在需求说明高流量下延迟是最关键指标时，仍然开启混合检索和重排序器。"
+  },
+  {
+   "en": "Confusing the endpoint with the index: permissions, sizing and lifecycle are separate.",
+   "zh": "把端点和索引混为一谈：它们的权限、规格和生命周期都是分开的。"
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "You call ai_prep_search on the table of exploded elements and the chunks look wrong. Why?",
+    "zh": "你对展开后的元素表调用 ai_prep_search，结果分块看起来不对。为什么？"
+   },
+   "options": [
+    {
+     "en": "ai_prep_search only accepts STRING input",
+     "zh": "ai_prep_search 只接受 STRING 输入"
+    },
+    {
+     "en": "It needs the full ai_parse_document VARIANT per document to see structure and headers",
+     "zh": "它需要每个文档完整的 ai_parse_document VARIANT，才能看到结构和标题"
+    },
+    {
+     "en": "The table needs Change Data Feed first",
+     "zh": "表需要先启用 Change Data Feed"
+    },
+    {
+     "en": "The embedding model must be set first",
+     "zh": "必须先设置 Embedding 模型"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Chunking works on the whole parsed document so it can attach headers and context; flattened rows lose that structure.",
+    "zh": "分块要基于完整的解析文档，才能附上标题和上下文；展开后的行丢失了这种结构。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which column should be the embedding_source_column?",
+    "zh": "哪一列应该作为 embedding_source_column？"
+   },
+   "options": [
+    {
+     "en": "chunk_to_retrieve, so the vector matches what the LLM reads",
+     "zh": "chunk_to_retrieve，让向量与 LLM 读到的内容一致"
+    },
+    {
+     "en": "source_path",
+     "zh": "source_path"
+    },
+    {
+     "en": "chunk_to_embed, the context-enriched text",
+     "zh": "chunk_to_embed，即带上下文的文本"
+    },
+    {
+     "en": "chunk_id",
+     "zh": "chunk_id"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Embedding optimizes for findability, so the version with document context goes to the model; the clean text is for the LLM.",
+    "zh": "嵌入以可检索性为目标，所以带文档上下文的版本交给模型；干净的文本留给 LLM。"
+   }
+  },
+  {
+   "q": {
+    "en": "New chunks were appended to the source table an hour ago, but searches do not find them. The index uses pipeline_type=\"TRIGGERED\". What is missing?",
+    "zh": "一小时前向源表追加了新分块，但检索找不到它们。该索引使用 pipeline_type=\"TRIGGERED\"。缺了什么？"
+   },
+   "options": [
+    {
+     "en": "A call to index.sync() (or a sync from the UI)",
+     "zh": "调用 index.sync()（或在界面中同步）"
+    },
+    {
+     "en": "Recreating the endpoint",
+     "zh": "重建端点"
+    },
+    {
+     "en": "Switching to Direct Vector Access",
+     "zh": "改用 Direct Vector Access"
+    },
+    {
+     "en": "Granting CAN USE on the embedding model",
+     "zh": "授予 Embedding 模型的 CAN USE 权限"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Triggered indexes only update when a sync is requested; continuous indexes update automatically.",
+    "zh": "触发式索引只有在请求同步时才会更新；连续式索引会自动更新。"
+   }
+  },
+  {
+   "q": {
+    "en": "A search requests columns=[\"chunk_id\", \"retrieval_text\"] on the lab index and fails or returns nothing for that column. Why?",
+    "zh": "在实验索引上检索时请求 columns=[\"chunk_id\", \"retrieval_text\"]，该列报错或没有返回内容。为什么？"
+   },
+   "options": [
+    {
+     "en": "retrieval_text is too long to return",
+     "zh": "retrieval_text 太长，无法返回"
+    },
+    {
+     "en": "Hybrid search must be enabled first",
+     "zh": "必须先开启混合检索"
+    },
+    {
+     "en": "The reranker removed it",
+     "zh": "重排序器把它删掉了"
+    },
+    {
+     "en": "retrieval_text is not in columns_to_sync",
+     "zh": "retrieval_text 不在 columns_to_sync 中"
+    }
+   ],
+   "answer": 3,
+   "why": {
+    "en": "An index stores only the synced columns. The lab synced chunk_id, chunk_text and source_path.",
+    "zh": "索引只保存同步的列。实验同步的是 chunk_id、chunk_text 和 source_path。"
+   }
+  },
+  {
+   "q": {
+    "en": "A support bot must find exact error codes like E-4021 as well as answer vague questions, and accuracy matters more than a few hundred milliseconds. Best query setup?",
+    "zh": "一个客服机器人既要找到 E-4021 这类精确错误码，又要回答模糊问题，而且准确性比几百毫秒的延迟更重要。最佳查询配置是什么？"
+   },
+   "options": [
+    {
+     "en": "Default ANN only",
+     "zh": "只用默认 ANN"
+    },
+    {
+     "en": "query_type=\"hybrid\" with a reranker",
+     "zh": "query_type=\"hybrid\" 加重排序器"
+    },
+    {
+     "en": "FULL_TEXT only",
+     "zh": "只用 FULL_TEXT"
+    },
+    {
+     "en": "A larger num_results with ANN",
+     "zh": "用 ANN 并增大 num_results"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Hybrid catches exact tokens and meaning; the reranker improves the order. Both cost latency, which the scenario allows.",
+    "zh": "混合检索既能抓住精确词又能匹配语义；重排序器改善排序。两者都会增加延迟，而这个场景可以接受。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which statement about endpoints and indexes is correct?",
+    "zh": "关于端点和索引，哪项说法正确？"
+   },
+   "options": [
+    {
+     "en": "Each index needs its own endpoint",
+     "zh": "每个索引都需要自己的端点"
+    },
+    {
+     "en": "Endpoint access is controlled by UC privileges on the schema",
+     "zh": "端点访问由模式上的 UC 权限控制"
+    },
+    {
+     "en": "An index is a UC object governed by UC privileges, and the endpoint has its own ACL",
+     "zh": "索引是受 UC 权限管控的 UC 对象，而端点有自己的 ACL"
+    },
+    {
+     "en": "A self-managed index can be switched to managed embeddings later",
+     "zh": "自管理索引以后可以切换为托管 Embedding"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Indexes live in catalog.schema and follow UC grants; endpoints are serving compute with endpoint ACLs and can host many indexes. Self-managed cannot be converted.",
+    "zh": "索引位于 catalog.schema 中并遵循 UC 授权；端点是带有端点 ACL 的服务计算资源，可以承载多个索引。自管理索引不能转换。"
+   }
+  },
+  {
+   "q": {
+    "en": "Why is Change Data Feed important beyond speed for a RAG index?",
+    "zh": "对于 RAG 索引，除了速度之外，Change Data Feed 为什么重要？"
+   },
+   "options": [
+    {
+     "en": "It propagates deletes, so retracted documents stop being retrieved",
+     "zh": "它会传播删除，使已撤回的文档不再被检索到"
+    },
+    {
+     "en": "It compresses vectors",
+     "zh": "它会压缩向量"
+    },
+    {
+     "en": "It enables the reranker",
+     "zh": "它会启用重排序器"
+    },
+    {
+     "en": "It is required for FULL_TEXT queries",
+     "zh": "FULL_TEXT 查询必须用到它"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "Insert-only pipelines leave stale chunks in the index, which the agent will cite as fact. CDF carries updates and deletes to the index.",
+    "zh": "只做插入的管道会把过时的分块留在索引中，智能体会把它们当作事实引用。CDF 会把更新和删除同步到索引。"
+   }
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "h04-1",
+   "front": {
+    "en": "Two outputs of ai_prep_search per chunk, and where each goes?",
+    "zh": "ai_prep_search 为每个分块输出的两段文本，各自去向哪里？"
+   },
+   "back": {
+    "en": "chunk_to_embed (context-enriched) to the embedding model; chunk_to_retrieve (clean) to the LLM.",
+    "zh": "chunk_to_embed（带上下文）交给 Embedding 模型；chunk_to_retrieve（干净文本）交给 LLM。"
+   }
+  },
+  {
+   "id": "h04-2",
+   "front": {
+    "en": "What does ai_prep_search take as input?",
+    "zh": "ai_prep_search 的输入是什么？"
+   },
+   "back": {
+    "en": "The full ai_parse_document VARIANT per document; explode prepped:document:contents for chunks.",
+    "zh": "每个文档完整的 ai_parse_document VARIANT；展开 prepped:document:contents 得到分块。"
+   }
+  },
+  {
+   "id": "h04-3",
+   "front": {
+    "en": "Required on the source table for a Delta Sync index (standard endpoint)?",
+    "zh": "在标准端点上，Delta Sync 索引对源表有什么要求？"
+   },
+   "back": {
+    "en": "A primary key column and delta.enableChangeDataFeed = true.",
+    "zh": "一个主键列，以及 delta.enableChangeDataFeed = true。"
+   }
+  },
+  {
+   "id": "h04-4",
+   "front": {
+    "en": "TRIGGERED versus CONTINUOUS?",
+    "zh": "TRIGGERED 与 CONTINUOUS 的区别？"
+   },
+   "back": {
+    "en": "TRIGGERED syncs on index.sync() or the UI; CONTINUOUS syncs automatically as the table changes, using more compute.",
+    "zh": "TRIGGERED 在调用 index.sync() 或在界面操作时同步；CONTINUOUS 随表变化自动同步，消耗更多计算资源。"
+   }
+  },
+  {
+   "id": "h04-5",
+   "front": {
+    "en": "Three query_type options in the lab?",
+    "zh": "实验中的三种 query_type？"
+   },
+   "back": {
+    "en": "Default ANN, \"hybrid\" (vector + BM25 with RRF), \"FULL_TEXT\" (BM25 only, Beta).",
+    "zh": "默认 ANN、\"hybrid\"（向量 + BM25，用 RRF 融合）、\"FULL_TEXT\"（仅 BM25，Beta）。"
+   }
+  },
+  {
+   "id": "h04-6",
+   "front": {
+    "en": "Parameters of create_delta_sync_index used in the lab?",
+    "zh": "实验中 create_delta_sync_index 使用的参数？"
+   },
+   "back": {
+    "en": "endpoint_name, source_table_name, index_name, pipeline_type, primary_key, embedding_source_column, embedding_model_endpoint_name, columns_to_sync.",
+    "zh": "依次为 endpoint_name、source_table_name、index_name、pipeline_type、primary_key、embedding_source_column、embedding_model_endpoint_name 和 columns_to_sync。"
+   }
+  },
+  {
+   "id": "h04-7",
+   "front": {
+    "en": "Three ways to provide embeddings?",
+    "zh": "提供 Embedding 的三种方式？"
+   },
+   "back": {
+    "en": "Delta Sync with managed embeddings, Delta Sync with self-managed embeddings, Direct Vector Access (API upserts, no sync).",
+    "zh": "使用托管 Embedding 的 Delta Sync、使用自管理 Embedding 的 Delta Sync、Direct Vector Access（通过 API upsert，无同步）。"
+   }
+  },
+  {
+   "id": "h04-8",
+   "front": {
+    "en": "Reranker limits to remember?",
+    "zh": "需要记住的重排序器限制？"
+   },
+   "back": {
+    "en": "Reads only the first 2,000 characters of each column in columns_to_rerank; adds latency; AI Search only.",
+    "zh": "只读取 columns_to_rerank 中每列的前 2,000 个字符；会增加延迟；仅 AI Search 提供。"
+   }
+  },
+  {
+   "id": "h04-9",
+   "front": {
+    "en": "Who controls access to an index versus an endpoint?",
+    "zh": "索引与端点的访问分别由什么控制？"
+   },
+   "back": {
+    "en": "Index: Unity Catalog privileges. Endpoint: endpoint ACLs (for example CAN USE).",
+    "zh": "索引：Unity Catalog 权限。端点：端点 ACL（例如 CAN USE）。"
+   }
+  }
+ ],
+ "links": [
+  {
+   "kind": "101",
+   "id": "b03",
+   "anchor": "s-delta",
+   "why": {
+    "en": "The Delta table and table properties such as Change Data Feed.",
+    "zh": "Delta 表以及 Change Data Feed 等表属性。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b07",
+   "anchor": "s-serving",
+   "why": {
+    "en": "The embedding model served as a pay-per-token endpoint.",
+    "zh": "以按 token 计费端点形式提供的 Embedding 模型。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b05",
+   "anchor": "s-jobs",
+   "why": {
+    "en": "Scheduling the chunk refresh and index.sync() as a job.",
+    "zh": "把分块刷新和 index.sync() 安排为作业。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b09",
+   "anchor": "s-agent",
+   "why": {
+    "en": "Where the index fits in the end-to-end agent workflow.",
+    "zh": "索引在端到端智能体工作流中的位置。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "4.2",
+   "anchor": "s2",
+   "why": {
+    "en": "Delta Sync versus Direct Vector Access indexes.",
+    "zh": "Delta Sync 索引与 Direct Vector Access 索引。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "4.2",
+   "anchor": "s4",
+   "why": {
+    "en": "Standard versus storage-optimized endpoints and how to size them.",
+    "zh": "标准端点与存储优化端点，以及如何确定规格。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "4.2",
+   "anchor": "ac1",
+   "why": {
+    "en": "Embeddings, HNSW and the index types as the course teaches them.",
+    "zh": "课程所讲的 Embedding、HNSW 与索引类型。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.2",
+   "anchor": "ac2",
+   "why": {
+    "en": "Writing chunks to Delta and keeping the index in sync.",
+    "zh": "把分块写入 Delta 并让索引保持同步。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.3",
+   "anchor": "ac1",
+   "why": {
+    "en": "Hybrid retrieval, RRF and the reranker.",
+    "zh": "混合检索、RRF 与重排序器。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h03",
+   "why": {
+    "en": "The parsing and VARIANT skills this lab builds on.",
+    "zh": "本实验所依赖的解析与 VARIANT 技能。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h01",
+   "why": {
+    "en": "The same vector, keyword and hybrid ideas inside Lakebase Postgres.",
+    "zh": "在 Lakebase Postgres 内部实现同样的向量、关键词与混合检索思路。"
+   }
+  }
+ ],
+ "services": [
+  "ai-search",
+  "ai-search-endpoint",
+  "delta-sync-index",
+  "hybrid-search",
+  "reranker",
+  "embedding-models",
+  "change-data-feed",
+  "ai-functions"
+ ],
+ "sources": [
+  {
+   "title": "AI Search overview",
+   "url": "https://docs.databricks.com/aws/en/ai-search/ai-search"
+  },
+  {
+   "title": "Create an AI Search endpoint and index",
+   "url": "https://docs.databricks.com/aws/en/ai-search/create-ai-search"
+  },
+  {
+   "title": "Query an AI Search index",
+   "url": "https://docs.databricks.com/aws/en/ai-search/query-ai-search"
+  },
+  {
+   "title": "AI Search best practices",
+   "url": "https://docs.databricks.com/aws/en/ai-search/best-practices"
+  },
+  {
+   "title": "ai_prep_search function",
+   "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_prep_search"
+  },
+  {
+   "title": "Delta Lake change data feed",
+   "url": "https://docs.databricks.com/aws/en/delta/delta-change-data-feed.html"
+  }
+ ]
+}

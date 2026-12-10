@@ -1,0 +1,1172 @@
+{
+  "id": "h06",
+  "course": {
+    "id": "5856",
+    "title": {
+      "en": "Building Agentic Applications on Databricks",
+      "zh": "在 Databricks 上构建智能体应用"
+    },
+    "notebooks": [
+      "03 Lab - Assessing and Fixing Agent Tools"
+    ]
+  },
+  "title": {
+    "en": "Assessing and fixing agent tools: documentation is the interface",
+    "zh": "评估并修复智能体工具：文档就是接口"
+  },
+  "summary": {
+    "en": "Take a Unity Catalog function whose logic is correct but whose names and docstring are vague and out of date, watch a model call it with the wrong arguments, measure the damage, rewrite the documentation, re-register the function, and prove the fix through MCP and a model.",
+    "zh": "拿一个逻辑正确、但名称和 docstring 含糊且过时的 Unity Catalog 函数，观察模型如何用错误的参数调用它，衡量造成的损失，重写文档，重新注册函数，并通过 MCP 和模型证明修复有效。"
+  },
+  "minutes": 40,
+  "level": 2,
+  "objectives": [
+    {
+      "en": "Identify the documentation problems that make a model misuse a correct tool",
+      "zh": "找出让模型误用一个正确工具的文档问题"
+    },
+    {
+      "en": "Rewrite a Python tool with descriptive parameter names, type hints and a structured docstring that matches the code",
+      "zh": "用描述性参数名、类型提示以及与代码一致的结构化 docstring 重写 Python 工具"
+    },
+    {
+      "en": "Re-register the improved function with `create_python_function(..., replace=True)`",
+      "zh": "用 `create_python_function(..., replace=True)` 重新注册改进后的函数"
+    },
+    {
+      "en": "Verify the new description and schema through the managed MCP server",
+      "zh": "通过托管 MCP 服务器验证新的说明和 schema"
+    },
+    {
+      "en": "Compare the arguments a model passes before and after the fix, and turn that comparison into a repeatable test",
+      "zh": "比较修复前后模型传入的参数，并把这种比较变成可重复的测试"
+    }
+  ],
+  "setup": {
+    "en": "- **Compute:** serverless notebook, environment version 6.\n- **Catalog and schema:** `<catalog>.<schema>` with `CREATE FUNCTION` rights (the course uses the schema `agent_training`).\n- **Starting state:** the classroom setup registers the poorly documented Python function `est_listing_value` and loads `sf_airbnb_listings`.\n- **Model:** the Unity Catalog model service `<catalog>.<schema>.agent-training-model`, routed through Unity Gateway to `databricks-gpt-5-2`.\n- **Libraries:** `unitycatalog-ai[databricks]`, `databricks-mcp`, `databricks-sdk`, `databricks-openai`, `nest-asyncio`.\n- **Do first:** lab h05, so the MCP client and the `ask_model` helper are familiar.",
+    "zh": "- **计算：** serverless notebook，环境版本 6。\n- **Catalog 和 schema：** 具有 `CREATE FUNCTION` 权限的 `<catalog>.<schema>`（课程使用 schema `agent_training`）。\n- **初始状态：** 课堂初始化脚本会注册文档很差的 Python 函数 `est_listing_value`，并加载 `sf_airbnb_listings`。\n- **模型：** Unity Catalog 模型服务 `<catalog>.<schema>.agent-training-model`，经 Unity Gateway 路由到 `databricks-gpt-5-2`。\n- **库：** `unitycatalog-ai[databricks]`、`databricks-mcp`、`databricks-sdk`、`databricks-openai`、`nest-asyncio`。\n- **先完成：** 实验 h05，这样你会熟悉 MCP 客户端和 `ask_model` 辅助函数。"
+  },
+  "concepts": [
+    {
+      "id": "c-interface",
+      "heading": {
+        "en": "Three decisions the model makes from your text alone",
+        "zh": "模型仅凭你的文字做出的三个决定"
+      },
+      "body": {
+        "en": "When a model sees a tool, it has to decide:\n1. **When** to call it (does this tool fit the question?).\n2. **What** to pass (which value goes into which parameter, in which unit and format?).\n3. **How** to read the result (what does the returned value mean?).\n\nIt makes all three from the tool name, the parameter names and types, and the description. It never sees the code. So documentation is not a nice-to-have for agent tools; it is the interface.",
+        "zh": "模型看到一个工具时，需要决定：\n1. **何时** 调用它（这个工具适合这个问题吗？）。\n2. **传什么**（哪个值放进哪个参数，用什么单位和格式？）。\n3. **如何** 解读结果（返回值代表什么？）。\n\n这三个决定都只依据工具名、参数名和类型以及说明文字。模型从不看代码。所以对智能体工具来说，文档不是可有可无的点缀，而就是接口。"
+      }
+    },
+    {
+      "id": "c-worse",
+      "heading": {
+        "en": "Out-of-date documentation is worse than none",
+        "zh": "过时的文档比没有文档更糟"
+      },
+      "body": {
+        "en": "Vague text makes the model guess. Wrong text makes it confidently follow the error. In this lab the docstring says `p1: price`, but the code uses `p1` as the bedroom count. The model obeys the docstring, passes the $250 price as `p1`, and puts a city into `p3`. Nothing fails, because an unknown room type silently falls back to the lowest multiplier, and the tool returns a believable figure:\n\n| | Call | Result |\n|---|---|---|\n| Bad docs | `p1=250, p2=2, p3=\"San Francisco\"` | $9,798.42 (wrong) |\n| Fixed docs | `nightly_price_usd=250, num_bedrooms=2, room_type=\"Entire home/apt\"` | $88,147.50 (correct) |\n\nA silent fallback plus a confident output format is the worst combination: a wrong call looks exactly like a right one.",
+        "zh": "含糊的文字让模型去猜。错误的文字则让模型自信地照着错误执行。在本实验中，docstring 写着 `p1: price`，但代码把 `p1` 当作卧室数量。模型听从 docstring，把 $250 的价格作为 `p1` 传入，并把一个城市名放进 `p3`。什么都不会报错，因为未知房型会静默回落到最低的系数，工具返回一个看似可信的数字：\n\n| | 调用 | 结果 |\n|---|---|---|\n| 糟糕的文档 | `p1=250, p2=2, p3=\"San Francisco\"` | $9,798.42（错误） |\n| 修复后的文档 | `nightly_price_usd=250, num_bedrooms=2, room_type=\"Entire home/apt\"` | $88,147.50（正确） |\n\n静默回落加上自信的输出格式是最糟的组合：错误的调用看起来与正确的调用一模一样。"
+      }
+    },
+    {
+      "id": "c-checklist",
+      "heading": {
+        "en": "Anatomy of a tool description a model can use",
+        "zh": "模型能用好的工具说明的构成"
+      },
+      "body": {
+        "en": "- **Name** says what is computed: `est_listing_value` is acceptable; `calc` is not.\n- **Parameter names** carry meaning and units: `nightly_price_usd`, not `p1`.\n- **Type hints** on every parameter and the return value; they become the JSON schema types.\n- **Purpose and trigger**: one sentence on what the tool does and one on when to use it.\n- **Each argument**: unit, format, an example, and how edge cases map (a studio is 1 bedroom).\n- **Allowed values** spelled out exactly when the code compares strings (`\"Entire home/apt\"`, `\"Private room\"`, `\"Shared room\"`).\n- **Returns**: what the value means and its unit.\n- **Truth**: every sentence matches what the code actually does.",
+        "zh": "- **名称** 说明计算的是什么：`est_listing_value` 可以接受；`calc` 不行。\n- **参数名** 带有含义和单位：用 `nightly_price_usd`，而不是 `p1`。\n- **类型提示** 覆盖每个参数和返回值；它们会成为 JSON schema 中的类型。\n- **用途和触发条件**：一句话说明工具做什么，一句话说明何时使用。\n- **每个参数**：单位、格式、示例，以及边界情况如何映射（单间公寓算 1 间卧室）。\n- **允许的取值**：代码在比较字符串时，要准确列出（`\"Entire home/apt\"`、`\"Private room\"`、`\"Shared room\"`）。\n- **返回值**：含义和单位。\n- **真实**：每句话都与代码实际行为一致。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1. Diagnose the bad tool",
+        "zh": "第 1 部分：诊断糟糕的工具"
+      },
+      "intro": {
+        "en": "Set up a test harness, read the function the way a model would, and see what the model does with it.",
+        "zh": "搭建测试工具，像模型那样阅读这个函数，并观察模型如何使用它。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Build a test harness that forces a tool call",
+            "zh": "搭建一个强制发起工具调用的测试工具"
+          },
+          "explain": {
+            "en": "This is the `ask_model` helper from lab h05 with one change: `tool_choice=\"required\"`. The model must call a tool, so you always see which arguments it picks instead of a polite text answer. The function client is created here too, for re-registration later.",
+            "zh": "这就是实验 h05 中的 `ask_model` 辅助函数，只改了一处：`tool_choice=\"required\"`。模型必须调用工具，因此你总能看到它选择的参数，而不是一段客气的文字回答。这里同时创建函数客户端，供稍后重新注册使用。"
+          },
+          "code": {
+            "en": "import json, nest_asyncio\nfrom databricks.sdk import WorkspaceClient\nfrom databricks_mcp import DatabricksMCPClient\nfrom databricks_openai import DatabricksOpenAI\nfrom unitycatalog.ai.core.databricks import DatabricksFunctionClient\n\nnest_asyncio.apply()\nws = WorkspaceClient()\nclient = DatabricksFunctionClient()\nmcp_client = DatabricksMCPClient(\n    server_url=f\"{ws.config.host}/api/2.0/mcp/functions/{catalog_name}/{schema_name}\",\n    workspace_client=ws)\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"\nllm_client = DatabricksOpenAI(workspace_client=ws, use_ai_gateway=True)\n\ndef ask_model(question, tool_names):\n    offered = [t for t in mcp_client.list_tools() if t.name.split(\"__\")[-1] in tool_names]\n    specs = [{\"type\": \"function\", \"function\": {\"name\": t.name, \"description\": t.description or \"\",\n              \"parameters\": t.inputSchema}} for t in offered]\n    # Require a tool call so you always see the arguments the model picks\n    response = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}],\n        tools=specs, tool_choice=\"required\")\n    for call in response.choices[0].message.tool_calls:\n        print(f\"  - {call.function.name.split('__')[-1]}({json.loads(call.function.arguments)})\")",
+            "zh": "import json, nest_asyncio\nfrom databricks.sdk import WorkspaceClient\nfrom databricks_mcp import DatabricksMCPClient\nfrom databricks_openai import DatabricksOpenAI\nfrom unitycatalog.ai.core.databricks import DatabricksFunctionClient\n\nnest_asyncio.apply()\nws = WorkspaceClient()\nclient = DatabricksFunctionClient()\nmcp_client = DatabricksMCPClient(\n    server_url=f\"{ws.config.host}/api/2.0/mcp/functions/{catalog_name}/{schema_name}\",\n    workspace_client=ws)\nmodel_service = f\"{catalog_name}.{schema_name}.agent-training-model\"\nllm_client = DatabricksOpenAI(workspace_client=ws, use_ai_gateway=True)\n\ndef ask_model(question, tool_names):\n    offered = [t for t in mcp_client.list_tools() if t.name.split(\"__\")[-1] in tool_names]\n    specs = [{\"type\": \"function\", \"function\": {\"name\": t.name, \"description\": t.description or \"\",\n              \"parameters\": t.inputSchema}} for t in offered]\n    # 强制发起工具调用，这样总能看到模型选择的参数\n    response = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}],\n        tools=specs, tool_choice=\"required\")\n    for call in response.choices[0].message.tool_calls:\n        print(f\"  - {call.function.name.split('__')[-1]}({json.loads(call.function.arguments)})\")"
+          },
+          "lang": "python",
+          "why": {
+            "en": "The helper reads the tool definition from MCP on every call. After you re-register the function, the next call automatically sees the new documentation, which makes before/after comparison honest.",
+            "zh": "这个辅助函数每次调用都从 MCP 读取工具定义。重新注册函数后，下一次调用会自动看到新的文档，使修复前后的比较真实可信。"
+          },
+          "pitfall": {
+            "en": "`tool_choice=\"required\"` is a testing device. In a real agent it would force a tool call even for \"hello\", so leave the default (`auto`) in production code.",
+            "zh": "`tool_choice=\"required\"` 是测试手段。在真实智能体中，它会让模型连 “hello” 也强行调用工具，所以生产代码请保留默认值（`auto`）。"
+          }
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Read the function the way the model reads it",
+            "zh": "像模型那样阅读这个函数"
+          },
+          "explain": {
+            "en": "Here is the registered function. Read only the signature and docstring first, as the model does, then compare with the body.\n\n- `p1`, `p2`, `p3` say nothing; two of them share a type, so they are interchangeable to the model.\n- \"Calculates value.\" does not say what value, in which unit, or when to use it.\n- `Args` is out of date: it calls `p1` the price, but the body uses `p1` as the bedroom count and `p2` as the nightly price.\n- `p3: market` invites a city name, but the body expects a room type.\n- Any unknown `p3` falls through to `multiplier = 0.5` without an error.\n- \"str: result\" repeats the type and adds nothing.",
+            "zh": "下面是已注册的函数。先像模型一样只读签名和 docstring，再和函数体比较。\n\n- `p1`、`p2`、`p3` 什么都没说明；其中两个类型相同，对模型来说可以互换。\n- “Calculates value.” 没说算的是什么、用什么单位，也没说何时使用。\n- `Args` 已经过时：它把 `p1` 称为价格，但函数体把 `p1` 当作卧室数量，把 `p2` 当作每晚价格。\n- `p3: market` 会引导模型填城市名，但函数体期待的是房型。\n- 任何未知的 `p3` 都会不报错地落到 `multiplier = 0.5`。\n- “str: result” 只是重复了类型，没有提供任何信息。"
+          },
+          "code": {
+            "en": "def est_listing_value(\n    p1: float,\n    p2: float,\n    p3: str\n) -> str:\n    \"\"\"\n    Calculates value.\n\n    Args:\n        p1: price\n        p2: count\n        p3: market\n\n    Returns:\n        str: result\n    \"\"\"\n    base_value = p2 * 365 * 0.7  # assume 70% occupancy\n    bedroom_factor = 1 + (p1 - 1) * 0.15\n    if p3.lower() == 'entire home/apt':\n        multiplier = 1.2\n    elif p3.lower() == 'private room':\n        multiplier = 0.8\n    else:\n        multiplier = 0.5\n    estimated = base_value * bedroom_factor * multiplier\n    return f\"Estimated annual revenue: ${estimated:,.2f}\"",
+            "zh": "def est_listing_value(\n    p1: float,\n    p2: float,\n    p3: str\n) -> str:\n    \"\"\"\n    Calculates value.\n\n    Args:\n        p1: price\n        p2: count\n        p3: market\n\n    Returns:\n        str: result\n    \"\"\"\n    base_value = p2 * 365 * 0.7  # 假设入住率为 70%\n    bedroom_factor = 1 + (p1 - 1) * 0.15\n    if p3.lower() == 'entire home/apt':\n        multiplier = 1.2\n    elif p3.lower() == 'private room':\n        multiplier = 0.8\n    else:\n        multiplier = 0.5\n    estimated = base_value * bedroom_factor * multiplier\n    return f\"Estimated annual revenue: ${estimated:,.2f}\""
+          },
+          "lang": "python",
+          "why": {
+            "en": "Every problem above is in text the model reads or in a silent branch it cannot see. None of them is a logic bug, which is why unit tests on the code alone would pass.",
+            "zh": "上面所有问题要么出在模型读取的文字中，要么出在模型看不到的静默分支里。它们都不是逻辑错误，所以只针对代码的单元测试照样能通过。"
+          }
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Ask the scenario question",
+            "zh": "提出场景问题"
+          },
+          "explain": {
+            "en": "A host asks a reasonable question. Offer only `est_listing_value` and look at the arguments.",
+            "zh": "一位房东提出一个合理的问题。只提供 `est_listing_value`，然后观察参数。"
+          },
+          "code": "question = (\"I have a 2-bedroom entire-home Airbnb listing in San Francisco priced at $250. \"\n            \"What could I expect to make from it per year?\")\nask_model(question, tool_names=[\"est_listing_value\"])",
+          "lang": "python",
+          "output": "  - est_listing_value({'p1': 250, 'p2': 2, 'p3': 'San Francisco'})",
+          "why": {
+            "en": "The model did exactly what the docstring told it: price into `p1`, a count into `p2`, the market into `p3`. It is not being careless; it is being obedient to wrong documentation.",
+            "zh": "模型完全照着 docstring 做了：价格放进 `p1`，数量放进 `p2`，市场放进 `p3`。它并不是粗心，而是忠实地服从了错误的文档。"
+          },
+          "pitfall": {
+            "en": "Your exact call can vary (`250.0`, or a different `p3`), but expect the price in `p1` and something other than a room type in `p3`. One clean run is not proof that a tool is safe; run tricky questions several times.",
+            "zh": "你得到的具体调用可能不同（如 `250.0`，或不同的 `p3`），但可以预期价格在 `p1`，`p3` 中不是房型。一次正常的运行并不能证明工具安全；请把棘手的问题多运行几次。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Measure the damage by executing the bad call",
+            "zh": "执行错误的调用以衡量损失"
+          },
+          "explain": {
+            "en": "Run the registered function with the arguments the model chose, then with the arguments the code actually needs. This is not in the course notebook, but it turns \"the call looks odd\" into a number you can show a stakeholder.",
+            "zh": "用模型选择的参数运行已注册的函数，再用代码真正需要的参数运行一次。课程 notebook 中没有这一步，但它能把“这个调用看起来不对”变成一个可以给相关人员看的数字。"
+          },
+          "code": "fn = f\"{catalog_name}.{schema_name}.est_listing_value\"\n\nas_model_called = client.execute_function(\n    function_name=fn, parameters={\"p1\": 250, \"p2\": 2, \"p3\": \"San Francisco\"})\nas_code_expects = client.execute_function(\n    function_name=fn, parameters={\"p1\": 2, \"p2\": 250, \"p3\": \"entire home/apt\"})\n\nprint(\"Model's call:  \", as_model_called.value)\nprint(\"Correct inputs:\", as_code_expects.value)",
+          "lang": "python",
+          "output": "Model's call:   Estimated annual revenue: $9,798.42\nCorrect inputs: Estimated annual revenue: $88,147.50",
+          "why": {
+            "en": "A 9x underestimate with no error, no warning and a nicely formatted dollar figure. Silent failures like this are why tools must be tested with a model, not just with hand-picked inputs.",
+            "zh": "低估了 9 倍，却没有报错、没有警告，还有格式漂亮的美元数字。正因为存在这样的静默失败，工具必须用模型来测试，而不能只用手工挑选的输入。"
+          },
+          "pitfall": {
+            "en": "Do not \"fix\" this by adding validation alone. Validation turns the silent error into a loud one, which helps, but the model would still pass the wrong values first. Fix the documentation; validation is a second layer (Exercise 3).",
+            "zh": "不要只靠加校验来“修复”。校验能把静默错误变成显式错误，这有帮助，但模型仍会先传错值。要修复文档；校验是第二道防线（练习 3）。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2. Rewrite and re-register",
+        "zh": "第 2 部分：重写并重新注册"
+      },
+      "intro": {
+        "en": "Keep the logic exactly as it is. Change only the names, the type hints and the docstring, then put the new version into Unity Catalog.",
+        "zh": "逻辑保持完全不变。只修改名称、类型提示和 docstring，然后把新版本放进 Unity Catalog。"
+      },
+      "steps": [
+        {
+          "id": "s5",
+          "title": {
+            "en": "Rewrite the signature and docstring",
+            "zh": "重写签名和 docstring"
+          },
+          "explain": {
+            "en": "Rename `p1`, `p2`, `p3` to `num_bedrooms`, `nightly_price_usd` and `room_type`, and write a docstring that states the purpose, when to use the tool, each argument with units and examples, the exact allowed room types, and what comes back. The body changes only to use the new names.",
+            "zh": "把 `p1`、`p2`、`p3` 改名为 `num_bedrooms`、`nightly_price_usd` 和 `room_type`，并写一段 docstring，说明用途、何时使用、每个参数的单位和示例、准确的允许房型以及返回内容。函数体只改为使用新名称。"
+          },
+          "code": {
+            "en": "def est_listing_value(\n    nightly_price_usd: float,\n    num_bedrooms: float,\n    room_type: str\n) -> str:\n    \"\"\"\n    Estimate the annual revenue for a San Francisco Airbnb listing based on\n    its nightly price, number of bedrooms, and room type. Assumes 70%\n    occupancy year-round.\n\n    Use this tool when a user asks how much a listing could earn per year.\n\n    Args:\n        nightly_price_usd: The nightly price of the listing in US dollars (e.g. 250.0).\n        num_bedrooms: The number of bedrooms in the listing (e.g. 1, 2, 3). A\n            studio should be passed as 1. Each additional bedroom beyond\n            the first increases the estimate by 15%.\n        room_type: The Airbnb room type. Must be exactly one of:\n            \"Entire home/apt\", \"Private room\", or \"Shared room\".\n\n    Returns:\n        A string describing the estimated annual revenue in USD.\n    \"\"\"\n    base_value = nightly_price_usd * 365 * 0.7  # assume 70% occupancy\n    bedroom_factor = 1 + (num_bedrooms - 1) * 0.15\n    if room_type.lower() == 'entire home/apt':\n        multiplier = 1.2\n    elif room_type.lower() == 'private room':\n        multiplier = 0.8\n    else:\n        multiplier = 0.5\n    estimated = base_value * bedroom_factor * multiplier\n    return f\"Estimated annual revenue: ${estimated:,.2f}\"",
+            "zh": "def est_listing_value(\n    nightly_price_usd: float,\n    num_bedrooms: float,\n    room_type: str\n) -> str:\n    \"\"\"\n    Estimate the annual revenue for a San Francisco Airbnb listing based on\n    its nightly price, number of bedrooms, and room type. Assumes 70%\n    occupancy year-round.\n\n    Use this tool when a user asks how much a listing could earn per year.\n\n    Args:\n        nightly_price_usd: The nightly price of the listing in US dollars (e.g. 250.0).\n        num_bedrooms: The number of bedrooms in the listing (e.g. 1, 2, 3). A\n            studio should be passed as 1. Each additional bedroom beyond\n            the first increases the estimate by 15%.\n        room_type: The Airbnb room type. Must be exactly one of:\n            \"Entire home/apt\", \"Private room\", or \"Shared room\".\n\n    Returns:\n        A string describing the estimated annual revenue in USD.\n    \"\"\"\n    base_value = nightly_price_usd * 365 * 0.7  # 假设入住率为 70%\n    bedroom_factor = 1 + (num_bedrooms - 1) * 0.15\n    if room_type.lower() == 'entire home/apt':\n        multiplier = 1.2\n    elif room_type.lower() == 'private room':\n        multiplier = 0.8\n    else:\n        multiplier = 0.5\n    estimated = base_value * bedroom_factor * multiplier\n    return f\"Estimated annual revenue: ${estimated:,.2f}\""
+          },
+          "lang": "python",
+          "why": {
+            "en": "Each sentence answers one of the model's three questions: when (annual earnings), what (USD price, bedroom count with the studio rule, one of three room types), and how to read the result (annual revenue in USD).",
+            "zh": "每句话都回答模型三个问题中的一个：何时（年收入）、传什么（美元价格、带单间规则的卧室数、三种房型之一），以及如何解读结果（以美元计的年收入）。"
+          },
+          "pitfall": {
+            "en": "Listing the allowed values matters as much as renaming. Without them, the model may send \"entire home\" or \"whole apartment\", which still falls through to the 0.5 multiplier.",
+            "zh": "列出允许的取值与改名同样重要。没有它们，模型可能传入 \"entire home\" 或 \"whole apartment\"，依然会落到 0.5 的系数。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "1.3",
+              "anchor": "s1",
+              "why": {
+                "en": "The exam objective on defining tools an LLM can choose correctly.",
+                "zh": "关于定义 LLM 能正确选择的工具的考试目标。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Test the new version locally with keyword arguments",
+            "zh": "用关键字参数在本地测试新版本"
+          },
+          "explain": {
+            "en": "Call it by name so a swapped argument cannot hide. Use the same room type string a model would likely send.",
+            "zh": "按名称调用，这样参数调换就无处隐藏。房型字符串使用模型很可能发送的那种写法。"
+          },
+          "code": "print(est_listing_value(nightly_price_usd=250.0, num_bedrooms=2, room_type=\"Entire home/apt\"))\nprint(est_listing_value(nightly_price_usd=250.0, num_bedrooms=1, room_type=\"Private room\"))",
+          "lang": "python",
+          "output": "Estimated annual revenue: $88,147.50\nEstimated annual revenue: $51,100.00",
+          "why": {
+            "en": "250 x 365 x 0.7 = 63,875; two bedrooms add 15% (73,456.25); an entire home multiplies by 1.2, giving 88,147.50. Knowing the arithmetic lets you check the agent's answer later.",
+            "zh": "250 x 365 x 0.7 = 63,875；两间卧室增加 15%（73,456.25）；整套房源乘以 1.2，得到 88,147.50。了解这个算式，之后就能核对智能体的答案。"
+          }
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Re-register with replace=True",
+            "zh": "用 replace=True 重新注册"
+          },
+          "explain": {
+            "en": "The registration call is the same as in lab h05. `replace=True` overwrites the old definition, including its parameter names and comments.",
+            "zh": "注册调用与实验 h05 相同。`replace=True` 会覆盖旧定义，包括参数名和注释。"
+          },
+          "code": "function_info = client.create_python_function(\n    func=est_listing_value,\n    catalog=catalog_name,\n    schema=schema_name,\n    replace=True,\n)\nprint(function_info.full_name)",
+          "lang": "python",
+          "output": "<catalog>.<schema>.est_listing_value",
+          "why": {
+            "en": "The function keeps its three-level name and grants, so agents that already list tools from this schema pick up the better description with no code change.",
+            "zh": "函数保留原有的三级名称和授权，因此已经从这个 schema 列出工具的智能体无需改代码就能拿到更好的说明。"
+          },
+          "pitfall": {
+            "en": "Renaming parameters is a breaking change for anything that called the function with named arguments (SQL with named parameters, saved notebooks, other agents' prompts). Announce it, or register the improved version under a new name and retire the old one.",
+            "zh": "重命名参数对任何以命名参数调用该函数的代码都是破坏性变更（使用命名参数的 SQL、保存的 notebook、其他智能体的提示词）。请事先通知，或者用新名称注册改进版本，再逐步下线旧版本。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b03",
+              "anchor": "s-grants",
+              "why": {
+                "en": "Grants stay on the function name, so replace keeps who can EXECUTE it.",
+                "zh": "授权绑定在函数名上，因此 replace 后谁能 EXECUTE 保持不变。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3. Verify through MCP and a model",
+        "zh": "第 3 部分：通过 MCP 和模型验证"
+      },
+      "intro": {
+        "en": "Confirm the change where agents see it, then ask the same question again.",
+        "zh": "在智能体能看到的地方确认变更，然后再问一次同样的问题。"
+      },
+      "steps": [
+        {
+          "id": "s8",
+          "title": {
+            "en": "Check the new description and schema over MCP",
+            "zh": "通过 MCP 检查新的说明和 schema"
+          },
+          "explain": {
+            "en": "List the tools and print the start of the description plus the parameter names from `inputSchema`. This is the exact text the model will read.",
+            "zh": "列出工具，打印说明的开头以及 `inputSchema` 中的参数名。这正是模型将要读取的文字。"
+          },
+          "code": "for tool in mcp_client.list_tools():\n    if tool.name.endswith(\"__est_listing_value\"):\n        print(f\"Tool: {tool.name}\")\n        print(f\"  Description: {tool.description[:150]}\")\n        print(f\"  Parameters:  {list(tool.inputSchema['properties'])}\")",
+          "lang": "python",
+          "output": "Tool: <catalog>__<schema>__est_listing_value\n  Description: Estimate the annual revenue for a San Francisco Airbnb listing based on its nightly price, number of bedrooms, and room type. Assumes 70% ...\n  Parameters:  ['nightly_price_usd', 'num_bedrooms', 'room_type']",
+          "why": {
+            "en": "If this still shows `p1`, `p2`, `p3`, the registration did not replace the function (wrong schema, or `replace` left out). Checking here avoids blaming the model for a deployment mistake.",
+            "zh": "如果这里仍显示 `p1`、`p2`、`p3`，说明注册没有替换函数（schema 不对，或漏写了 `replace`）。在这里检查，可以避免把部署失误归咎于模型。"
+          }
+        },
+        {
+          "id": "s9",
+          "title": {
+            "en": "Call the fixed tool through MCP",
+            "zh": "通过 MCP 调用修复后的工具"
+          },
+          "explain": {
+            "en": "Call it end to end with the new parameter names, exactly as an agent framework would.",
+            "zh": "用新的参数名端到端地调用它，就像智能体框架所做的那样。"
+          },
+          "code": "result = mcp_client.call_tool(\n    f\"{catalog_name}__{schema_name}__est_listing_value\",\n    {\"nightly_price_usd\": 250.0, \"num_bedrooms\": 2, \"room_type\": \"entire home/apt\"},\n)\nprint(\"\".join(c.text for c in result.content))",
+          "lang": "python",
+          "output": "Estimated annual revenue: $88,147.50 ...",
+          "why": {
+            "en": "Local, UC and MCP results agree, so any remaining problem can only come from the model's choice of arguments.",
+            "zh": "本地、UC 和 MCP 的结果一致，所以如果还有问题，只可能来自模型对参数的选择。"
+          },
+          "pitfall": {
+            "en": "The comparison in the body is case-insensitive (`room_type.lower()`), so \"entire home/apt\" works. Do not rely on that in the docstring; give the canonical spelling so other callers get it right too.",
+            "zh": "函数体中的比较不区分大小写（`room_type.lower()`），所以 \"entire home/apt\" 也能工作。不要在 docstring 里依赖这一点；请给出规范写法，让其他调用方也能写对。"
+          }
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Ask the model again",
+            "zh": "再问一次模型"
+          },
+          "explain": {
+            "en": "Same question, same helper, same model. Only the documentation changed.",
+            "zh": "同样的问题、同样的辅助函数、同样的模型。只有文档变了。"
+          },
+          "code": "ask_model(question, tool_names=[\"est_listing_value\"])",
+          "lang": "python",
+          "output": "  - est_listing_value({'nightly_price_usd': 250, 'num_bedrooms': 2, 'room_type': 'Entire home/apt'})",
+          "why": {
+            "en": "Every value lands in the right parameter, and `room_type` is copied from the allowed list in the docstring. Running this call returns $88,147.50 instead of $9,798.42.",
+            "zh": "每个值都落在正确的参数里，`room_type` 也直接取自 docstring 中的允许列表。执行这个调用会返回 $88,147.50，而不是 $9,798.42。"
+          }
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Turn the before/after check into a regression test",
+            "zh": "把修复前后的检查变成回归测试"
+          },
+          "explain": {
+            "en": "A tool's documentation can regress like code. Capture the model's arguments as data and assert on them, so the next edit to the docstring is checked automatically. This extends the course's manual comparison.",
+            "zh": "工具文档也会像代码一样退化。把模型的参数作为数据记录下来并做断言，这样下次修改 docstring 时就会被自动检查。这是对课程中手工比较的扩展。"
+          },
+          "code": {
+            "en": "def tool_args(question, tool):\n    # Return the arguments the model chooses for one required tool call\n    spec = next(t for t in mcp_client.list_tools() if t.name.endswith(f\"__{tool}\"))\n    resp = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}],\n        tools=[{\"type\": \"function\", \"function\": {\"name\": spec.name,\n                \"description\": spec.description, \"parameters\": spec.inputSchema}}],\n        tool_choice=\"required\")\n    return json.loads(resp.choices[0].message.tool_calls[0].function.arguments)\n\nargs = tool_args(question, \"est_listing_value\")\nassert float(args[\"nightly_price_usd\"]) == 250.0, args\nassert float(args[\"num_bedrooms\"]) == 2, args\nassert args[\"room_type\"] in (\"Entire home/apt\", \"Private room\", \"Shared room\"), args\nprint(\"PASS\", args)",
+            "zh": "def tool_args(question, tool):\n    # 返回模型在一次强制工具调用中选择的参数\n    spec = next(t for t in mcp_client.list_tools() if t.name.endswith(f\"__{tool}\"))\n    resp = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": question}],\n        tools=[{\"type\": \"function\", \"function\": {\"name\": spec.name,\n                \"description\": spec.description, \"parameters\": spec.inputSchema}}],\n        tool_choice=\"required\")\n    return json.loads(resp.choices[0].message.tool_calls[0].function.arguments)\n\nargs = tool_args(question, \"est_listing_value\")\nassert float(args[\"nightly_price_usd\"]) == 250.0, args\nassert float(args[\"num_bedrooms\"]) == 2, args\nassert args[\"room_type\"] in (\"Entire home/apt\", \"Private room\", \"Shared room\"), args\nprint(\"PASS\", args)"
+          },
+          "lang": "python",
+          "output": "PASS {'nightly_price_usd': 250, 'num_bedrooms': 2, 'room_type': 'Entire home/apt'}",
+          "why": {
+            "en": "This is a tiny tool-selection evaluation. Labs h09 and h10 grow the same idea into MLflow evaluation datasets and scorers.",
+            "zh": "这是一个微型的工具选择评估。实验 h09 和 h10 会把同样的思路扩展为 MLflow 评估数据集和评分器。"
+          },
+          "pitfall": {
+            "en": "Model outputs vary, so compare numbers with `float(...)` (the model may send `250` or `250.0`) and run each case a few times before trusting a single PASS.",
+            "zh": "模型输出会有差异，所以用 `float(...)` 比较数字（模型可能发送 `250` 或 `250.0`），并且每个用例多跑几次，再相信单次的 PASS。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.1",
+              "anchor": "s1",
+              "why": {
+                "en": "The evaluation loop this regression test is a first step toward.",
+                "zh": "这个回归测试正是迈向评估循环的第一步。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Fix a seasonal pricing tool",
+        "zh": "修复一个季节定价工具"
+      },
+      "task": {
+        "en": "This tool is correct but badly documented. Rewrite its signature and docstring (do not change the logic) so a model would answer \"What should I charge in summer if my base rate is $200?\" correctly.\n\n```python\ndef adj(v: float, k: str) -> str:\n    \"\"\"Adjusts price.\n\n    Args:\n        v: value\n        k: key\n    \"\"\"\n    m = {\"summer\": 1.25, \"winter\": 0.85}.get(k.lower(), 1.0)\n    return f\"{v * m:.2f}\"\n```",
+        "zh": "这个工具逻辑正确但文档很差。重写它的签名和 docstring（不要改逻辑），使模型能正确回答 “What should I charge in summer if my base rate is $200?”。\n\n```python\ndef adj(v: float, k: str) -> str:\n    \"\"\"Adjusts price.\n\n    Args:\n        v: value\n        k: key\n    \"\"\"\n    m = {\"summer\": 1.25, \"winter\": 0.85}.get(k.lower(), 1.0)\n    return f\"{v * m:.2f}\"\n```"
+      },
+      "hints": [
+        {
+          "en": "Rename the function and both parameters so a reader knows the unit and meaning without the docstring.",
+          "zh": "重命名函数和两个参数，让读者不看 docstring 也能知道单位和含义。"
+        },
+        {
+          "en": "The code only recognises \"summer\" and \"winter\"; everything else means no change. Say that.",
+          "zh": "代码只识别 \"summer\" 和 \"winter\"，其他取值都表示不调整。要写明这一点。"
+        },
+        {
+          "en": "Describe the return value as a nightly price in USD with two decimals, and give an example (200 in summer gives 250.00).",
+          "zh": "把返回值描述为保留两位小数的美元每晚价格，并给出示例（夏季 200 得到 250.00）。"
+        }
+      ],
+      "solution": "def seasonal_nightly_price(base_nightly_price_usd: float, season: str) -> str:\n    \"\"\"\n    Adjust a San Francisco Airbnb nightly price for the season.\n\n    Use this when a host asks what to charge in a given season.\n    Summer raises the price by 25%, winter lowers it by 15%, and any\n    other season leaves it unchanged.\n\n    Args:\n        base_nightly_price_usd: The host's normal nightly price in US dollars (e.g. 200.0).\n        season: The season to price for. Use \"summer\" or \"winter\"; any other\n            value (e.g. \"spring\", \"fall\") returns the base price unchanged.\n\n    Returns:\n        The adjusted nightly price in USD as a string with two decimals,\n        e.g. \"250.00\" for 200.0 in summer.\n    \"\"\"\n    m = {\"summer\": 1.25, \"winter\": 0.85}.get(season.lower(), 1.0)\n    return f\"{base_nightly_price_usd * m:.2f}\"\n\nprint(seasonal_nightly_price(200.0, \"summer\"))  # 250.00",
+      "lang": "python",
+      "explain": {
+        "en": "The new name says what is computed and the parameter names carry the unit. The docstring answers when (pricing for a season), what (USD base price, two recognised seasons plus the fallback rule) and how to read the result (an adjusted USD price). The silent fallback is now documented, so it is a feature instead of a trap.",
+        "zh": "新名称说明了计算的内容，参数名带有单位。docstring 回答了何时（按季节定价）、传什么（美元基础价格、两个可识别的季节以及回落规则）以及如何解读结果（调整后的美元价格）。静默回落现在已写进文档，于是它成了一项特性，而不是陷阱。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Fix a vague SQL tool",
+        "zh": "修复一个含糊的 SQL 工具"
+      },
+      "task": {
+        "en": "A teammate registered `cnt(a STRING, b STRING) RETURNS BIGINT COMMENT 'Counts.'` that counts listings for a neighborhood (`a`) and room type (`b`). Replace it with a well-documented SQL function `count_listings_by_room_type`, then confirm over MCP that the parameter descriptions appear in `inputSchema`.",
+        "zh": "一位同事注册了 `cnt(a STRING, b STRING) RETURNS BIGINT COMMENT 'Counts.'`，用于按街区（`a`）和房型（`b`）统计房源数量。用一个文档完善的 SQL 函数 `count_listings_by_room_type` 替换它，然后通过 MCP 确认参数说明出现在 `inputSchema` 中。"
+      },
+      "hints": [
+        {
+          "en": "In SQL, parameter descriptions are `COMMENT` clauses right after each parameter type.",
+          "zh": "在 SQL 中，参数说明是紧跟在每个参数类型之后的 `COMMENT` 子句。"
+        },
+        {
+          "en": "List the three room types exactly as stored: 'Entire home/apt', 'Private room', 'Shared room'.",
+          "zh": "按存储时的写法准确列出三种房型：'Entire home/apt'、'Private room'、'Shared room'。"
+        },
+        {
+          "en": "After creating it, loop over `mcp_client.list_tools()`, find the name ending in `__count_listings_by_room_type`, and print `tool.inputSchema[\"properties\"]`.",
+          "zh": "创建后遍历 `mcp_client.list_tools()`，找到以 `__count_listings_by_room_type` 结尾的名称，并打印 `tool.inputSchema[\"properties\"]`。"
+        }
+      ],
+      "solution": "spark.sql(f\"\"\"\nCREATE OR REPLACE FUNCTION {catalog_name}.{schema_name}.count_listings_by_room_type(\n  neighborhood_name STRING COMMENT \"Exact SF neighborhood name as stored in neighbourhood_cleansed, e.g. 'Mission' or 'Noe Valley'\",\n  room_type_filter STRING COMMENT \"Room type to count. Must be exactly one of 'Entire home/apt', 'Private room', 'Shared room'\"\n)\nRETURNS BIGINT\nLANGUAGE SQL\nDETERMINISTIC\nCOMMENT 'Counts San Francisco Airbnb listings of one room type in one neighborhood. Use it for questions like how many private rooms are listed in the Mission. Returns 0 if none match.'\nRETURN\nSELECT COUNT(*) FROM {catalog_name}.{schema_name}.sf_airbnb_listings\nWHERE neighbourhood_cleansed = neighborhood_name AND room_type = room_type_filter\n\"\"\")\n\nfor t in mcp_client.list_tools():\n    if t.name.endswith(\"__count_listings_by_room_type\"):\n        print(t.description[:120])\n        print(t.inputSchema[\"properties\"])",
+      "lang": "python",
+      "explain": {
+        "en": "The parameter `COMMENT`s become `description` fields in the MCP schema, which is where a model looks when filling arguments. The parameter is called `room_type_filter` rather than `room_type` because, inside the function body, a column with the same name would win over the parameter. The function `COMMENT` gives a trigger example and states what happens with no match (0, unlike an average that would be `NULL`).",
+        "zh": "参数 `COMMENT` 会成为 MCP schema 中的 `description` 字段，模型填参数时看的正是这里。参数名用 `room_type_filter` 而不是 `room_type`，因为在函数体内，同名的列会优先于参数。函数 `COMMENT` 给出了触发示例，并说明没有匹配时的结果（返回 0，而不像平均值那样返回 `NULL`）。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Make the silent fallback loud",
+        "zh": "让静默回落变得显式"
+      },
+      "task": {
+        "en": "Documentation fixed the common case, but `est_listing_value` still turns \"San Francisco\" into a 0.5 multiplier. Add input validation that returns a clear error string listing the allowed room types, and rejects fewer than 1 bedroom or a non-positive price. Re-register and show the tool's response to `room_type=\"San Francisco\"`.",
+        "zh": "文档修复了常见情况，但 `est_listing_value` 仍会把 \"San Francisco\" 变成 0.5 的系数。添加输入校验：对未知房型返回列出允许房型的清晰错误字符串，并拒绝少于 1 间卧室或非正数的价格。重新注册，并展示工具对 `room_type=\"San Francisco\"` 的响应。"
+      },
+      "hints": [
+        {
+          "en": "Keep a dict from lower-cased room type to multiplier instead of an if/elif chain.",
+          "zh": "用一个从小写房型到系数的字典代替 if/elif 链。"
+        },
+        {
+          "en": "Return, do not raise: the model can read \"Error: room_type must be one of ...\" and retry with a valid value.",
+          "zh": "返回而不是抛出：模型读到 \"Error: room_type must be one of ...\" 后可以用有效值重试。"
+        },
+        {
+          "en": "Update the docstring's Returns section to mention the error string.",
+          "zh": "更新 docstring 的 Returns 部分，说明错误字符串。"
+        }
+      ],
+      "solution": "def est_listing_value(nightly_price_usd: float, num_bedrooms: float, room_type: str) -> str:\n    \"\"\"\n    Estimate the annual revenue for a San Francisco Airbnb listing from its nightly\n    price, number of bedrooms, and room type, assuming 70% occupancy year-round.\n\n    Use this tool when a user asks how much a listing could earn per year.\n\n    Args:\n        nightly_price_usd: Nightly price in US dollars (e.g. 250.0). Must be positive.\n        num_bedrooms: Number of bedrooms (e.g. 1, 2, 3). Pass a studio as 1.\n        room_type: Exactly one of \"Entire home/apt\", \"Private room\", or \"Shared room\".\n\n    Returns:\n        \"Estimated annual revenue: $X\" in USD, or a message starting with \"Error:\"\n        that explains which input to correct.\n    \"\"\"\n    multipliers = {\"entire home/apt\": 1.2, \"private room\": 0.8, \"shared room\": 0.5}\n    if room_type.lower() not in multipliers:\n        return ('Error: room_type must be one of \"Entire home/apt\", \"Private room\", '\n                f'\"Shared room\"; got \"{room_type}\".')\n    if num_bedrooms < 1 or nightly_price_usd <= 0:\n        return \"Error: num_bedrooms must be at least 1 and nightly_price_usd must be positive.\"\n    estimated = nightly_price_usd * 365 * 0.7 * (1 + (num_bedrooms - 1) * 0.15) * multipliers[room_type.lower()]\n    return f\"Estimated annual revenue: ${estimated:,.2f}\"\n\nclient.create_python_function(func=est_listing_value, catalog=catalog_name, schema=schema_name, replace=True)\nprint(client.execute_function(function_name=f\"{catalog_name}.{schema_name}.est_listing_value\",\n      parameters={\"nightly_price_usd\": 250.0, \"num_bedrooms\": 2, \"room_type\": \"San Francisco\"}).value)",
+      "lang": "python",
+      "explain": {
+        "en": "Validation turns a believable wrong number into an explicit, actionable message. \"Shared room\" keeps its original 0.5 multiplier, so valid inputs give the same results as before. Documentation steers the model to the right call; validation catches the calls that still go wrong. Use both.",
+        "zh": "校验把一个看似可信的错误数字变成了明确、可操作的提示。\"Shared room\" 保留原来的 0.5 系数，所以有效输入的结果与之前一致。文档引导模型做出正确调用；校验则拦住仍然出错的调用。两者都要用。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "A tool-selection test suite across several tools",
+        "zh": "跨多个工具的工具选择测试套件"
+      },
+      "task": {
+        "en": "Offer the model `est_listing_value`, `avg_neigh_price` and `count_listings_by_room_type` together. For at least four questions, record the expected tool and one key argument, ask with `tool_choice=\"required\"`, and print a PASS/MISMATCH table. Include one question that tempts the wrong tool.",
+        "zh": "同时向模型提供 `est_listing_value`、`avg_neigh_price` 和 `count_listings_by_room_type`。至少准备四个问题，记录期望的工具和一个关键参数，用 `tool_choice=\"required\"` 提问，并打印 PASS/MISMATCH 表。其中要包含一个容易诱导选错工具的问题。"
+      },
+      "hints": [
+        {
+          "en": "Build the tool specs once from `mcp_client.list_tools()`, filtered by the three short names.",
+          "zh": "从 `mcp_client.list_tools()` 中按三个短名称过滤，只构建一次工具定义。"
+        },
+        {
+          "en": "Store cases as `(question, expected_tool, arg_name, expected_value)` tuples.",
+          "zh": "把用例存成 `(question, expected_tool, arg_name, expected_value)` 元组。"
+        },
+        {
+          "en": "A tempting case: \"What do 2-bedroom entire homes average per night in the Mission?\" sounds like revenue but needs `avg_neigh_price`.",
+          "zh": "一个有诱导性的用例：“What do 2-bedroom entire homes average per night in the Mission?” 听起来像收入问题，但需要的是 `avg_neigh_price`。"
+        }
+      ],
+      "solution": "import pandas as pd\n\nnames = [\"est_listing_value\", \"avg_neigh_price\", \"count_listings_by_room_type\"]\nspecs = [{\"type\": \"function\", \"function\": {\"name\": t.name, \"description\": t.description or \"\",\n          \"parameters\": t.inputSchema}}\n         for t in mcp_client.list_tools() if t.name.split(\"__\")[-1] in names]\n\ncases = [\n    (\"A private room in SF at $120 a night: yearly income?\", \"est_listing_value\", \"room_type\", \"Private room\"),\n    (\"Average nightly price in Noe Valley?\", \"avg_neigh_price\", \"neighborhood_name\", \"Noe Valley\"),\n    (\"How many shared rooms are listed in the Mission?\", \"count_listings_by_room_type\", \"room_type_filter\", \"Shared room\"),\n    (\"What do 2-bedroom entire homes average per night in the Mission?\", \"avg_neigh_price\", \"neighborhood_name\", \"Mission\"),\n]\n\nrows = []\nfor q, tool, arg, value in cases:\n    msg = llm_client.chat.completions.create(\n        model=model_service, messages=[{\"role\": \"user\", \"content\": q}],\n        tools=specs, tool_choice=\"required\").choices[0].message\n    call = msg.tool_calls[0]\n    got_tool, got_args = call.function.name.split(\"__\")[-1], json.loads(call.function.arguments)\n    ok = got_tool == tool and str(got_args.get(arg, \"\")).lower() == value.lower()\n    rows.append({\"question\": q, \"expected\": tool, \"got\": got_tool, \"args\": got_args,\n                 \"status\": \"PASS\" if ok else \"MISMATCH\"})\ndisplay(pd.DataFrame(rows))",
+      "lang": "python",
+      "explain": {
+        "en": "With several tools on offer, descriptions must also separate tools from each other, not only explain each one. The tempting fourth question checks that \"average per night\" pulls toward `avg_neigh_price` even though bedrooms and room type are mentioned. A MISMATCH tells you which description to sharpen, and this table becomes a regression test for every future docstring edit.",
+        "zh": "当提供多个工具时，说明不仅要解释每个工具，还要把工具彼此区分开。带诱导性的第四个问题检验 “average per night” 能否把模型引向 `avg_neigh_price`，即使问题提到了卧室数和房型。出现 MISMATCH 就说明哪个说明需要打磨，而这张表也成了今后每次修改 docstring 的回归测试。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "Diagnose, fix and verify an agent tool",
+      "zh": "诊断、修复并验证智能体工具"
+    },
+    "nodes": [
+      {
+        "id": "q",
+        "label": {
+          "en": "User question: 2-bed, $250, entire home",
+          "zh": "用户问题：2 卧、$250、整套"
+        },
+        "x": 110,
+        "y": 90,
+        "kind": "user"
+      },
+      {
+        "id": "bad",
+        "label": {
+          "en": "Bad docs: p1 price, p2 count, p3 market",
+          "zh": "糟糕的文档：p1 价格、p2 数量、p3 市场"
+        },
+        "x": 360,
+        "y": 90,
+        "kind": "decision",
+        "service": "uc-functions"
+      },
+      {
+        "id": "call1",
+        "label": {
+          "en": "Model call: p1=250, p3=\"San Francisco\"",
+          "zh": "模型调用：p1=250、p3=\"San Francisco\""
+        },
+        "x": 620,
+        "y": 90,
+        "kind": "service",
+        "service": "model-serving"
+      },
+      {
+        "id": "wrong",
+        "label": {
+          "en": "Silent fallback: $9,798 (wrong)",
+          "zh": "静默回落：$9,798（错误）"
+        },
+        "x": 860,
+        "y": 90,
+        "kind": "data"
+      },
+      {
+        "id": "fix",
+        "label": {
+          "en": "Rewrite names, types, docstring",
+          "zh": "重写名称、类型、docstring"
+        },
+        "x": 360,
+        "y": 300,
+        "kind": "user"
+      },
+      {
+        "id": "reg",
+        "label": {
+          "en": "Re-register: replace=True",
+          "zh": "重新注册：replace=True"
+        },
+        "x": 620,
+        "y": 300,
+        "kind": "service",
+        "service": "unity-catalog"
+      },
+      {
+        "id": "mcp",
+        "label": {
+          "en": "MCP list_tools: new schema",
+          "zh": "MCP list_tools：新 schema"
+        },
+        "x": 860,
+        "y": 300,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "call2",
+        "label": {
+          "en": "Model call: named, allowed values",
+          "zh": "模型调用：命名参数、允许取值"
+        },
+        "x": 620,
+        "y": 500,
+        "kind": "service",
+        "service": "model-serving"
+      },
+      {
+        "id": "right",
+        "label": {
+          "en": "$88,148 (correct) + regression test",
+          "zh": "$88,148（正确）+ 回归测试"
+        },
+        "x": 360,
+        "y": 500,
+        "kind": "data"
+      }
+    ],
+    "edges": [
+      {
+        "from": "q",
+        "to": "bad"
+      },
+      {
+        "from": "bad",
+        "to": "call1",
+        "label": {
+          "en": "model reads text",
+          "zh": "模型读取文字"
+        }
+      },
+      {
+        "from": "call1",
+        "to": "wrong"
+      },
+      {
+        "from": "wrong",
+        "to": "fix",
+        "label": {
+          "en": "diagnose",
+          "zh": "诊断"
+        },
+        "dashed": true
+      },
+      {
+        "from": "fix",
+        "to": "reg"
+      },
+      {
+        "from": "reg",
+        "to": "mcp",
+        "label": {
+          "en": "verify",
+          "zh": "验证"
+        }
+      },
+      {
+        "from": "mcp",
+        "to": "call2",
+        "label": {
+          "en": "same question",
+          "zh": "同样的问题"
+        }
+      },
+      {
+        "from": "call2",
+        "to": "right"
+      }
+    ],
+    "caption": {
+      "en": "The code never changes. Only the text the model reads changes, and that is enough to turn a confident wrong answer into a correct one.",
+      "zh": "代码从未改变。改变的只是模型读取的文字，而这足以把一个自信的错误答案变成正确答案。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "q",
+          "bad"
+        ],
+        "text": {
+          "en": "A reasonable question meets a tool with meaningless names and an out-of-date docstring.",
+          "zh": "一个合理的问题遇到了名称无意义、docstring 过时的工具。"
+        }
+      },
+      {
+        "nodes": [
+          "call1"
+        ],
+        "text": {
+          "en": "The model follows the docstring and puts the price in p1 and a city in p3.",
+          "zh": "模型照着 docstring，把价格放进 p1，把城市放进 p3。"
+        }
+      },
+      {
+        "nodes": [
+          "wrong"
+        ],
+        "text": {
+          "en": "Nothing fails: the unknown room type falls back to 0.5 and the tool reports $9,798.",
+          "zh": "什么都没报错：未知房型回落到 0.5，工具报告 $9,798。"
+        }
+      },
+      {
+        "nodes": [
+          "fix"
+        ],
+        "text": {
+          "en": "Rename parameters, add type hints, and write a docstring that matches the code and lists allowed values.",
+          "zh": "重命名参数、添加类型提示，并写一段与代码一致且列出允许取值的 docstring。"
+        }
+      },
+      {
+        "nodes": [
+          "reg",
+          "mcp"
+        ],
+        "text": {
+          "en": "Re-register with replace=True and confirm over MCP that the model will see the new schema.",
+          "zh": "用 replace=True 重新注册，并通过 MCP 确认模型将看到新 schema。"
+        }
+      },
+      {
+        "nodes": [
+          "call2",
+          "right"
+        ],
+        "text": {
+          "en": "The same question now produces the right call and $88,148; lock it in with a regression test.",
+          "zh": "同样的问题现在得到正确调用和 $88,148；用回归测试把它固定下来。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "A model decides when to call a tool, what to pass and how to read the result from the name, parameter schema and description only.",
+      "zh": "模型只凭名称、参数 schema 和说明，决定何时调用工具、传什么以及如何解读结果。"
+    },
+    {
+      "en": "Out-of-date documentation is worse than none: the model follows it confidently.",
+      "zh": "过时的文档比没有文档更糟：模型会自信地照着它做。"
+    },
+    {
+      "en": "Silent fallbacks plus a confident output format hide wrong calls; a wrong answer looks like a right one.",
+      "zh": "静默回落加上自信的输出格式会掩盖错误调用；错误答案看起来和正确答案一样。"
+    },
+    {
+      "en": "Good tool docs: meaningful names with units, type hints, purpose and trigger, examples, exact allowed values, and a Returns line, all matching the code.",
+      "zh": "好的工具文档：带单位的有意义名称、类型提示、用途与触发条件、示例、准确的允许取值以及 Returns 说明，全部与代码一致。"
+    },
+    {
+      "en": "Fix tools in Unity Catalog with `create_python_function(..., replace=True)`; every agent reading the schema over MCP gets the fix.",
+      "zh": "在 Unity Catalog 中用 `create_python_function(..., replace=True)` 修复工具；所有通过 MCP 读取该 schema 的智能体都会得到修复。"
+    },
+    {
+      "en": "Verify in order: local call, MCP `list_tools`, MCP `call_tool`, then a model with `tool_choice=\"required\"`.",
+      "zh": "按顺序验证：本地调用、MCP `list_tools`、MCP `call_tool`，最后用 `tool_choice=\"required\"` 测试模型。"
+    },
+    {
+      "en": "Capture the model's chosen arguments as data and assert on them to catch documentation regressions.",
+      "zh": "把模型选择的参数作为数据记录并做断言，以发现文档退化。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Blaming the model or switching to a bigger model when the real fault is the tool description.",
+      "zh": "真正的问题在工具说明时，却去责怪模型或换用更大的模型。"
+    },
+    {
+      "en": "Fixing the logic when the logic is fine. In this lab not one line of arithmetic changes.",
+      "zh": "逻辑本来没问题却去修改逻辑。本实验中没有一行计算被改动。"
+    },
+    {
+      "en": "Renaming parameters without telling callers; named calls from SQL, notebooks or other agents break.",
+      "zh": "重命名参数却不通知调用方；来自 SQL、notebook 或其他智能体的命名调用会因此失败。"
+    },
+    {
+      "en": "Leaving `tool_choice=\"required\"` in production code; it is a testing device.",
+      "zh": "把 `tool_choice=\"required\"` 留在生产代码中；它只是测试手段。"
+    },
+    {
+      "en": "Trusting a single clean run. Model choices vary, so repeat tricky cases.",
+      "zh": "相信单次正常的运行。模型的选择会变化，棘手的用例要重复测试。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "The model passes `p1=250` and the tool returns $9,798 instead of $88,148. What is the root cause?",
+        "zh": "模型传入 `p1=250`，工具返回 $9,798 而不是 $88,148。根本原因是什么？"
+      },
+      "options": [
+        {
+          "en": "The arithmetic in the function is wrong",
+          "zh": "函数中的计算有误"
+        },
+        {
+          "en": "The model is too small to follow instructions",
+          "zh": "模型太小，无法遵循指令"
+        },
+        {
+          "en": "The docstring describes p1 as the price while the code uses it as bedrooms",
+          "zh": "docstring 把 p1 描述为价格，而代码把它当作卧室数"
+        },
+        {
+          "en": "MCP reordered the arguments",
+          "zh": "MCP 打乱了参数顺序"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "The logic is correct; the out-of-date docstring sends each value to the wrong parameter.",
+        "zh": "逻辑是正确的；过时的 docstring 让每个值都进了错误的参数。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the lab's `ask_model` set `tool_choice=\"required\"`?",
+        "zh": "为什么实验中的 `ask_model` 设置了 `tool_choice=\"required\"`？"
+      },
+      "options": [
+        {
+          "en": "So you always see which arguments the model picks",
+          "zh": "这样总能看到模型选择了哪些参数"
+        },
+        {
+          "en": "Because managed MCP rejects optional tool calls",
+          "zh": "因为托管 MCP 拒绝可选的工具调用"
+        },
+        {
+          "en": "To make the model run the tool automatically",
+          "zh": "为了让模型自动运行工具"
+        },
+        {
+          "en": "To bypass Unity Gateway rate limits",
+          "zh": "为了绕过 Unity Gateway 的限流"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Forcing a call exposes the argument choice for testing; it does not execute the tool.",
+        "zh": "强制调用是为了在测试中暴露参数选择；它并不会执行工具。"
+      }
+    },
+    {
+      "q": {
+        "en": "After `create_python_function(..., replace=True)`, `list_tools()` still shows `p1, p2, p3`. Most likely reason?",
+        "zh": "执行 `create_python_function(..., replace=True)` 后，`list_tools()` 仍显示 `p1, p2, p3`。最可能的原因？"
+      },
+      "options": [
+        {
+          "en": "MCP caches tool schemas for 24 hours",
+          "zh": "MCP 会把工具 schema 缓存 24 小时"
+        },
+        {
+          "en": "The model has not been retrained",
+          "zh": "模型还没有重新训练"
+        },
+        {
+          "en": "Docstrings are ignored for Python UC functions",
+          "zh": "Python UC 函数会忽略 docstring"
+        },
+        {
+          "en": "The function was registered to a different catalog or schema than the MCP URL points to",
+          "zh": "函数被注册到了与 MCP URL 不同的 catalog 或 schema"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "The MCP server lists the schema in its URL. Registering elsewhere leaves the old function in place.",
+        "zh": "MCP 服务器列出的是 URL 中的 schema。注册到其他位置，旧函数就保持不变。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which docstring line most directly stops the model from passing \"San Francisco\" as the room type?",
+        "zh": "docstring 中哪一行最直接地阻止模型把 \"San Francisco\" 当作房型传入？"
+      },
+      "options": [
+        {
+          "en": "\"Assumes 70% occupancy year-round.\"",
+          "zh": "“Assumes 70% occupancy year-round.”"
+        },
+        {
+          "en": "\"room_type: Must be exactly one of: Entire home/apt, Private room, or Shared room.\"",
+          "zh": "“room_type: Must be exactly one of: Entire home/apt, Private room, or Shared room.”"
+        },
+        {
+          "en": "\"Returns: A string describing the estimated annual revenue in USD.\"",
+          "zh": "“Returns: A string describing the estimated annual revenue in USD.”"
+        },
+        {
+          "en": "\"A studio should be passed as 1.\"",
+          "zh": "“A studio should be passed as 1.”"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Enumerating exact allowed values tells the model what the string comparison in the code expects.",
+        "zh": "列举准确的允许取值，告诉了模型代码中的字符串比较期待什么。"
+      }
+    },
+    {
+      "q": {
+        "en": "Documentation is fixed. What does adding validation that returns \"Error: room_type must be one of ...\" add?",
+        "zh": "文档已经修复。再加上返回 “Error: room_type must be one of ...” 的校验，有什么额外作用？"
+      },
+      "options": [
+        {
+          "en": "It replaces the need for good documentation",
+          "zh": "它可以取代好文档"
+        },
+        {
+          "en": "It makes the function deterministic",
+          "zh": "它让函数具有确定性"
+        },
+        {
+          "en": "It turns remaining wrong calls into readable errors the model can correct",
+          "zh": "它把剩余的错误调用变成模型能纠正的可读错误"
+        },
+        {
+          "en": "It hides the tool from models that send bad input",
+          "zh": "它会对发送错误输入的模型隐藏工具"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Docs steer the first call; validation catches what still goes wrong, loudly and recoverably.",
+        "zh": "文档引导第一次调用；校验以显式、可恢复的方式拦住仍然出错的调用。"
+      }
+    },
+    {
+      "q": {
+        "en": "What does a model see of a Python UC function served over managed MCP?",
+        "zh": "通过托管 MCP 提供的 Python UC 函数，模型能看到什么？"
+      },
+      "options": [
+        {
+          "en": "Its name, description from the docstring, and a JSON schema built from the parameters",
+          "zh": "它的名称、来自 docstring 的说明，以及由参数构建的 JSON schema"
+        },
+        {
+          "en": "The full source code, so it can infer intent",
+          "zh": "完整源代码，以便推断意图"
+        },
+        {
+          "en": "Only the function name",
+          "zh": "只有函数名"
+        },
+        {
+          "en": "The function's lineage graph",
+          "zh": "函数的血缘图"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "The tool definition is name, description and input schema. The body is never sent.",
+        "zh": "工具定义由名称、说明和输入 schema 组成。函数体从不会被发送。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h06-1",
+      "front": {
+        "en": "Three decisions a model makes from a tool's text?",
+        "zh": "模型根据工具文字做出的三个决定？"
+      },
+      "back": {
+        "en": "When to call it, what to pass to each parameter, and how to interpret the result.",
+        "zh": "何时调用、每个参数传什么、如何解读结果。"
+      }
+    },
+    {
+      "id": "h06-2",
+      "front": {
+        "en": "Why is out-of-date documentation worse than none?",
+        "zh": "为什么过时的文档比没有文档更糟？"
+      },
+      "back": {
+        "en": "The model follows it confidently and produces a believable wrong answer instead of guessing or asking.",
+        "zh": "模型会自信地照着它做，给出看似可信的错误答案，而不是去猜测或追问。"
+      }
+    },
+    {
+      "id": "h06-3",
+      "front": {
+        "en": "Bad vs fixed result in the lab?",
+        "zh": "实验中修复前后的结果？"
+      },
+      "back": {
+        "en": "$9,798.42 (p1=250, p2=2, p3=\"San Francisco\") versus $88,147.50 (250 USD, 2 bedrooms, Entire home/apt).",
+        "zh": "$9,798.42（p1=250、p2=2、p3=\"San Francisco\"）对比 $88,147.50（250 美元、2 间卧室、Entire home/apt）。"
+      }
+    },
+    {
+      "id": "h06-4",
+      "front": {
+        "en": "Parameter names in the fixed tool?",
+        "zh": "修复后工具的参数名？"
+      },
+      "back": {
+        "en": "`nightly_price_usd`, `num_bedrooms`, `room_type`.",
+        "zh": "分别是 `nightly_price_usd`、`num_bedrooms` 和 `room_type`。"
+      }
+    },
+    {
+      "id": "h06-5",
+      "front": {
+        "en": "How do you replace a registered Python tool?",
+        "zh": "如何替换已注册的 Python 工具？"
+      },
+      "back": {
+        "en": "`client.create_python_function(func=..., catalog=..., schema=..., replace=True)`.",
+        "zh": "调用 `client.create_python_function(func=..., catalog=..., schema=..., replace=True)`。"
+      }
+    },
+    {
+      "id": "h06-6",
+      "front": {
+        "en": "What does `tool_choice=\"required\"` do in testing?",
+        "zh": "测试中 `tool_choice=\"required\"` 的作用？"
+      },
+      "back": {
+        "en": "Forces the model to return a tool call, so you always see its chosen arguments. Not for production.",
+        "zh": "强制模型返回工具调用，这样总能看到它选择的参数。不用于生产环境。"
+      }
+    },
+    {
+      "id": "h06-7",
+      "front": {
+        "en": "Where does a SQL tool keep parameter descriptions?",
+        "zh": "SQL 工具把参数说明放在哪里？"
+      },
+      "back": {
+        "en": "In a `COMMENT` clause after each parameter's type; they become `description` fields in the MCP input schema.",
+        "zh": "放在每个参数类型之后的 `COMMENT` 子句中；它们会成为 MCP 输入 schema 中的 `description` 字段。"
+      }
+    },
+    {
+      "id": "h06-8",
+      "front": {
+        "en": "Four-stage verification order after a tool fix?",
+        "zh": "修复工具后的四步验证顺序？"
+      },
+      "back": {
+        "en": "Local call, MCP `list_tools`, MCP `call_tool`, model with a forced tool call.",
+        "zh": "本地调用、MCP `list_tools`、MCP `call_tool`、强制工具调用的模型测试。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-explorer",
+      "why": {
+        "en": "Read a function's comments and parameters in Catalog Explorer, the same text agents see.",
+        "zh": "在 Catalog Explorer 中查看函数的注释和参数，也就是智能体看到的文字。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b03",
+      "anchor": "s-grants",
+      "why": {
+        "en": "Replacing a function keeps its EXECUTE grants.",
+        "zh": "替换函数会保留其 EXECUTE 授权。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-playground",
+      "why": {
+        "en": "Playground is a quick, code-free place to re-test tool choice after a fix.",
+        "zh": "Playground 是修复后无需代码、快速复测工具选择的地方。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "1.3",
+      "anchor": "s1",
+      "why": {
+        "en": "Defining tools an LLM can choose, the objective this lab practises.",
+        "zh": "定义 LLM 可选择的工具，本实验练习的考试目标。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac2",
+      "why": {
+        "en": "Why names, type hints and docstrings drive tool schemas in every framework.",
+        "zh": "为什么在每个框架中名称、类型提示和 docstring 都决定工具 schema。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.5",
+      "anchor": "s2",
+      "why": {
+        "en": "Testing agent components, of which tool-selection tests are one.",
+        "zh": "测试智能体组件，工具选择测试是其中之一。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.1",
+      "anchor": "s1",
+      "why": {
+        "en": "The evaluation loop that the regression test grows into.",
+        "zh": "回归测试最终发展成的评估循环。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h05",
+      "why": {
+        "en": "Builds the tools, MCP client and ask_model helper this lab reuses.",
+        "zh": "构建了本实验复用的工具、MCP 客户端和 ask_model 辅助函数。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h07",
+      "why": {
+        "en": "The same idea at agent level: refine a supervisor's routing text in YAML.",
+        "zh": "同样的思路用于智能体层面：在 YAML 中打磨监督者的路由文字。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h10",
+      "why": {
+        "en": "Turn tool-selection checks into custom MLflow scorers.",
+        "zh": "把工具选择检查做成自定义 MLflow 评分器。"
+      }
+    }
+  ],
+  "services": [
+    "uc-functions",
+    "unity-catalog",
+    "mcp-managed",
+    "model-serving",
+    "unity-gateway"
+  ],
+  "sources": [
+    {
+      "title": "Create AI agent tools using Unity Catalog functions",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/create-custom-tool"
+    },
+    {
+      "title": "Use Databricks managed MCP servers",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp"
+    },
+    {
+      "title": "User-defined functions (UDFs) in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/udf/unity-catalog"
+    },
+    {
+      "title": "Structured retrieval AI agent tools",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/structured-retrieval-tools"
+    }
+  ]
+}

@@ -1,0 +1,1456 @@
+{
+  "id": "h07",
+  "course": {
+    "id": "5856",
+    "title": {
+      "en": "Building Agentic Applications on Databricks",
+      "zh": "在 Databricks 上构建智能体应用"
+    },
+    "notebooks": [
+      "04 Lecture - Building Agents with Popular Frameworks on Databricks",
+      "05 Demo - Introduction to OpenAI Agents SDK on Databricks",
+      "06 Lab - Multi-Agent Orchestration with The OpenAI Agents SDK on Databricks",
+      "agent_config/supervisor_agent.yaml",
+      "agent_config/data_analyst_agent.yaml",
+      "agent_config/business_data_analyst_agent.yaml"
+    ]
+  },
+  "title": {
+    "en": "OpenAI Agents SDK on Databricks: one agent, then a supervisor with handoffs",
+    "zh": "Databricks 上的 OpenAI Agents SDK：先建单个智能体，再建带移交的监督者"
+  },
+  "summary": {
+    "en": "Route the OpenAI Agents SDK through a Unity Catalog model service, build a single agent with `@function_tool`, govern its tool in Unity Catalog and reach it through `McpServer`, then build a config-driven supervisor that hands off to two MCP-backed workers, fix its routing in YAML, and stitch the whole run into one MLflow trace stored in Unity Catalog.",
+    "zh": "把 OpenAI Agents SDK 经由 Unity Catalog 模型服务路由，用 `@function_tool` 构建单个智能体，把它的工具纳入 Unity Catalog 治理并通过 `McpServer` 访问；然后构建一个由配置驱动、可移交给两个 MCP 工作者的监督者，在 YAML 中修正其路由，并把整次运行拼接成一条存放在 Unity Catalog 中的 MLflow 追踪。"
+  },
+  "minutes": 80,
+  "level": 3,
+  "objectives": [
+    {
+      "en": "Configure the OpenAI Agents SDK to call a Databricks model service through Unity Gateway and to leave tracing to MLflow",
+      "zh": "配置 OpenAI Agents SDK，使其经 Unity Gateway 调用 Databricks 模型服务，并把追踪交给 MLflow"
+    },
+    {
+      "en": "Build and run a single agent with an `@function_tool` tool, then swap the tool for a governed UC function served by `McpServer`",
+      "zh": "用 `@function_tool` 工具构建并运行单个智能体，再把该工具换成由 `McpServer` 提供的受治理 UC 函数"
+    },
+    {
+      "en": "Load agent names, model services and system prompts from YAML files instead of hard-coding them",
+      "zh": "从 YAML 文件加载智能体名称、模型服务和系统提示词，而不是硬编码"
+    },
+    {
+      "en": "Build a supervisor that delegates with `handoffs`, test its routing, and fix a routing gap by editing its YAML instructions",
+      "zh": "构建一个通过 `handoffs` 委派任务的监督者，测试其路由，并通过编辑 YAML 指令修复路由缺口"
+    },
+    {
+      "en": "Store traces in Unity Catalog and combine a multi-agent run into one trace with `@mlflow.trace` and `mlflow.start_span`",
+      "zh": "把追踪存入 Unity Catalog，并用 `@mlflow.trace` 和 `mlflow.start_span` 把多智能体运行合并为一条追踪"
+    },
+    {
+      "en": "Choose between handoffs, agents-as-tools and code-driven patterns for a given requirement",
+      "zh": "针对给定需求，在移交、智能体即工具和代码驱动模式之间做出选择"
+    }
+  ],
+  "setup": {
+    "en": "- **Compute:** serverless notebook, environment version 6. Cells use top-level `await`, which serverless supports.\n- **Catalog and schema:** `<catalog>.<schema>` (the course uses `agent_training`).\n- **Model:** the Unity Catalog model service `<catalog>.<schema>.agent-training-model`, which routes through Unity Gateway (the exam guide says AI Gateway) to `databricks-gpt-5-2`.\n- **Tools:** the UC functions `classify_price_tier` (Python) and `neighborhood_summary` (SQL table function), registered by the classroom setup over `sf_airbnb_listings`.\n- **Configs:** the folder `agent_config/` with `supervisor_agent.yaml`, `data_analyst_agent.yaml` and `business_data_analyst_agent.yaml`.\n- **Libraries:** `openai-agents`, `databricks-openai`, `databricks-mcp`, `databricks-sdk`, `unitycatalog-ai[databricks]`, `mlflow` 3, `pyyaml`, `nest-asyncio`.\n- **Note:** storing traces in Unity Catalog was a Beta feature during the course.",
+    "zh": "- **计算：** serverless notebook，环境版本 6。代码单元使用顶层 `await`，serverless 支持这种写法。\n- **Catalog 和 schema：** `<catalog>.<schema>`（课程使用 `agent_training`）。\n- **模型：** Unity Catalog 模型服务 `<catalog>.<schema>.agent-training-model`，经 Unity Gateway（考试大纲称为 AI Gateway）路由到 `databricks-gpt-5-2`。\n- **工具：** 课堂初始化脚本基于 `sf_airbnb_listings` 注册的 UC 函数 `classify_price_tier`（Python）和 `neighborhood_summary`（SQL 表函数）。\n- **配置：** 文件夹 `agent_config/`，内含 `supervisor_agent.yaml`、`data_analyst_agent.yaml` 和 `business_data_analyst_agent.yaml`。\n- **库：** `openai-agents`、`databricks-openai`、`databricks-mcp`、`databricks-sdk`、`unitycatalog-ai[databricks]`、`mlflow` 3、`pyyaml`、`nest-asyncio`。\n- **注意：** 课程期间，把追踪存入 Unity Catalog 是 Beta 功能。"
+  },
+  "concepts": [
+    {
+      "id": "c-routing",
+      "heading": {
+        "en": "Three lines point the SDK at Databricks",
+        "zh": "三行代码把 SDK 指向 Databricks"
+      },
+      "body": {
+        "en": "The OpenAI Agents SDK talks to OpenAI by default. Three calls redirect it:\n- `set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))` sends every model call to Databricks, through Unity Gateway.\n- `set_default_openai_api(\"chat_completions\")` uses the Chat Completions protocol that Databricks model services speak.\n- `set_trace_processors([])` turns off the SDK's own exporter to OpenAI, so MLflow becomes the only trace sink.\n\nAn `Agent`'s `model` is then a **model service** name such as `<catalog>.<schema>.agent-training-model`. Because the service is a Unity Catalog object, access is governed by UC permissions, and the model behind it can change without touching agent code.",
+        "zh": "OpenAI Agents SDK 默认与 OpenAI 通信。三个调用可以改变它的方向：\n- `set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))` 让每次模型调用都经 Unity Gateway 发往 Databricks。\n- `set_default_openai_api(\"chat_completions\")` 使用 Databricks 模型服务支持的 Chat Completions 协议。\n- `set_trace_processors([])` 关闭 SDK 自带的、向 OpenAI 导出的追踪器，让 MLflow 成为唯一的追踪去向。\n\n之后 `Agent` 的 `model` 就是一个 **模型服务** 名称，例如 `<catalog>.<schema>.agent-training-model`。由于该服务是 Unity Catalog 对象，访问由 UC 权限治理，其背后的模型也可以更换而不必改动智能体代码。"
+      }
+    },
+    {
+      "id": "c-patterns",
+      "heading": {
+        "en": "Orchestration patterns: who decides what happens next",
+        "zh": "编排模式：由谁决定下一步"
+      },
+      "body": {
+        "en": "| Pattern | Who decides | Who answers the user | SDK shape |\n|---|---|---|---|\n| Handoffs | The LLM | The specialist that took over | `Agent(handoffs=[a, b])` |\n| Agents as tools | The LLM | The manager, which combines results | `Agent(tools=[a.as_tool(...)])` |\n| Sequential chaining | Your code | The last agent | `Runner.run(a2, r1.to_input_list())` |\n| Parallel execution | Your code | Your code combines | `asyncio.gather(Runner.run(...), ...)` |\n| Feedback loop | Your code plus an evaluator agent | The generator once approved | evaluator with `output_type` |\n\nLLM-driven patterns are flexible; code-driven patterns are predictable in speed, cost and order. The lab uses handoffs; the exercises try the others.",
+        "zh": "| 模式 | 谁做决定 | 谁回答用户 | SDK 写法 |\n|---|---|---|---|\n| 移交（handoffs） | LLM | 接手的专家 | `Agent(handoffs=[a, b])` |\n| 智能体即工具 | LLM | 汇总结果的管理者 | `Agent(tools=[a.as_tool(...)])` |\n| 顺序串联 | 你的代码 | 最后一个智能体 | `Runner.run(a2, r1.to_input_list())` |\n| 并行执行 | 你的代码 | 由你的代码汇总 | `asyncio.gather(Runner.run(...), ...)` |\n| 反馈循环 | 你的代码加一个评估智能体 | 通过评估后的生成者 | 带 `output_type` 的评估者 |\n\nLLM 驱动的模式灵活；代码驱动的模式在速度、成本和顺序上可预测。本实验使用移交；练习中尝试其他模式。"
+      }
+    },
+    {
+      "id": "c-mcpserver",
+      "heading": {
+        "en": "`McpServer`: governed tools for SDK agents",
+        "zh": "`McpServer`：供 SDK 智能体使用的受治理工具"
+      },
+      "body": {
+        "en": "`McpServer` from `databricks_openai.agents` extends the SDK's `MCPServerStreamableHttp`. It adds Databricks OAuth (tokens refresh automatically from your `WorkspaceClient`), builds managed MCP URLs for you, and wraps every `call_tool` in an MLflow `TOOL` span. Ways to create one:\n- `McpServer(url=...)` for any MCP endpoint.\n- `McpServer.from_uc_function(catalog, schema, function_name)` scoped to a single UC function.\n- `McpServer.from_vector_search(catalog, schema, index_name)` for an AI Search (formerly Vector Search) index.\n\nIt is an **async context manager**: the connection must be open (`async with server:`) while the agent runs. Pass it as `mcp_servers=[server]` instead of `tools=[...]`, and the agent discovers tools at runtime. In notebooks, `DatabricksMCPClient` is the simpler synchronous client for listing and testing.\n\nThe Academy courses differ here: 5855 describes the UC functions MCP server as legacy in favour of `UCFunctionToolkit`, while this course (5856) uses `McpServer.from_uc_function`. Know both.",
+        "zh": "`databricks_openai.agents` 中的 `McpServer` 继承自 SDK 的 `MCPServerStreamableHttp`。它加入了 Databricks OAuth（令牌会根据你的 `WorkspaceClient` 自动刷新），替你构建托管 MCP URL，并把每次 `call_tool` 包装成 MLflow 的 `TOOL` span。创建方式：\n- `McpServer(url=...)`，用于任意 MCP 端点。\n- `McpServer.from_uc_function(catalog, schema, function_name)`，只限定于一个 UC 函数。\n- `McpServer.from_vector_search(catalog, schema, index_name)`，用于 AI Search（原 Vector Search）索引。\n\n它是一个 **异步上下文管理器**：智能体运行期间连接必须保持打开（`async with server:`）。把它作为 `mcp_servers=[server]` 传入，而不是 `tools=[...]`，智能体就会在运行时发现工具。在 notebook 中，`DatabricksMCPClient` 是用于列出和测试工具的更简单的同步客户端。\n\nAcademy 课程在这里有分歧：5855 把 UC 函数 MCP 服务器描述为旧方案，推荐 `UCFunctionToolkit`，而本课程（5856）使用 `McpServer.from_uc_function`。两者都要了解。"
+      }
+    },
+    {
+      "id": "c-traces",
+      "heading": {
+        "en": "Why one run produces many traces, and how to make it one",
+        "zh": "为什么一次运行会产生多条追踪，以及如何合并为一条"
+      },
+      "body": {
+        "en": "`mlflow.openai.autolog()` patches the OpenAI client, so every model call becomes its own top-level trace. A single `Runner.run()` usually makes two calls (decide on a tool, then write the answer), and a supervisor run makes more, so you get scattered fragments.\n\nThe fix is a parent span: decorate the function that runs the whole flow with `@mlflow.trace(span_type=\"AGENT\", name=...)`. Every autologged call, tool span and handoff inside it nests under that root. Use `with mlflow.start_span(name=...) as span:` to add a labelled child step such as a routing decision, and record its data with `span.set_inputs()` and `span.set_outputs()`.\n\nWith `mlflow.set_experiment(..., trace_location=UnityCatalog(...))`, traces land in Unity Catalog tables and views (for example `<prefix>_otel_spans` and `<prefix>_trace_unified`) that you can query with SQL.",
+        "zh": "`mlflow.openai.autolog()` 会给 OpenAI 客户端打补丁，因此每次模型调用都会成为独立的顶层追踪。一次 `Runner.run()` 通常会调用两次模型（决定使用哪个工具，然后撰写回答），监督者的运行还会更多，于是你得到的是零散的片段。\n\n解决办法是一个父 span：用 `@mlflow.trace(span_type=\"AGENT\", name=...)` 装饰运行整个流程的函数。函数内部的每次自动记录的调用、工具 span 和移交，都会嵌套在这个根节点之下。用 `with mlflow.start_span(name=...) as span:` 添加一个带标签的子步骤（例如路由决策），并用 `span.set_inputs()` 和 `span.set_outputs()` 记录其数据。\n\n使用 `mlflow.set_experiment(..., trace_location=UnityCatalog(...))` 后，追踪会写入 Unity Catalog 的表和视图（例如 `<prefix>_otel_spans` 和 `<prefix>_trace_unified`），可以用 SQL 查询。"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "title": {
+        "en": "Part 1. A single agent with a prototype tool",
+        "zh": "第 1 部分：带原型工具的单个智能体"
+      },
+      "intro": {
+        "en": "Configure the SDK, prototype a tool with `@function_tool`, load the agent's settings from YAML, and run it.",
+        "zh": "配置 SDK，用 `@function_tool` 做工具原型，从 YAML 加载智能体设置，然后运行它。"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "title": {
+            "en": "Route the SDK through Databricks",
+            "zh": "让 SDK 经由 Databricks 路由"
+          },
+          "explain": {
+            "en": "Run this once per notebook before creating any agent. It replaces the SDK's default OpenAI client and protocol and disables its own trace exporter.",
+            "zh": "在创建任何智能体之前，每个 notebook 运行一次。它会替换 SDK 默认的 OpenAI 客户端和协议，并关闭 SDK 自带的追踪导出器。"
+          },
+          "code": {
+            "en": "from agents import Agent, Runner, function_tool, set_default_openai_api, set_default_openai_client\nfrom agents.tracing import set_trace_processors\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport logging\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))  # model services via Unity Gateway\nset_default_openai_api(\"chat_completions\")\nset_trace_processors([])  # disable the OpenAI trace exporter; MLflow handles tracing\nlogging.getLogger(\"openai\").setLevel(logging.WARNING)",
+            "zh": "from agents import Agent, Runner, function_tool, set_default_openai_api, set_default_openai_client\nfrom agents.tracing import set_trace_processors\nfrom databricks_openai import AsyncDatabricksOpenAI\nimport logging\n\nset_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))  # 经 Unity Gateway 调用模型服务\nset_default_openai_api(\"chat_completions\")\nset_trace_processors([])  # 关闭 OpenAI 追踪导出器；由 MLflow 负责追踪\nlogging.getLogger(\"openai\").setLevel(logging.WARNING)"
+          },
+          "lang": "python",
+          "why": {
+            "en": "Agent code below stays plain OpenAI Agents SDK. Only these lines know about Databricks, which keeps the agent portable.",
+            "zh": "下面的智能体代码保持为纯粹的 OpenAI Agents SDK 写法。只有这几行知道 Databricks 的存在，这让智能体保持可移植。"
+          },
+          "pitfall": {
+            "en": "Skipping `set_default_openai_api(\"chat_completions\")` leaves the SDK on its default Responses protocol, and calls to the model service fail. Skipping `set_trace_processors([])` makes the SDK try to export traces to OpenAI.",
+            "zh": "省略 `set_default_openai_api(\"chat_completions\")` 会让 SDK 停留在默认的 Responses 协议上，对模型服务的调用会失败。省略 `set_trace_processors([])` 会让 SDK 尝试把追踪导出到 OpenAI。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "3.1",
+              "anchor": "ac3",
+              "why": {
+                "en": "The routing setup and the supervisor pattern as the exam lesson frames them.",
+                "zh": "考试课程中对路由设置和监督者模式的讲解。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": {
+            "en": "Prototype `classify_price_tier` with `@function_tool`",
+            "zh": "用 `@function_tool` 做 `classify_price_tier` 的原型"
+          },
+          "explain": {
+            "en": "The decorator reads the function name, type hints and docstring and turns them into the tool schema the model sees. The function maps a nightly price to one of four SF market tiers and returns JSON.\n\n| Tier | Price | Band |\n|---|---|---|\n| Budget | under $100 | bottom 25% |\n| Mid-Range | $100 to $174 | 25-50% |\n| Premium | $175 to $299 | 50-75% |\n| Luxury | $300 and up | top 25% |",
+            "zh": "这个装饰器读取函数名、类型提示和 docstring，把它们转换成模型看到的工具 schema。函数把每晚价格映射到旧金山市场的四个档位之一，并返回 JSON。\n\n| 档位 | 价格 | 分位区间 |\n|---|---|---|\n| Budget | 低于 $100 | 后 25% |\n| Mid-Range | $100 至 $174 | 25-50% |\n| Premium | $175 至 $299 | 50-75% |\n| Luxury | $300 及以上 | 前 25% |"
+          },
+          "code": "@function_tool\ndef classify_price_tier(price: float) -> str:\n    \"\"\"Classify an Airbnb listing price into a market tier based on SF pricing distribution.\n\n    Useful for questions like: 'Is $180/night a good deal in SF?'\n    Returns a JSON object with tier, percentile_band, and a short interpretation.\n\n    Args:\n        price: Nightly listing price in USD.\n    \"\"\"\n    import json\n    tiers = [\n        (100, \"Budget\", \"bottom 25%\", \"Well below the SF market average.\"),\n        (175, \"Mid-Range\", \"25-50%\", \"Around the SF market median.\"),\n        (300, \"Premium\", \"50-75%\", \"Above average for SF listings.\"),\n        (float(\"inf\"), \"Luxury\", \"top 25%\", \"Among the most expensive listings in SF.\"),\n    ]\n    if price < 0:\n        return json.dumps({\"error\": \"Price must be a positive value.\"})\n    for threshold, tier, band, interpretation in tiers:\n        if price < threshold:\n            return json.dumps({\"price\": price, \"tier\": tier,\n                               \"percentile_band\": band, \"interpretation\": interpretation})\n\nprint(f\"Defined tool: {classify_price_tier.name}\")",
+          "lang": "python",
+          "output": "Defined tool: classify_price_tier",
+          "why": {
+            "en": "A decorated function is the fastest way to see whether an agent calls a tool correctly. It lives only in this notebook session, which is why Part 2 moves it to Unity Catalog.",
+            "zh": "带装饰器的函数是检验智能体能否正确调用工具的最快方式。它只存在于当前 notebook 会话中，所以第 2 部分要把它移到 Unity Catalog。"
+          }
+        },
+        {
+          "id": "s3",
+          "title": {
+            "en": "Load the agent config from YAML and create the agent",
+            "zh": "从 YAML 加载智能体配置并创建智能体"
+          },
+          "explain": {
+            "en": "Each agent has a YAML file with three keys: `name`, `llm_endpoint` (the model service name) and `system_prompt`. The notebook combines `llm_endpoint` with your catalog and schema into the service's fully qualified name and passes the prompt as `instructions`.",
+            "zh": "每个智能体都有一个 YAML 文件，包含三个键：`name`、`llm_endpoint`（模型服务名称）和 `system_prompt`。notebook 把 `llm_endpoint` 与你的 catalog 和 schema 拼成服务的完全限定名，并把提示词作为 `instructions` 传入。"
+          },
+          "code": "import yaml\nfrom pathlib import Path\n\ncfg = yaml.safe_load(Path(\"./agent_config/data_analyst_agent.yaml\").read_text())\nmodel_fqn = f\"{catalog_name}.{schema_name}.{cfg['llm_endpoint']}\"\n\ndata_analyst_agent = Agent(\n    name=cfg[\"name\"],\n    instructions=cfg[\"system_prompt\"],\n    model=model_fqn,\n    tools=[classify_price_tier],\n)\nprint(f\"Created agent: {data_analyst_agent.name}\")\nprint(f\"  Model: {data_analyst_agent.model}\")\nprint(f\"  Tools: {[t.name for t in data_analyst_agent.tools]}\")",
+          "lang": "python",
+          "output": "Created agent: Data Analyst\n  Model: <catalog>.<schema>.agent-training-model\n  Tools: ['classify_price_tier']",
+          "why": {
+            "en": "Prompts and names now live outside the code. A reviewer can change behaviour with a YAML diff, and the same notebook can run different agents by pointing at different files.",
+            "zh": "提示词和名称现在位于代码之外。审阅者可以通过 YAML 差异来修改行为，同一个 notebook 也可以指向不同文件来运行不同的智能体。"
+          },
+          "pitfall": {
+            "en": "The YAML stores only the service name (`agent-training-model`). Passing it as `model` without the catalog and schema prefix fails to resolve the service.",
+            "zh": "YAML 中只保存服务名称（`agent-training-model`）。不加 catalog 和 schema 前缀就把它作为 `model` 传入，会无法解析该服务。"
+          }
+        },
+        {
+          "id": "s4",
+          "title": {
+            "en": "Run the agent on three questions",
+            "zh": "用三个问题运行智能体"
+          },
+          "explain": {
+            "en": "`await Runner.run(agent, input)` runs the full loop: the model decides whether to call a tool, the SDK executes it, and the model writes the final answer. The third question checks that the agent calls the tool once per price.",
+            "zh": "`await Runner.run(agent, input)` 运行完整的循环：模型决定是否调用工具，SDK 执行工具，模型写出最终回答。第三个问题检验智能体是否对每个价格各调用一次工具。"
+          },
+          "code": "for query in [\"Is $150/night a good deal in SF?\",\n              \"What tier would a $500/night luxury listing fall into?\",\n              \"Classify these prices: $80, $200, $350\"]:\n    result = await Runner.run(data_analyst_agent, query)\n    print(f\"User:     {query}\")\n    print(f\"Response: {result.final_output}\\n\")",
+          "lang": "python",
+          "output": "User:     Is $150/night a good deal in SF?\nResponse: $150/night is Mid-Range (25-50% band), around the SF market median ...\n\nUser:     What tier would a $500/night luxury listing fall into?\nResponse: $500/night is in the Luxury tier (top 25%) ...\n\nUser:     Classify these prices: $80, $200, $350\nResponse: $80: Budget (bottom 25%); $200: Premium (50-75%); $350: Luxury (top 25%) ...",
+          "why": {
+            "en": "`final_output` is the answer text. The `RunResult` also carries the items the run produced (tool calls and outputs), which you will inspect through traces.",
+            "zh": "`final_output` 是回答文本。`RunResult` 还包含本次运行产生的条目（工具调用及其输出），稍后你会通过追踪来查看它们。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": {
+        "en": "Part 2. Govern the tool and trace the agent",
+        "zh": "第 2 部分：治理工具并追踪智能体"
+      },
+      "intro": {
+        "en": "Follow the recommended progression: prototype, register to Unity Catalog, expose through MCP. Turn on tracing to Unity Catalog on the way.",
+        "zh": "遵循推荐的演进路径：原型、注册到 Unity Catalog、通过 MCP 暴露。途中开启写入 Unity Catalog 的追踪。"
+      },
+      "steps": [
+        {
+          "id": "s5",
+          "title": {
+            "en": "Register the same logic as a UC function",
+            "zh": "把同样的逻辑注册为 UC 函数"
+          },
+          "explain": {
+            "en": "Register a plain copy of the function (no decorator) with `DatabricksFunctionClient`; the demo names it `classify_price_uc`. Then call it in SQL to confirm it works where every agent will reach it.",
+            "zh": "用 `DatabricksFunctionClient` 注册该函数的一个普通副本（不带装饰器）；演示中将其命名为 `classify_price_uc`。然后在 SQL 中调用它，确认它在所有智能体将要访问的地方能正常工作。"
+          },
+          "code": "from unitycatalog.ai.core.databricks import DatabricksFunctionClient\n\ndef classify_price_uc(price: float) -> str:\n    \"\"\"...same docstring and body as classify_price_tier in step 2...\"\"\"\n    ...\n\nfunction_info = DatabricksFunctionClient().create_python_function(\n    func=classify_price_uc, catalog=catalog_name, schema=schema_name, replace=True)\nprint(f\"Created UC function: {function_info.full_name}\")\n\ndisplay(spark.sql(f\"SELECT {catalog_name}.{schema_name}.classify_price_uc(150.0) AS result\"))",
+          "lang": "python",
+          "output": "Created UC function: <catalog>.<schema>.classify_price_uc\n\nresult\n{\"price\": 150.0, \"tier\": \"Mid-Range\", \"percentile_band\": \"25-50%\", \"interpretation\": \"Around the SF market median.\"}",
+          "why": {
+            "en": "The `@function_tool` version is local and ungoverned. The UC version has permissions, lineage and a stable name that any agent, in any framework, can call.",
+            "zh": "`@function_tool` 版本是本地的、未受治理的。UC 版本拥有权限、血缘和稳定的名称，任何框架中的任何智能体都能调用它。"
+          },
+          "pitfall": {
+            "en": "Do not register the decorated object. `@function_tool` returns an SDK tool wrapper, not a plain function, so register an undecorated copy.",
+            "zh": "不要注册带装饰器的对象。`@function_tool` 返回的是 SDK 的工具包装对象，而不是普通函数，所以要注册一个未加装饰器的副本。"
+          }
+        },
+        {
+          "id": "s6",
+          "title": {
+            "en": "Send traces to Unity Catalog",
+            "zh": "把追踪发送到 Unity Catalog"
+          },
+          "explain": {
+            "en": "Turn on OpenAI autologging, then set an experiment whose `trace_location` is a `UnityCatalog` object. MLflow creates tables and views in your schema with the prefix you choose (`oai_sa` for \"OpenAI single agent\").",
+            "zh": "开启 OpenAI 自动记录，然后设置一个 `trace_location` 为 `UnityCatalog` 对象的实验。MLflow 会在你的 schema 中，以你选定的前缀（`oai_sa`，表示 “OpenAI single agent”）创建表和视图。"
+          },
+          "code": "import mlflow\nfrom mlflow.entities.trace_location import UnityCatalog\n\nmlflow.openai.autolog()\n\nuc = UnityCatalog(catalog_name=catalog_name, schema_name=schema_name, table_prefix=\"oai_sa\")\nmlflow.set_experiment(experiment_name=f\"/Users/{username}/oai-sa-sdk-training\", trace_location=uc)\n\nresult = await Runner.run(data_analyst_agent, \"I found a listing for $225/night in the Mission. Is that fair?\")\nprint(result.final_output)",
+          "lang": "python",
+          "output": "$225/night falls in the Premium tier (50-75%), above average for SF ...\n\n(Catalog Explorer now shows oai_sa_otel_logs, oai_sa_otel_spans, oai_sa_otel_annotations, ... and the views oai_sa_trace_unified, oai_sa_trace_metadata)",
+          "why": {
+            "en": "Traces in Unity Catalog are governed tables: grant access like any table, join them with other data, and query them with SQL or Genie.",
+            "zh": "Unity Catalog 中的追踪是受治理的表：可以像任何表一样授权、与其他数据关联，并用 SQL 或 Genie 查询。"
+          },
+          "pitfall": {
+            "en": "This single question produces **two** traces in the experiment, one per model call (choose the tool, then answer). That is expected with autolog alone; step 8 fixes it.",
+            "zh": "这一个问题会在实验中产生 **两条** 追踪，每次模型调用一条（选择工具，然后回答）。仅使用自动记录时这是预期行为；第 8 步会解决它。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "Where traces appear in the Experiments UI.",
+                "zh": "追踪在 Experiments 界面中的位置。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "title": {
+            "en": "Swap the local tool for `McpServer.from_uc_function`",
+            "zh": "把本地工具换成 `McpServer.from_uc_function`"
+          },
+          "explain": {
+            "en": "Create an MCP server scoped to the one UC function and pass it as `mcp_servers=[...]` instead of `tools=[...]`. The agent now discovers the tool at runtime from the managed MCP endpoint.",
+            "zh": "创建一个只限定于该 UC 函数的 MCP 服务器，并把它作为 `mcp_servers=[...]` 传入，而不是 `tools=[...]`。智能体现在会在运行时从托管 MCP 端点发现工具。"
+          },
+          "code": {
+            "en": "from databricks_openai.agents import McpServer\n\nmcp_server = McpServer.from_uc_function(\n    catalog=catalog_name, schema=schema_name, function_name=\"classify_price_uc\", timeout=60.0)\n\ndata_analyst_mcp_agent = Agent(\n    name=\"Data Analyst\",\n    instructions=\"You help users understand SF Airbnb prices. Use the price tier tool. Be concise.\",\n    model=model_fqn,\n    mcp_servers=[mcp_server],  # used to be tools=[classify_price_tier]\n)",
+            "zh": "from databricks_openai.agents import McpServer\n\nmcp_server = McpServer.from_uc_function(\n    catalog=catalog_name, schema=schema_name, function_name=\"classify_price_uc\", timeout=60.0)\n\ndata_analyst_mcp_agent = Agent(\n    name=\"Data Analyst\",\n    instructions=\"You help users understand SF Airbnb prices. Use the price tier tool. Be concise.\",\n    model=model_fqn,\n    mcp_servers=[mcp_server],  # 原来是 tools=[classify_price_tier]\n)"
+          },
+          "lang": "python",
+          "why": {
+            "en": "Scoping a server to one function means the agent can see only that tool, even if the schema holds dozens. Least privilege for tools, enforced by configuration rather than prompting.",
+            "zh": "把服务器限定到一个函数，意味着即使 schema 中有几十个函数，智能体也只能看到这一个工具。这是工具层面的最小权限，由配置而非提示词来保证。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.4",
+              "anchor": "s2",
+              "why": {
+                "en": "Managed MCP servers and when to use them.",
+                "zh": "托管 MCP 服务器及其适用场景。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s8",
+          "title": {
+            "en": "Run inside one parent span",
+            "zh": "在一个父 span 中运行"
+          },
+          "explain": {
+            "en": "Wrap the MCP connection and the run in an `async def` decorated with `@mlflow.trace`. `async with mcp_server:` opens the HTTP connection before the run and closes it after, and every span inside nests under `data_analyst_mcp_execution`.",
+            "zh": "把 MCP 连接和运行包在一个用 `@mlflow.trace` 装饰的 `async def` 中。`async with mcp_server:` 在运行前打开 HTTP 连接、运行后关闭，内部的每个 span 都嵌套在 `data_analyst_mcp_execution` 之下。"
+          },
+          "code": {
+            "en": "@mlflow.trace(span_type=\"AGENT\", name=\"data_analyst_mcp_execution\")\nasync def run_data_analyst_mcp(question: str) -> str:\n    \"\"\"Run the agent with MCP tools as a single traced operation.\"\"\"\n    async with mcp_server:  # connection open for tools/list and tools/call\n        result = await Runner.run(data_analyst_mcp_agent, question)\n        return result.final_output\n\nprint(await run_data_analyst_mcp(\"Is $150/night a good deal in SF?\"))",
+            "zh": "@mlflow.trace(span_type=\"AGENT\", name=\"data_analyst_mcp_execution\")\nasync def run_data_analyst_mcp(question: str) -> str:\n    \"\"\"Run the agent with MCP tools as a single traced operation.\"\"\"\n    async with mcp_server:  # 为 tools/list 和 tools/call 保持连接打开\n        result = await Runner.run(data_analyst_mcp_agent, question)\n        return result.final_output\n\nprint(await run_data_analyst_mcp(\"Is $150/night a good deal in SF?\"))"
+          },
+          "lang": "python",
+          "output": "$150/night is Mid-Range (25-50%), right around the SF median ...\n\nTrace: data_analyst_mcp_execution (AGENT)\n  ├─ AsyncDatabricksCompletions (LLM: decide)\n  ├─ call_tool <catalog>__<schema>__classify_price_uc (TOOL)\n  └─ AsyncDatabricksCompletions (LLM: answer)",
+          "why": {
+            "en": "One trace now shows the whole story with per-step latency and tokens. Query it later with `SELECT * FROM <catalog>.<schema>.oai_sa_trace_unified`.",
+            "zh": "现在一条追踪就展示了完整过程，包括每一步的延迟和 token。之后可以用 `SELECT * FROM <catalog>.<schema>.oai_sa_trace_unified` 查询它。"
+          },
+          "pitfall": {
+            "en": "Calling `Runner.run()` on an MCP-backed agent outside `async with` fails because the server is not connected. Both `Runner.run()` and `McpServer` are async, so the wrapper must be `async def` and awaited.",
+            "zh": "在 `async with` 之外对使用 MCP 的智能体调用 `Runner.run()` 会失败，因为服务器尚未连接。`Runner.run()` 和 `McpServer` 都是异步的，所以包装函数必须是 `async def` 并被 await。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "6.2",
+              "anchor": "ac3",
+              "why": {
+                "en": "Traces in Unity Catalog and production tracing settings.",
+                "zh": "Unity Catalog 中的追踪与生产追踪设置。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": {
+        "en": "Part 3. A config-driven supervisor with handoffs",
+        "zh": "第 3 部分：由配置驱动、带移交的监督者"
+      },
+      "intro": {
+        "en": "Two specialists, each with one MCP-scoped tool, and a supervisor that only routes. All three are defined by YAML.",
+        "zh": "两个专家，各自拥有一个由 MCP 限定的工具，再加一个只负责路由的监督者。三者都由 YAML 定义。"
+      },
+      "steps": [
+        {
+          "id": "s9",
+          "title": {
+            "en": "Read the three YAML agent configs",
+            "zh": "阅读三个 YAML 智能体配置"
+          },
+          "explain": {
+            "en": "The supervisor's prompt is its routing table. It lists what goes to each worker by the worker's **name**, and ends with \"Never answer directly\". The workers' prompts name their one tool.",
+            "zh": "监督者的提示词就是它的路由表。它按工作者的 **名称** 列出各自负责的请求，并以 “Never answer directly” 结尾。工作者的提示词则点名各自唯一的工具。"
+          },
+          "code": {
+            "en": "# agent_config/supervisor_agent.yaml\nname: Supervisor\nllm_endpoint: agent-training-model\nsystem_prompt: |-\n  You are a supervisor agent that routes user requests to specialized workers.\n\n  Route to Data Analyst for:\n  - Price tier classification\n  - Whether a price is a good deal\n  - Price comparisons and evaluations\n\n  Route to Business Analyst for:\n  - Neighborhood summaries and comparisons\n  - Average prices by area\n  - Listing counts and room type mix\n  - Market trends and insights\n\n  Always delegate to the most appropriate worker. Never answer directly.\n---\n# agent_config/data_analyst_agent.yaml\nname: Data Analyst\nllm_endpoint: agent-training-model\nsystem_prompt: >-\n  You are a data analyst agent that classifies Airbnb listing prices into market\n  tiers. Use the classify_price_tier tool ... Always provide clear, concise answers.\n---\n# agent_config/business_data_analyst_agent.yaml\nname: Business Analyst\nllm_endpoint: agent-training-model\nsystem_prompt: >-\n  You are a business analyst agent that surfaces market insights about SF Airbnb\n  neighborhoods. Use the neighborhood_summary tool ... Provide actionable summaries.",
+            "zh": "# agent_config/supervisor_agent.yaml（监督者配置）\nname: Supervisor\nllm_endpoint: agent-training-model\nsystem_prompt: |-\n  You are a supervisor agent that routes user requests to specialized workers.\n\n  Route to Data Analyst for:\n  - Price tier classification\n  - Whether a price is a good deal\n  - Price comparisons and evaluations\n\n  Route to Business Analyst for:\n  - Neighborhood summaries and comparisons\n  - Average prices by area\n  - Listing counts and room type mix\n  - Market trends and insights\n\n  Always delegate to the most appropriate worker. Never answer directly.\n---\n# agent_config/data_analyst_agent.yaml（数据分析师配置）\nname: Data Analyst\nllm_endpoint: agent-training-model\nsystem_prompt: >-\n  You are a data analyst agent that classifies Airbnb listing prices into market\n  tiers. Use the classify_price_tier tool ... Always provide clear, concise answers.\n---\n# agent_config/business_data_analyst_agent.yaml（业务分析师配置）\nname: Business Analyst\nllm_endpoint: agent-training-model\nsystem_prompt: >-\n  You are a business analyst agent that surfaces market insights about SF Airbnb\n  neighborhoods. Use the neighborhood_summary tool ... Provide actionable summaries."
+          },
+          "lang": "yaml",
+          "why": {
+            "en": "`|-` keeps line breaks, which the supervisor's bulleted routing table needs; `>-` folds lines into one paragraph, fine for the workers. All three point at the same model service, so changing the model is a one-line edit per file.",
+            "zh": "`|-` 会保留换行，监督者的分条路由表需要这一点；`>-` 会把多行折叠成一段，用于工作者正合适。三者都指向同一个模型服务，因此更换模型只需在每个文件里改一行。"
+          },
+          "pitfall": {
+            "en": "The worker names in the supervisor prompt must match the `name` fields exactly. The SDK also builds the handoff tool names from them (`transfer_to_Data_Analyst`), so renaming a worker in one file and not the other breaks routing silently.",
+            "zh": "监督者提示词中的工作者名称必须与 `name` 字段完全一致。SDK 也会据此生成移交工具名（`transfer_to_Data_Analyst`），所以只在一个文件中重命名工作者，会悄无声息地破坏路由。"
+          }
+        },
+        {
+          "id": "s10",
+          "title": {
+            "en": "Build two MCP-scoped workers from config",
+            "zh": "根据配置构建两个限定 MCP 的工作者"
+          },
+          "explain": {
+            "en": "Load all three configs into a dict, then give each worker its own `McpServer` scoped to exactly one UC function: `classify_price_tier` for the Data Analyst and `neighborhood_summary` for the Business Analyst.",
+            "zh": "把三个配置都加载到一个字典中，然后为每个工作者分配各自的 `McpServer`，并精确限定到一个 UC 函数：数据分析师用 `classify_price_tier`，业务分析师用 `neighborhood_summary`。"
+          },
+          "code": "from databricks.sdk import WorkspaceClient\nws = WorkspaceClient()\n\nagent_files = {\"da\": \"data_analyst_agent\", \"ba\": \"business_data_analyst_agent\", \"sa\": \"supervisor_agent\"}\nagents = {k: yaml.safe_load(Path(f\"./agent_config/{f}.yaml\").read_text()) for k, f in agent_files.items()}\nmodel_fqn = f\"{catalog_name}.{schema_name}.{agents['da']['llm_endpoint']}\"\n\nda_mcp_server = McpServer.from_uc_function(catalog=catalog_name, schema=schema_name,\n    function_name=\"classify_price_tier\", workspace_client=ws, timeout=60.0)\nba_mcp_server = McpServer.from_uc_function(catalog=catalog_name, schema=schema_name,\n    function_name=\"neighborhood_summary\", workspace_client=ws, timeout=60.0)\n\ndata_analyst_agent = Agent(name=agents[\"da\"][\"name\"], instructions=agents[\"da\"][\"system_prompt\"],\n                           model=model_fqn, mcp_servers=[da_mcp_server])\nbusiness_analyst_agent = Agent(name=agents[\"ba\"][\"name\"], instructions=agents[\"ba\"][\"system_prompt\"],\n                               model=model_fqn, mcp_servers=[ba_mcp_server])",
+          "lang": "python",
+          "why": {
+            "en": "Specialists with one or two tools pick tools more accurately and keep prompts short. Scoping by MCP server also means the Data Analyst physically cannot call `neighborhood_summary`.",
+            "zh": "只有一两个工具的专家能更准确地选择工具，提示词也更短。通过 MCP 服务器限定范围，还意味着数据分析师根本无法调用 `neighborhood_summary`。"
+          }
+        },
+        {
+          "id": "s11",
+          "title": {
+            "en": "Create the supervisor and test one handoff",
+            "zh": "创建监督者并测试一次移交"
+          },
+          "explain": {
+            "en": "The supervisor has no tools, only `handoffs`. The SDK turns each worker into a handoff tool named `transfer_to_{agent name}`. When the supervisor calls one, that worker becomes the active agent and answers the user directly. `result.last_agent` tells you who answered.",
+            "zh": "监督者没有工具，只有 `handoffs`。SDK 会把每个工作者转换成名为 `transfer_to_{agent name}` 的移交工具。监督者调用其中一个时，该工作者成为当前活动的智能体，并直接回答用户。`result.last_agent` 告诉你是谁作答的。"
+          },
+          "code": {
+            "en": "supervisor = Agent(\n    name=agents[\"sa\"][\"name\"],\n    instructions=agents[\"sa\"][\"system_prompt\"],\n    model=model_fqn,\n    handoffs=[data_analyst_agent, business_analyst_agent],\n)\n\nasync def ask_supervisor(query: str):\n    async with da_mcp_server, ba_mcp_server:  # both open: either worker may run\n        return await Runner.run(supervisor, query)\n\nresult = await ask_supervisor(\"Is $200/night a good deal for an Airbnb in SF?\")\nprint(f\"Handled by: {result.last_agent.name}\")\nprint(f\"Response:   {result.final_output}\")",
+            "zh": "supervisor = Agent(\n    name=agents[\"sa\"][\"name\"],\n    instructions=agents[\"sa\"][\"system_prompt\"],\n    model=model_fqn,\n    handoffs=[data_analyst_agent, business_analyst_agent],\n)\n\nasync def ask_supervisor(query: str):\n    async with da_mcp_server, ba_mcp_server:  # 两者都打开：任一工作者都可能运行\n        return await Runner.run(supervisor, query)\n\nresult = await ask_supervisor(\"Is $200/night a good deal for an Airbnb in SF?\")\nprint(f\"Handled by: {result.last_agent.name}\")\nprint(f\"Response:   {result.final_output}\")"
+          },
+          "lang": "python",
+          "output": "Handled by: Data Analyst\nResponse:   $200/night is in the Premium tier (50-75%), above average for SF ...",
+          "why": {
+            "en": "With handoffs, conversation ownership moves to the specialist. The supervisor does not post-process the answer, which keeps latency low and each prompt focused.",
+            "zh": "使用移交时，对话的所有权转移给专家。监督者不会对回答做后处理，这让延迟保持较低，每个提示词也保持专注。"
+          },
+          "pitfall": {
+            "en": "The `async with` must cover the whole run and include every server a worker might need. Opening only the Data Analyst's server makes business questions fail once the handoff happens.",
+            "zh": "`async with` 必须覆盖整次运行，并包含任何工作者可能需要的所有服务器。只打开数据分析师的服务器，会让业务问题在移交发生后失败。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "3.1",
+              "anchor": "ac1",
+              "why": {
+                "en": "Handoffs versus agents-as-tools and the code-driven patterns.",
+                "zh": "移交与智能体即工具以及代码驱动模式的对比。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s12",
+          "title": {
+            "en": "Test routing on mixed questions",
+            "zh": "用混合问题测试路由"
+          },
+          "explain": {
+            "en": "Write down the expected worker for each question, run them all, and mark mismatches. The last question mixes a price with a neighborhood: only `neighborhood_summary` knows the Mission's average, so it belongs to the Business Analyst, but the current rules do not say so.",
+            "zh": "写下每个问题期望的工作者，全部运行一遍，并标出不匹配项。最后一个问题把价格和街区混在一起：只有 `neighborhood_summary` 知道 Mission 的平均价，所以它应该归业务分析师，但当前规则并没有这样写。"
+          },
+          "code": "import pandas as pd\n\nDA, BA = agents[\"da\"][\"name\"], agents[\"ba\"][\"name\"]\ntest_queries = [\n    (\"Is $150/night a good deal in SF?\", DA),\n    (\"What is the average price in Mission?\", BA),\n    (\"Would $350/night be considered luxury?\", DA),\n    (\"Is the average price in Mission higher or lower than in Noe Valley?\", BA),\n    (\"Is $250/night expensive for the Mission?\", BA),  # needs the Mission average\n]\n\nasync def test_mixed_routing():\n    rows = []\n    async with da_mcp_server, ba_mcp_server:\n        for query, expected in test_queries:\n            actual = (await Runner.run(supervisor, query)).last_agent.name\n            rows.append({\"Query\": query, \"Expected\": expected, \"Actual\": actual,\n                         \"Status\": \"PASS\" if actual == expected else \"MISMATCH\"})\n    return rows\n\ndisplay(pd.DataFrame(await test_mixed_routing()))",
+          "lang": "python",
+          "output": "Query                                         Expected          Actual            Status\nIs $150/night a good deal in SF?              Data Analyst      Data Analyst      PASS\nWhat is the average price in Mission?         Business Analyst  Business Analyst  PASS\nWould $350/night be considered luxury?        Data Analyst      Data Analyst      PASS\nIs the average price in Mission higher ...    Business Analyst  Business Analyst  PASS\nIs $250/night expensive for the Mission?      Business Analyst  Data Analyst      MISMATCH",
+          "why": {
+            "en": "Routing is an LLM decision, so it needs tests like any other behaviour. \"Expensive\" sounds like price evaluation, so the supervisor guesses Data Analyst, whose tool only knows citywide tiers.",
+            "zh": "路由是 LLM 做出的决定，因此和其他行为一样需要测试。“expensive” 听起来像价格评估，所以监督者猜测交给数据分析师，而它的工具只知道全市范围的档位。"
+          },
+          "pitfall": {
+            "en": "A MISMATCH can appear on any row on any run. Run the table a few times; one PASS is weak evidence for a borderline question.",
+            "zh": "MISMATCH 可能在任何一次运行的任何一行出现。请多运行几次这张表；对于边界问题，一次 PASS 只是很弱的证据。"
+          }
+        },
+        {
+          "id": "s13",
+          "title": {
+            "en": "Fix routing in YAML, not in code",
+            "zh": "在 YAML 中修复路由，而不是在代码中"
+          },
+          "explain": {
+            "en": "Add an explicit rule under the Business Analyst list in `supervisor_agent.yaml`, keeping the YAML indentation, then reload the prompt, rebuild the supervisor and rerun the table.",
+            "zh": "在 `supervisor_agent.yaml` 的业务分析师列表下添加一条明确规则，保持 YAML 缩进，然后重新加载提示词、重建监督者，并重新运行这张表。"
+          },
+          "code": {
+            "en": "  Route to Business Analyst for:\n  - Neighborhood summaries and comparisons\n  - Average prices by area\n  - Listing counts and room type mix\n  - Market trends and insights\n  - Comparing a specific price to a specific neighborhood (for example,\n    \"Is $250/night expensive for the Mission?\"), because answering requires\n    that neighborhood's average price from neighborhood_summary\n# then in Python: reload agents[\"sa\"][\"system_prompt\"], rebuild supervisor, rerun test_mixed_routing()",
+            "zh": "  Route to Business Analyst for:\n  - Neighborhood summaries and comparisons\n  - Average prices by area\n  - Listing counts and room type mix\n  - Market trends and insights\n  - Comparing a specific price to a specific neighborhood (for example,\n    \"Is $250/night expensive for the Mission?\"), because answering requires\n    that neighborhood's average price from neighborhood_summary\n# 然后在 Python 中：重新加载 agents[\"sa\"][\"system_prompt\"]，重建 supervisor，再运行 test_mixed_routing()"
+          },
+          "lang": "yaml",
+          "output": "... Is $250/night expensive for the Mission?      Business Analyst  Business Analyst  PASS",
+          "why": {
+            "en": "The rule names the case, gives an example, and explains *why* (which tool has the data). Rules with a reason generalise better than bare keyword lists.",
+            "zh": "这条规则点明了情形、给出了示例，并解释了 *原因*（哪个工具有数据）。带理由的规则比单纯的关键词列表泛化得更好。"
+          },
+          "pitfall": {
+            "en": "Editing the file does nothing until you reload it and rebuild the `Agent`; the old instructions are stored in the existing object. Bad indentation inside the `|-` block also silently truncates or breaks the prompt.",
+            "zh": "只编辑文件不会生效，必须重新加载并重建 `Agent`；旧指令保存在现有对象中。`|-` 块内的缩进错误也会悄无声息地截断或破坏提示词。"
+          },
+          "links": [
+            {
+              "kind": "exam",
+              "id": "4.5",
+              "anchor": "s3",
+              "why": {
+                "en": "Versioning prompts like this one with the Prompt Registry.",
+                "zh": "用 Prompt Registry 为这类提示词做版本管理。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": {
+        "en": "Part 4. One trace for the whole orchestration",
+        "zh": "第 4 部分：整个编排只有一条追踪"
+      },
+      "intro": {
+        "en": "With autolog alone, a supervisor run is several separate traces. Build a traced wrapper so the routing decision and the worker run appear in one tree.",
+        "zh": "只用自动记录时，一次监督者运行会产生多条独立追踪。构建一个带追踪的包装函数，让路由决策和工作者运行出现在同一棵树中。"
+      },
+      "steps": [
+        {
+          "id": "s14",
+          "title": {
+            "en": "Trace the routing decision and the worker under one root",
+            "zh": "在一个根节点下追踪路由决策和工作者"
+          },
+          "explain": {
+            "en": "Wrap each worker in its own `@mlflow.trace(span_type=\"AGENT\")` function. Make a **router** agent that reuses the supervisor's prompt but has no handoffs, so it simply replies with a worker name. Record that decision in a `route_decision` child span, then call the matching traced worker, all inside the parent `supervisor_orchestration` span.",
+            "zh": "把每个工作者包在各自的 `@mlflow.trace(span_type=\"AGENT\")` 函数中。创建一个 **路由** 智能体，复用监督者的提示词但不带移交，于是它只会回复一个工作者名称。把这个决策记录在 `route_decision` 子 span 中，然后调用对应的带追踪的工作者，全部位于父 span `supervisor_orchestration` 之内。"
+          },
+          "code": {
+            "en": "mlflow.openai.autolog()\n\n@mlflow.trace(span_type=\"AGENT\", name=\"data_analyst_execution\")\nasync def run_data_analyst(question: str) -> str:\n    async with da_mcp_server:\n        return (await Runner.run(data_analyst_agent, question)).final_output\n\n@mlflow.trace(span_type=\"AGENT\", name=\"business_analyst_execution\")\nasync def run_business_analyst(question: str) -> str:\n    async with ba_mcp_server:\n        return (await Runner.run(business_analyst_agent, question)).final_output\n\nrouter_agent = Agent(name=\"Router\", instructions=agents[\"sa\"][\"system_prompt\"], model=model_fqn)\n\n@mlflow.trace(span_type=\"AGENT\", name=\"supervisor_orchestration\")\nasync def run_supervisor_traced(question: str) -> str:\n    with mlflow.start_span(name=\"route_decision\") as span:  # child span for routing\n        span.set_inputs({\"question\": question})\n        route = (await Runner.run(router_agent, question)).final_output.strip().lower()\n        span.set_outputs({\"route\": route})\n    if \"business\" in route:\n        return await run_business_analyst(question)\n    return await run_data_analyst(question)\n\nprint(await run_supervisor_traced(\"Is $200/night a good deal for an Airbnb in SF?\"))",
+            "zh": "mlflow.openai.autolog()\n\n@mlflow.trace(span_type=\"AGENT\", name=\"data_analyst_execution\")\nasync def run_data_analyst(question: str) -> str:\n    async with da_mcp_server:\n        return (await Runner.run(data_analyst_agent, question)).final_output\n\n@mlflow.trace(span_type=\"AGENT\", name=\"business_analyst_execution\")\nasync def run_business_analyst(question: str) -> str:\n    async with ba_mcp_server:\n        return (await Runner.run(business_analyst_agent, question)).final_output\n\nrouter_agent = Agent(name=\"Router\", instructions=agents[\"sa\"][\"system_prompt\"], model=model_fqn)\n\n@mlflow.trace(span_type=\"AGENT\", name=\"supervisor_orchestration\")\nasync def run_supervisor_traced(question: str) -> str:\n    with mlflow.start_span(name=\"route_decision\") as span:  # 用于路由的子 span\n        span.set_inputs({\"question\": question})\n        route = (await Runner.run(router_agent, question)).final_output.strip().lower()\n        span.set_outputs({\"route\": route})\n    if \"business\" in route:\n        return await run_business_analyst(question)\n    return await run_data_analyst(question)\n\nprint(await run_supervisor_traced(\"Is $200/night a good deal for an Airbnb in SF?\"))"
+          },
+          "lang": "python",
+          "output": "$200/night is in the Premium tier (50-75%) ...\n\nTrace: supervisor_orchestration (AGENT)\n  ├─ route_decision            outputs: {\"route\": \"data analyst\"}\n  │    └─ AsyncDatabricksCompletions\n  └─ data_analyst_execution (AGENT)\n       ├─ AsyncDatabricksCompletions\n       ├─ call_tool ...__classify_price_tier (TOOL)\n       └─ AsyncDatabricksCompletions",
+          "why": {
+            "en": "One tree shows the caller, the routing decision and the callee with its tool call. Debugging a bad route means opening one trace and reading `route_decision` outputs.",
+            "zh": "一棵树就展示了调用者、路由决策以及被调用者和它的工具调用。排查错误路由时，只需打开一条追踪并阅读 `route_decision` 的输出。"
+          },
+          "pitfall": {
+            "en": "The router returns free text and the code matches the substring \"business\". If the model answers \"Route to the Business Analyst\" it works, but \"the BA\" would fall through to the Data Analyst. In production, give the router an `output_type` (a Pydantic model or enum) so the route is structured.",
+            "zh": "路由智能体返回的是自由文本，代码匹配子串 \"business\"。如果模型回答 “Route to the Business Analyst” 就没问题，但回答 “the BA” 就会落到数据分析师。在生产环境中，请给路由智能体设置 `output_type`（Pydantic 模型或枚举），让路由结果结构化。"
+          },
+          "links": [
+            {
+              "kind": "101",
+              "id": "b07",
+              "anchor": "s-experiments",
+              "why": {
+                "en": "Open the trace tree in the experiment's Traces tab.",
+                "zh": "在实验的 Traces 标签页中打开追踪树。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "level": 1,
+      "title": {
+        "en": "Add a third worker from YAML",
+        "zh": "从 YAML 添加第三个工作者"
+      },
+      "task": {
+        "en": "Add a **Host Advisor** worker that answers \"how much could my listing earn per year\" questions with the `est_listing_value` UC function from lab h06. Create `agent_config/host_advisor_agent.yaml`, build the worker with its own scoped `McpServer`, add a routing rule to the supervisor YAML, and confirm that \"My 2-bedroom entire home rents for $250. What could it earn a year?\" is handled by Host Advisor.",
+        "zh": "添加一个 **Host Advisor** 工作者，使用实验 h06 中的 UC 函数 `est_listing_value` 回答“我的房源一年能赚多少”这类问题。创建 `agent_config/host_advisor_agent.yaml`，为该工作者配置专属的限定 `McpServer`，在监督者 YAML 中添加路由规则，并确认 “My 2-bedroom entire home rents for $250. What could it earn a year?” 由 Host Advisor 处理。"
+      },
+      "hints": [
+        {
+          "en": "Copy the structure of `data_analyst_agent.yaml`: `name`, `llm_endpoint`, `system_prompt`.",
+          "zh": "照搬 `data_analyst_agent.yaml` 的结构：`name`、`llm_endpoint`、`system_prompt`。"
+        },
+        {
+          "en": "Add a \"Route to Host Advisor for:\" block to the supervisor prompt that mentions annual revenue and earnings estimates.",
+          "zh": "在监督者提示词中添加 “Route to Host Advisor for:” 段落，提到年收入和收益估算。"
+        },
+        {
+          "en": "Remember to open the new server in `async with` along with the other two, and to rebuild the supervisor with three handoffs.",
+          "zh": "记得在 `async with` 中把新服务器与另外两个一起打开，并用三个移交重建监督者。"
+        }
+      ],
+      "solution": {
+        "en": "# agent_config/host_advisor_agent.yaml\n#   name: Host Advisor\n#   llm_endpoint: agent-training-model\n#   system_prompt: >-\n#     You advise SF Airbnb hosts on expected annual revenue. Use the est_listing_value\n#     tool with the nightly price in USD, bedroom count and exact room type. Show the figure.\n# supervisor_agent.yaml, new block before the last line:\n#   Route to Host Advisor for:\n#   - Expected yearly or annual revenue, income or earnings for a listing\n\nagents[\"ha\"] = yaml.safe_load(Path(\"./agent_config/host_advisor_agent.yaml\").read_text())\nagents[\"sa\"] = yaml.safe_load(Path(\"./agent_config/supervisor_agent.yaml\").read_text())\n\nha_mcp_server = McpServer.from_uc_function(catalog=catalog_name, schema=schema_name,\n    function_name=\"est_listing_value\", workspace_client=ws, timeout=60.0)\nhost_advisor_agent = Agent(name=agents[\"ha\"][\"name\"], instructions=agents[\"ha\"][\"system_prompt\"],\n                           model=model_fqn, mcp_servers=[ha_mcp_server])\n\nsupervisor = Agent(name=agents[\"sa\"][\"name\"], instructions=agents[\"sa\"][\"system_prompt\"], model=model_fqn,\n                   handoffs=[data_analyst_agent, business_analyst_agent, host_advisor_agent])\n\nasync with da_mcp_server, ba_mcp_server, ha_mcp_server:\n    result = await Runner.run(supervisor, \"My 2-bedroom entire home rents for $250. What could it earn a year?\")\nprint(result.last_agent.name, \"->\", result.final_output)  # Host Advisor -> about $88,147.50 ...",
+        "zh": "# agent_config/host_advisor_agent.yaml（房东顾问配置）\n#   name: Host Advisor\n#   llm_endpoint: agent-training-model\n#   system_prompt: >-\n#     You advise SF Airbnb hosts on expected annual revenue. Use the est_listing_value\n#     tool with the nightly price in USD, bedroom count and exact room type. Show the figure.\n# supervisor_agent.yaml，在最后一行之前新增：\n#   Route to Host Advisor for:\n#   - Expected yearly or annual revenue, income or earnings for a listing\n\nagents[\"ha\"] = yaml.safe_load(Path(\"./agent_config/host_advisor_agent.yaml\").read_text())\nagents[\"sa\"] = yaml.safe_load(Path(\"./agent_config/supervisor_agent.yaml\").read_text())\n\nha_mcp_server = McpServer.from_uc_function(catalog=catalog_name, schema=schema_name,\n    function_name=\"est_listing_value\", workspace_client=ws, timeout=60.0)\nhost_advisor_agent = Agent(name=agents[\"ha\"][\"name\"], instructions=agents[\"ha\"][\"system_prompt\"],\n                           model=model_fqn, mcp_servers=[ha_mcp_server])\n\nsupervisor = Agent(name=agents[\"sa\"][\"name\"], instructions=agents[\"sa\"][\"system_prompt\"], model=model_fqn,\n                   handoffs=[data_analyst_agent, business_analyst_agent, host_advisor_agent])\n\nasync with da_mcp_server, ba_mcp_server, ha_mcp_server:\n    result = await Runner.run(supervisor, \"My 2-bedroom entire home rents for $250. What could it earn a year?\")\nprint(result.last_agent.name, \"->\", result.final_output)  # Host Advisor -> 约 $88,147.50 ..."
+      },
+      "lang": "python",
+      "explain": {
+        "en": "Adding a capability is configuration plus one scoped server: a new YAML file, one routing block, one more handoff. The supervisor's code does not change shape, which is the point of the config-driven pattern. The worker's prompt repeats the tool's key argument rules, which reinforces what the h06 docstring already says.",
+        "zh": "新增能力只需要配置加一个限定的服务器：一个新的 YAML 文件、一段路由规则、多一个移交。监督者的代码结构不变，这正是配置驱动模式的意义。工作者的提示词重申了工具的关键参数规则，进一步强化了 h06 中 docstring 已有的说明。"
+      }
+    },
+    {
+      "id": "e2",
+      "level": 2,
+      "title": {
+        "en": "Agents as tools: one manager combines two specialists",
+        "zh": "智能体即工具：一个管理者汇总两个专家"
+      },
+      "task": {
+        "en": "Some questions need both workers, for example \"Is $250/night expensive for the Mission, and which SF price tier is it?\". Handoffs send it to one worker only. Build a **manager** agent that calls both specialists as tools with `as_tool()` and writes one combined answer.",
+        "zh": "有些问题需要两个工作者，例如 “Is $250/night expensive for the Mission, and which SF price tier is it?”。移交只会把它交给一个工作者。构建一个 **管理者** 智能体，用 `as_tool()` 把两个专家都作为工具调用，并写出一个综合回答。"
+      },
+      "hints": [
+        {
+          "en": "`agent.as_tool(tool_name=..., tool_description=...)` turns an agent into a tool; the description is what the manager reads.",
+          "zh": "`agent.as_tool(tool_name=..., tool_description=...)` 会把智能体变成工具；管理者读取的正是这段说明。"
+        },
+        {
+          "en": "The manager uses `tools=[...]`, not `handoffs=[...]`, so it keeps control and sees both outputs.",
+          "zh": "管理者使用 `tools=[...]` 而不是 `handoffs=[...]`，这样它保持控制权并能看到两份输出。"
+        },
+        {
+          "en": "Both MCP servers must be open while the manager runs, because the manager runs the workers.",
+          "zh": "管理者运行期间两个 MCP 服务器都必须打开，因为是管理者在运行工作者。"
+        }
+      ],
+      "solution": "manager = Agent(\n    name=\"Market Manager\",\n    instructions=(\"Answer SF Airbnb pricing questions. Call price_tier_specialist for citywide tiers \"\n                  \"and neighborhood_specialist for neighborhood averages. When a question needs both, \"\n                  \"call both and combine the results into one short answer with the numbers.\"),\n    model=model_fqn,\n    tools=[\n        data_analyst_agent.as_tool(\n            tool_name=\"price_tier_specialist\",\n            tool_description=\"Classifies a nightly price into an SF market tier (Budget to Luxury).\"),\n        business_analyst_agent.as_tool(\n            tool_name=\"neighborhood_specialist\",\n            tool_description=\"Returns a neighborhood's average price, listing count and room type mix.\"),\n    ],\n)\n\nasync with da_mcp_server, ba_mcp_server:\n    result = await Runner.run(manager, \"Is $250/night expensive for the Mission, and which SF price tier is it?\")\nprint(result.last_agent.name)   # Market Manager\nprint(result.final_output)",
+      "lang": "python",
+      "explain": {
+        "en": "With agents as tools the manager owns the conversation from start to finish: it calls both specialists, reads their outputs, and synthesises. `last_agent` stays \"Market Manager\", unlike a handoff. Choose this when one question spans several specialists or when you need a single voice in the answer; choose handoffs when one specialist can answer alone and you want lower latency.",
+        "zh": "在智能体即工具模式下，管理者从头到尾掌控对话：它调用两个专家，读取它们的输出并进行综合。与移交不同，`last_agent` 始终是 “Market Manager”。当一个问题跨越多个专家，或需要回答保持统一口径时选择这种模式；当一个专家就能独立回答、并希望降低延迟时选择移交。"
+      }
+    },
+    {
+      "id": "e3",
+      "level": 2,
+      "title": {
+        "en": "Parallel execution for a batch of prices",
+        "zh": "对一批价格并行执行"
+      },
+      "task": {
+        "en": "A host wants tiers for five candidate prices ($95, $140, $190, $260, $420) and the Mission summary, as fast as possible. Use code-driven parallel execution: run the Data Analyst once per price and the Business Analyst once, concurrently, inside one traced function, and print a combined report.",
+        "zh": "一位房东希望尽快得到五个候选价格（$95、$140、$190、$260、$420）的档位，以及 Mission 的街区概况。使用代码驱动的并行执行：在一个带追踪的函数中，对每个价格运行一次数据分析师，同时运行一次业务分析师，并发执行，然后打印汇总报告。"
+      },
+      "hints": [
+        {
+          "en": "`asyncio.gather(*coroutines)` runs independent `Runner.run(...)` calls at the same time.",
+          "zh": "`asyncio.gather(*coroutines)` 可以同时运行彼此独立的 `Runner.run(...)` 调用。"
+        },
+        {
+          "en": "Open both MCP servers once around the whole `gather`, not inside each task.",
+          "zh": "在整个 `gather` 外面只打开一次两个 MCP 服务器，而不是在每个任务内部打开。"
+        },
+        {
+          "en": "Decorate the outer function with `@mlflow.trace(span_type=\"AGENT\", name=\"price_batch\")` so all runs share one trace.",
+          "zh": "用 `@mlflow.trace(span_type=\"AGENT\", name=\"price_batch\")` 装饰外层函数，让所有运行共享一条追踪。"
+        }
+      ],
+      "solution": "import asyncio\n\n@mlflow.trace(span_type=\"AGENT\", name=\"price_batch\")\nasync def price_batch(prices: list[float], neighborhood: str) -> str:\n    async with da_mcp_server, ba_mcp_server:\n        tier_runs = [Runner.run(data_analyst_agent, f\"What tier is ${p:.0f}/night?\") for p in prices]\n        summary_run = Runner.run(business_analyst_agent, f\"Summarize the {neighborhood} neighborhood.\")\n        *tier_results, summary = await asyncio.gather(*tier_runs, summary_run)\n    lines = [f\"${p:.0f}: {r.final_output}\" for p, r in zip(prices, tier_results)]\n    return \"\\n\".join(lines + [\"\", f\"{neighborhood}: {summary.final_output}\"])\n\nprint(await price_batch([95, 140, 190, 260, 420], \"Mission\"))",
+      "lang": "python",
+      "explain": {
+        "en": "The six runs do not depend on each other, so code, not an LLM, should orchestrate them, and running them concurrently cuts wall-clock time to roughly the slowest run. The single parent span keeps all six runs in one trace, so you can compare their latency side by side.",
+        "zh": "这六次运行彼此独立，所以应该由代码而不是 LLM 来编排；并发运行能把总耗时缩短到大约最慢那一次的时长。单个父 span 让六次运行都位于一条追踪中，便于并排比较它们的延迟。"
+      }
+    },
+    {
+      "id": "e4",
+      "level": 3,
+      "title": {
+        "en": "A feedback loop with a structured evaluator",
+        "zh": "带结构化评估者的反馈循环"
+      },
+      "task": {
+        "en": "Stakeholders want a three-sentence market summary for a neighborhood that always cites the average price and the listing count. Build a feedback loop: the Business Analyst drafts, an evaluator agent with a Pydantic `output_type` returns `approved` and `feedback`, and the draft is revised until approved or three iterations pass. Trace the loop as one span.",
+        "zh": "相关人员需要一段三句话的街区市场概况，并且必须引用平均价格和房源数量。构建一个反馈循环：业务分析师起草，一个带 Pydantic `output_type` 的评估智能体返回 `approved` 和 `feedback`，草稿不断修改，直到通过或循环三次为止。把整个循环追踪为一个 span。"
+      },
+      "hints": [
+        {
+          "en": "Define `class Review(BaseModel): approved: bool; feedback: str` and pass `output_type=Review` to the evaluator agent.",
+          "zh": "定义 `class Review(BaseModel): approved: bool; feedback: str`，并把 `output_type=Review` 传给评估智能体。"
+        },
+        {
+          "en": "`Runner.run()` returns a `RunResult`; pass `.final_output` (a string for the writer, a `Review` for the evaluator) between agents.",
+          "zh": "`Runner.run()` 返回 `RunResult`；在智能体之间传递 `.final_output`（对撰写者是字符串，对评估者是 `Review`）。"
+        },
+        {
+          "en": "Append the evaluator's feedback to the next prompt so the writer gets explicit guidance, not just a retry.",
+          "zh": "把评估者的反馈追加到下一次提示词中，让撰写者得到明确指导，而不仅仅是重试。"
+        }
+      ],
+      "solution": "from pydantic import BaseModel\n\nclass Review(BaseModel):\n    approved: bool\n    feedback: str\n\nevaluator = Agent(\n    name=\"Summary Reviewer\",\n    instructions=(\"Approve only if the summary has at most three sentences and states both the \"\n                  \"neighborhood's average nightly price in USD and its number of listings. \"\n                  \"Otherwise explain exactly what is missing.\"),\n    model=model_fqn,\n    output_type=Review,\n)\n\n@mlflow.trace(span_type=\"AGENT\", name=\"summary_feedback_loop\")\nasync def reviewed_summary(neighborhood: str, max_iter: int = 3) -> str:\n    request, feedback, draft = f\"Write a three-sentence market summary of {neighborhood}.\", \"\", \"\"\n    async with ba_mcp_server:\n        for _ in range(max_iter):\n            draft = (await Runner.run(business_analyst_agent, request + feedback)).final_output\n            review = (await Runner.run(evaluator, draft)).final_output\n            if review.approved:\n                break\n            feedback = f\"\\nRevise it. Reviewer feedback: {review.feedback}\"\n    return draft\n\nprint(await reviewed_summary(\"Noe Valley\"))",
+      "lang": "python",
+      "explain": {
+        "en": "The evaluator's `output_type` makes its verdict data, so plain Python decides whether to loop. Feeding the feedback text back gives the generator a reason to change, and `max_iter` caps cost. This is the code-driven feedback pattern from the lecture; the same judge idea becomes an MLflow scorer in labs h09 and h10.",
+        "zh": "评估者的 `output_type` 让它的结论成为数据，于是由普通 Python 决定是否继续循环。把反馈文字回传给生成者，让它有理由做出修改，而 `max_iter` 限制了成本。这就是讲座中的代码驱动反馈模式；同样的评判思路在实验 h09 和 h10 中会变成 MLflow 评分器。"
+      }
+    }
+  ],
+  "diagram": {
+    "title": {
+      "en": "Config-driven supervisor with MCP-scoped workers and one trace",
+      "zh": "配置驱动的监督者、限定 MCP 的工作者与单条追踪"
+    },
+    "nodes": [
+      {
+        "id": "user",
+        "label": {
+          "en": "User question",
+          "zh": "用户问题"
+        },
+        "x": 100,
+        "y": 300,
+        "kind": "user"
+      },
+      {
+        "id": "yaml",
+        "label": {
+          "en": "YAML configs: name, llm_endpoint, system_prompt",
+          "zh": "YAML 配置：name、llm_endpoint、system_prompt"
+        },
+        "x": 300,
+        "y": 70,
+        "kind": "data"
+      },
+      {
+        "id": "sup",
+        "label": {
+          "en": "Supervisor: handoffs, no tools",
+          "zh": "监督者：只有移交，没有工具"
+        },
+        "x": 320,
+        "y": 300,
+        "kind": "decision",
+        "service": "openai-agents-sdk"
+      },
+      {
+        "id": "da",
+        "label": {
+          "en": "Data Analyst",
+          "zh": "数据分析师"
+        },
+        "x": 560,
+        "y": 190,
+        "kind": "service",
+        "service": "openai-agents-sdk"
+      },
+      {
+        "id": "ba",
+        "label": {
+          "en": "Business Analyst",
+          "zh": "业务分析师"
+        },
+        "x": 560,
+        "y": 410,
+        "kind": "service",
+        "service": "openai-agents-sdk"
+      },
+      {
+        "id": "mcp1",
+        "label": {
+          "en": "McpServer.from_uc_function: classify_price_tier",
+          "zh": "McpServer.from_uc_function：classify_price_tier"
+        },
+        "x": 810,
+        "y": 190,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "mcp2",
+        "label": {
+          "en": "McpServer.from_uc_function: neighborhood_summary",
+          "zh": "McpServer.from_uc_function：neighborhood_summary"
+        },
+        "x": 810,
+        "y": 410,
+        "kind": "service",
+        "service": "mcp-managed"
+      },
+      {
+        "id": "gw",
+        "label": {
+          "en": "Model service via Unity Gateway",
+          "zh": "经 Unity Gateway 的模型服务"
+        },
+        "x": 560,
+        "y": 70,
+        "kind": "service",
+        "service": "unity-gateway"
+      },
+      {
+        "id": "trace",
+        "label": {
+          "en": "MLflow trace in UC: supervisor_orchestration",
+          "zh": "UC 中的 MLflow 追踪：supervisor_orchestration"
+        },
+        "x": 440,
+        "y": 540,
+        "kind": "data",
+        "service": "mlflow-tracing"
+      }
+    ],
+    "edges": [
+      {
+        "from": "yaml",
+        "to": "sup",
+        "label": {
+          "en": "instructions",
+          "zh": "指令"
+        }
+      },
+      {
+        "from": "user",
+        "to": "sup"
+      },
+      {
+        "from": "sup",
+        "to": "da",
+        "label": {
+          "en": "transfer_to_Data_Analyst",
+          "zh": "transfer_to_Data_Analyst"
+        }
+      },
+      {
+        "from": "sup",
+        "to": "ba",
+        "label": {
+          "en": "transfer_to_Business_Analyst",
+          "zh": "transfer_to_Business_Analyst"
+        }
+      },
+      {
+        "from": "da",
+        "to": "mcp1",
+        "label": {
+          "en": "tools/call",
+          "zh": "tools/call"
+        }
+      },
+      {
+        "from": "ba",
+        "to": "mcp2",
+        "label": {
+          "en": "tools/call",
+          "zh": "tools/call"
+        }
+      },
+      {
+        "from": "sup",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "da",
+        "to": "gw",
+        "dashed": true
+      },
+      {
+        "from": "sup",
+        "to": "trace",
+        "dashed": true
+      },
+      {
+        "from": "ba",
+        "to": "trace",
+        "dashed": true
+      }
+    ],
+    "caption": {
+      "en": "YAML defines who the agents are; handoffs move the conversation to one specialist; each specialist sees one UC function through its own McpServer; a parent span collects everything into one trace in Unity Catalog.",
+      "zh": "YAML 定义智能体是谁；移交把对话交给一位专家；每位专家通过各自的 McpServer 只看到一个 UC 函数；父 span 把一切汇集为 Unity Catalog 中的一条追踪。"
+    },
+    "steps": [
+      {
+        "nodes": [
+          "gw"
+        ],
+        "text": {
+          "en": "Point the SDK at Databricks: AsyncDatabricksOpenAI(use_ai_gateway=True), chat_completions, no OpenAI trace processor.",
+          "zh": "把 SDK 指向 Databricks：AsyncDatabricksOpenAI(use_ai_gateway=True)、chat_completions、不使用 OpenAI 追踪处理器。"
+        }
+      },
+      {
+        "nodes": [
+          "yaml"
+        ],
+        "text": {
+          "en": "Load each agent's name, model service and system prompt from YAML.",
+          "zh": "从 YAML 加载每个智能体的名称、模型服务和系统提示词。"
+        }
+      },
+      {
+        "nodes": [
+          "da",
+          "ba",
+          "mcp1",
+          "mcp2"
+        ],
+        "text": {
+          "en": "Build two workers, each with an McpServer scoped to one UC function.",
+          "zh": "构建两个工作者，每个都有一个限定到单个 UC 函数的 McpServer。"
+        }
+      },
+      {
+        "nodes": [
+          "user",
+          "sup"
+        ],
+        "text": {
+          "en": "The supervisor reads the question and its routing rules, then calls a transfer_to_... handoff tool.",
+          "zh": "监督者阅读问题和路由规则，然后调用一个 transfer_to_... 移交工具。"
+        }
+      },
+      {
+        "nodes": [
+          "da",
+          "mcp1"
+        ],
+        "text": {
+          "en": "The chosen worker becomes the active agent, calls its tool over MCP and answers the user directly.",
+          "zh": "被选中的工作者成为当前活动智能体，通过 MCP 调用工具并直接回答用户。"
+        }
+      },
+      {
+        "nodes": [
+          "yaml",
+          "sup"
+        ],
+        "text": {
+          "en": "A routing test finds a gap; fix it with a new rule in supervisor_agent.yaml and rebuild.",
+          "zh": "路由测试发现缺口；在 supervisor_agent.yaml 中添加新规则修复并重建。"
+        }
+      },
+      {
+        "nodes": [
+          "trace"
+        ],
+        "text": {
+          "en": "@mlflow.trace and mlflow.start_span stitch routing and worker spans into one trace stored in Unity Catalog.",
+          "zh": "@mlflow.trace 和 mlflow.start_span 把路由和工作者的 span 拼接成一条存放在 Unity Catalog 中的追踪。"
+        }
+      }
+    ]
+  },
+  "keyPoints": [
+    {
+      "en": "Three calls route the OpenAI Agents SDK through Databricks: a Databricks async client with `use_ai_gateway=True`, the `chat_completions` API, and `set_trace_processors([])`.",
+      "zh": "三个调用让 OpenAI Agents SDK 经由 Databricks 路由：带 `use_ai_gateway=True` 的 Databricks 异步客户端、`chat_completions` API，以及 `set_trace_processors([])`。"
+    },
+    {
+      "en": "An agent's `model` is a Unity Catalog model service name, so model access is governed by UC and the model can change without code changes.",
+      "zh": "智能体的 `model` 是 Unity Catalog 模型服务名称，因此模型访问由 UC 治理，模型也可以在不改代码的情况下更换。"
+    },
+    {
+      "en": "Progression: `@function_tool` prototype, UC function for governance, `McpServer` for runtime discovery in agents.",
+      "zh": "演进路径：`@function_tool` 原型，UC 函数用于治理，`McpServer` 用于智能体运行时发现工具。"
+    },
+    {
+      "en": "`McpServer` is an async context manager; keep every server a run may need open with `async with` for the whole run.",
+      "zh": "`McpServer` 是异步上下文管理器；用 `async with` 在整次运行中保持所有可能需要的服务器处于打开状态。"
+    },
+    {
+      "en": "Handoffs transfer ownership to a specialist (`last_agent` tells you who); agents-as-tools keep one manager in charge.",
+      "zh": "移交把所有权交给专家（`last_agent` 告诉你是谁）；智能体即工具让一个管理者始终掌控。"
+    },
+    {
+      "en": "Keep names and prompts in YAML: routing fixes become prompt edits, reviewed as diffs, then reload and rebuild the agent.",
+      "zh": "把名称和提示词放在 YAML 中：路由修复变成提示词修改，以差异方式审阅，然后重新加载并重建智能体。"
+    },
+    {
+      "en": "Autolog alone gives one trace per model call; a parent `@mlflow.trace` span plus `mlflow.start_span` children give one trace per request.",
+      "zh": "仅用自动记录时每次模型调用一条追踪；父 `@mlflow.trace` span 加上 `mlflow.start_span` 子 span，就能做到每个请求一条追踪。"
+    },
+    {
+      "en": "`trace_location=UnityCatalog(...)` stores traces as governed UC tables and views you can query with SQL.",
+      "zh": "`trace_location=UnityCatalog(...)` 把追踪存为可用 SQL 查询的受治理 UC 表和视图。"
+    }
+  ],
+  "traps": [
+    {
+      "en": "Forgetting `set_default_openai_api(\"chat_completions\")`; Databricks model services do not take the SDK's default protocol.",
+      "zh": "忘记 `set_default_openai_api(\"chat_completions\")`；Databricks 模型服务不接受 SDK 的默认协议。"
+    },
+    {
+      "en": "Running an MCP-backed agent outside `async with`, or opening only one of the servers a handoff may need.",
+      "zh": "在 `async with` 之外运行使用 MCP 的智能体，或只打开移交可能需要的其中一个服务器。"
+    },
+    {
+      "en": "Expecting the supervisor to post-process a handoff answer. With handoffs, the specialist replies directly.",
+      "zh": "期望监督者对移交后的回答做后处理。使用移交时，专家会直接回复。"
+    },
+    {
+      "en": "Editing the YAML and rerunning without rebuilding the `Agent`; the old instructions live in the object.",
+      "zh": "编辑了 YAML 却不重建 `Agent` 就重新运行；旧指令保存在对象中。"
+    },
+    {
+      "en": "Passing `result` instead of `result.final_output` (or `to_input_list()` for chaining) to the next agent.",
+      "zh": "把 `result` 而不是 `result.final_output`（串联时则是 `to_input_list()`）传给下一个智能体。"
+    },
+    {
+      "en": "Reading several traces for one request as a bug; it is autolog without a parent span.",
+      "zh": "把一个请求产生多条追踪当成缺陷；那只是没有父 span 的自动记录。"
+    }
+  ],
+  "checks": [
+    {
+      "q": {
+        "en": "What does `set_trace_processors([])` do in this setup?",
+        "zh": "在这个设置中，`set_trace_processors([])` 的作用是什么？"
+      },
+      "options": [
+        {
+          "en": "Disables MLflow autologging",
+          "zh": "关闭 MLflow 自动记录"
+        },
+        {
+          "en": "Stops the SDK exporting traces to OpenAI so MLflow is the trace sink",
+          "zh": "阻止 SDK 把追踪导出到 OpenAI，让 MLflow 成为追踪去向"
+        },
+        {
+          "en": "Removes all tools from the agent",
+          "zh": "移除智能体的所有工具"
+        },
+        {
+          "en": "Turns off Unity Gateway usage tracking",
+          "zh": "关闭 Unity Gateway 的用量追踪"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "It clears the SDK's own trace processors; MLflow autologging still records spans.",
+        "zh": "它清空 SDK 自带的追踪处理器；MLflow 自动记录仍然会记录 span。"
+      }
+    },
+    {
+      "q": {
+        "en": "A question needs data from two specialists and one combined answer in a single voice. Which pattern fits?",
+        "zh": "一个问题需要两个专家的数据，并以统一口径给出一个综合回答。哪种模式合适？"
+      },
+      "options": [
+        {
+          "en": "Handoffs from a supervisor",
+          "zh": "由监督者移交"
+        },
+        {
+          "en": "Sequential chaining with `to_input_list()`",
+          "zh": "使用 `to_input_list()` 的顺序串联"
+        },
+        {
+          "en": "A manager with both specialists as tools via `as_tool()`",
+          "zh": "一个通过 `as_tool()` 把两个专家都作为工具的管理者"
+        },
+        {
+          "en": "Two separate notebooks",
+          "zh": "两个独立的 notebook"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "en": "Agents-as-tools keep the manager in charge so it can call both and synthesise; a handoff gives the conversation to one specialist.",
+        "zh": "智能体即工具让管理者保持掌控，可以调用两者并综合；移交则把对话交给一个专家。"
+      }
+    },
+    {
+      "q": {
+        "en": "After `Runner.run(supervisor, query)`, how do you find which worker answered?",
+        "zh": "执行 `Runner.run(supervisor, query)` 后，如何知道是哪个工作者作答的？"
+      },
+      "options": [
+        {
+          "en": "`result.last_agent.name`",
+          "zh": "`result.last_agent.name`"
+        },
+        {
+          "en": "`supervisor.handoffs[0].name`",
+          "zh": "`supervisor.handoffs[0].name`"
+        },
+        {
+          "en": "`result.final_output.agent`",
+          "zh": "`result.final_output.agent`"
+        },
+        {
+          "en": "`mlflow.last_active_trace_id()`",
+          "zh": "`mlflow.last_active_trace_id()`"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "`last_agent` is the agent that produced the final output, which after a handoff is the worker.",
+        "zh": "`last_agent` 是产生最终输出的智能体，发生移交后就是该工作者。"
+      }
+    },
+    {
+      "q": {
+        "en": "A business question fails after the handoff with a connection error. The code is `async with da_mcp_server: await Runner.run(supervisor, q)`. Why?",
+        "zh": "一个业务问题在移交后出现连接错误。代码是 `async with da_mcp_server: await Runner.run(supervisor, q)`。原因是什么？"
+      },
+      "options": [
+        {
+          "en": "Supervisors cannot hand off inside `async with`",
+          "zh": "监督者不能在 `async with` 中移交"
+        },
+        {
+          "en": "The supervisor needs its own MCP server",
+          "zh": "监督者需要自己的 MCP 服务器"
+        },
+        {
+          "en": "`Runner.run` must not be awaited",
+          "zh": "`Runner.run` 不能被 await"
+        },
+        {
+          "en": "The Business Analyst's MCP server was never opened",
+          "zh": "业务分析师的 MCP 服务器从未打开"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Every server a worker may use must be open for the whole run: `async with da_mcp_server, ba_mcp_server:`.",
+        "zh": "工作者可能用到的每个服务器都必须在整次运行中保持打开：`async with da_mcp_server, ba_mcp_server:`。"
+      }
+    },
+    {
+      "q": {
+        "en": "With only `mlflow.openai.autolog()`, one question to a single agent shows two traces. What is the recommended fix?",
+        "zh": "只使用 `mlflow.openai.autolog()` 时，向单个智能体提一个问题出现了两条追踪。推荐的修复方法是什么？"
+      },
+      "options": [
+        {
+          "en": "Call `mlflow.openai.autolog()` twice",
+          "zh": "调用两次 `mlflow.openai.autolog()`"
+        },
+        {
+          "en": "Wrap the run in a function decorated with `@mlflow.trace`",
+          "zh": "把运行包在一个用 `@mlflow.trace` 装饰的函数中"
+        },
+        {
+          "en": "Switch `set_default_openai_api` to \"responses\"",
+          "zh": "把 `set_default_openai_api` 改为 \"responses\""
+        },
+        {
+          "en": "Delete one of the traces in the UI",
+          "zh": "在界面中删除其中一条追踪"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "en": "Each model call is a separate trace under autolog; a parent span nests them into one.",
+        "zh": "自动记录下每次模型调用都是独立追踪；父 span 把它们嵌套为一条。"
+      }
+    },
+    {
+      "q": {
+        "en": "Routing sends \"Is $250/night expensive for the Mission?\" to the wrong worker. Where does the course fix it?",
+        "zh": "路由把 “Is $250/night expensive for the Mission?” 交给了错误的工作者。课程在哪里修复它？"
+      },
+      "options": [
+        {
+          "en": "In `supervisor_agent.yaml`, by adding a rule with a reason under the Business Analyst list",
+          "zh": "在 `supervisor_agent.yaml` 的业务分析师列表下添加一条带理由的规则"
+        },
+        {
+          "en": "In the `classify_price_tier` function body",
+          "zh": "在 `classify_price_tier` 的函数体中"
+        },
+        {
+          "en": "By adding the Business Analyst's tool to the Data Analyst",
+          "zh": "把业务分析师的工具也加给数据分析师"
+        },
+        {
+          "en": "By lowering the model temperature in Unity Gateway",
+          "zh": "在 Unity Gateway 中调低模型温度"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "en": "Routing rules are the supervisor's instructions, which live in YAML; reload and rebuild the supervisor afterwards.",
+        "zh": "路由规则就是监督者的指令，存放在 YAML 中；修改后要重新加载并重建监督者。"
+      }
+    },
+    {
+      "q": {
+        "en": "Where does the tool name `transfer_to_Data_Analyst` come from?",
+        "zh": "工具名 `transfer_to_Data_Analyst` 从哪里来？"
+      },
+      "options": [
+        {
+          "en": "It is a UC function registered by the setup",
+          "zh": "它是初始化脚本注册的 UC 函数"
+        },
+        {
+          "en": "It is defined in `supervisor_agent.yaml`",
+          "zh": "它定义在 `supervisor_agent.yaml` 中"
+        },
+        {
+          "en": "MCP generates it from the schema",
+          "zh": "MCP 根据 schema 生成它"
+        },
+        {
+          "en": "The SDK generates it from `handoffs=[...]` using the worker's name",
+          "zh": "SDK 根据 `handoffs=[...]` 使用工作者名称生成它"
+        }
+      ],
+      "answer": 3,
+      "why": {
+        "en": "Each handoff becomes a tool named `transfer_to_{agent.name}` that the supervisor's model can call.",
+        "zh": "每个移交都会成为一个名为 `transfer_to_{agent.name}` 的工具，供监督者的模型调用。"
+      }
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "h07-1",
+      "front": {
+        "en": "Three setup calls to run the OpenAI Agents SDK on Databricks?",
+        "zh": "在 Databricks 上运行 OpenAI Agents SDK 的三个设置调用？"
+      },
+      "back": {
+        "en": "`set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))`, `set_default_openai_api(\"chat_completions\")`, `set_trace_processors([])`.",
+        "zh": "依次是 `set_default_openai_client(AsyncDatabricksOpenAI(use_ai_gateway=True))`、`set_default_openai_api(\"chat_completions\")` 和 `set_trace_processors([])`。"
+      }
+    },
+    {
+      "id": "h07-2",
+      "front": {
+        "en": "Three keys in each agent YAML?",
+        "zh": "每个智能体 YAML 中的三个键？"
+      },
+      "back": {
+        "en": "`name`, `llm_endpoint` (model service name), `system_prompt`.",
+        "zh": "`name`、`llm_endpoint`（模型服务名称）、`system_prompt`。"
+      }
+    },
+    {
+      "id": "h07-3",
+      "front": {
+        "en": "`McpServer` factory scoped to one UC function?",
+        "zh": "限定到单个 UC 函数的 `McpServer` 工厂方法？"
+      },
+      "back": {
+        "en": "`McpServer.from_uc_function(catalog, schema, function_name, timeout=...)` from `databricks_openai.agents`.",
+        "zh": "`databricks_openai.agents` 中的 `McpServer.from_uc_function(catalog, schema, function_name, timeout=...)`。"
+      }
+    },
+    {
+      "id": "h07-4",
+      "front": {
+        "en": "`tools=[...]` versus `mcp_servers=[...]` on an Agent?",
+        "zh": "Agent 上的 `tools=[...]` 与 `mcp_servers=[...]`？"
+      },
+      "back": {
+        "en": "`tools` takes local tools such as `@function_tool`; `mcp_servers` takes MCP servers whose tools are discovered at runtime.",
+        "zh": "`tools` 接收 `@function_tool` 之类的本地工具；`mcp_servers` 接收 MCP 服务器，其工具在运行时被发现。"
+      }
+    },
+    {
+      "id": "h07-5",
+      "front": {
+        "en": "Handoffs versus agents-as-tools?",
+        "zh": "移交与智能体即工具的区别？"
+      },
+      "back": {
+        "en": "Handoff: the specialist takes over and answers. As tool: the manager calls specialists and writes the final answer.",
+        "zh": "移交：专家接手并作答。作为工具：管理者调用专家并写出最终回答。"
+      }
+    },
+    {
+      "id": "h07-6",
+      "front": {
+        "en": "Chaining two agents without losing history?",
+        "zh": "串联两个智能体时如何不丢失历史？"
+      },
+      "back": {
+        "en": "Pass `result1.to_input_list()` to the next `Runner.run()`, not just `final_output`.",
+        "zh": "把 `result1.to_input_list()` 传给下一个 `Runner.run()`，而不只是 `final_output`。"
+      }
+    },
+    {
+      "id": "h07-7",
+      "front": {
+        "en": "What does an evaluator agent need in a feedback loop?",
+        "zh": "反馈循环中的评估智能体需要什么？"
+      },
+      "back": {
+        "en": "An `output_type`, such as a Pydantic model with `approved: bool` and `feedback: str`.",
+        "zh": "一个 `output_type`，例如包含 `approved: bool` 和 `feedback: str` 的 Pydantic 模型。"
+      }
+    },
+    {
+      "id": "h07-8",
+      "front": {
+        "en": "How do you add a labelled child step to a trace?",
+        "zh": "如何在追踪中添加带标签的子步骤？"
+      },
+      "back": {
+        "en": "`with mlflow.start_span(name=\"route_decision\") as span:` then `span.set_inputs(...)` and `span.set_outputs(...)`.",
+        "zh": "`with mlflow.start_span(name=\"route_decision\") as span:`，然后调用 `span.set_inputs(...)` 和 `span.set_outputs(...)`。"
+      }
+    },
+    {
+      "id": "h07-9",
+      "front": {
+        "en": "How do you send traces to Unity Catalog?",
+        "zh": "如何把追踪发送到 Unity Catalog？"
+      },
+      "back": {
+        "en": "`mlflow.set_experiment(experiment_name=..., trace_location=UnityCatalog(catalog_name=..., schema_name=..., table_prefix=...))`.",
+        "zh": "调用 `mlflow.set_experiment(experiment_name=..., trace_location=UnityCatalog(catalog_name=..., schema_name=..., table_prefix=...))`。"
+      }
+    },
+    {
+      "id": "h07-10",
+      "front": {
+        "en": "When should you split one agent into a supervisor and workers?",
+        "zh": "何时应把一个智能体拆分为监督者和工作者？"
+      },
+      "back": {
+        "en": "When tool selection degrades (roughly beyond 8 to 10 tools), instructions conflict, or different teams own different capabilities.",
+        "zh": "当工具选择变差（大约超过 8 到 10 个工具）、指令冲突，或不同团队负责不同能力时。"
+      }
+    }
+  ],
+  "links": [
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-agents",
+      "why": {
+        "en": "Where code-first agents sit next to Agent Bricks in the workspace.",
+        "zh": "代码优先的智能体在工作区中与 Agent Bricks 并列的位置。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-experiments",
+      "why": {
+        "en": "The Experiments UI where the unified traces appear.",
+        "zh": "统一追踪所在的 Experiments 界面。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b07",
+      "anchor": "s-gateway",
+      "why": {
+        "en": "Model services and Unity Gateway, which every agent call here goes through.",
+        "zh": "模型服务与 Unity Gateway，这里的每次智能体调用都会经过它们。"
+      }
+    },
+    {
+      "kind": "101",
+      "id": "b09",
+      "anchor": "s-agent",
+      "why": {
+        "en": "The end-to-end agent workflow this lab is one stage of.",
+        "zh": "本实验所处的端到端智能体工作流。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac1",
+      "why": {
+        "en": "Orchestration patterns in the OpenAI Agents SDK.",
+        "zh": "OpenAI Agents SDK 中的编排模式。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "3.1",
+      "anchor": "ac3",
+      "why": {
+        "en": "Supervisor and workers, and routing the SDK through Databricks.",
+        "zh": "监督者与工作者，以及让 SDK 经由 Databricks 路由。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "1.3",
+      "anchor": "ac1",
+      "why": {
+        "en": "When to split into many agents.",
+        "zh": "何时拆分为多个智能体。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "4.1",
+      "anchor": "ac1",
+      "why": {
+        "en": "From any framework to a deployable agent with ResponsesAgent.",
+        "zh": "借助 ResponsesAgent 把任意框架变成可部署的智能体。"
+      }
+    },
+    {
+      "kind": "exam",
+      "id": "6.2",
+      "anchor": "ac4",
+      "why": {
+        "en": "Unity Gateway budgets, rate limits, fallbacks and model services.",
+        "zh": "Unity Gateway 的预算、限流、回退与模型服务。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h05",
+      "why": {
+        "en": "Builds and tests the UC function tools these agents call.",
+        "zh": "构建并测试这些智能体所调用的 UC 函数工具。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h06",
+      "why": {
+        "en": "Tool documentation drives tool choice the way YAML rules drive routing.",
+        "zh": "工具文档驱动工具选择，就像 YAML 规则驱动路由一样。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h08",
+      "why": {
+        "en": "The same Data Analyst built with LangChain and a DSPy ReAct agent.",
+        "zh": "用 LangChain 和 DSPy ReAct 智能体构建同一个数据分析师。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h12",
+      "why": {
+        "en": "Deploy an agent like this one as a Databricks App, where McpServer is designed to run.",
+        "zh": "把这样的智能体部署为 Databricks App，McpServer 正是为该环境设计的。"
+      }
+    },
+    {
+      "kind": "lab",
+      "id": "h13",
+      "why": {
+        "en": "Go deeper on spans, attributes and searching traces.",
+        "zh": "深入了解 span、属性和追踪搜索。"
+      }
+    }
+  ],
+  "services": [
+    "openai-agents-sdk",
+    "mcp-managed",
+    "uc-functions",
+    "unity-catalog",
+    "unity-gateway",
+    "model-serving",
+    "mlflow-tracing",
+    "mlflow",
+    "agent-framework"
+  ],
+  "sources": [
+    {
+      "title": "Author AI agents in code",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/agent-framework/author-agent"
+    },
+    {
+      "title": "Use Databricks managed MCP servers",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp"
+    },
+    {
+      "title": "Agent system design patterns",
+      "url": "https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns"
+    },
+    {
+      "title": "Store MLflow traces in Unity Catalog",
+      "url": "https://docs.databricks.com/aws/en/mlflow3/genai/tracing/trace-unity-catalog"
+    },
+    {
+      "title": "Unity Gateway (AI Gateway) overview",
+      "url": "https://docs.databricks.com/aws/en/ai-gateway/"
+    }
+  ]
+}

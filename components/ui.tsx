@@ -11,8 +11,8 @@ function inline(s: string, key: string): ReactNode[] {
   let last = 0; let m: RegExpExecArray | null; let i = 0;
   while ((m = re.exec(s))) {
     if (m.index > last) out.push(s.slice(last, m.index));
-    const tok = m[0];
-    out.push(tok.startsWith('**') ? <strong key={`${key}-${i}`}>{inline(tok.slice(2, -2), `${key}-${i++}b`)}</strong> : tok.startsWith('*') ? <em key={`${key}-${i++}`}>{tok.slice(1, -1)}</em> : <code key={`${key}-${i++}`}>{tok.slice(1, -1)}</code>);
+    const tok = m[0]; const k = `${key}-${i++}`; // one key per token (JSX evaluates key after children)
+    out.push(tok.startsWith('**') ? <strong key={k}>{inline(tok.slice(2, -2), `${k}b`)}</strong> : tok.startsWith('*') ? <em key={k}>{tok.slice(1, -1)}</em> : <code key={k}>{tok.slice(1, -1)}</code>);
     last = m.index + tok.length;
   }
   if (last < s.length) out.push(s.slice(last));

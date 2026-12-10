@@ -1,0 +1,1184 @@
+{
+ "id": "h02",
+ "course": {
+  "id": "5857",
+  "title": {
+   "en": "Building RAG Agents with Agent Bricks",
+   "zh": "Building RAG Agents with Agent Bricks（使用 Agent Bricks 构建 RAG 智能体）"
+  },
+  "notebooks": [
+   "01 Lecture - Retrieval Agents and Lakebase Search on Databricks",
+   "02 Demo - Creating a Genie Agent for Unstructured Data"
+  ]
+ },
+ "title": {
+  "en": "A Genie Agent over unstructured documents",
+  "zh": "基于非结构化文档的 Genie Agent"
+ },
+ "summary": {
+  "en": "Build the managed retrieval path end to end: attach Unity Catalog volumes of PDFs to a Genie Agent (formerly Genie space), let content search index them, ask questions in Agent mode, check the citations, and learn why a new file stays invisible until you re-index.",
+  "zh": "端到端搭建托管检索路径：把存放 PDF 的 Unity Catalog 卷挂到 Genie Agent（原 Genie space）上，让内容检索为其建立索引，在 Agent 模式下提问并核对引用，并理解为什么新文件在重新索引之前一直不可见。"
+ },
+ "minutes": 40,
+ "level": 1,
+ "objectives": [
+  {
+   "en": "Inspect PDFs in Unity Catalog volumes before wiring them into an agent",
+   "zh": "在把 PDF 接入智能体之前，先在 Unity Catalog 卷中查看它们"
+  },
+  {
+   "en": "Create a Genie Agent with a volume as a document source and write a source description that routes questions well",
+   "zh": "创建以卷为文档源的 Genie Agent，并写出能正确引导问题的源描述"
+  },
+  {
+   "en": "Add a second volume with content search and explain what the indexing builds in Lakebase",
+   "zh": "添加第二个启用内容检索的卷，并说明索引在 Lakebase 中构建了什么"
+  },
+  {
+   "en": "Query documents in Agent mode and validate answers through their citations",
+   "zh": "在 Agent 模式下查询文档，并通过引用验证回答"
+  },
+  {
+   "en": "Add a new document and trigger a re-index so the agent can find it",
+   "zh": "添加新文档并触发重新索引，使智能体能够找到它"
+  }
+ ],
+ "setup": {
+  "en": "- **Compute**: Serverless, environment version 6, for the two code cells. A SQL warehouse backs the Genie Agent.\n- **Classroom setup** (`%run ./Includes/Classroom-Setup-02`) copies two PDFs into your schema `<catalog>.rag_schema`:\n  - volume `listings_vol`, folder `listings/`: `airbnb_listings.pdf` (San Francisco listings)\n  - volume `house_rules_vol`, folder `additional_listing_info/`: `airbnb_house_rules.pdf` (guest rules)\n- **Feature status**: querying volume files from a Genie Agent, and PDF content search, are **Beta**. UI labels may differ slightly from this page.\n- **Permissions**: to trigger a re-index you generally need **CAN MANAGE** on the volume. Inspecting the index tables in Lakebase needs admin rights.",
+  "zh": "- **计算资源**：两个代码单元使用 Serverless，环境版本 6。Genie Agent 背后由一个 SQL 仓库提供算力。\n- **课堂初始化**（`%run ./Includes/Classroom-Setup-02`）会把两个 PDF 复制到你的模式 `<catalog>.rag_schema` 中：\n  - 卷 `listings_vol`，文件夹 `listings/`：`airbnb_listings.pdf`（旧金山房源）\n  - 卷 `house_rules_vol`，文件夹 `additional_listing_info/`：`airbnb_house_rules.pdf`（住客规则）\n- **功能状态**：从 Genie Agent 查询卷中的文件以及 PDF 内容检索均为 **Beta**。界面标签可能与本页略有不同。\n- **权限**：触发重新索引通常需要卷上的 **CAN MANAGE** 权限。在 Lakebase 中查看索引表需要管理员权限。"
+ },
+ "concepts": [
+  {
+   "id": "c-spectrum",
+   "heading": {
+    "en": "Where Genie Agents sit among retrieval options",
+    "zh": "Genie Agents 在检索方案中的位置"
+   },
+   "body": {
+    "en": "Databricks offers a spectrum from fully managed to fully custom:\n- **Genie Agent** (recommended managed path): attach a volume and the platform parses, chunks, embeds, indexes and searches. You write no pipeline code. You declare *what* should be answerable; the system decides *how*.\n- **Knowledge Assistant** (legacy managed path): more knobs, such as bringing your own AI Search index, but new projects should start with Genie Agents.\n- **Custom agent** (code-first): you own parsing, chunking, the index, prompts and orchestration. Hours to days instead of minutes.\n\nAll of them run the same four stages: indexing, retrieval, generation, and a feedback loop.",
+    "zh": "Databricks 提供从完全托管到完全自定义的一系列方案：\n- **Genie Agent**（推荐的托管路径）：挂上一个卷，平台负责解析、分块、Embedding、索引和检索。你无需编写任何管道代码。你声明*什么*应该可以被回答，系统决定*如何*实现。\n- **Knowledge Assistant**（旧版托管路径）：可调的选项更多，例如自带 AI Search 索引，但新项目应从 Genie Agents 开始。\n- **自定义智能体**（代码优先）：解析、分块、索引、提示词和编排全由你负责。耗时以小时到天计，而不是分钟。\n\n它们都经历相同的四个阶段：索引、检索、生成，以及反馈循环。"
+   }
+  },
+  {
+   "id": "c-modes",
+   "heading": {
+    "en": "Chat mode, Agent mode and what each can read",
+    "zh": "Chat 模式、Agent 模式及各自能读取的内容"
+   },
+   "body": {
+    "en": "A Genie Agent sits on Unity Catalog governed data:\n- **Structured data** (tables, views, metric views, materialized views) works in both **Chat** and **Agent** mode.\n- **Unstructured files** in volumes (PDFs, Word, PowerPoint, images and other supported files) are only used in **Agent mode**.\n\nSo the first thing to check when an agent \"cannot see\" a PDF is whether Agent mode is switched on in the chat box.",
+    "zh": "Genie Agent 建立在受 Unity Catalog 治理的数据之上：\n- **结构化数据**（表、视图、指标视图、物化视图）在 **Chat** 和 **Agent** 两种模式下都可用。\n- 卷中的**非结构化文件**（PDF、Word、PowerPoint、图片及其他支持的文件）只在 **Agent 模式**下使用。\n\n所以当智能体“看不到” PDF 时，首先要检查聊天框里是否打开了 Agent 模式。"
+   }
+  },
+  {
+   "id": "c-content-search",
+   "heading": {
+    "en": "Content search builds a Lakebase index for you",
+    "zh": "内容检索会替你构建 Lakebase 索引"
+   },
+   "body": {
+    "en": "When a volume is indexed with **content search**, a volume-index service principal creates a Lakebase project (named like `vi-ws-XXX-lakebase`) and a table such as `index_vi_XXX` with:\n- document metadata (`filename`, `modificationTime`, `doc_uri`, `doc_type`) and the parsing config (`parser`, `splitter`, `chunk_size`, `chunk_overlap`);\n- the chunks (`chunk_id`, `chunk_text`, `parsed_doc_summary`);\n- search columns: a `VECTOR(1024)` and a `TSVECTOR`, both generated columns, indexed with **LAKEBASE_ANN** and **LAKEBASE_BM25**.\n\nThat is exactly the hybrid search you write by hand in lab h01, managed for you. Indexing is **not automatic** when files change: you re-index.",
+    "zh": "当卷通过**内容检索**建立索引时，一个卷索引服务主体会创建一个 Lakebase 项目（名称类似 `vi-ws-XXX-lakebase`），以及一张类似 `index_vi_XXX` 的表，其中包含：\n- 文档元数据（`filename`、`modificationTime`、`doc_uri`、`doc_type`）和解析配置（`parser`、`splitter`、`chunk_size`、`chunk_overlap`）；\n- 分块（`chunk_id`、`chunk_text`、`parsed_doc_summary`）；\n- 检索列：一个 `VECTOR(1024)` 和一个 `TSVECTOR`，都是生成列，分别用 **LAKEBASE_ANN** 和 **LAKEBASE_BM25** 建索引。\n\n这正是你在实验 h01 中手写的混合检索，只不过由平台托管。文件变化时索引**不会自动更新**：你需要重新索引。"
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "p-inspect",
+   "title": {
+    "en": "Inspect the documents",
+    "zh": "查看文档"
+   },
+   "intro": {
+    "en": "Know your sources before you describe them to an agent.",
+    "zh": "在向智能体描述数据源之前，先了解它们。"
+   },
+   "steps": [
+    {
+     "id": "s-list",
+     "title": {
+      "en": "List the files in each volume",
+      "zh": "列出每个卷中的文件"
+     },
+     "explain": {
+      "en": "After the classroom setup, open **Catalog** in the sidebar, go to your catalog, `rag_schema`, **Volumes**, and click each PDF to preview it. You can also list the files from SQL.",
+      "zh": "课堂初始化完成后，在侧边栏打开 **Catalog**，进入你的目录、`rag_schema`、**Volumes**，点击每个 PDF 预览。你也可以用 SQL 列出文件。"
+     },
+     "code": {
+      "en": "-- One folder per volume, one PDF per folder\nLIST '/Volumes/<catalog>/rag_schema/listings_vol/listings/';\nLIST '/Volumes/<catalog>/rag_schema/house_rules_vol/additional_listing_info/';",
+      "zh": "-- 每个卷一个文件夹，每个文件夹一个 PDF\nLIST '/Volumes/<catalog>/rag_schema/listings_vol/listings/';\nLIST '/Volumes/<catalog>/rag_schema/house_rules_vol/additional_listing_info/';"
+     },
+     "lang": "sql",
+     "output": " path                                                          | name                 | size\n---------------------------------------------------------------+----------------------+--------\n /Volumes/<catalog>/rag_schema/listings_vol/listings/airbnb... | airbnb_listings.pdf  | 18...\n /Volumes/<catalog>/rag_schema/house_rules_vol/additional_...  | airbnb_house_rules.pdf | 9...",
+     "why": {
+      "en": "The two files answer different kinds of questions: listings hold properties, prices, amenities and neighborhoods; house rules hold check-in times, quiet hours, pets and conduct. You will encode that difference in the source descriptions.",
+      "zh": "这两个文件回答不同类型的问题：房源文件包含房产、价格、设施和街区；住房规则包含入住时间、安静时段、宠物和行为规范。你会把这种差异写进源描述中。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b03",
+       "anchor": "s-explorer",
+       "why": {
+        "en": "Catalog Explorer, where you browse volumes and preview files.",
+        "zh": "Catalog Explorer，用于浏览卷和预览文件。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-describe",
+     "title": {
+      "en": "Draft a source description per volume",
+      "zh": "为每个卷起草源描述"
+     },
+     "explain": {
+      "en": "Genie reads the description to decide whether a question should be answered from that source. A good description says what the documents are, which folder they live in, which questions they answer, and what they do **not** contain. Here is a description written in that style for the house rules volume.",
+      "zh": "Genie 会读取描述，来判断一个问题是否应该从该数据源回答。好的描述应说明文档是什么、位于哪个文件夹、能回答哪些问题，以及**不**包含什么。下面是按这种风格为住房规则卷写的描述。"
+     },
+     "code": "Airbnb house rules (guest policy)\nFolder: additional_listing_info/ (one PDF)\nCovers: check-in and check-out times, quiet hours, pets, smoking,\nmaximum guests, parties and events, damage and liability.\nUse for: questions about what guests may or may not do during a stay.\nDoes not contain: property listings, neighborhoods or nightly prices.",
+     "lang": "text",
+     "why": {
+      "en": "With two or more sources, routing is the main quality lever you control without code. The negative sentence stops the agent from searching the policy PDF for prices.",
+      "zh": "当数据源有两个或更多时，路由是你无需写代码就能掌控的主要质量杠杆。那句否定说明能阻止智能体去政策 PDF 里找价格。"
+     },
+     "pitfall": {
+      "en": "A one-word description such as \"rules\" or \"docs\" makes every source look relevant to every question, and the agent may cite the wrong file.",
+      "zh": "像 \"rules\" 或 \"docs\" 这样一个词的描述，会让每个数据源看起来都与每个问题相关，智能体可能会引用错误的文件。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-create",
+   "title": {
+    "en": "Create the Genie Agent and add sources",
+    "zh": "创建 Genie Agent 并添加数据源"
+   },
+   "intro": {
+    "en": "Create the agent from one volume, test that it sees the file, then add the second volume with content search.",
+    "zh": "先用一个卷创建智能体，测试它能看到文件，再添加启用内容检索的第二个卷。"
+   },
+   "steps": [
+    {
+     "id": "s-new",
+     "title": {
+      "en": "Create the agent from the house rules volume",
+      "zh": "用住房规则卷创建智能体"
+     },
+     "explain": {
+      "en": "In the sidebar click **Genie Agents**, then **+ New**. Select `<catalog>.rag_schema.house_rules_vol` and click **Create**. Open **Configure**, find **About this agent**, and rename it `<catalog>-genie-agent`. The same panel shows the SQL warehouse, owner, agent ID and tags. An **Indexing** label appears next to the volume.",
+      "zh": "在侧边栏点击 **Genie Agents**，然后点击 **+ New**。选择 `<catalog>.rag_schema.house_rules_vol` 并点击 **Create**。打开 **Configure**，找到 **About this agent**，把它重命名为 `<catalog>-genie-agent`。同一面板还显示 SQL 仓库、所有者、智能体 ID 和标签。卷旁边会出现 **Indexing** 标签。"
+     },
+     "code": "Genie Agents > + New\n  > select <catalog>.rag_schema.house_rules_vol > Create\nConfigure > About this agent > edit name: <catalog>-genie-agent\nSources: house_rules_vol  [Indexing]",
+     "lang": "text",
+     "why": {
+      "en": "Creating from a volume is the whole \"pipeline\": there is no parse, chunk or embed code to write, which is what makes this the fastest managed path.",
+      "zh": "从卷创建就是整条“管道”：不需要编写任何解析、分块或 Embedding 代码，这正是它成为最快托管路径的原因。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b06",
+       "anchor": "s-genie",
+       "why": {
+        "en": "Genie Agents in the sidebar and how they relate to SQL analytics.",
+        "zh": "侧边栏中的 Genie Agents，以及它们与 SQL 分析的关系。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-first",
+     "title": {
+      "en": "First test in Agent mode",
+      "zh": "在 Agent 模式下首次测试"
+     },
+     "explain": {
+      "en": "Open the chat, switch on **Agent mode**, and ask which files the agent can use. It should list only the one PDF in the attached volume, with a source link back to the volume.",
+      "zh": "打开聊天框，打开 **Agent 模式**，询问智能体能使用哪些文件。它应当只列出所挂卷中的那一个 PDF，并附带指回该卷的来源链接。"
+     },
+     "code": "What CONTEXT files do you have access to?",
+     "lang": "text",
+     "output": "I have access to one document:\n- airbnb_house_rules.pdf (/Volumes/<catalog>/rag_schema/house_rules_vol/additional_listing_info/)\nSource: house_rules_vol",
+     "why": {
+      "en": "This is a cheap smoke test: it proves the agent can reach the volume before you spend time on real questions.",
+      "zh": "这是一个低成本的冒烟测试：在你花时间问真正的问题之前，先证明智能体能访问到这个卷。"
+     },
+     "pitfall": {
+      "en": "In Chat mode the agent only uses structured data, so it will say it has no files. Turn on Agent mode first.",
+      "zh": "在 Chat 模式下，智能体只使用结构化数据，所以它会说没有任何文件。请先打开 Agent 模式。"
+     }
+    },
+    {
+     "id": "s-add",
+     "title": {
+      "en": "Add the listings volume with content search",
+      "zh": "添加启用内容检索的房源卷"
+     },
+     "explain": {
+      "en": "In **Configure**, open **Sources**, click **Add**, choose **Volume**, pick `listings_vol` and **Confirm**. Paste your description for it. The volume shows **Indexing** until content search reports **Ready**, which can take several minutes.",
+      "zh": "在 **Configure** 中打开 **Sources**，点击 **Add**，选择 **Volume**，选中 `listings_vol` 并点击 **Confirm**。为它粘贴你写的描述。在内容检索显示 **Ready** 之前，卷会一直显示 **Indexing**，这可能需要几分钟。"
+     },
+     "code": "Configure > Sources > Add > Volume\n  > <catalog>.rag_schema.listings_vol > Confirm\nlistings_vol  [Indexing]  ...  [Ready]",
+     "lang": "text",
+     "why": {
+      "en": "Content search is a volume-level index. Once a volume is indexed, its chunks can be searched with vectors and BM25 together, which is what lets the agent find the right listing paragraph quickly.",
+      "zh": "内容检索是卷级别的索引。卷建立索引后，其分块可以同时用向量和 BM25 检索，这正是智能体能迅速找到正确房源段落的原因。"
+     },
+     "pitfall": {
+      "en": "Asking questions while the source still says Indexing gives incomplete or empty answers. Wait for Ready. Content search has its own requirements and billing; read them before enabling it on large volumes.",
+      "zh": "在数据源仍显示 Indexing 时提问，会得到不完整或空的回答。请等到 Ready。内容检索有自己的前提条件和计费方式；在大型卷上启用之前请先阅读相关说明。"
+     }
+    },
+    {
+     "id": "s-under",
+     "title": {
+      "en": "Look under the hood (admin only)",
+      "zh": "查看内部实现（仅限管理员）"
+     },
+     "explain": {
+      "en": "If you are an admin: open **Lakebase Postgres** from the app switcher, find the project named like `vi-ws-XXX-lakebase` (owned by the volume-index service principal), add yourself under **Roles & Databases** as `databricks_superuser`, then open **Tables** and the table named like `index_vi_XXX`.",
+      "zh": "如果你是管理员：从应用切换器打开 **Lakebase Postgres**，找到名称类似 `vi-ws-XXX-lakebase` 的项目（由卷索引服务主体拥有），在 **Roles & Databases** 下把自己添加为 `databricks_superuser`，然后打开 **Tables** 中名称类似 `index_vi_XXX` 的表。"
+     },
+     "code": "-- Columns you should see (abbreviated)\nfilename TEXT, modificationTime TIMESTAMPTZ, doc_uri TEXT, doc_type TEXT,\nparser TEXT, splitter TEXT, chunk_size INTEGER, chunk_overlap INTEGER,\nchunk_id TEXT PRIMARY KEY, chunk_pos_id INTEGER, chunk_text TEXT,\nmetadata TEXT, parsed_doc_summary TEXT, embedding_model TEXT,\n__db_chunk_text_pgvector VECTOR(1024)  GENERATED ALWAYS AS (...) STORED,\n__db_chunk_text_tsvector TSVECTOR       GENERATED ALWAYS AS (to_tsvector(...))\n-- Indexes: LAKEBASE_ANN (pgvector col), LAKEBASE_BM25 (tsvector col), BTREE (chunk_id)",
+     "lang": "sql",
+     "why": {
+      "en": "It demystifies the managed path: the same Lakebase Search table and indexes you build by hand in lab h01, with ai_parse_document as the parser and ai_prep_search as the splitter.",
+      "zh": "这揭开了托管路径的面纱：它就是你在实验 h01 中手工构建的同一种 Lakebase Search 表和索引，解析器是 ai_parse_document，切分器是 ai_prep_search。"
+     },
+     "pitfall": {
+      "en": "Without admin rights you can see the schema but querying the rows returns permission denied. That is expected, not a broken index.",
+      "zh": "没有管理员权限时，你能看到表结构，但查询数据行会返回权限被拒绝。这是预期行为，并不代表索引坏了。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b08",
+       "anchor": "s-lakebase",
+       "why": {
+        "en": "Lakebase projects, roles and the Tables view used here.",
+        "zh": "这里用到的 Lakebase 项目、角色和 Tables 视图。"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p-query",
+   "title": {
+    "en": "Ask questions and check citations",
+    "zh": "提问并核对引用"
+   },
+   "intro": {
+    "en": "Exercise each source on its own, then a question that needs both, and confirm every answer against its citations.",
+    "zh": "先分别测试每个数据源，再问一个需要两者结合的问题，并对照引用确认每个回答。"
+   },
+   "steps": [
+    {
+     "id": "s-three",
+     "title": {
+      "en": "Run one prompt per source and one that needs both",
+      "zh": "每个数据源一个提示，再加一个需要两者结合的提示"
+     },
+     "explain": {
+      "en": "Ask these in Agent mode, one at a time. For each answer, expand the **citations** and confirm the cited file is the one you expected.",
+      "zh": "在 Agent 模式下逐个提问。对每个回答，展开**引用**，确认所引用的文件是你预期的那个。"
+     },
+     "code": "1. What is the pet policy, and what are the quiet hours guests must follow?\n2. Which listings are near Golden Gate Park, and what amenities do they offer?\n3. For a listing near Golden Gate Park, summarize its amenities and the\n   house rules a guest would need to follow.",
+     "lang": "text",
+     "output": "1. Pets ... Quiet hours are ...            [cites airbnb_house_rules.pdf]\n2. Listings near Golden Gate Park: ...     [cites airbnb_listings.pdf]\n3. <listing> offers ...; guests must ...   [cites both PDFs]",
+     "why": {
+      "en": "The third prompt proves the agent can plan across sources: it has to retrieve from the listings volume and the rules volume, then combine them in one grounded answer.",
+      "zh": "第三个提示证明智能体能跨数据源规划：它必须分别从房源卷和规则卷检索，再在一个有依据的回答中把它们结合起来。"
+     },
+     "pitfall": {
+      "en": "A fluent answer is not a grounded answer. If a citation points to the wrong file, or there is no citation, treat the answer as unverified and improve the source descriptions.",
+      "zh": "流畅的回答不等于有依据的回答。如果引用指向了错误的文件，或者根本没有引用，就把该回答视为未经验证，并改进源描述。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "3.1",
+       "anchor": "ac4",
+       "why": {
+        "en": "Genie as a tool versus Genie as a subagent inside larger agent systems.",
+        "zh": "在更大的智能体系统中，Genie 作为工具与作为子智能体的区别。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-before",
+     "title": {
+      "en": "Ask about a document that is not there yet",
+      "zh": "询问一个尚不存在的文档"
+     },
+     "explain": {
+      "en": "Ask about an invoice. No invoice exists in any indexed volume, so a well-behaved agent says it cannot find one instead of inventing a total.",
+      "zh": "询问一张发票。所有已索引的卷中都没有发票，所以一个表现良好的智能体会说找不到，而不是编造一个总金额。"
+     },
+     "code": "What is the total amount due on the invoice, and who is it from?",
+     "lang": "text",
+     "output": "I couldn't find an invoice in the documents I have access to (airbnb_house_rules.pdf, airbnb_listings.pdf).",
+     "why": {
+      "en": "This is your baseline for the next part, and a small hallucination check: the right behavior for missing context is to say so.",
+      "zh": "这是下一部分的基线，也是一次小型幻觉检查：缺少上下文时，正确的做法是如实说明。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-sync",
+   "title": {
+    "en": "Add a document and re-index",
+    "zh": "添加文档并重新索引"
+   },
+   "intro": {
+    "en": "Copy a new PDF into an indexed volume and see that nothing changes until you re-index.",
+    "zh": "把一个新 PDF 复制到已索引的卷中，观察在重新索引之前什么都不会变化。"
+   },
+   "steps": [
+    {
+     "id": "s-copy",
+     "title": {
+      "en": "Copy an invoice into the listings volume",
+      "zh": "把发票复制到房源卷"
+     },
+     "explain": {
+      "en": "Volumes are mounted as ordinary paths on serverless compute, so plain Python file operations work. The cell creates an `invoices/` folder inside `listings_vol` and copies one PDF from the course files.",
+      "zh": "在 Serverless 计算上，卷被挂载为普通路径，所以普通的 Python 文件操作就能用。这个单元在 `listings_vol` 中创建一个 `invoices/` 文件夹，并从课程文件中复制一个 PDF。"
+     },
+     "code": {
+      "en": "import shutil, os\n\nsource_file = \"./Includes/data/invoices/invoice_01.pdf\"          # in the workspace\ndest_dir = f\"/Volumes/{catalog_name}/{schema_name}/listings_vol/invoices\"\nos.makedirs(dest_dir, exist_ok=True)                              # new subfolder\n\ndest_file = os.path.join(dest_dir, \"invoice_01.pdf\")\nshutil.copy(source_file, dest_file)\nprint(f\"Copied {source_file} -> {dest_file}\")",
+      "zh": "import shutil, os\n\nsource_file = \"./Includes/data/invoices/invoice_01.pdf\"          # 位于工作区中\ndest_dir = f\"/Volumes/{catalog_name}/{schema_name}/listings_vol/invoices\"\nos.makedirs(dest_dir, exist_ok=True)                              # 新建子文件夹\n\ndest_file = os.path.join(dest_dir, \"invoice_01.pdf\")\nshutil.copy(source_file, dest_file)\nprint(f\"Copied {source_file} -> {dest_file}\")"
+     },
+     "lang": "python",
+     "output": "Copied ./Includes/data/invoices/invoice_01.pdf -> /Volumes/<catalog>/rag_schema/listings_vol/invoices/invoice_01.pdf",
+     "why": {
+      "en": "Asking the invoice question again right now still fails. That is the point: the file exists, but the index has not seen it.",
+      "zh": "现在再问发票问题仍然会失败。这正是重点：文件已经存在，但索引还没看到它。"
+     }
+    },
+    {
+     "id": "s-reindex",
+     "title": {
+      "en": "Trigger a re-index",
+      "zh": "触发重新索引"
+     },
+     "explain": {
+      "en": "Open `listings_vol` in **Catalog Explorer**, go to **Details**, and in the **Content search** section click **Re-index**. (The Genie Agent's **Configure > Sources** tab also has **Re-index**.) Wait until the status shows **Synced** or **Ready**.",
+      "zh": "在 **Catalog Explorer** 中打开 `listings_vol`，进入 **Details**，在 **Content search** 部分点击 **Re-index**。（Genie Agent 的 **Configure > Sources** 标签页也有 **Re-index**。）等待状态显示 **Synced** 或 **Ready**。"
+     },
+     "code": "Catalog Explorer > <catalog>.rag_schema.listings_vol > Details\n  > Content search > Re-index\nStatus: Syncing ... Synced (last indexed: <timestamp>, files processed: 2)",
+     "lang": "text",
+     "why": {
+      "en": "Content search does not watch the volume. Whoever adds files owns the refresh, either by clicking Re-index or by making it part of the process that drops files in.",
+      "zh": "内容检索不会监视卷的变化。谁添加文件，谁就负责刷新：要么点击 Re-index，要么把它纳入放置文件的流程中。"
+     },
+     "pitfall": {
+      "en": "Re-index generally needs CAN MANAGE on the volume. If the button is disabled, ask the volume owner rather than re-creating the agent.",
+      "zh": "重新索引通常需要卷上的 CAN MANAGE 权限。如果按钮不可用，请联系卷的所有者，而不是重建智能体。"
+     },
+     "links": [
+      {
+       "kind": "101",
+       "id": "b03",
+       "anchor": "s-grants",
+       "why": {
+        "en": "Volume privileges such as CAN MANAGE and how UC grants are inherited.",
+        "zh": "CAN MANAGE 等卷权限，以及 UC 授权如何继承。"
+       }
+      }
+     ]
+    },
+    {
+     "id": "s-after",
+     "title": {
+      "en": "Ask the invoice question again",
+      "zh": "再次询问发票问题"
+     },
+     "explain": {
+      "en": "Ask the same question in Agent mode. This time the agent should answer with the total and the sender, and cite `invoices/invoice_01.pdf`.",
+      "zh": "在 Agent 模式下问同一个问题。这一次，智能体应当回答总金额和开票方，并引用 `invoices/invoice_01.pdf`。"
+     },
+     "code": "What is the total amount due on the invoice, and who is it from?",
+     "lang": "text",
+     "output": "The invoice is from <vendor> and the total amount due is <amount>.\n[cites listings_vol/invoices/invoice_01.pdf]",
+     "why": {
+      "en": "Before-and-after on the same question is the simplest regression test for a document agent: it shows the index, not the model, was the missing piece.",
+      "zh": "对同一个问题做前后对比，是文档智能体最简单的回归测试：它说明缺失的一环是索引，而不是模型。"
+     },
+     "pitfall": {
+      "en": "The invoice landed in listings_vol, whose description says \"listings\". Update the description to mention invoices, or the agent may hesitate to look there for billing questions.",
+      "zh": "发票放进了 listings_vol，而它的描述写的是“房源”。请更新描述以提及发票，否则智能体在回答账单问题时可能不愿去那里查找。"
+     },
+     "links": [
+      {
+       "kind": "exam",
+       "id": "2.1",
+       "anchor": "s1",
+       "why": {
+        "en": "Choosing the right source documents for a question set.",
+        "zh": "为一组问题选择合适的源文档。"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "exercises": [
+  {
+   "id": "x-desc",
+   "level": 1,
+   "title": {
+    "en": "Describe a new document set",
+    "zh": "为新文档集写描述"
+   },
+   "task": {
+    "en": "A third volume, cleaning_vol, holds cleaning checklists and turnover schedules for each property. Write its source description so the agent uses it for housekeeping questions and not for guest rules or prices.",
+    "zh": "第三个卷 cleaning_vol 存放每处房产的清洁清单和换房日程。为它写一段源描述，使智能体在回答保洁问题时使用它，而不用于住客规则或价格。"
+   },
+   "hints": [
+    {
+     "en": "Follow the same four parts: what it is, folder, which questions, what it does not contain.",
+     "zh": "沿用同样的四个部分：是什么、文件夹、回答哪些问题、不包含什么。"
+    },
+    {
+     "en": "Name the overlap risk: \"rules\" can mean guest rules or cleaning rules.",
+     "zh": "指出重叠风险：“规则”既可能指住客规则，也可能指清洁规则。"
+    },
+    {
+     "en": "Use words a user would actually type, such as turnover, linens, cleaning fee.",
+     "zh": "使用用户真正会输入的词，例如 turnover、linens、cleaning fee。"
+    }
+   ],
+   "solution": "Property cleaning and turnover (staff procedures)\nFolder: checklists/ (one PDF per property)\nCovers: cleaning checklists, linen changes, turnover time between stays,\nsupplies to restock, and who to contact for deep cleans.\nUse for: housekeeping, turnover and cleaning-procedure questions.\nDoes not contain: guest house rules, listing descriptions or nightly prices.\nNote: \"rules\" about guest behavior live in house_rules_vol, not here.",
+   "lang": "text",
+   "explain": {
+    "en": "The explicit pointer to house_rules_vol resolves the ambiguous word \"rules\". Descriptions are routing instructions, so naming the neighbor source is often the most useful line.",
+    "zh": "明确指向 house_rules_vol 消除了“规则”一词的歧义。描述本质上是路由指令，所以点名相邻的数据源往往是最有用的一句。"
+   }
+  },
+  {
+   "id": "x-tests",
+   "level": 1,
+   "title": {
+    "en": "A small regression set",
+    "zh": "一个小型回归测试集"
+   },
+   "task": {
+    "en": "Write five test prompts for this agent with the file each answer should cite: two for house rules, two for listings, one that needs both. Include one question the documents cannot answer, with the expected behavior.",
+    "zh": "为这个智能体写五个测试提示，并注明每个回答应引用的文件：两个针对住房规则，两个针对房源，一个需要两者结合。再加一个文档无法回答的问题，并写出预期行为。"
+   },
+   "hints": [
+    {
+     "en": "Pick facts you can verify by opening the PDF.",
+     "zh": "挑选能打开 PDF 核实的事实。"
+    },
+    {
+     "en": "The cross-source prompt should name a property and a rule topic.",
+     "zh": "跨数据源的提示应同时点出一处房产和一个规则主题。"
+    },
+    {
+     "en": "For the unanswerable one, the expected behavior is \"says it cannot find it\", not a specific answer.",
+     "zh": "对于无法回答的问题，预期行为是“说明找不到”，而不是一个具体答案。"
+    }
+   ],
+   "solution": "| # | Prompt | Expected citation |\n|---|--------|-------------------|\n| 1 | What time is check-out, and is late check-out allowed? | airbnb_house_rules.pdf |\n| 2 | Are parties or events allowed, and what is the guest limit? | airbnb_house_rules.pdf |\n| 3 | Which listings are in the Mission, and what is the nightly price? | airbnb_listings.pdf |\n| 4 | Which listing is closest to Duboce Park? | airbnb_listings.pdf |\n| 5 | I am bringing a dog to the Duboce Park garden unit: what rules apply? | both PDFs |\n| 6 | What is the Wi-Fi password for property 958? | none: should say it cannot find it |",
+   "lang": "text",
+   "explain": {
+    "en": "A fixed list with expected citations turns \"it seems fine\" into a repeatable check after every re-index or description change. The last row tests refusal to invent facts.",
+    "zh": "带有预期引用的固定清单，能把“看起来没问题”变成每次重新索引或修改描述后都可重复的检查。最后一行测试的是不编造事实。"
+   }
+  },
+  {
+   "id": "x-freshness",
+   "level": 2,
+   "title": {
+    "en": "Find files the index has not seen",
+    "zh": "找出索引尚未看到的文件"
+   },
+   "task": {
+    "en": "Copy invoice_02.pdf and invoice_03.pdf into listings_vol/invoices/. Then write a cell that lists every file under listings_vol modified after a given \"last indexed\" timestamp (copy it from the Content search status), so you know a re-index is due.",
+    "zh": "把 invoice_02.pdf 和 invoice_03.pdf 复制到 listings_vol/invoices/。然后写一个单元，列出 listings_vol 下所有在给定“最近索引时间”（从 Content search 状态中复制）之后被修改的文件，以便知道需要重新索引。"
+   },
+   "hints": [
+    {
+     "en": "Reuse shutil.copy in a loop for the two files.",
+     "zh": "在循环中复用 shutil.copy 复制两个文件。"
+    },
+    {
+     "en": "dbutils.fs.ls returns FileInfo objects with modificationTime in milliseconds since the epoch.",
+     "zh": "dbutils.fs.ls 返回 FileInfo 对象，其中 modificationTime 是自纪元以来的毫秒数。"
+    },
+    {
+     "en": "Walk folders recursively: entries whose path ends with \"/\" are directories.",
+     "zh": "递归遍历文件夹：路径以 \"/\" 结尾的条目是目录。"
+    }
+   ],
+   "solution": {
+    "en": "import shutil, os\nfrom datetime import datetime, timezone\n\nvol = f\"/Volumes/{catalog_name}/{schema_name}/listings_vol\"\nfor name in [\"invoice_02.pdf\", \"invoice_03.pdf\"]:\n    shutil.copy(f\"./Includes/data/invoices/{name}\", f\"{vol}/invoices/{name}\")\n\nlast_indexed = datetime(2026, 12, 9, 10, 30, tzinfo=timezone.utc)  # from the UI\ncutoff_ms = int(last_indexed.timestamp() * 1000)\n\ndef walk(path):\n    for f in dbutils.fs.ls(path):\n        if f.path.endswith(\"/\"):\n            yield from walk(f.path)\n        else:\n            yield f\n\nstale = [f.path for f in walk(vol) if f.modificationTime > cutoff_ms]\nprint(f\"{len(stale)} file(s) newer than the last index:\", stale)",
+    "zh": "import shutil, os\nfrom datetime import datetime, timezone\n\nvol = f\"/Volumes/{catalog_name}/{schema_name}/listings_vol\"\nfor name in [\"invoice_02.pdf\", \"invoice_03.pdf\"]:\n    shutil.copy(f\"./Includes/data/invoices/{name}\", f\"{vol}/invoices/{name}\")\n\nlast_indexed = datetime(2026, 12, 9, 10, 30, tzinfo=timezone.utc)  # 从界面中复制\ncutoff_ms = int(last_indexed.timestamp() * 1000)\n\ndef walk(path):\n    for f in dbutils.fs.ls(path):\n        if f.path.endswith(\"/\"):\n            yield from walk(f.path)\n        else:\n            yield f\n\nstale = [f.path for f in walk(vol) if f.modificationTime > cutoff_ms]\nprint(f\"{len(stale)} file(s) newer than the last index:\", stale)"
+   },
+   "lang": "python",
+   "explain": {
+    "en": "The two new invoices show up as newer than the last index, so a re-index is due. The same check can run in a scheduled job before deciding whether to trigger a refresh.",
+    "zh": "两张新发票会显示为比上次索引更新，所以需要重新索引。同样的检查可以放进定时作业中，在决定是否触发刷新之前运行。"
+   }
+  },
+  {
+   "id": "x-choose",
+   "level": 3,
+   "title": {
+    "en": "Managed, Lakebase or custom?",
+    "zh": "托管、Lakebase 还是自定义？"
+   },
+   "task": {
+    "en": "Three teams want document Q&A. A: support staff need answers from 200 policy PDFs this week. B: an app must search guest reviews already stored in Postgres and join them to bookings in one query. C: a team needs its own chunking, a reranker and filters on a property_id column. For each, pick Genie Agent, Lakebase Search or a custom agent with AI Search, and give one reason.",
+    "zh": "三个团队都想做文档问答。A：客服人员本周就需要从 200 份政策 PDF 中获得答案。B：一个应用需要检索已存放在 Postgres 中的住客评论，并在一条查询中与预订记录 JOIN。C：一个团队需要自定义分块、重排序器，以及按 property_id 列过滤。为每个团队选择 Genie Agent、Lakebase Search 或基于 AI Search 的自定义智能体，并给出一个理由。"
+   },
+   "hints": [
+    {
+     "en": "Speed to production with no pipeline code points to the managed option.",
+     "zh": "要快速上线且不写管道代码，指向托管方案。"
+    },
+    {
+     "en": "\"Already in Postgres\" plus \"join in one query\" points to search inside the database.",
+     "zh": "“已在 Postgres 中”加上“一条查询中 JOIN”，指向在数据库内部检索。"
+    },
+    {
+     "en": "Custom chunking and a reranker are things you only control in a code-first pipeline.",
+     "zh": "自定义分块和重排序器只能在代码优先的管道中掌控。"
+    }
+   ],
+   "solution": "A -> Genie Agent: attach the volume, content search indexes it, answers with citations in minutes.\nB -> Lakebase Search: vector + BM25 inside Postgres, JOIN to bookings in the same SQL transaction.\nC -> Custom agent + AI Search: own ai_parse_document / ai_prep_search chunking,\n     Delta Sync index with property_id in columns_to_sync, hybrid query + reranker.",
+   "lang": "text",
+   "explain": {
+    "en": "The same retrieval building blocks appear in all three, but who owns each stage differs. That ownership question, not the model, is what most architecture questions on the exam are really testing.",
+    "zh": "三者用到的是同样的检索构件，区别在于每个阶段由谁负责。考试中大多数架构题真正考查的正是这个归属问题，而不是模型本身。"
+   }
+  }
+ ],
+ "diagram": {
+  "title": {
+   "en": "Genie Agent over volumes: from PDF to cited answer",
+   "zh": "基于卷的 Genie Agent：从 PDF 到带引用的回答"
+  },
+  "nodes": [
+   {
+    "id": "vol",
+    "label": {
+     "en": "UC volumes: listings_vol, house_rules_vol",
+     "zh": "UC 卷：listings_vol、house_rules_vol"
+    },
+    "x": 120,
+    "y": 300,
+    "kind": "data",
+    "service": "uc-volumes"
+   },
+   {
+    "id": "desc",
+    "label": {
+     "en": "Source descriptions",
+     "zh": "源描述"
+    },
+    "x": 120,
+    "y": 110,
+    "kind": "decision",
+    "note": {
+     "en": "What each source covers and what it does not.",
+     "zh": "每个数据源涵盖什么、不涵盖什么。"
+    }
+   },
+   {
+    "id": "cs",
+    "label": {
+     "en": "Content search indexing",
+     "zh": "内容检索建立索引"
+    },
+    "x": 360,
+    "y": 300,
+    "kind": "service",
+    "service": "genie",
+    "note": {
+     "en": "Parse, chunk, embed; Beta for PDFs.",
+     "zh": "解析、分块、Embedding；PDF 支持为 Beta。"
+    }
+   },
+   {
+    "id": "lb",
+    "label": {
+     "en": "Lakebase index table (ANN + BM25)",
+     "zh": "Lakebase 索引表（ANN + BM25）"
+    },
+    "x": 600,
+    "y": 300,
+    "kind": "data",
+    "service": "lakebase-search"
+   },
+   {
+    "id": "agent",
+    "label": {
+     "en": "Genie Agent in Agent mode",
+     "zh": "Agent 模式下的 Genie Agent"
+    },
+    "x": 600,
+    "y": 110,
+    "kind": "service",
+    "service": "genie"
+   },
+   {
+    "id": "user",
+    "label": {
+     "en": "User question",
+     "zh": "用户问题"
+    },
+    "x": 860,
+    "y": 110,
+    "kind": "user"
+   },
+   {
+    "id": "ans",
+    "label": {
+     "en": "Answer with citations",
+     "zh": "带引用的回答"
+    },
+    "x": 860,
+    "y": 300,
+    "kind": "user"
+   },
+   {
+    "id": "new",
+    "label": {
+     "en": "New file + Re-index",
+     "zh": "新文件 + 重新索引"
+    },
+    "x": 360,
+    "y": 500,
+    "kind": "decision",
+    "note": {
+     "en": "Indexing is not automatic; needs CAN MANAGE.",
+     "zh": "索引不会自动更新；需要 CAN MANAGE。"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "from": "vol",
+    "to": "cs"
+   },
+   {
+    "from": "cs",
+    "to": "lb",
+    "label": {
+     "en": "chunks + vectors",
+     "zh": "分块 + 向量"
+    }
+   },
+   {
+    "from": "desc",
+    "to": "agent",
+    "label": {
+     "en": "routing",
+     "zh": "路由"
+    }
+   },
+   {
+    "from": "user",
+    "to": "agent"
+   },
+   {
+    "from": "agent",
+    "to": "lb",
+    "label": {
+     "en": "hybrid search",
+     "zh": "混合检索"
+    }
+   },
+   {
+    "from": "lb",
+    "to": "ans"
+   },
+   {
+    "from": "agent",
+    "to": "ans"
+   },
+   {
+    "from": "new",
+    "to": "vol",
+    "dashed": true
+   },
+   {
+    "from": "new",
+    "to": "cs",
+    "label": {
+     "en": "refresh",
+     "zh": "刷新"
+    },
+    "dashed": true
+   }
+  ],
+  "caption": {
+   "en": "You manage the volumes, the descriptions and the re-index; the platform manages everything in between.",
+   "zh": "卷、描述和重新索引由你管理；中间的一切由平台管理。"
+  },
+  "source": "5857 02 Demo",
+  "steps": [
+   {
+    "nodes": [
+     "vol"
+    ],
+    "text": {
+     "en": "PDFs sit in two Unity Catalog volumes, governed by UC privileges.",
+     "zh": "PDF 存放在两个 Unity Catalog 卷中，受 UC 权限管控。"
+    }
+   },
+   {
+    "nodes": [
+     "vol",
+     "cs",
+     "lb"
+    ],
+    "text": {
+     "en": "Attaching a volume starts content search: files are parsed, chunked and embedded into a Lakebase table with ANN and BM25 indexes.",
+     "zh": "挂载卷会启动内容检索：文件被解析、分块并 Embedding 到一张带 ANN 和 BM25 索引的 Lakebase 表中。"
+    }
+   },
+   {
+    "nodes": [
+     "desc",
+     "agent"
+    ],
+    "text": {
+     "en": "Source descriptions tell the agent which volume answers which kind of question.",
+     "zh": "源描述告诉智能体哪个卷回答哪类问题。"
+    }
+   },
+   {
+    "nodes": [
+     "user",
+     "agent",
+     "lb"
+    ],
+    "text": {
+     "en": "In Agent mode, a question triggers retrieval over the indexed chunks.",
+     "zh": "在 Agent 模式下，一个问题会触发对已索引分块的检索。"
+    }
+   },
+   {
+    "nodes": [
+     "lb",
+     "agent",
+     "ans"
+    ],
+    "text": {
+     "en": "The answer comes back with citations to the source files, which you expand to verify grounding.",
+     "zh": "回答附带指向源文件的引用，你可以展开它来核实依据。"
+    }
+   },
+   {
+    "nodes": [
+     "new",
+     "vol",
+     "cs"
+    ],
+    "text": {
+     "en": "A new file is invisible until someone clicks Re-index; then the before-and-after question confirms it.",
+     "zh": "新文件在有人点击 Re-index 之前一直不可见；之后通过前后对比的问题加以确认。"
+    }
+   }
+  ]
+ },
+ "keyPoints": [
+  {
+   "en": "Genie Agents are the recommended managed path for RAG on Databricks; Knowledge Assistants are a legacy option and custom agents are the code-first option.",
+   "zh": "Genie Agents 是 Databricks 上推荐的托管 RAG 路径；Knowledge Assistant 是旧版选项，自定义智能体是代码优先的选项。"
+  },
+  {
+   "en": "Unstructured files in volumes are only used in Agent mode; structured tables work in Chat and Agent mode.",
+   "zh": "卷中的非结构化文件只在 Agent 模式下使用；结构化表在 Chat 和 Agent 两种模式下都可用。"
+  },
+  {
+   "en": "Querying volume files and PDF content search are Beta.",
+   "zh": "查询卷文件以及 PDF 内容检索均为 Beta。"
+  },
+  {
+   "en": "Content search builds a Lakebase table with a VECTOR(1024) column, a TSVECTOR column and LAKEBASE_ANN and LAKEBASE_BM25 indexes.",
+   "zh": "内容检索会构建一张 Lakebase 表，其中有 VECTOR(1024) 列、TSVECTOR 列，以及 LAKEBASE_ANN 和 LAKEBASE_BM25 索引。"
+  },
+  {
+   "en": "Indexing is not automatic: after adding files, click Re-index (generally needs CAN MANAGE on the volume).",
+   "zh": "索引不会自动更新：添加文件后要点击 Re-index（通常需要卷上的 CAN MANAGE 权限）。"
+  },
+  {
+   "en": "Source descriptions are the main routing lever; say what each source covers and what it does not.",
+   "zh": "源描述是主要的路由杠杆；要说明每个数据源涵盖什么、不涵盖什么。"
+  },
+  {
+   "en": "Validate every answer through its citations, and keep a small before-and-after test set.",
+   "zh": "通过引用验证每个回答，并保留一个小型的前后对比测试集。"
+  }
+ ],
+ "traps": [
+  {
+   "en": "Expecting a newly uploaded PDF to be searchable immediately. Content search needs a re-index.",
+   "zh": "以为新上传的 PDF 能立即被检索到。内容检索需要重新索引。"
+  },
+  {
+   "en": "Testing file questions in Chat mode and concluding the agent cannot read PDFs.",
+   "zh": "在 Chat 模式下测试文件类问题，就断定智能体无法读取 PDF。"
+  },
+  {
+   "en": "Calling Knowledge Assistant the recommended path. In the current course it is legacy; Genie Agents are recommended for new projects.",
+   "zh": "把 Knowledge Assistant 当作推荐路径。在当前课程中它是旧版选项；新项目推荐使用 Genie Agents。"
+  },
+  {
+   "en": "Assuming a permission-denied error on index_vi_XXX means indexing failed. The table is owned by a service principal; only admins can read rows.",
+   "zh": "以为 index_vi_XXX 上的权限被拒绝错误意味着索引失败。该表由服务主体拥有；只有管理员能读取数据行。"
+  }
+ ],
+ "checks": [
+  {
+   "q": {
+    "en": "A user asks a Genie Agent about the pet policy in a PDF and gets \"I have no documents\". The volume shows Ready. What is the most likely cause?",
+    "zh": "用户向 Genie Agent 询问 PDF 中的宠物政策，却得到“我没有任何文档”。卷显示 Ready。最可能的原因是什么？"
+   },
+   "options": [
+    {
+     "en": "The SQL warehouse is stopped",
+     "zh": "SQL 仓库已停止"
+    },
+    {
+     "en": "Agent mode is not switched on",
+     "zh": "没有打开 Agent 模式"
+    },
+    {
+     "en": "The PDF is larger than 50 MB",
+     "zh": "PDF 超过 50 MB"
+    },
+    {
+     "en": "The volume is external, not managed",
+     "zh": "该卷是外部卷，不是托管卷"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Volume files are only used in Agent mode. Chat mode works with structured data only.",
+    "zh": "卷文件只在 Agent 模式下使用。Chat 模式只处理结构化数据。"
+   }
+  },
+  {
+   "q": {
+    "en": "You copy invoice_01.pdf into an indexed volume. The agent still cannot find it. What do you do?",
+    "zh": "你把 invoice_01.pdf 复制到一个已索引的卷中。智能体仍然找不到它。你该怎么做？"
+   },
+   "options": [
+    {
+     "en": "Wait; content search picks up new files within a minute",
+     "zh": "等待；内容检索会在一分钟内发现新文件"
+    },
+    {
+     "en": "Re-create the Genie Agent",
+     "zh": "重建 Genie Agent"
+    },
+    {
+     "en": "Click Re-index in the volume Content search section or the agent Sources tab",
+     "zh": "在卷的 Content search 部分或智能体的 Sources 标签页中点击 Re-index"
+    },
+    {
+     "en": "Enable Change Data Feed on the volume",
+     "zh": "在卷上启用 Change Data Feed"
+    }
+   ],
+   "answer": 2,
+   "why": {
+    "en": "Indexing is not automatic. A manual re-index (with CAN MANAGE on the volume) refreshes content search.",
+    "zh": "索引不会自动更新。手动重新索引（需要卷上的 CAN MANAGE）会刷新内容检索。"
+   }
+  },
+  {
+   "q": {
+    "en": "What does content search create behind a Genie Agent volume source?",
+    "zh": "内容检索会在 Genie Agent 的卷数据源背后创建什么？"
+   },
+   "options": [
+    {
+     "en": "A Lakebase table with vector and tsvector columns and ANN plus BM25 indexes",
+     "zh": "一张带向量列和 tsvector 列、以及 ANN 和 BM25 索引的 Lakebase 表"
+    },
+    {
+     "en": "An AI Search Delta Sync index on a standard endpoint",
+     "zh": "标准端点上的 AI Search Delta Sync 索引"
+    },
+    {
+     "en": "A Delta table with Change Data Feed",
+     "zh": "一张启用 Change Data Feed 的 Delta 表"
+    },
+    {
+     "en": "A feature table for online serving",
+     "zh": "一张用于在线服务的特征表"
+    }
+   ],
+   "answer": 0,
+   "why": {
+    "en": "The index lives in a Lakebase project owned by a volume-index service principal, using Lakebase Search columns and indexes.",
+    "zh": "索引位于由卷索引服务主体拥有的 Lakebase 项目中，使用 Lakebase Search 的列和索引。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which sentence improves a volume description the most for routing?",
+    "zh": "哪句话对改进卷描述的路由效果最大？"
+   },
+   "options": [
+    {
+     "en": "\"Important documents.\"",
+     "zh": "“重要文档。”"
+    },
+    {
+     "en": "\"Updated regularly by the operations team.\"",
+     "zh": "“由运维团队定期更新。”"
+    },
+    {
+     "en": "\"PDF format, about 20 pages.\"",
+     "zh": "“PDF 格式，约 20 页。”"
+    },
+    {
+     "en": "\"This is a policy document. It does not contain listings or prices.\"",
+     "zh": "“这是一份政策文档。它不包含房源或价格。”"
+    }
+   ],
+   "answer": 3,
+   "why": {
+    "en": "Saying what a source does not contain stops the agent from searching it for unrelated questions.",
+    "zh": "说明数据源不包含什么，能阻止智能体为无关问题去检索它。"
+   }
+  },
+  {
+   "q": {
+    "en": "Which retrieval option does the current course recommend for a team that wants document Q&A with zero pipeline code?",
+    "zh": "对于希望零管道代码实现文档问答的团队，当前课程推荐哪种检索方案？"
+   },
+   "options": [
+    {
+     "en": "Knowledge Assistant",
+     "zh": "Knowledge Assistant"
+    },
+    {
+     "en": "A Genie Agent with a volume source",
+     "zh": "以卷为数据源的 Genie Agent"
+    },
+    {
+     "en": "A custom LangGraph agent with AI Search",
+     "zh": "基于 AI Search 的自定义 LangGraph 智能体"
+    },
+    {
+     "en": "A Direct Vector Access index",
+     "zh": "Direct Vector Access 索引"
+    }
+   ],
+   "answer": 1,
+   "why": {
+    "en": "Genie Agents are the recommended managed path; Knowledge Assistants are legacy, and the other two need code.",
+    "zh": "Genie Agents 是推荐的托管路径；Knowledge Assistant 是旧版，另外两个需要写代码。"
+   }
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "h02-1",
+   "front": {
+    "en": "Which Genie mode reads PDFs in volumes?",
+    "zh": "哪种 Genie 模式能读取卷中的 PDF？"
+   },
+   "back": {
+    "en": "Agent mode only. Structured data works in both Chat and Agent mode.",
+    "zh": "只有 Agent 模式。结构化数据在 Chat 和 Agent 两种模式下都可用。"
+   }
+  },
+  {
+   "id": "h02-2",
+   "front": {
+    "en": "Is a new file in an indexed volume searchable right away?",
+    "zh": "已索引卷中的新文件能立即被检索吗？"
+   },
+   "back": {
+    "en": "No. Click Re-index (Catalog Explorer > Details > Content search, or the agent Sources tab). Generally needs CAN MANAGE.",
+    "zh": "不能。点击 Re-index（Catalog Explorer > Details > Content search，或智能体的 Sources 标签页）。通常需要 CAN MANAGE。"
+   }
+  },
+  {
+   "id": "h02-3",
+   "front": {
+    "en": "Where does content search store its index?",
+    "zh": "内容检索把索引存放在哪里？"
+   },
+   "back": {
+    "en": "In a Lakebase project (vi-ws-XXX-lakebase) owned by a volume-index service principal, table index_vi_XXX.",
+    "zh": "存放在由卷索引服务主体拥有的 Lakebase 项目（vi-ws-XXX-lakebase）中，表名为 index_vi_XXX。"
+   }
+  },
+  {
+   "id": "h02-4",
+   "front": {
+    "en": "Search columns in the content search table?",
+    "zh": "内容检索表中的检索列有哪些？"
+   },
+   "back": {
+    "en": "__db_chunk_text_pgvector VECTOR(1024) and __db_chunk_text_tsvector TSVECTOR, both generated, indexed with LAKEBASE_ANN and LAKEBASE_BM25.",
+    "zh": "__db_chunk_text_pgvector VECTOR(1024) 和 __db_chunk_text_tsvector TSVECTOR，都是生成列，分别用 LAKEBASE_ANN 和 LAKEBASE_BM25 建索引。"
+   }
+  },
+  {
+   "id": "h02-5",
+   "front": {
+    "en": "Three retrieval approaches on Databricks, from managed to custom?",
+    "zh": "Databricks 上从托管到自定义的三种检索方式？"
+   },
+   "back": {
+    "en": "Genie Agent (recommended), Knowledge Assistant (legacy), custom code-first agent.",
+    "zh": "Genie Agent（推荐）、Knowledge Assistant（旧版）、代码优先的自定义智能体。"
+   }
+  },
+  {
+   "id": "h02-6",
+   "front": {
+    "en": "Four parts of a good source description?",
+    "zh": "好的源描述包含哪四部分？"
+   },
+   "back": {
+    "en": "What the documents are, where they live, which questions they answer, and what they do not contain.",
+    "zh": "文档是什么、存放在哪里、回答哪些问题、不包含什么。"
+   }
+  },
+  {
+   "id": "h02-7",
+   "front": {
+    "en": "How do you verify a Genie Agent answer about documents?",
+    "zh": "如何验证 Genie Agent 关于文档的回答？"
+   },
+   "back": {
+    "en": "Expand the citations and confirm they point to the expected file; keep a fixed before-and-after test set.",
+    "zh": "展开引用，确认它们指向预期文件；并保留一个固定的前后对比测试集。"
+   }
+  }
+ ],
+ "links": [
+  {
+   "kind": "101",
+   "id": "b06",
+   "anchor": "s-genie",
+   "why": {
+    "en": "Genie Agents in the workspace and how you open and configure one.",
+    "zh": "工作区中的 Genie Agents，以及如何打开和配置。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b03",
+   "anchor": "s-explorer",
+   "why": {
+    "en": "Catalog Explorer, where you preview volume files and find the Content search section.",
+    "zh": "Catalog Explorer，用于预览卷文件并找到 Content search 部分。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b03",
+   "anchor": "s-grants",
+   "why": {
+    "en": "Privileges such as CAN MANAGE that gate re-indexing.",
+    "zh": "决定能否重新索引的 CAN MANAGE 等权限。"
+   }
+  },
+  {
+   "kind": "101",
+   "id": "b08",
+   "anchor": "s-lakebase",
+   "why": {
+    "en": "The Lakebase projects where content search keeps its index.",
+    "zh": "内容检索存放索引的 Lakebase 项目。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "3.1",
+   "anchor": "ac4",
+   "why": {
+    "en": "Genie as a tool versus Genie as a subagent in multi-agent systems.",
+    "zh": "在多智能体系统中，Genie 作为工具与作为子智能体的区别。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "1.3",
+   "anchor": "s3",
+   "why": {
+    "en": "When no-code Agent Bricks style agents fit a requirement.",
+    "zh": "无代码的 Agent Bricks 类智能体何时适合需求。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "1.2",
+   "anchor": "ac1",
+   "why": {
+    "en": "The four-stage retrieval pipeline that the managed path runs for you.",
+    "zh": "托管路径替你运行的四阶段检索管道。"
+   }
+  },
+  {
+   "kind": "exam",
+   "id": "2.1",
+   "anchor": "s1",
+   "why": {
+    "en": "Choosing the right source documents before indexing them.",
+    "zh": "在建立索引前选择合适的源文档。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h01",
+   "why": {
+    "en": "Build by hand the same Lakebase hybrid search that content search manages here.",
+    "zh": "手工构建内容检索在这里托管的同一种 Lakebase 混合检索。"
+   }
+  },
+  {
+   "kind": "lab",
+   "id": "h03",
+   "why": {
+    "en": "Parse the same PDFs yourself with AI Functions when you need structured fields.",
+    "zh": "需要结构化字段时，用 AI Functions 自己解析同样的 PDF。"
+   }
+  }
+ ],
+ "services": [
+  "genie",
+  "uc-volumes",
+  "lakebase-search",
+  "lakebase",
+  "unity-catalog"
+ ],
+ "sources": [
+  {
+   "title": "Use volumes as a knowledge source in Genie Agents",
+   "url": "https://docs.databricks.com/aws/en/genie-agents/volumes"
+  },
+  {
+   "title": "Content search for volumes",
+   "url": "https://docs.databricks.com/aws/en/volumes/content-search"
+  },
+  {
+   "title": "Tune Genie Agent quality",
+   "url": "https://docs.databricks.com/aws/en/genie-agents/tune-quality"
+  },
+  {
+   "title": "Retrieval augmented generation (RAG) on Databricks",
+   "url": "https://docs.databricks.com/aws/en/generative-ai/retrieval-augmented-generation"
+  }
+ ]
+}
