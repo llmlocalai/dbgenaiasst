@@ -10,6 +10,7 @@ import zlib from 'node:zlib';
 import { marked } from 'marked';
 import academyData from '@/content/academy-links.json';
 import { currentUser } from './auth';
+import { hasCourseCookie } from './courseAuth';
 import { labs } from './content';
 import type { Bi, LabLink } from './types';
 
@@ -62,11 +63,13 @@ export function courseFile(cid: string, fid: string): CourseFile | null {
   return data()?.courses[cid]?.files.find((f) => f.id === fid) ?? null;
 }
 
-// Who may open the originals: signed-in GitHub logins listed in COURSE_ALLOWED_LOGINS. Local dev is always allowed.
+// Who may open the originals: the COURSE_USER / COURSE_PASSWORD sign-in, or a GitHub login listed in
+// COURSE_ALLOWED_LOGINS. Local dev is always allowed.
 export type Access = { ok: true } | { ok: false; reason: 'signin' | 'denied' | 'missing' };
 export async function courseAccess(): Promise<Access> {
   if (!courseIndex()) return { ok: false, reason: 'missing' };
   if (process.env.NODE_ENV === 'development') return { ok: true };
+  if (await hasCourseCookie()) return { ok: true };
   const list = (process.env.COURSE_ALLOWED_LOGINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   const u = await currentUser();
   if (!u) return { ok: false, reason: 'signin' };

@@ -402,3 +402,5 @@ a.chip.academy-chip.related { opacity: .85; }
 /* Lesson tab bar: wrap onto a second row on wider screens so every tab is visible; swipe with an edge fade on phones. */
 @media (min-width: 761px) { .tabs { flex-wrap: wrap; overflow-x: visible; } .tab { padding: 7px 11px; } }
 @media (max-width: 760px) { .tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); } }
+.input { background: var(--surface-2, rgba(255,255,255,.06)); border: 1px solid var(--border, rgba(255,255,255,.15)); color: inherit; border-radius: 8px; padding: 9px 11px; font: inherit; }
+.input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }

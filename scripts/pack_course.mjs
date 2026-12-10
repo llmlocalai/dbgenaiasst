@@ -1,7 +1,7 @@
 // Packs the private course viewer data (_private/course + its Chinese translations) into one encrypted file,
 // private/course.enc, so the live site can serve it to the owner without the material being readable in the public repo.
 // AES-256-GCM over gzip(JSON). The key is COURSE_KEY (base64, 32 bytes): taken from the environment, or from
-// _private/course.key, which is created on first run. Put the same value in Vercel as the COURSE_KEY env var.
+// _private/pack.key, which is created on first run. Put the same value in Vercel as the COURSE_KEY env var.
 //
 // Usage: node scripts/pack_course.mjs
 import crypto from 'node:crypto';
@@ -10,7 +10,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const SRC = '_private/course';
-const KEYFILE = '_private/course.key';
+const KEYFILE = '_private/pack.key';
 const OUT = 'private/course.enc';
 
 if (!fs.existsSync(path.join(SRC, 'index.json'))) { console.error('Run scripts/build_course.mjs first.'); process.exit(1); }
