@@ -36,6 +36,7 @@ const NAV: NavGroup[] = [
     { href: '/services/', ico: '☁️', label: UI.services, desc: { en: 'Databricks features', zh: 'Databricks 功能' } },
     { href: '/glossary/', ico: '📖', label: UI.glossary, desc: { en: '117 terms', zh: '117 个术语' } },
     { href: '/blueprint/', ico: '🧾', label: UI.blueprint, desc: { en: 'Official exam blueprint', zh: '官方考试大纲' } },
+    { href: '/academy/', ico: '🎓', label: { en: 'Academy courses', zh: 'Academy 课程' }, desc: { en: 'Each course lesson ↔ our sections', zh: '课程每一节 ↔ 本应用章节' } },
     { href: '/sources/', ico: '🔗', label: UI.sources, desc: { en: 'Cited Databricks documentation', zh: '引用的 Databricks 文档' } },
   ] },
 ];

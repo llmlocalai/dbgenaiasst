@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import type { Walkthrough } from '@/lib/types';
 import { T } from '@/lib/i18n';
+import { WalkthroughAcademyLink } from './AcademyLinks';
 
-export default function Walkthroughs({ items }: { items: Walkthrough[] }) {
+export default function Walkthroughs({ items, lessonId }: { items: Walkthrough[]; lessonId?: string }) {
   const [open, setOpen] = useState(0);
   return (
     <div className="col" style={{ gap: 14 }}>
@@ -17,6 +18,7 @@ export default function Walkthroughs({ items }: { items: Walkthrough[] }) {
           </button>
           {open === wi && <div className="rise">
             <p className="small" style={{ marginTop: 8 }}><b><T v={{ en: 'Goal: ', zh: '目标：' }} /></b><T v={w.goal} /></p>
+            {lessonId && <WalkthroughAcademyLink lessonId={lessonId} index={wi} />}
             <ol className="col" style={{ paddingLeft: 0, listStyle: 'none', gap: 10 }}>
               {w.steps.map((st, i) => (
                 <li key={i} className="kp" style={{ alignItems: 'flex-start' }}>

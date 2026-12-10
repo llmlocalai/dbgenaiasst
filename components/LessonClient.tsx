@@ -14,6 +14,7 @@ import Flashcards from './Flashcards';
 import MatchGame from './MatchGame';
 import VideoLesson from './VideoLesson';
 import Walkthroughs from './Walkthroughs';
+import { SectionAcademyLinks } from './AcademyLinks';
 
 type Tab = 'video' | 'learn' | 'visual' | 'demos' | 'compare' | 'scenario' | 'audio' | 'cards' | 'check' | 'match';
 const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
@@ -41,6 +42,7 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
   const base = track?.base ?? '/learn';
   useEffect(() => { s.setLesson(lesson.id, {}); logEvent('lesson-open', lesson.id); }, [lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = new URL(location.href).searchParams.get('tab') as Tab | null; if (t && TABS.some((x) => x.id === t)) setTab(t); }, []);
+  useEffect(() => { const h = decodeURIComponent(location.hash.slice(1)); if (!h) return; const t = setTimeout(() => document.getElementById(h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); return () => clearTimeout(t); }, [tab]);
   const checksOk = Object.values(prog?.checks ?? {}).filter(Boolean).length;
   const pct = lesson.sections.length ? read.length / lesson.sections.length : 0;
 
@@ -75,6 +77,7 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
                     {done && <span className="chip ok">✓ <T v={{ en: 'Read', zh: '已读' }} /></span>}
                   </div>
                   <h2>{i + 1}. <T v={sec.heading} /></h2>
+                  <SectionAcademyLinks lessonId={lesson.id} sectionId={sec.id} />
                   <BiRich v={sec.body} />
                   {!done && <button className="btn sm" onClick={() => s.readSection(lesson.id, sec.id)}>✓ <T v={{ en: 'Got it (+10 XP)', zh: '已掌握（+10 经验）' }} /></button>}
                 </section>
@@ -123,7 +126,7 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
             </ol>
           </div>}
 
-          {tab === 'demos' && <Walkthroughs items={lesson.walkthroughs ?? []} />}
+          {tab === 'demos' && <Walkthroughs items={lesson.walkthroughs ?? []} lessonId={lesson.id} />}
           {tab === 'video' && video && <VideoLesson video={video} media={media ?? {}} />}
           {tab === 'audio' && <AudioLesson id={lesson.id} lines={lesson.podcast} onComplete={() => s.setLesson(lesson.id, { podcast: true })} />}
           {tab === 'cards' && <div className="card pad-lg"><Flashcards cards={lesson.flashcards} color={w.color} /></div>}

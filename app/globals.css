@@ -359,3 +359,10 @@ pre.code { overflow-x: auto; max-width: 100%; }
 .finder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; margin-top: 12px; }
 .finder-item { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-decoration: none; color: inherit; }
 .finder-item:hover { border-color: var(--accent); }
+
+/* Academy cross-links */
+.academy-links { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.academy-links .row { flex-wrap: wrap; gap: 6px; align-items: center; }
+a.chip.academy-chip { text-decoration: none; white-space: normal; text-align: left; }
+a.chip.academy-chip.source { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
+a.chip.academy-chip.related { opacity: .85; }
