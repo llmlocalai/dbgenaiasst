@@ -56,4 +56,4 @@ export interface LessonMeta { id: string; domain: DomainId; title: Bi; summary: 
 export interface VideoLine { en: string; zh: string; step?: number }
 export interface VideoScene { id: string; kind: 'title' | 'bullets' | 'callout' | 'table' | 'code' | 'map' | 'quiz' | 'flow'; title: Bi; visual: Record<string, unknown>; lines: VideoLine[] }
 export interface VideoLesson { id: string; title: Bi; minutes: number; scenes: VideoScene[] }
-export interface VideoMedia { youtube?: { en?: string; zh?: string; both?: string }; chapters?: { en?: { seconds: number; chapters: [number, string][] }; zh?: { seconds: number; chapters: [number, string][] } } }
+export interface VideoMedia { youtube?: { en?: string; zh?: string; both?: string }; chapters?: { en?: { seconds: number; chapters: [number, string][] }; zh?: { seconds: number; chapters: [number, string][] }; video?: { seconds: number; chapters: [number, string][] } } }

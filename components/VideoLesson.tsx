@@ -1,7 +1,9 @@
 'use client';
-// Video & deep-dive tab: the narrated lesson as a YouTube video (once uploaded), the same narration as an audio file
-// with chapter jumps, and the full bilingual transcript with every slide's content.
+// Video & deep-dive tab: the narrated lesson as a video (Cloudflare R2 player when NEXT_PUBLIC_MEDIA_BASE is set,
+// else the YouTube embed once uploaded), the same narration as an audio file with chapter jumps, and the full
+// bilingual transcript with every slide's content.
 import { useEffect, useRef, useState } from 'react';
+import R2VideoPlayer, { type R2PlayerHandle } from './R2VideoPlayer';
 import type { Bi, VideoLesson as VL, VideoMedia, VideoScene } from '@/lib/types';
 import { T, useLang } from '@/lib/i18n';
 
@@ -41,12 +43,20 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
   useEffect(() => { setL(lang === 'zh' ? 'zh' : 'en'); }, [lang]);
   useEffect(() => { setAudioOk(true); }, [L]);
   const audio = useRef<HTMLAudioElement>(null);
+  const player = useRef<R2PlayerHandle>(null);
+  // R2 video per language; a load error falls back to YouTube (if uploaded) or a "not uploaded yet" note.
+  const [r2Failed, setR2Failed] = useState<Record<L, boolean>>({ en: false, zh: false });
+  const r2 = !!MEDIA_BASE && !r2Failed[L];
+  // Video chapters share one timeline for both languages; labels are stored as "English · 中文".
+  const vCh = (media.chapters?.video?.chapters ?? []).map(([t, name]) => [t, name.split(' · ')[L === 'zh' ? 1 : 0] ?? name] as [number, string]);
+  const vChapters = vCh.filter(([, title], i, all) => i === 0 || title !== all[i - 1][1]);
   const yt = media.youtube?.both ?? media.youtube?.[L];
   const dual = !!media.youtube?.both;
   const rawCh = media.chapters?.[L];
   // Consecutive scenes often share a title; show one jump button per distinct chapter.
   const ch = rawCh ? { ...rawCh, chapters: rawCh.chapters.filter(([, title], i, all) => i === 0 || title !== all[i - 1][1]) } : undefined;
   const jump = (t: number) => { const a = audio.current; if (!a) return; a.currentTime = t; void a.play(); };
+  const seekVideo = (t: number) => player.current?.seek(t);
   const words = video.scenes.reduce((n, s) => n + s.lines.reduce((m, l) => m + l.en.split(' ').length, 0), 0);
   return (
     <div className="stack">
@@ -59,15 +69,20 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
           </div>
         </div>
         <div className="muted small"><T v={{ en: `${video.scenes.length} chapters · about ${ch ? Math.round(ch.seconds / 60) : Math.round(words / 150)} minutes · slides, animated course maps and code walk-throughs`, zh: `${video.scenes.length} 个章节 · 约 ${ch ? Math.round(ch.seconds / 60) : Math.round(words / 150)} 分钟 · 幻灯片、动态课程流程图与代码讲解` }} /></div>
-        {yt ? (
+        {r2 && (
+          <R2VideoPlayer ref={player} base={MEDIA_BASE} id={video.id} lang={L} title={L === 'zh' ? video.title.zh : video.title.en}
+            onFail={() => setR2Failed((f) => ({ ...f, [L]: true }))} />
+        )}
+        {r2 && vChapters.length > 0 && <div className="row">{vChapters.map(([t, title], i) => <button key={i} className="chip" onClick={() => seekVideo(t)}>{fmt(t)} {title}</button>)}</div>}
+        {!r2 && yt ? (
           <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 14, overflow: 'hidden', background: '#000' }}>
             <iframe src={`https://www.youtube-nocookie.com/embed/${yt}?rel=0&hl=${L === 'zh' ? 'zh-CN' : 'en'}&cc_lang_pref=${L === 'zh' ? 'zh-Hans' : 'en'}`} title={L === 'zh' ? video.title.zh : video.title.en} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
           </div>
         ) : null}
-        {yt && dual && (
+        {!r2 && yt && dual && (
           <div className="muted small"><T v={{ en: 'One video, two voices: in the player open ⚙ Settings → Audio track to switch English / 中文, and CC for subtitles in either language.', zh: '一个视频，两种配音：在播放器中打开 ⚙ 设置 → 音轨，可切换 English / 中文；点 CC 可选择任一语言字幕。' }} /></div>
         )}
-        {!yt && (
+        {!r2 && !yt && (
           <div className="muted small card" style={{ background: 'var(--surface-2)' }}><T v={{ en: 'The video for this language has not been uploaded yet. The same narration plays below as audio, and the full transcript follows.', zh: '该语言的视频尚未上传。下方可播放相同讲解的音频，并附完整讲稿。' }} /></div>
         )}
       </div>
@@ -84,7 +99,8 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
         <h3 style={{ margin: 0 }}>📜 <T v={{ en: 'Full transcript', zh: '完整讲稿' }} /></h3>
         {video.scenes.map((sc, i) => (
           <section key={sc.id} className="col" style={{ gap: 8, borderTop: i ? '1px solid var(--border)' : 0, paddingTop: i ? 14 : 0 }}>
-            <h4 style={{ margin: 0 }}>{i + 1}. <T v={sc.title} />{ch?.chapters[i] && <button className="chip" style={{ marginLeft: 8 }} onClick={() => jump(ch.chapters[i][0])}>▶ {fmt(ch.chapters[i][0])}</button>}</h4>
+            <h4 style={{ margin: 0 }}>{i + 1}. <T v={sc.title} />{r2 && vCh[i] ? <button className="chip" style={{ marginLeft: 8 }} onClick={() => seekVideo(vCh[i][0])}>▶ {fmt(vCh[i][0])}</button>
+              : rawCh?.chapters[i] && <button className="chip" style={{ marginLeft: 8 }} onClick={() => jump(rawCh.chapters[i][0])}>▶ {fmt(rawCh.chapters[i][0])}</button>}</h4>
             <SceneVisual sc={sc} />
             {sc.lines.map((l, j) => <p key={j} style={{ margin: 0 }}><T v={{ en: l.en, zh: l.zh }} /></p>)}
           </section>
