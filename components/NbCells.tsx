@@ -1,6 +1,6 @@
 'use client';
 // Cells of one original course notebook, in English, Chinese, or both side by side (one-to-one by cell).
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLang } from '@/lib/i18n';
 import { CodeBlock } from './LabBits';
 
@@ -15,8 +15,17 @@ function Frame({ doc, id }: { doc: string; id: string }) {
   }, [id]);
   return <iframe className="nb-frame" sandbox="allow-scripts allow-popups" allow="clipboard-write" srcDoc={doc} style={{ height: h }} title="Interactive course diagram" />;
 }
+// Cells that carry the course's own raw HTML (inline SVG diagrams, styled divs) can be unbalanced once markdown wraps
+// them in paragraphs. Parsed as part of the whole page, a stray tag would swallow the following cells and break hydration,
+// so those cells are inserted on the client, where the browser contains the fragment inside its own box.
+const RAW = /<(svg|div|table|details|style|section|figure|pre)[\s>]/i;
+function RawHtml({ html, lang }: { html: string; lang: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (ref.current) ref.current.innerHTML = html; }, [html]);
+  return <div ref={ref} className="nb-md prose" lang={lang} />;
+}
 const Md = ({ html, live, id, lang }: { html: string; live?: boolean; id: string; lang: string }) =>
-  live ? <Frame doc={html} id={id} /> : <div className="nb-md prose" lang={lang} dangerouslySetInnerHTML={{ __html: html }} />;
+  live ? <Frame doc={html} id={id} /> : RAW.test(html) ? <RawHtml html={html} lang={lang} /> : <div className="nb-md prose" lang={lang} dangerouslySetInnerHTML={{ __html: html }} />;
 
 export default function NbCells({ cells }: { cells: NbCell[] }) {
   const lang = useLang();

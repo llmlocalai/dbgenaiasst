@@ -2,6 +2,7 @@ import Link from 'next/link';
 import CourseGate from '@/components/CourseGate';
 import { LinkChip } from '@/components/LabBits';
 import NbCells from '@/components/NbCells';
+import TrackNav from '@/components/TrackNav';
 import { T } from '@/lib/i18n';
 import { academyFor, aidsFor, courseAccess, courseFile, courseIndex, headings, interactiveDoc, isInteractive, mdToHtml } from '@/lib/course';
 import { linkTitles } from '@/lib/content';
@@ -33,6 +34,8 @@ export default async function CourseFilePage({ params }: { params: Promise<{ cid
         <h1 style={{ margin: '6px 0 0' }}>{f.name}</h1>
         <div className="tiny muted">{f.rel}</div>
       </header>
+
+      {i >= 0 && <TrackNav items={seq.map((x) => ({ id: x.id, title: { en: x.name, zh: x.name } }))} current={fid} base={`/course/${cid}`} icon="🎓" label={{ en: `Course ${cid}: lectures, demos and labs`, zh: `课程 ${cid}：讲座、演示与实验` }} />}
 
       <div className="lesson-layout">
         <div className="col" style={{ gap: 12, minWidth: 0 }}>

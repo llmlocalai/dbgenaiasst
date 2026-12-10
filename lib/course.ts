@@ -67,15 +67,15 @@ export function courseFile(cid: string, fid: string): CourseFile | null {
 
 // Who may open the originals: the username (COURSE_ALLOWED_LOGINS) + password (COURSE_KEY) sign-in, or a GitHub login listed in
 // COURSE_ALLOWED_LOGINS. Local dev is always allowed.
-export type Access = { ok: true } | { ok: false; reason: 'signin' | 'denied' | 'missing' };
+export type Access = { ok: true; via: 'dev' | 'password' | 'github' } | { ok: false; reason: 'signin' | 'denied' | 'missing' };
 export async function courseAccess(): Promise<Access> {
   if (!courseIndex()) return { ok: false, reason: 'missing' };
-  if (process.env.NODE_ENV === 'development') return { ok: true };
-  if (await hasCourseCookie()) return { ok: true };
+  if (process.env.NODE_ENV === 'development') return { ok: true, via: 'dev' };
+  if (await hasCourseCookie()) return { ok: true, via: 'password' };
   const list = (process.env.COURSE_ALLOWED_LOGINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   const u = await currentUser();
   if (!u) return { ok: false, reason: 'signin' };
-  return list.includes(u.login.toLowerCase()) ? { ok: true } : { ok: false, reason: 'denied' };
+  return list.includes(u.login.toLowerCase()) ? { ok: true, via: 'github' } : { ok: false, reason: 'denied' };
 }
 
 // Markdown cells keep the course's own HTML (tables, callouts, diagrams). Scripts and event handlers are stripped.

@@ -12,6 +12,7 @@ import { BiRich, Ring } from './ui';
 import Diagram from './Diagram';
 import Flashcards from './Flashcards';
 import { CodeBlock, LEVEL, LinkCard, LinkChip, kindInfo, levelStars, type LinkTitles } from './LabBits';
+import TrackNav, { type TrackItem } from './TrackNav';
 import { LabChecks, LabExercises } from './LabPractice';
 
 type Tab = 'overview' | 'worked' | 'visual' | 'practice' | 'compare' | 'check' | 'cards' | 'links';
@@ -28,7 +29,7 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
 const COLOR = 'var(--d3, #34d399)';
 
 export type AcademyRef = { key: string; title: Bi; kind: string; url: string; course: string; courseTitle: Bi; courseUrl: string };
-export default function LabClient({ lab, titles, names, prev, next, num, total, academy, originals }: { lab: Lab; titles: LinkTitles; names: Record<string, string>; prev?: string; next?: string; num: number; total: number; academy: AcademyRef[]; originals: { name: string; href: string }[] }) {
+export default function LabClient({ lab, titles, names, prev, next, num, total, academy, originals, siblings }: { lab: Lab; titles: LinkTitles; names: Record<string, string>; prev?: string; next?: string; num: number; total: number; academy: AcademyRef[]; originals: { name: string; href: string }[]; siblings?: TrackItem[] }) {
   const h = useHydrated(); const lang = useLang(); const s = useGame();
   const [tab, setTab] = useState<Tab>('overview');
   const prog = h ? s.lessons[lab.id] : undefined;
@@ -57,12 +58,14 @@ export default function LabClient({ lab, titles, names, prev, next, num, total, 
         <div className="muted"><BiRich v={lab.summary} /></div>
       </header>
 
-      <div className="tabs" role="tablist">
-        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => go(t.id)}>{t.ico} <T v={t.label} /></button>)}
-      </div>
+      {siblings && <TrackNav items={siblings} current={lab.id} base="/labs" icon="🛠️" label={{ en: 'Hands-on labs', zh: '动手实验室' }} />}
 
-      <div className="lesson-layout" style={{ marginTop: 18 }}>
+
+      <div className="lesson-layout">
         <div className="col" style={{ gap: 16, minWidth: 0 }}>
+          <div className="tabs" role="tablist">
+            {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => go(t.id)}>{t.ico} <T v={t.label} /></button>)}
+          </div>
           {tab === 'overview' && <>
             <div className="card">
               <div className="eyebrow">🎯 <T v={{ en: 'What you will be able to do', zh: '完成后你将能够' }} /></div>

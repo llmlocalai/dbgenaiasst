@@ -49,3 +49,20 @@ export default function CourseGate({ reason }: { reason: 'signin' | 'denied' | '
     </div>
   );
 }
+
+// Shown above the course originals once signed in: says how access was granted and offers sign-out,
+// so it is always clear that these pages are behind a sign-in.
+export function CourseSession({ via }: { via: 'dev' | 'password' | 'github' }) {
+  const how: Record<typeof via, Bi> = {
+    password: { en: 'Signed in with the course username and password (remembered for 30 days on this browser).', zh: '已使用课程用户名和密码登录（此浏览器会记住 30 天）。' },
+    github: { en: 'Signed in through your GitHub account, which is on the allowed list.', zh: '已通过你的 GitHub 账户登录（该账户在允许名单中）。' },
+    dev: { en: 'Local development server: the sign-in is skipped here.', zh: '本地开发服务器：此处跳过登录。' },
+  };
+  return (
+    <div className="notice row between" style={{ marginBottom: 16, gap: 10 }}>
+      <span>🔓 <T v={{ en: 'Private pages.', zh: '私有页面。' }} /> <T v={how[via]} /></span>
+      {via === 'password' && <form method="post" action="/api/course-logout/"><button className="btn sm" type="submit"><T v={{ en: 'Sign out', zh: '退出登录' }} /></button></form>}
+      {via === 'github' && <a className="btn sm" href="/api/auth/logout/"><T v={{ en: 'Sign out of GitHub', zh: '退出 GitHub 登录' }} /></a>}
+    </div>
+  );
+}

@@ -15,6 +15,7 @@ import MatchGame from './MatchGame';
 import VideoLesson from './VideoLesson';
 import Walkthroughs from './Walkthroughs';
 import { SectionAcademyLinks } from './AcademyLinks';
+import TrackNav, { type TrackItem } from './TrackNav';
 
 type Tab = 'video' | 'learn' | 'visual' | 'demos' | 'compare' | 'scenario' | 'audio' | 'cards' | 'check' | 'match';
 const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
@@ -32,7 +33,7 @@ const TABS: { id: Tab; ico: string; label: { en: string; zh: string } }[] = [
 
 export interface Track { base: string; label: Bi; icon: string; color: string; num: number; total: number }
 export interface LabRef { id: string; title: Bi; why: Bi }
-export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media, track, labs }: { lesson: Lesson; task?: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia; track?: Track; labs?: LabRef[] }) {
+export default function LessonClient({ lesson, task, names, qCount, prev, next, video, media, track, labs, siblings }: { lesson: Lesson; task?: Task; names: Record<string, string>; qCount: number; prev?: string; next?: string; video?: VL | null; media?: VideoMedia; track?: Track; labs?: LabRef[]; siblings?: TrackItem[] }) {
   const h = useHydrated();
   const lang = useLang();
   const s = useGame();
@@ -57,13 +58,15 @@ export default function LessonClient({ lesson, task, names, qCount, prev, next, 
         <div className="muted"><BiRich v={lesson.summary} /></div>
       </header>
 
-      <div className="tabs" role="tablist">
-        {TABS.filter((t) => (t.id !== 'video' || video) && (t.id !== 'demos' || (lesson.walkthroughs ?? []).length)).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.ico} <T v={t.label} /></button>)}
-        {!track && <Link className="tab" href={`/practice/?task=${lesson.id}`}>🎯 <T v={{ en: `Practice (${qCount})`, zh: `练习（${qCount}）` }} /></Link>}
-      </div>
+      {siblings && <TrackNav items={siblings} current={lesson.id} base={base} icon={track?.icon ?? '📘'} label={track ? track.label : { en: 'Exam lessons', zh: '考试课程' }} />}
 
-      <div className="lesson-layout" style={{ marginTop: 18 }}>
+
+      <div className="lesson-layout">
         <div className="col" style={{ gap: 16, minWidth: 0 }}>
+          <div className="tabs" role="tablist">
+            {TABS.filter((t) => (t.id !== 'video' || video) && (t.id !== 'demos' || (lesson.walkthroughs ?? []).length)).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.ico} <T v={t.label} /></button>)}
+            {!track && <Link className="tab" href={`/practice/?task=${lesson.id}`}>🎯 <T v={{ en: `Practice (${qCount})`, zh: `练习（${qCount}）` }} /></Link>}
+          </div>
           {tab === 'learn' && <>
             <div className="card">
               <div className="eyebrow">🎯 <T v={{ en: 'Learning objectives', zh: '学习目标' }} /></div>

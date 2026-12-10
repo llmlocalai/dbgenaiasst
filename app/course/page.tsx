@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { PageHead } from '@/components/PageHead';
-import CourseGate from '@/components/CourseGate';
+import CourseGate, { CourseSession } from '@/components/CourseGate';
 import { T } from '@/lib/i18n';
 import { aidsFor, courseAccess, courseIndex } from '@/lib/course';
 
@@ -24,6 +24,7 @@ export default async function CoursePage() {
     <>
       <PageHead eyebrow={{ en: 'Course originals · private', zh: '课程原文 · 仅限本人' }} title={{ en: 'The original notebooks, cell by cell', zh: '原始笔记本，逐个单元格呈现' }}
         sub={{ en: 'Every notebook, note, guide and setup file from your DBNov2026 folder, rendered in course order. Each one links to the hands-on lab that explains it and, through the lab, to the Databricks 101 and exam lessons.', zh: '你 DBNov2026 文件夹中的每个笔记本、笔记、指南和初始化文件，按课程顺序呈现。每一项都链接到讲解它的动手实验，并经由实验链接到 Databricks 入门 101 和考试课程。' }} />
+      {acc.ok && idx && <CourseSession via={acc.via} />}
       {!acc.ok || !idx ? <CourseGate reason={acc.ok ? 'missing' : acc.reason} /> : <div className="col" style={{ gap: 18 }}>
         {idx.courses.map((c) => (
           <div key={c.id} className="card pad-lg">

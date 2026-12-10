@@ -10,6 +10,7 @@ import { WORLDS } from '@/lib/worlds';
 import { masteryBy, readiness, type QMeta } from '@/lib/analytics';
 import { questsFor } from '@/lib/quests';
 import { Ring, Bar } from './ui';
+import LearningPath from './LearningPath';
 
 export default function HomeClient({ outline, lessons, index, cards, exam }: { outline: Outline; lessons: LessonMeta[]; index: QMeta[]; cards: string[]; exam: Blueprint['exam'] }) {
   const h = useHydrated();
@@ -22,7 +23,8 @@ export default function HomeClient({ outline, lessons, index, cards, exam }: { o
   const lv = levelOf(h ? s.xp : 0);
   const due = h ? s.dueIds(cards).filter((id) => s.srs[id]).length : 0;
   const daysLeft = h ? Math.max(0, Math.ceil((Date.parse(s.examDate) - Date.now()) / 864e5)) : null;
-  const quests = questsFor(today());
+  // Quests depend on the visitor's local date, so they are chosen after hydration (the page is prerendered on another day).
+  const quests = h ? questsFor(today()) : [];
   const claimed = h ? s.claimed[today()] ?? [] : [];
 
   // Continue: most recently visited lesson, else the first lesson not yet started.
@@ -61,6 +63,8 @@ export default function HomeClient({ outline, lessons, index, cards, exam }: { o
         </div>
       </motion.section>
 
+      <LearningPath />
+
       <div className="grid g4">
         <div className="card"><div className="stat"><b>{h ? s.streak : 0}🔥</b><span><T v={{ en: 'Day streak', zh: '连续天数' }} /></span></div><div className="tiny dim" style={{ marginTop: 6 }}><T v={{ en: `Best ${h ? s.best : 0} · ${h ? s.freezes : 0} freeze(s)`, zh: `最佳 ${h ? s.best : 0} · 冻结卡 ${h ? s.freezes : 0}` }} /></div></div>
         <div className="card"><div className="stat"><b>{rd.answered}/{index.length}</b><span><T v={{ en: 'Questions seen', zh: '已练题目' }} /></span></div><div style={{ marginTop: 10 }}><Bar value={index.length ? rd.answered / index.length : 0} /></div></div>
@@ -89,8 +93,8 @@ export default function HomeClient({ outline, lessons, index, cards, exam }: { o
         })}
       </div>
 
-      <div className="section-title"><h2>🌍 <T v={{ en: 'Five domain worlds', zh: '五大领域世界' }} /></h2><Link className="btn ghost sm" href="/roadmap/"><T v={{ en: 'Open roadmap →', zh: '打开路线图 →' }} /></Link></div>
-      <div className="grid g5">
+      <div className="section-title"><h2>🌍 <T v={{ en: `${outline.length} exam domains`, zh: `${outline.length} 个考试领域` }} /></h2><Link className="btn ghost sm" href="/roadmap/"><T v={{ en: 'Open roadmap →', zh: '打开路线图 →' }} /></Link></div>
+      <div className="grid g3">
         {outline.map((d, i) => {
           const w = WORLDS[d.id]; const m = byD[d.id];
           const read = d.tasks.filter((t) => h && s.lessons[t.id]?.read.length).length;
@@ -126,7 +130,7 @@ export default function HomeClient({ outline, lessons, index, cards, exam }: { o
             <li><T v={{ en: 'Learn a task: read sections, study the diagram and traps, listen to the audio lesson.', zh: '学习一个任务：阅读小节，研究架构图和常见陷阱，收听音频课。' }} /></li>
             <li><T v={{ en: 'Lock it in: knowledge checks, matching game, and spaced-repetition flashcards.', zh: '巩固记忆：知识检查、配对游戏和间隔重复抽认卡。' }} /></li>
             <li><T v={{ en: 'Train: scenario questions with per-option explanations; drill weak tasks.', zh: '训练：带逐项解析的场景题，专项强化薄弱任务。' }} /></li>
-            <li><T v={{ en: 'Prove it: full 75-question, 180-minute timed mock with domain analysis.', zh: '检验：75 题、180 分钟的完整限时模拟考试，附领域分析。' }} /></li>
+            <li><T v={{ en: `Prove it: full ${exam.questions}-question, ${exam.minutes}-minute timed mock with domain analysis.`, zh: `检验：${exam.questions} 题、${exam.minutes} 分钟的完整限时模拟考试，附领域分析。` }} /></li>
             <li><T v={{ en: 'Stuck? Ask the AI tutor to explain at your depth.', zh: '遇到困难？请 AI 导师按你的水平讲解。' }} /></li>
           </ol>
         </div>
