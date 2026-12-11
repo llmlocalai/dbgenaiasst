@@ -1,0 +1,208 @@
+== ch00 | Lesson 2.1. Source documents: selection, extraction and cleanup
+
+[p001 K01 K02 K03]
+Lesson two point one. Source documents: selection, extraction, and cleanup.
+
+[p002 K29 K16]
+A technician at Coastal Rail is standing next to a train with a brake problem. She types a question into the new maintenance assistant: how often must the brake pads on the regional fleet be inspected? The assistant thinks for a moment and replies with three passages. The first says, Coastal Rail Confidential, page twelve of three hundred forty. The second is a procedure from nineteen ninety-seven that was replaced twice since. The third is a table of contents.
+
+[p003 K08 K20]
+The team's first instinct was to blame the model and try a bigger one. It made no difference, and it couldn't have. A RAG application can only be as good as the text it retrieves. If the right document isn't there, or it's buried under headers, disclaimers, and old copies, no model on earth can find the answer. This lesson is about the unglamorous work that decides whether retrieval succeeds: choosing the right documents, getting the text out of them, and cleaning away the noise.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K03 K02 K01]
+This lesson covers three objectives in the Data Preparation domain. Objective two point one point three asks you to identify the source documents that provide the knowledge and quality a RAG application needs. Objective two point one point two asks you to choose the appropriate Python package to extract document content, given the source data and its format. And objective two point one point one asks you to filter extraneous content in source documents that degrades the quality of a RAG application. We'll take them in the natural order: choose, extract, then clean.
+
+== ch02 | Choosing the right source documents
+
+[p005 K04]
+Start from the questions the application must answer, not from the files that happen to be lying around. It's tempting to point the indexer at the shared drive and let it eat everything. Resist that. Instead, write down a list of representative user questions. Those questions do double duty, because they also become your evaluation set. Then, for each question, ask: where does the authoritative answer actually live?
+
+[p006 K05]
+Think of it like stocking a reference shelf in a hospital ward. You don't dump every book from the city library onto it. You choose the books the nurses actually need, in their latest editions, from publishers you trust. Good sources have six qualities. The first is authoritative: the official, approved version. The current policy manual, not a forwarded email about the policy manual.
+
+[p007 K05]
+The second is current: the latest version, with superseded versions excluded or clearly labeled, so retrieval doesn't mix old rules with new ones. The third is relevant and in scope: documents that cover the questions users ask. Files about unrelated products only add noise and false matches.
+
+[p008 K05]
+The fourth is complete enough. If answering requires both the product manual and the release notes, both must be indexed. A gap leads either to a hallucinated answer or to, I don't know. The fifth is permissible: you have the right to use the documents, considering licences and confidentiality, and their access controls can be preserved. And the sixth is parseable: the text can be extracted with acceptable quality. A faded scan from the nineteen nineties may need OCR, or may not be worth including at all.
+
+[p009 K06]
+Two more judgment calls. Structured facts, like prices, balances, and inventory levels, usually belong in tables queried through Genie or a tool, not in documents. A price that changes daily should never live in a PDF chunk inside a vector index. And when two sources disagree, either pick the system of record, or add metadata like version, effective date, and region, so the retriever can filter to the right one.
+
+[p010 K07]
+On Databricks, land the raw files in a Unity Catalog volume, so they're governed and auditable. Record source metadata alongside the extracted text: the path, title, version, date, owner, and access group. And keep the raw file, even after you've extracted it. Parsers keep improving, and you'll want to re-parse later without hunting for the originals.
+
+[p011 K08]
+Here's an exam heuristic worth tattooing somewhere visible. When answer quality is poor because the knowledge is missing, the fix is adding the right source. Not a bigger model. Not a cleverer prompt. A model cannot quote a document it has never seen.
+
+[p012 K31 K06 K05]
+Let's check that it stuck. Users ask about refund rules, and the answers mix the twenty twenty-three and twenty twenty-six policies. What's the most effective fix? Option A: lower the temperature. Option B: keep only the current policy, or tag versions and filter by effective date. Option C: use a model with a longer context. Option D: add few-shot examples.
+
+[pause 5]
+
+[p013 K31 K05]
+The answer is B. Conflicting retrieval is a source problem: currency and version metadata fix it. Temperature, context length, and examples all leave both policies sitting in the index, waiting to be retrieved together.
+
+== ch03 | Getting the text out: the right tool for each format
+
+[p014 K02 K09]
+The exam loves to give you a format and ask which package extracts it best. The trick is to match the tool to the format, and to what must be preserved. Let's walk the formats like a mechanic choosing a tool from a wall: each job has its wrench.
+
+[p015 K09]
+Digital PDFs, the kind with a real text layer, where you can select words with a mouse. Use PyMuPDF, which you import as fitz, or pypdf. Both extract text page by page. PyMuPDF is fast, and it also returns blocks, fonts, and positions on the page, which helps you recognize and drop headers and footers. And when the PDF is full of tables, pdfplumber is good at tables.
+
+[p016 K10]
+Scanned PDFs and images are a different animal. A scan is a photograph of a page, so there's no text layer to read. You need optical character recognition, OCR. The classic package is pytesseract, a Python wrapper around the Tesseract engine. You first render each PDF page to an image, for example with pdf2image or with PyMuPDF, and then run OCR on the image. Run a plain text extractor like pypdf on a scan and it returns empty strings, because there's nothing there to extract.
+
+[p017 K11]
+Mixed and complex layouts, with multiple columns, tables, figures, and forms, suit the unstructured library. Its partition functions, partition pdf, partition html, partition docx, and partition email, split a document into typed elements: Title, Narrative Text, Table, Header, and Footer. Once every piece carries a type, filtering out headers and building structure-aware chunks becomes easy.
+
+[p018 K12]
+The Databricks-native option is A I parse document, callable from SQL or Python. It uses generative AI models to read the binary content of PDFs, images, Word, and PowerPoint files straight from a Unity Catalog volume. It returns a VARIANT, a flexible semi-structured value, holding a list of elements. Each element has a type: text, table, figure, title, section header, page header, page footer, page number, or footnote. It also gives each element a bounding box, its rectangle on the page, and writes an AI-generated figure description for images. Tables come back as HTML. The limits to remember: five hundred pages and one hundred megabytes per file. It runs in serverless SQL or a job at scale, with no OCR library to install or manage.
+
+[p019 K13]
+Web pages need an HTML parser. BeautifulSoup, the package called b s four, parses the page's structure so you can keep the main and article sections and throw away navigation, footers, scripts, and ads. Markdown and plain text need no special parser at all.
+
+[p020 K14]
+For Office files: Word documents with python docx, PowerPoint with python pptx, and Excel or CSV with pandas, though tabular data is usually better loaded as a real table for Genie than chopped into text chunks. Email can be read with Python's built-in email module, or with the unstructured library's partition email.
+
+[p021 K15]
+On Databricks, the wiring looks like this. Read the binary files from a volume, either with spark dot read using the binary file format, or with the SQL function read files, again with format set to binary file. Apply the parser, in a user-defined function, a U D F, or with A I parse document. Then write the text plus its metadata to a Delta table.
+
+[p022 K31 K10]
+Let's check that it stuck. A team extracts text from five thousand scanned insurance forms with pypdf and gets empty strings. What's the best fix? Option A: use a larger LLM. Option B: apply OCR with pytesseract, or use A I parse document. Option C: increase the chunk size. Option D: switch to BeautifulSoup.
+
+[pause 5]
+
+[p023 K31 K10]
+The answer is B. Scans have no text layer, so text extractors find nothing. An OCR-capable parser is required. A larger model can't read text that was never extracted, chunk size is irrelevant to empty strings, and BeautifulSoup is for HTML.
+
+[p024 K09 K10 K13 K14]
+Chapter recap, as a set of pairs. Digital PDF: PyMuPDF or pypdf, and pdfplumber for tables. Scanned PDF or image: pytesseract, or A I parse document. Complex layouts: unstructured, or A I parse document. Web pages: BeautifulSoup. Word and PowerPoint: python docx and python pptx.
+
+== ch04 | Cleaning out the noise
+
+[p025 K16 K01]
+Now the cleaning. Extraneous text hurts retrieval twice. First, it makes chunks match queries for the wrong reasons. If every chunk contains the line, Confidential, Acme Corp, twenty twenty-six, then every chunk looks a little bit similar to every other one, and to any query that happens to mention the company. Second, it wastes context tokens that should hold the answer. It's like a radio station where every song starts with the same jingle: after a while, you can't tell the songs apart.
+
+[p026 K17]
+The usual suspects, and the fix for each. Repeated page headers, footers, page numbers, and watermarks: drop the elements typed page header, page footer, and page number by A I parse document or unstructured, or remove lines that repeat on most pages. Boilerplate, meaning legal disclaimers, copyright notices, printed on stamps, email signatures, and long reply chains: remove them with rules or patterns, or keep one copy as document metadata instead of repeating it in every chunk.
+
+[p027 K17]
+From web pages: navigation menus, breadcrumbs, cookie banners, sidebars, related articles boxes, scripts, and styles. Keep only the main content node, and discard the rest.
+
+[p028 K18]
+Tables of contents, indexes, and blank pages are sneaky, because they mention everything. They match many queries but answer none. Duplicates and near-duplicates, the same document in several folders or many versions of it: deduplicate by a hash of the file, keep the current version, or tag the versions so the retriever can filter.
+
+[p029 K18]
+Extraction artifacts: broken hyphenation, ligatures where two letters got fused into one strange character, garbled OCR, stray characters, and runs of whitespace. Normalize the text, and drop chunks with low OCR confidence or a very low alphabetic ratio, meaning chunks that are mostly symbols and digits rather than words. And finally, out-of-scope sections, such as appendices or languages your users never ask about.
+
+[p030 K19]
+Cleaning doesn't mean flattening. Keep the useful structure. Section titles become metadata, or get prepended to each chunk, so a chunk knows it belongs to the chapter on brakes. Tables stay intact, converted to Markdown or HTML, rather than being flattened into word soup, where the numbers lose their column headings. And AI-generated figure descriptions can be indexed if users ask about diagrams.
+
+[p031 K20]
+And cleaning is measured, not guessed. Compare retrieval metrics, recall at k and precision, plus groundedness, on your evaluation set, before and after filtering. If the retrieved chunks are full of headers or legal text, filtering is the fix. A bigger LLM will not help.
+
+[p032 K31 K16 K17]
+Let's check that it stuck. Retrieved chunks are dominated by lines like, Confidential, page N of M, and legal disclaimers. What should be done? Option A: filter page headers, footers, and boilerplate before chunking. Option B: increase top k. Option C: raise the temperature. Option D: add more documents.
+
+[pause 5]
+
+[p033 K31 K17]
+The answer is A. Repeated noise creates false matches, so remove it at extraction, before chunking. Retrieving more chunks just retrieves more noise, temperature doesn't touch retrieval, and more documents bring more disclaimers.
+
+== ch05 | The AI Functions pipeline, step by step
+
+[p034 K21]
+The Databricks R A G course does all of this with SQL-callable AI Functions, so you don't need a Python parsing library at all. Before documents can power a RAG agent, they flow through a pipeline that extracts, classifies, and chunks. Stage one, parse, with A I parse document. Stage two, classify and extract, with A I classify and A I extract. Stage three, chunk for search, with A I prep search. A small oddity worth knowing: the course page's heading promises four stages while its body lists these three. Go with the three.
+
+[p035 K21]
+From that, the course names two pipelines. Parse, then classify, then extract, which produces structured tables you can query like any other table. And parse, then A I prep search, then AI Search, which produces retrieval data for RAG. Chunking itself is the next lesson's topic; here we stay with parsing, classifying, and extracting.
+
+[p036 K22]
+Step one, parse. You select from read files, pointing at the PDF in a volume, with format set to binary file. That supplies a column called content, holding the raw bytes. You pass content to A I parse document, together with a map that sets version to two point zero. Pinning the version matters. Version two point zero is the recommended format, with HTML tables and improved layout, and it's what the newer classify and extract examples expect. If you leave it on the default, the output schema can change under your feet when Databricks updates the default.
+
+[p037 K22]
+What comes back is a single VARIANT column holding nested JSON. Inside are document elements, the individual content blocks, document pages, an error status, and metadata. Each element carries a type, such as title, text, section header, or a table as HTML, plus its content, a bounding box, a page id, and a confidence score. In the demo, one element's confidence was zero point nine nine one four.
+
+[p038 K23]
+Step two, flatten. One VARIANT per document is awkward to work with, so you turn its elements into rows. The course uses a function called variant explode, placed after the keyword LATERAL, applied to parsed, colon, document, colon, elements. The single colon navigates into the VARIANT, the way you'd walk down folders. LATERAL lets the function refer to the parsed column from the same FROM clause. Then, for each row, you read element dot value, colon, type, and cast it to a string with a double colon. Single colon navigates, double colon casts.
+
+[p039 K23]
+Variant explode is a table-valued function, and it returns three columns. Pos, the position of the element in the array or object. Key, the field name, which is null when you explode an array. And value, the element itself, as a VARIANT. Exploding a little object with a name of Ada and an age of thirty-six gives two rows: position zero, key name, value Ada; position one, key age, value thirty-six. One trap: for a NULL input, variant explode returns no rows at all, so the row silently disappears. If you need to keep that row, use variant explode outer. You can use it as a lateral source, in a LATERAL VIEW or a comma join.
+
+[p040 K24]
+Step three, filter before you spend money. The demo keeps only elements longer than fifty characters before classifying, and longer than one hundred before extracting. Short elements are headers and page numbers, which carry no meaning. And extraction needs more surrounding text than classification to find real field values, which is why its threshold is higher. A quiz in the course asks exactly why.
+
+[p041 K25]
+Step four, classify. A I classify takes the content and a JSON array of candidate labels, written as a string, for example property description, pricing information, location details, amenities, host information, and other. It returns a VARIANT with a response array, and you read the top label as cls, colon, response index zero. One label comes back. In the demo, a line like seven minutes walk to U C S F became location details. Classification is useful on its own, for example to filter a table to just the pricing information rows, and it helps extraction by aiming the right fields at the right content. You can also pass the whole parsed document instead of a single string, so the classifier sees everything, which is how you route entire documents into invoice, receipt, contract, or report.
+
+[p042 K26]
+Step five, extract. This is entity extraction: the model reads a block of free-form prose and pulls out the concrete facts buried in it. A I extract takes the content and a JSON array of field names, such as property name, neighborhood, property type, and key amenities. It returns a VARIANT with three parts: response, error message, and metadata, which in the demo showed version two point one. You read a field as ext, colon, response, dot, property name. Each value comes wrapped in a small object with a value key, and that value is null when the chunk simply doesn't contain the field. The course suggests looking at the raw output first, to understand its shape before deciding which fields to unpack.
+
+[p043 K26 K25]
+The course's invoice example makes it concrete. The parsed text says: from Apex Roofing, date January fifteenth, twenty twenty-six, total four thousand ninety-two dollars and sixty-four cents, payment terms net thirty. A I classify, given the labels invoice, receipt, contract, and report, returns a single label: invoice. A I extract, given invoice id, date, and total, returns a response with those three fields and an error message of null.
+
+[p044 K27]
+Step six, store it. The demo builds one query out of named steps, called common table expressions, or CTEs. An elements CTE parses and flattens the PDF. A classified extracted CTE runs both A I classify and A I extract in the same SELECT, and Databricks processes them in parallel for each row. The final SELECT unpacks both results into named columns, and create or replace table writes it all as a structured listings table. The demo reads its PDF from a shared volume in the dbacademy catalog. In a full RAG pipeline you'd go one step further, joining these labels and fields onto your chunk table as metadata columns for filtering and ranking in AI Search.
+
+[p045 K28]
+One reassurance. If you use a Knowledge Assistant, it ingests Unity Catalog volumes and tables directly and runs its own parsing and chunking pipeline under the hood. You only wire these AI Functions yourself when you build a custom pipeline.
+
+[p046 K31 K26]
+Let's check that it stuck. After running A I extract, a field shows a value of null. What does that mean? Option A: the function failed for the whole document. Option B: that chunk does not contain the requested field. Option C: the parser version is wrong. Option D: variant explode dropped the row.
+
+[pause 5]
+
+[p047 K31 K26]
+The answer is B. Every extracted field is wrapped in a value object, and null simply means the field wasn't found in that piece of text. A whole-document failure would show up in the error message instead.
+
+== ch06 | Coastal Rail, cleaned up
+
+[p048 K29]
+Back to Coastal Rail. The archive holds twelve thousand files: current manuals as digital PDFs, procedures from the nineteen nineties as scanned PDFs, an intranet wiki in HTML, and three copies of most manuals scattered across different folders.
+
+[p049 K29 K04]
+Step one: list one hundred technician questions, real ones, collected from the shop floor, and map each to its authoritative source. Folders that answer none of them are dropped. Step two: deduplicate by file hash, keep the current version of each manual, and tag every document with its version and the fleet it applies to.
+
+[p050 K29 K12 K13]
+Step three: parse the digital PDFs and the scans with A I parse document, or with PyMuPDF plus pytesseract if they prefer open source, and parse the wiki with BeautifulSoup. Step four: drop the page header, page footer, and page number elements, and the confidentiality line, and keep tables as HTML, so the inspection intervals stay attached to their column headings.
+
+[p051 K29 K20]
+Step five: compare recall at five on the one hundred questions, before and after cleaning, to prove the gain. The brake pad question now returns one passage, from the current regional fleet manual, with the interval in a clean table. Same model as before.
+
+== ch07 | Traps
+
+[p052 K30 K10]
+Now the traps. Each one is a wrong answer that looks right. Trap one: running a text extractor such as pypdf on scanned PDFs. They have no text layer and need OCR. Trap two: indexing every file in a shared drive instead of the authoritative, current sources.
+
+[p053 K30 K16 K19]
+Trap three: leaving headers, footers, and disclaimers in every chunk, which makes unrelated chunks look similar. Trap four: indexing superseded policy versions alongside current ones without version metadata. Trap five: flattening tables into word soup, instead of keeping them as Markdown or HTML.
+
+[p054 K30 K08 K06]
+Trap six: answering a missing-knowledge problem with a larger model. Trap seven: putting live prices or balances into the vector index instead of querying the table.
+
+[p055 K30 K22 K23]
+And two from the AI Functions course. Trap eight: leaving A I parse document on the moving default version, instead of pinning version two point zero for a stable schema. Trap nine: expecting variant explode to return a row for a NULL input. It returns no rows; variant explode outer keeps them.
+
+== ch08 | If you remember only five things
+
+[p056 K04 K05]
+If you remember only five things from this lesson, make it these. One. Choose sources from the questions users ask. Good sources are authoritative, current, relevant, complete, permissible, and parseable.
+
+[p057 K08 K06]
+Two. Missing knowledge is fixed by adding the right source, not by changing the model or the prompt. And structured, fast-changing facts belong in tables, reached through Genie or a tool.
+
+[p058 K09 K10 K12 K13]
+Three. Match the extractor to the format. PyMuPDF or pypdf for digital PDFs. pytesseract OCR for scans. unstructured or A I parse document for complex layouts. BeautifulSoup for HTML. python docx and python pptx for Office.
+
+[p059 K17 K19 K20]
+Four. Drop headers, footers, page numbers, boilerplate, navigation, tables of contents, and duplicates, but keep the structure: section titles as metadata and tables intact. Then prove it worked with retrieval metrics, before and after.
+
+[p060 K22 K23 K25 K26]
+Five. The SQL pipeline: A I parse document with version two point zero pinned, variant explode to get one row per element, a length filter, then A I classify, read as response index zero, and A I extract, read as response dot field name.
+
+[p061 K21]
+In the next lesson, two point two, we take this clean text and cut it into chunks: how big, where to split, how to keep context, and how to write the chunks into Delta tables in Unity Catalog.

@@ -1,0 +1,169 @@
+== ch00 | Databricks 101 第九课：端到端工作流
+
+[p001]
+Databricks 101 第九课。端到端工作流：各项功能如何连在一起。前八课给了你零件，这一课把整台机器组装起来，组装四次，让你看到每次其实都是同一台机器。
+
+[p002]
+场景还是这整个系列里你一直在帮忙的那家航空公司。接下来几章，它每天的准点文件会变成一个仪表板和一个 Genie Agent；然后变成一个延误预测；然后是一个会读手册的机组助手；最后是一个给登机口工作人员用的手机应用。每一段旅程都站在前一段的肩膀上。
+
+== ch01 | 一副骨架
+
+[p003]
+每一个 Databricks 项目，不管是哪个团队做的，走的都是同样的五步。想想一家餐厅。货从后门送进来。有人验货、贴标签。厨房备料、烹饪。前厅上菜。经理管账、排班、应付卫生检查。落地、治理、转换、使用、运营。
+
+[p004]
+落地数据：Data Ingestion，也就是 Lakeflow Connect、Auto Loader 和文件上传，外部数据则通过 Marketplace 和 OpenSharing。治理数据：Catalog，也就是 Unity Catalog，有三级命名、授权、标签和血缘。转换数据：Jobs and Pipelines，用声明式管道、笔记本和 SQL，或者用不写代码的 Visual Data Prep，把 bronze 变成 silver，再变成 gold。
+
+[p005]
+使用数据：分析用 SQL Editor、仪表板、Genie Agents 和告警；AI 用 Experiments、Features、Models、Agents 和 Serving；应用用 Lakebase 和 Apps。运营：作业定时、Runs、Query History、用于成本和审计的系统表、管理模型流量的网关，以及用于持续交付的 Bundle。每一步的底下，都是计算在干活，而 Unity Catalog 检查每一项权限。
+
+== ch02 | 旅程一：从邮件里的文件到仪表板和 Genie
+
+[p006]
+目标。运营团队每天用邮件发一份准点情况的 CSV 文件，管理层想要一个仪表板，还想能直接提问。第一步，在 Catalog 里：建一个叫 ops.flights 的 schema，在里面建一个叫 landing 的 volume，一个受治理的原始文件夹。第二步，在 Data Ingestion 里：把一个 SFTP 或 SharePoint 连接器指向数据源，或者直接把文件上传进这个 volume。
+
+[p007]
+第三步，在 Jobs and Pipelines 里：建一条管道，Auto Loader 把每个新文件读进一个叫 bronze ontime 的表，expectations 拒掉坏行，清洗后的行落进 silver ontime，再由一个 gold daily 表按天、按航空公司汇总。
+
+[p008]
+第四步，回到 Catalog：创建指标视图 ops.flights.ontime metrics，并把它的 SELECT 权限授予 ops readers 这个组。第五步，在 SQL Editor 里：探索数据，保存几条可信查询。第六步，在仪表板里：基于这个指标视图建一个 AI BI 仪表板，发布，并设定每周一发邮件。
+
+[p009]
+第七步，在 Genie Agents 里：基于这个指标视图建一个智能体，配上指令和可信查询。第八步：在作业里加一个告警任务，准点率跌破 70% 时触发，发到 Slack。第九步：建一个带文件到达触发器的作业，先跑管道，再跑告警任务。第十步：盯着 Runs；某个仪表板组件变慢时，打开 Query History。管理层从来不用离开 Genie One：仪表板和 Genie Agent 都会出现在那里。
+
+[p010]
+小测验。在旅程一里，每天应该由什么来启动管道？选项 A：每天早上有人手动点运行。选项 B：一个在 landing volume 上设置了文件到达触发器的作业。选项 C：仪表板的定时计划。选项 D：Genie One。
+
+[pause 5]
+
+[p011]
+答案是 B。带文件到达触发器的作业会在文件落地的那一刻启动管道，之后再跑告警任务。仪表板的定时计划只负责刷新仪表板和发邮件。
+
+== ch03 | 旅程二：经典模型，从特征到端点
+
+[p012]
+目标：为登机口应用预测某个航班会不会延误。gold 表在旅程一里已经有了，这就是复用。建一个 schema，叫 ml.delay。在 Features 里建一个特征表 ml.delay.flight features，以航班 ID 为键，再用一个 Feature View 让滚动聚合保持新鲜，比如这条航线过去一周的平均延误。
+
+[p013]
+在 serverless 计算上的笔记本里，创建一个时间点正确的训练集，保证没有任何特征泄露未来的信息；然后用 scikit learn 或 XGBoost 训练，或者让 AutoML 替你试很多个模型。
+
+[p014]
+在 Experiments 里，MLflow 记录每一次 run；你用 AUC 这样的分数来比较它们，AUC 衡量的是模型把晚点航班和准点航班区分开的能力，然后挑出最好的。在 Models 里，注册 ml.delay.delay predictor，让 champion 别名指向它。在 Serving 里，一个端点加载 champion，并自动从 Lakebase 的在线存储里查找特征。
+
+[p015]
+然后让它保持新鲜。每周一次的重新训练作业，再加一个部署作业，评估每个新版本，只有更好时才挪动 champion 别名。用推理表做监控，盯着漂移，也就是今天的数据已经不像训练数据了，并对漂移设置告警。还有一种批量的做法：完全不要端点，每晚用 ai query 或者一个写预测表的作业，给明天所有航班打分。如果没人需要毫秒级的答案，批量更简单，也更便宜。
+
+== ch04 | 旅程三：会读手册的智能体
+
+[p016]
+目标：机组人员可以就运营手册提问，手册都是 PDF，并得到带出处的回答。在 Catalog 里，一个叫 kb.manuals.raw 的 volume 存放这些 PDF，Data Ingestion 里的一个 SharePoint 连接器让它保持最新。在 Jobs and Pipelines 里，一条管道用 ai parse document 读取每个 PDF，切分成一个分块表，并打开 Change Data Feed，用来追踪变化。
+
+[p017]
+在 Catalog 里，基于分块表建一个 AI Search 的 Delta Sync 索引，使用托管嵌入，由一个叫 kb search 的端点提供服务。在 Playground 里，用一个模型加上 AI Search 工具试一试，测几段提示词，然后导出。有一条值得知道的捷径：对很多团队来说，一个带文档的 Genie Agent 就能直接回答这些问题，一行代码都不用写。
+
+[p018]
+要做完整版，就到 Agents 里：写一个代码智能体，使用 ResponsesAgent 接口，带上检索工具，再加一个目录函数工具，用来查询实时的航班状态。在 Experiments 里：建一个包含 50 个真实机组问题的评估数据集，用正确性、有据性和安全性这几个评审打分；在分块方式、提示词和模型上反复迭代，直到分数达标。
+
+[p019]
+把它注册为 kb.agents.crew helper 并部署，要么部署到服务端点，要么作为 Databricks App 跑在 Agent Runtime 上。让它的模型调用都经过 Unity Gateway，设置预算、个人数据护栏和推理表。再打开生产监控：同样的评审在线上流量上运行，专家在 Review App 里审阅被标记的 trace。
+
+[p020]
+小测验。机组助手关于除冰规定给出了错误答案。你首先该看哪里？选项 A：Query History。选项 B：Experiments 里的 trace，看检索到了什么、模型做了什么。选项 C：仪表板。选项 D：Lakebase 的计算设置。
+
+[pause 5]
+
+[p021]
+答案是 B。trace 会显示检索到的分块、工具调用和提示词，你就能判断是检索出了错还是模型出了错。然后把这个问题加进评估数据集，再去修复。
+
+== ch05 | 旅程四：登机口应用
+
+[p022]
+目标：登机口工作人员用手机应用查看自己的航班和预测延误、记录备注，还能和助手聊天。在 Lakebase Postgres 里，建一个叫 gate ops 的项目，带 production 和 dev 两个分支。同步表把 ml.delay.predictions 和 ops.flights.gold daily 持续地同步进来。
+
+[p023]
+在 Lakebase 里，应用拥有一个 crew notes 表用来写入，数据库注册为一个叫 gate ops pg 的 catalog，这样分析师就能把备注和航班连接起来分析。在 Databricks Apps 里，做一个 React 应用，挂三个资源：Lakebase 数据库、旅程三里的 crew helper 端点，以及一个 SQL warehouse，聊天部分使用代表用户授权。
+
+[p024]
+一个 Bundle，也就是一个 Declarative Automation Bundle，定义了应用、作业、管道和端点，持续集成先把它部署到 dev，再部署到生产。Lakewatch 读取应用和 Lakebase 的审计日志，对异常的数据访问发出检测。
+
+[p025]
+现在退后一步看。仪表板的 gold 表喂给了模型。模型的预测喂给了应用。智能体出现在应用里面。没有任何东西被复制、导出或重建；每一段旅程都复用了前一段。这种复用，正是同一个平台的意义所在。
+
+== ch06 | 把一切运营好
+
+[p026]
+东西跑起来以后，要让它们保持健康。系统表让你用 SQL 查看平台做过的一切：system.billing.usage 看花费，system.access.audit 看谁做了什么，system.lakeflow 系列表看作业和管道，system.query.history，还有 system.serving 系列表看端点。在这些表上建一个成本仪表板，它就是餐厅的账本。
+
+[p027]
+给你的计算、作业、端点、warehouse 和网关服务打上标签，比如 team 等于 ops，再按标签设置预算策略和告警；serverless 的预算策略会把 serverless 花费归到正确的团队头上。Runs 和 Query History 是你每天的运营界面。Declarative Automation Bundles 在 2026 年 3 月由 Databricks Asset Bundles 改名而来，配合 Git 文件夹和持续集成，让你有代码评审，也能重复部署。对重要的 schema 开启数据质量监控，不用写规则就能发现新鲜度和完整性的问题。
+
+[p028]
+健康的架构是这样的：每个环境一个工作区，dev 和生产各一个，挂在同一个 metastore 上；按环境建 catalog，比如 dev ops 和 prod ops，或者按业务领域建；生产作业由服务主体运行，而不是由某个人。
+
+[p029]
+小测验。对一个有 dev 和生产两个环境的团队，哪种架构最健康？选项 A：只有一个工作区，所有人都在生产环境里点来点去。选项 B：每个环境一个工作区，共用同一个 metastore，按环境分 catalog，生产作业由服务主体运行。选项 C：每个人一个单独的 metastore。选项 D：生产作业以最新来的实习生的身份运行。
+
+[pause 5]
+
+[p030]
+答案是 B。每个环境一个工作区、共用一个 metastore，既把 dev 和生产隔开，又让治理集中在一处；服务主体让生产不依赖任何一个具体的人。
+
+== ch07 | 出了问题怎么办
+
+[p031]
+这是你的排障地图，按症状来。夜间数据没到：打开 Runs，找到那次作业运行和失败的任务，看管道的事件日志，修好之后修复这次运行。仪表板很慢：打开 Query History 和查询概要，再检查 warehouse 的规格和伸缩设置，或者把数据集物化。
+
+[p032]
+权限被拒：在 Catalog 里打开这个对象，查看权限，记住读一个表需要 USE CATALOG、USE SCHEMA 和 SELECT。智能体回答错误：在 Experiments 里打开它的 trace，做评估，修复检索或提示词。账单暴涨：按标签查询系统的计费用量，然后加预算策略、缩短自动停止时间，或者改用 serverless。
+
+== ch08 | 决策指南
+
+[p033]
+最后是一份决策指南：我想做这件事，就用这个，而不是那个。不断到达的文件：在管道里用 Auto Loader，而不是每次把所有东西重读一遍的笔记本。复制一个 SaaS 应用或数据库，比如 Salesforce 或 SQL Server：用 Lakeflow Connect，而不是自己写 API 脚本。按计划清洗和连接数据：管道加作业，而不是一个一直开着的通用集群。让不写代码的人准备数据：用 Visual Data Prep，而不是用邮件来回传表格。
+
+[p034]
+回答已知问题：用仪表板，而不是只靠 Genie Agent。回答没人料到的追问：用 Genie Agent，而不是再加四十页仪表板。数据看起来不对时得到通知：用告警或数据质量监控，而不是每天去看一遍仪表板。
+
+[p035]
+训练和追踪模型：笔记本加 Experiments 和 Models，而不是一堆叫 model final v3 的文件。根据文档回答问题：AI Search 加智能体，或者带文档的 Genie Agent，而不是把 PDF 粘贴进提示词。管控模型的花费和安全：用网关，而不是把密钥写在代码里。应用的快速读写：用 Lakebase，而不是 SQL warehouse。给人一个界面：用 Databricks Apps，而不是服务端点。和合作伙伴共享数据：用 OpenSharing 或 Clean Rooms，而不是导出文件。可重复地部署一切：用 Bundle，而不是在生产环境里点来点去。
+
+== ch09 | 规划你的第一个真实项目
+
+[p036]
+我们把这一切变成一份日程表。你手上有文件形式的航班数据；现在想要一个仪表板，下个季度想要一个延误模型。第一周：建一个叫 prod ops 的 catalog，里面有 bronze、silver 和 gold 三个 schema，一个放落地文件的 volume，再把权限授予各个组。
+
+[p037]
+第二周：一条带 Auto Loader 和 expectations 的管道，一个带文件到达触发器的作业，每天看一眼 Runs。第三周：一个指标视图、一个仪表板、一个带基准测试的 Genie Agent，以及作业里的一个告警任务。第四周：把管道、作业和仪表板放进 Git 里的一个 Declarative Automation Bundle。
+
+[p038]
+下个季度：在 gold 上建特征表，做实验，注册目录模型，部署服务端点，再加一个同步到 Lakebase 的同步表给应用用。每一步都落在前一步的基础上。
+
+== ch10 | 陷阱
+
+[p039]
+陷阱来了。“每个团队都需要一份自己的数据副本。”不对：用授权共享受治理的表，在各段旅程之间复用 gold 表。“把笔记本放在通用集群上定时跑。”不对：用作业，跑在作业计算或 serverless 上。
+
+[p040]
+“在生产工作区里点一点就算部署了。”不对：用 Bundle 和持续集成，让 dev 和生产保持一致。“服务端点就是应用。”不对：应用是界面，端点是它调用的 API。
+
+== ch11 | 如果只记住五件事
+
+[p041]
+第一。每个项目都是落地、治理、转换、使用、运营，跑在计算上，由 Unity Catalog 检查权限。
+
+[p042]
+第二。分析之旅：摄入、管道、指标视图，然后是仪表板、Genie Agent 和告警，全部由一个作业来启动。
+
+[p043]
+第三。机器学习之旅：特征、实验、带 champion 别名的目录模型、服务端点，以及重新训练作业。
+
+[p044]
+第四。智能体之旅：解析文档，建 AI Search 索引，搭智能体，在 Experiments 里评估，然后放在 Unity Gateway 后面提供服务。
+
+[p045]
+第五。应用之旅：同步表进入 Lakebase，一个 Databricks App，用 Bundle 部署，加上 Lakewatch；运营上则靠系统表、标签、预算、Runs 和 Query History。
+
+== ch12 | 下一课
+
+[p046]
+下一课，也是最后一课，第十课：历史与改名对照。这个系列里的每个产品都不止一个名字。我们会按时间顺序把它们排出来，让任何一年的任何教程你都能看懂。

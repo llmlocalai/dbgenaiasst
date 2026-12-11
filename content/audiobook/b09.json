@@ -1,0 +1,510 @@
+{
+ "id": "b09",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Databricks one-oh-one, lesson nine. End-to-end workflows",
+    "zh": "Databricks 101 第九课：端到端工作流"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01"
+     ],
+     "en": "Databricks one-oh-one, lesson nine. End-to-end workflows: how the features connect. Eight lessons gave you the parts. This one builds the whole machine, four times, and shows you that it's the same machine every time.",
+     "zh": "Databricks 101 第九课。端到端工作流：各项功能如何连在一起。前八课给了你零件，这一课把整台机器组装起来，组装四次，让你看到每次其实都是同一台机器。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K09"
+     ],
+     "en": "Our scene is the airline you've been helping all series. Over the next few chapters, its daily on-time file becomes a dashboard and a Genie Agent; then a delay prediction; then a crew helper that reads the manuals; then a phone app for gate agents. Each journey stands on the shoulders of the one before.",
+     "zh": "场景还是这整个系列里你一直在帮忙的那家航空公司。接下来几章，它每天的准点文件会变成一个仪表板和一个 Genie Agent；然后变成一个延误预测；然后是一个会读手册的机组助手；最后是一个给登机口工作人员用的手机应用。每一段旅程都站在前一段的肩膀上。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "One skeleton",
+    "zh": "一副骨架"
+   },
+   "items": [
+    {
+     "id": "p003",
+     "kp": [
+      "K01"
+     ],
+     "en": "Every Databricks project, whatever the team, walks the same five steps. Think of a restaurant. Deliveries arrive at the back door. Someone checks and labels them. The kitchen preps and cooks. The dining room serves. And the manager keeps the books, the schedule and the health inspection in order. Land, govern, transform, use, operate.",
+     "zh": "每一个 Databricks 项目，不管是哪个团队做的，走的都是同样的五步。想想一家餐厅。货从后门送进来。有人验货、贴标签。厨房备料、烹饪。前厅上菜。经理管账、排班、应付卫生检查。落地、治理、转换、使用、运营。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K01"
+     ],
+     "en": "Land the data: Data Ingestion, meaning Lakeflow Connect, Auto Loader and file upload, plus Marketplace and OpenSharing for outside data. Govern it: Catalog, meaning Unity Catalog, with three-level names, grants, tags and lineage. Transform it: Jobs and Pipelines, with declarative pipelines, notebooks and SQL, or Visual Data Prep for no-code, turning bronze into silver into gold.",
+     "zh": "落地数据：Data Ingestion，也就是 Lakeflow Connect、Auto Loader 和文件上传，外部数据则通过 Marketplace 和 OpenSharing。治理数据：Catalog，也就是 Unity Catalog，有三级命名、授权、标签和血缘。转换数据：Jobs and Pipelines，用声明式管道、笔记本和 SQL，或者用不写代码的 Visual Data Prep，把 bronze 变成 silver，再变成 gold。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K01"
+     ],
+     "en": "Use it: the SQL Editor, dashboards, Genie Agents and alerts for analytics; Experiments, Features, Models, Agents and Serving for A I; Lakebase and Apps for applications. Operate it: job schedules, Runs, Query History, system tables for cost and audit, the gateway for model traffic, and bundles for continuous delivery. And underneath every step, compute does the work, while Unity Catalog checks every permission.",
+     "zh": "使用数据：分析用 SQL Editor、仪表板、Genie Agents 和告警；AI 用 Experiments、Features、Models、Agents 和 Serving；应用用 Lakebase 和 Apps。运营：作业定时、Runs、Query History、用于成本和审计的系统表、管理模型流量的网关，以及用于持续交付的 Bundle。每一步的底下，都是计算在干活，而 Unity Catalog 检查每一项权限。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Journey one: from an emailed file to a dashboard and Genie",
+    "zh": "旅程一：从邮件里的文件到仪表板和 Genie"
+   },
+   "items": [
+    {
+     "id": "p006",
+     "kp": [
+      "K02"
+     ],
+     "en": "The goal. The ops team emails a daily on-time file as a CSV, and leadership wants a dashboard and a way to ask questions. Step one, in Catalog: create a schema called ops dot flights, and a volume inside it called landing, a governed folder for raw files. Step two, in Data Ingestion: point an sftp or SharePoint connector at the source, or simply upload the file into the volume.",
+     "zh": "目标。运营团队每天用邮件发一份准点情况的 CSV 文件，管理层想要一个仪表板，还想能直接提问。第一步，在 Catalog 里：建一个叫 ops.flights 的 schema，在里面建一个叫 landing 的 volume，一个受治理的原始文件夹。第二步，在 Data Ingestion 里：把一个 SFTP 或 SharePoint 连接器指向数据源，或者直接把文件上传进这个 volume。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K02"
+     ],
+     "en": "Step three, in Jobs and Pipelines: a pipeline where Auto Loader picks up each new file into a table called bronze on time, expectations reject bad rows, the cleaned rows land in silver on time, and a gold daily table sums it all up per day and carrier.",
+     "zh": "第三步，在 Jobs and Pipelines 里：建一条管道，Auto Loader 把每个新文件读进一个叫 bronze ontime 的表，expectations 拒掉坏行，清洗后的行落进 silver ontime，再由一个 gold daily 表按天、按航空公司汇总。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K03"
+     ],
+     "en": "Step four, back in Catalog: create a metric view, ops dot flights dot ontime metrics, and grant select on it to the ops readers group. Step five, in the SQL Editor: explore, and save a few trusted queries. Step six, in Dashboards: build an A I B I dashboard on the metric view, publish it, and schedule a Monday email.",
+     "zh": "第四步，回到 Catalog：创建指标视图 ops.flights.ontime metrics，并把它的 SELECT 权限授予 ops readers 这个组。第五步，在 SQL Editor 里：探索数据，保存几条可信查询。第六步，在仪表板里：基于这个指标视图建一个 AI BI 仪表板，发布，并设定每周一发邮件。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K03"
+     ],
+     "en": "Step seven, in Genie Agents: create an agent on the metric view, with instructions and the trusted queries. Step eight: an alert task in the job, firing when on-time rate drops below seventy percent, posting to Slack. Step nine: a job with a file arrival trigger that runs the pipeline and then the alert task. Step ten: watch Runs, and when a dashboard tile is slow, open Query History. And leadership never leaves Genie One: the dashboard and the Genie Agent appear there.",
+     "zh": "第七步，在 Genie Agents 里：基于这个指标视图建一个智能体，配上指令和可信查询。第八步：在作业里加一个告警任务，准点率跌破 70% 时触发，发到 Slack。第九步：建一个带文件到达触发器的作业，先跑管道，再跑告警任务。第十步：盯着 Runs；某个仪表板组件变慢时，打开 Query History。管理层从来不用离开 Genie One：仪表板和 Genie Agent 都会出现在那里。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K18",
+      "K03"
+     ],
+     "en": "Quiz. In journey one, what should start the pipeline each day? Option A: a person pressing run every morning. Option B: a job with a file arrival trigger on the landing volume. Option C: the dashboard's schedule. Option D: Genie One.",
+     "zh": "小测验。在旅程一里，每天应该由什么来启动管道？选项 A：每天早上有人手动点运行。选项 B：一个在 landing volume 上设置了文件到达触发器的作业。选项 C：仪表板的定时计划。选项 D：Genie One。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K18",
+      "K03"
+     ],
+     "en": "B. A job with a file arrival trigger starts the pipeline the moment the file lands, then runs the alert task after it. The dashboard schedule only refreshes and emails the dashboard.",
+     "zh": "答案是 B。带文件到达触发器的作业会在文件落地的那一刻启动管道，之后再跑告警任务。仪表板的定时计划只负责刷新仪表板和发邮件。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Journey two: a classic model, from features to an endpoint",
+    "zh": "旅程二：经典模型，从特征到端点"
+   },
+   "items": [
+    {
+     "id": "p012",
+     "kp": [
+      "K04"
+     ],
+     "en": "The goal: predict whether a flight will be delayed, for the gate-agent app. The gold tables already exist from journey one; that's reuse in action. Create a schema, ml dot delay. In Features, build a feature table, ml dot delay dot flight features, keyed by flight id, with a feature view that keeps rolling aggregates, such as average delay for this route over the last week, fresh.",
+     "zh": "目标：为登机口应用预测某个航班会不会延误。gold 表在旅程一里已经有了，这就是复用。建一个 schema，叫 ml.delay。在 Features 里建一个特征表 ml.delay.flight features，以航班 ID 为键，再用一个 Feature View 让滚动聚合保持新鲜，比如这条航线过去一周的平均延误。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K04"
+     ],
+     "en": "In a notebook on serverless compute, create a point-in-time training set, so no feature leaks information from the future, and train with scikit learn or x g boost, or let auto m l try many models for you.",
+     "zh": "在 serverless 计算上的笔记本里，创建一个时间点正确的训练集，保证没有任何特征泄露未来的信息；然后用 scikit learn 或 XGBoost 训练，或者让 AutoML 替你试很多个模型。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K05"
+     ],
+     "en": "In Experiments, MLflow logs every run; you compare them on a score such as a u c, which measures how well the model separates late flights from on-time ones, and pick the best. In Models, register ml dot delay dot delay predictor and point the champion alias at it. In Serving, an endpoint loads the champion and looks up features from the online store in Lakebase automatically.",
+     "zh": "在 Experiments 里，MLflow 记录每一次 run；你用 AUC 这样的分数来比较它们，AUC 衡量的是模型把晚点航班和准点航班区分开的能力，然后挑出最好的。在 Models 里，注册 ml.delay.delay predictor，让 champion 别名指向它。在 Serving 里，一个端点加载 champion，并自动从 Lakebase 的在线存储里查找特征。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K05"
+     ],
+     "en": "Then keep it fresh. A weekly retraining job, and a deployment job that evaluates each new version and moves the champion alias only if it's better. Monitoring with inference tables watches for drift, when today's data no longer looks like the training data, with an alert on drift. And a batch alternative: skip the endpoint entirely and score all of tomorrow's flights each night, with a i query or a job writing a predictions table. If nobody needs an answer in milliseconds, batch is simpler and cheaper.",
+     "zh": "然后让它保持新鲜。每周一次的重新训练作业，再加一个部署作业，评估每个新版本，只有更好时才挪动 champion 别名。用推理表做监控，盯着漂移，也就是今天的数据已经不像训练数据了，并对漂移设置告警。还有一种批量的做法：完全不要端点，每晚用 ai query 或者一个写预测表的作业，给明天所有航班打分。如果没人需要毫秒级的答案，批量更简单，也更便宜。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Journey three: an agent that reads the manuals",
+    "zh": "旅程三：会读手册的智能体"
+   },
+   "items": [
+    {
+     "id": "p016",
+     "kp": [
+      "K06"
+     ],
+     "en": "The goal: crew can ask questions about the operating manuals, which are PDFs, and get answers with citations. In Catalog, a volume called k b dot manuals dot raw holds the PDFs, and a SharePoint connector in Data Ingestion keeps it fresh. In Jobs and Pipelines, a pipeline uses a i parse document to read each PDF and split it into a chunks table, with change data feed switched on so changes can be tracked.",
+     "zh": "目标：机组人员可以就运营手册提问，手册都是 PDF，并得到带出处的回答。在 Catalog 里，一个叫 kb.manuals.raw 的 volume 存放这些 PDF，Data Ingestion 里的一个 SharePoint 连接器让它保持最新。在 Jobs and Pipelines 里，一条管道用 ai parse document 读取每个 PDF，切分成一个分块表，并打开 Change Data Feed，用来追踪变化。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K06"
+     ],
+     "en": "In Catalog, create an A I Search Delta Sync index on the chunks table, with managed embeddings, served by an endpoint called k b search. In Playground, try a model with the A I Search tool, test some prompts, and export. A shortcut worth knowing: for many teams, a Genie Agent with documents can answer these questions directly, with no code at all.",
+     "zh": "在 Catalog 里，基于分块表建一个 AI Search 的 Delta Sync 索引，使用托管嵌入，由一个叫 kb search 的端点提供服务。在 Playground 里，用一个模型加上 AI Search 工具试一试，测几段提示词，然后导出。有一条值得知道的捷径：对很多团队来说，一个带文档的 Genie Agent 就能直接回答这些问题，一行代码都不用写。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K07"
+     ],
+     "en": "For the full build, in Agents: a code agent, using the responses agent interface, with the retriever tool, plus a catalog function tool that looks up live flight status. In Experiments: an evaluation dataset of fifty real crew questions, with judges for correctness, groundedness and safety; iterate on chunking, prompt and model until the scores pass.",
+     "zh": "要做完整版，就到 Agents 里：写一个代码智能体，使用 ResponsesAgent 接口，带上检索工具，再加一个目录函数工具，用来查询实时的航班状态。在 Experiments 里：建一个包含 50 个真实机组问题的评估数据集，用正确性、有据性和安全性这几个评审打分；在分块方式、提示词和模型上反复迭代，直到分数达标。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K07"
+     ],
+     "en": "Register it as k b dot agents dot crew helper and deploy it, either to a serving endpoint or as a Databricks App on the Agent Runtime. Route its model calls through Unity Gateway, with a budget, a guardrail for personal data, and inference tables. And turn on production monitoring: the same judges run on live traffic, and experts review flagged traces in the Review App.",
+     "zh": "把它注册为 kb.agents.crew helper 并部署，要么部署到服务端点，要么作为 Databricks App 跑在 Agent Runtime 上。让它的模型调用都经过 Unity Gateway，设置预算、个人数据护栏和推理表。再打开生产监控：同样的评审在线上流量上运行，专家在 Review App 里审阅被标记的 trace。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K18",
+      "K07"
+     ],
+     "en": "Quiz. The crew helper gives a wrong answer about de-icing rules. Where do you look first? Option A: Query History. Option B: the trace in Experiments, to see what was retrieved and what the model did. Option C: the dashboard. Option D: the Lakebase compute settings.",
+     "zh": "小测验。机组助手关于除冰规定给出了错误答案。你首先该看哪里？选项 A：Query History。选项 B：Experiments 里的 trace，看检索到了什么、模型做了什么。选项 C：仪表板。选项 D：Lakebase 的计算设置。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K18",
+      "K07",
+      "K13"
+     ],
+     "en": "B. The trace shows the retrieved chunks, the tool calls and the prompt, so you can tell whether retrieval or the model went wrong. Then add the question to the evaluation dataset and fix it.",
+     "zh": "答案是 B。trace 会显示检索到的分块、工具调用和提示词，你就能判断是检索出了错还是模型出了错。然后把这个问题加进评估数据集，再去修复。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Journey four: the gate-agent app",
+    "zh": "旅程四：登机口应用"
+   },
+   "items": [
+    {
+     "id": "p022",
+     "kp": [
+      "K08"
+     ],
+     "en": "The goal: gate agents use a phone app to see their flights and predicted delays, log notes, and chat with a helper. In Lakebase Postgres, a project called gate ops, with production and dev branches. Synced tables bring in ml dot delay dot predictions and ops dot flights dot gold daily, continuously.",
+     "zh": "目标：登机口工作人员用手机应用查看自己的航班和预测延误、记录备注，还能和助手聊天。在 Lakebase Postgres 里，建一个叫 gate ops 的项目，带 production 和 dev 两个分支。同步表把 ml.delay.predictions 和 ops.flights.gold daily 持续地同步进来。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K08"
+     ],
+     "en": "In Lakebase, the app owns a crew notes table for its writes, and the database is registered as a catalog called gate ops p g, so analysts can join notes with flights. In Databricks Apps, a React app with three resources: the Lakebase database, the crew helper endpoint from journey three, and a SQL warehouse, using on behalf of user authorization for the chat.",
+     "zh": "在 Lakebase 里，应用拥有一个 crew notes 表用来写入，数据库注册为一个叫 gate ops pg 的 catalog，这样分析师就能把备注和航班连接起来分析。在 Databricks Apps 里，做一个 React 应用，挂三个资源：Lakebase 数据库、旅程三里的 crew helper 端点，以及一个 SQL warehouse，聊天部分使用代表用户授权。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K08"
+     ],
+     "en": "One bundle, a Declarative Automation Bundle, defines the app, the job, the pipeline and the endpoint, and continuous integration deploys it to dev, then to production. And Lakewatch reads the audit logs of the app and Lakebase, raising detections on unusual data access.",
+     "zh": "一个 Bundle，也就是一个 Declarative Automation Bundle，定义了应用、作业、管道和端点，持续集成先把它部署到 dev，再部署到生产。Lakewatch 读取应用和 Lakebase 的审计日志，对异常的数据访问发出检测。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K09"
+     ],
+     "en": "Now step back. The dashboard's gold tables fed the model. The model's predictions fed the app. The agent appears inside the app. Nothing was copied, exported or rebuilt; each journey reused the one before. That reuse is the whole point of a single platform.",
+     "zh": "现在退后一步看。仪表板的 gold 表喂给了模型。模型的预测喂给了应用。智能体出现在应用里面。没有任何东西被复制、导出或重建；每一段旅程都复用了前一段。这种复用，正是同一个平台的意义所在。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Operating it all",
+    "zh": "把一切运营好"
+   },
+   "items": [
+    {
+     "id": "p026",
+     "kp": [
+      "K10"
+     ],
+     "en": "Once things run, keep them healthy. System tables give you SQL over everything the platform did: system dot billing dot usage for spend, system dot access dot audit for who did what, system dot lakeflow tables for jobs and pipelines, system dot query dot history, and system dot serving tables for endpoints. Build a cost dashboard on them; it's the restaurant's ledger.",
+     "zh": "东西跑起来以后，要让它们保持健康。系统表让你用 SQL 查看平台做过的一切：system.billing.usage 看花费，system.access.audit 看谁做了什么，system.lakeflow 系列表看作业和管道，system.query.history，还有 system.serving 系列表看端点。在这些表上建一个成本仪表板，它就是餐厅的账本。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K11"
+     ],
+     "en": "Tag your compute, jobs, endpoints, warehouses and gateway services, for example team equals ops, and set budget policies and alerts per tag; serverless budget policies attribute serverless spend to the right team. Runs and Query History are your daily operations screens. Declarative Automation Bundles, renamed from Databricks Asset Bundles in March twenty twenty-six, together with Git folders and continuous integration, give you code review and repeatable deploys. And data quality monitoring on important schemas catches freshness and completeness problems without you writing rules.",
+     "zh": "给你的计算、作业、端点、warehouse 和网关服务打上标签，比如 team 等于 ops，再按标签设置预算策略和告警；serverless 的预算策略会把 serverless 花费归到正确的团队头上。Runs 和 Query History 是你每天的运营界面。Declarative Automation Bundles 在 2026 年 3 月由 Databricks Asset Bundles 改名而来，配合 Git 文件夹和持续集成，让你有代码评审，也能重复部署。对重要的 schema 开启数据质量监控，不用写规则就能发现新鲜度和完整性的问题。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K12"
+     ],
+     "en": "A healthy setup looks like this: one workspace per environment, dev and production, attached to the same metastore; catalogs per environment, such as dev ops and prod ops, or per business domain; and service principals, not people, running production jobs.",
+     "zh": "健康的架构是这样的：每个环境一个工作区，dev 和生产各一个，挂在同一个 metastore 上；按环境建 catalog，比如 dev ops 和 prod ops，或者按业务领域建；生产作业由服务主体运行，而不是由某个人。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K18",
+      "K12"
+     ],
+     "en": "Quiz. Which setup is healthiest for a team with dev and production? Option A: one workspace, everyone clicking in production. Option B: a workspace per environment on the same metastore, catalogs per environment, and service principals running production jobs. Option C: a separate metastore for every person. Option D: production jobs running as the newest intern.",
+     "zh": "小测验。对一个有 dev 和生产两个环境的团队，哪种架构最健康？选项 A：只有一个工作区，所有人都在生产环境里点来点去。选项 B：每个环境一个工作区，共用同一个 metastore，按环境分 catalog，生产作业由服务主体运行。选项 C：每个人一个单独的 metastore。选项 D：生产作业以最新来的实习生的身份运行。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K18",
+      "K12"
+     ],
+     "en": "B. Separate workspaces per environment, sharing one metastore, keep dev and production apart while governance stays in one place, and service principals keep production independent of any one person.",
+     "zh": "答案是 B。每个环境一个工作区、共用一个 metastore，既把 dev 和生产隔开，又让治理集中在一处；服务主体让生产不依赖任何一个具体的人。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "When something breaks",
+    "zh": "出了问题怎么办"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K13"
+     ],
+     "en": "Here's your troubleshooting map, symptom by symptom. The nightly data didn't arrive: open Runs, find the job run and the failed task, read the pipeline's event log, fix, and repair the run. A dashboard is slow: open Query History and the query profile, then check the warehouse size and scaling, or materialize the dataset.",
+     "zh": "这是你的排障地图，按症状来。夜间数据没到：打开 Runs，找到那次作业运行和失败的任务，看管道的事件日志，修好之后修复这次运行。仪表板很慢：打开 Query History 和查询概要，再检查 warehouse 的规格和伸缩设置，或者把数据集物化。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K13"
+     ],
+     "en": "Permission denied: open the object in Catalog, check Permissions, and remember that reading a table needs use catalog, use schema and select. The agent gives wrong answers: open its traces in Experiments, evaluate, and fix the retrieval or the prompt. And the bill jumped: query system billing usage by tag, then add a budget policy, shorten auto-stop, or move to serverless.",
+     "zh": "权限被拒：在 Catalog 里打开这个对象，查看权限，记住读一个表需要 USE CATALOG、USE SCHEMA 和 SELECT。智能体回答错误：在 Experiments 里打开它的 trace，做评估，修复检索或提示词。账单暴涨：按标签查询系统的计费用量，然后加预算策略、缩短自动停止时间，或者改用 serverless。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "The decision guide",
+    "zh": "决策指南"
+   },
+   "items": [
+    {
+     "id": "p033",
+     "kp": [
+      "K14"
+     ],
+     "en": "Last, a decision guide: I want to do this, so I use that, and not the other thing. Files that keep arriving: Auto Loader in a pipeline, not a notebook that re-reads everything. Copying a SaaS app or database, such as Salesforce or SQL Server: Lakeflow Connect, not custom A P I scripts. Cleaning and joining on a schedule: a pipeline plus a job, not an all-purpose cluster left running. Letting non-coders prepare data: Visual Data Prep, not emailing spreadsheets around.",
+     "zh": "最后是一份决策指南：我想做这件事，就用这个，而不是那个。不断到达的文件：在管道里用 Auto Loader，而不是每次把所有东西重读一遍的笔记本。复制一个 SaaS 应用或数据库，比如 Salesforce 或 SQL Server：用 Lakeflow Connect，而不是自己写 API 脚本。按计划清洗和连接数据：管道加作业，而不是一个一直开着的通用集群。让不写代码的人准备数据：用 Visual Data Prep，而不是用邮件来回传表格。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K14"
+     ],
+     "en": "Answering known questions: a dashboard, not a Genie Agent alone. Answering unknown follow-ups: a Genie Agent, not forty more dashboard pages. Being told when data looks wrong: an alert, or data quality monitoring, not checking a dashboard every day.",
+     "zh": "回答已知问题：用仪表板，而不是只靠 Genie Agent。回答没人料到的追问：用 Genie Agent，而不是再加四十页仪表板。数据看起来不对时得到通知：用告警或数据质量监控，而不是每天去看一遍仪表板。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K15"
+     ],
+     "en": "Training and tracking models: a notebook with Experiments and Models, not files named model final v three. Answering from documents: A I Search with an agent, or a Genie Agent with documents, not pasting PDFs into prompts. Governing model spend and safety: the gateway, not keys in code. Fast app reads and writes: Lakebase, not a SQL warehouse. Giving people an interface: Databricks Apps, not a serving endpoint. Sharing data with a partner: OpenSharing or Clean Rooms, not exporting files. Deploying everything repeatably: bundles, not clicking in production.",
+     "zh": "训练和追踪模型：笔记本加 Experiments 和 Models，而不是一堆叫 model final v3 的文件。根据文档回答问题：AI Search 加智能体，或者带文档的 Genie Agent，而不是把 PDF 粘贴进提示词。管控模型的花费和安全：用网关，而不是把密钥写在代码里。应用的快速读写：用 Lakebase，而不是 SQL warehouse。给人一个界面：用 Databricks Apps，而不是服务端点。和合作伙伴共享数据：用 OpenSharing 或 Clean Rooms，而不是导出文件。可重复地部署一切：用 Bundle，而不是在生产环境里点来点去。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Plan your first real project",
+    "zh": "规划你的第一个真实项目"
+   },
+   "items": [
+    {
+     "id": "p036",
+     "kp": [
+      "K16"
+     ],
+     "en": "Let's turn all of this into a calendar. You have flight data in files; you want a dashboard now and a delay model next quarter. Week one: create a catalog called prod ops, with bronze, silver and gold schemas, a volume for landing files, and grants to groups.",
+     "zh": "我们把这一切变成一份日程表。你手上有文件形式的航班数据；现在想要一个仪表板，下个季度想要一个延误模型。第一周：建一个叫 prod ops 的 catalog，里面有 bronze、silver 和 gold 三个 schema，一个放落地文件的 volume，再把权限授予各个组。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K16"
+     ],
+     "en": "Week two: a pipeline with Auto Loader and expectations, a job with a file arrival trigger, and a daily look at Runs. Week three: a metric view, a dashboard, a Genie Agent with benchmarks, and an alert task in the job. Week four: put the pipeline, job and dashboard into a Declarative Automation Bundle in Git.",
+     "zh": "第二周：一条带 Auto Loader 和 expectations 的管道，一个带文件到达触发器的作业，每天看一眼 Runs。第三周：一个指标视图、一个仪表板、一个带基准测试的 Genie Agent，以及作业里的一个告警任务。第四周：把管道、作业和仪表板放进 Git 里的一个 Declarative Automation Bundle。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K16"
+     ],
+     "en": "Next quarter: a feature table on gold, an experiment, a catalog model and a serving endpoint, plus a synced table into Lakebase for the app. Each step lands on what came before.",
+     "zh": "下个季度：在 gold 上建特征表，做实验，注册目录模型，部署服务端点，再加一个同步到 Lakebase 的同步表给应用用。每一步都落在前一步的基础上。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p039",
+     "kp": [
+      "K17",
+      "K09"
+     ],
+     "en": "The traps. Each team needs its own copy of the data. No: share governed tables with grants, and reuse gold tables across journeys. Schedule notebooks on an all-purpose cluster. No: use jobs on job compute or serverless.",
+     "zh": "陷阱来了。“每个团队都需要一份自己的数据副本。”不对：用授权共享受治理的表，在各段旅程之间复用 gold 表。“把笔记本放在通用集群上定时跑。”不对：用作业，跑在作业计算或 serverless 上。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K17",
+      "K15",
+      "K08"
+     ],
+     "en": "Deploy by clicking in the production workspace. No: use bundles and continuous integration, so dev and production match. And the serving endpoint is the app. No: the app is the interface; the endpoint is the A P I it calls.",
+     "zh": "“在生产工作区里点一点就算部署了。”不对：用 Bundle 和持续集成，让 dev 和生产保持一致。“服务端点就是应用。”不对：应用是界面，端点是它调用的 API。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K01"
+     ],
+     "en": "One. Every project is land, govern, transform, use, operate, running on compute and checked by Unity Catalog.",
+     "zh": "第一。每个项目都是落地、治理、转换、使用、运营，跑在计算上，由 Unity Catalog 检查权限。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K03"
+     ],
+     "en": "Two. The analytics journey: ingestion, pipeline, metric view, then a dashboard, a Genie Agent and an alert, all started by a job.",
+     "zh": "第二。分析之旅：摄入、管道、指标视图，然后是仪表板、Genie Agent 和告警，全部由一个作业来启动。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K05"
+     ],
+     "en": "Three. The machine learning journey: features, experiment, a catalog model with a champion alias, a serving endpoint, and a retraining job.",
+     "zh": "第三。机器学习之旅：特征、实验、带 champion 别名的目录模型、服务端点，以及重新训练作业。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K07"
+     ],
+     "en": "Four. The agent journey: parse documents, build an A I Search index, build the agent, evaluate it in Experiments, and serve it behind Unity Gateway.",
+     "zh": "第四。智能体之旅：解析文档，建 AI Search 索引，搭智能体，在 Experiments 里评估，然后放在 Unity Gateway 后面提供服务。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K08",
+      "K10"
+     ],
+     "en": "Five. The app journey: synced tables into Lakebase, a Databricks App, a bundle deploy and Lakewatch; and operate everything with system tables, tags, budgets, Runs and Query History.",
+     "zh": "第五。应用之旅：同步表进入 Lakebase，一个 Databricks App，用 Bundle 部署，加上 Lakewatch；运营上则靠系统表、标签、预算、Runs 和 Query History。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p046",
+     "kp": [
+      "K09"
+     ],
+     "en": "Next, in the final lesson, lesson ten: history and the rename decoder. Every product in this series has worn more than one name. We'll lay them out in order, so any tutorial, from any year, makes sense.",
+     "zh": "下一课，也是最后一课，第十课：历史与改名对照。这个系列里的每个产品都不止一个名字。我们会按时间顺序把它们排出来，让任何一年的任何教程你都能看懂。"
+    }
+   ]
+  }
+ ]
+}

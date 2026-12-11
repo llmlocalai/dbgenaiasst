@@ -1,0 +1,994 @@
+{
+ "id": "6.2",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 6.2. Monitoring in production: metrics, traces, gateway and cost",
+    "zh": "第 6.2 课 生产环境监控：指标、追踪、网关和成本"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01"
+     ],
+     "en": "Lesson six point two. Monitoring in production: what to watch, how live traffic is recorded, how scorers keep judging it, how the gateway governs it, and how to keep the bill under control.",
+     "zh": "第 6.2 课。生产环境监控：该盯什么，线上流量怎样被记录下来，评分器怎样持续给它打分，网关怎样统一治理，以及怎样把账单控制住。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K02"
+     ],
+     "en": "Lumen Bank launched an internal policy agent on Databricks. Staff ask it things like, can I approve a mortgage exception over two hundred thousand, and it answers from the bank's policy library. The launch went well. A month later, three things land on the engineer's desk at once. The language model bill has doubled. A few users complain that answers are slow. And compliance wants proof, every week, that answers stay grounded in policy.",
+     "zh": "Lumen Bank 在 Databricks 上推出了一个内部政策智能体。员工会问它：超过二十万的房贷例外，我能批吗？它就从银行的政策库里找依据来回答。上线很顺利。一个月后，三件事同时落到工程师桌上：语言模型的账单翻了一倍；有几位用户抱怨回答太慢；合规部门要求每周都能证明，回答始终有政策依据。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K02"
+     ],
+     "en": "The agent calls a pay-per-token Foundation Model endpoint and was deployed with the Agent Framework. Nobody broke anything on purpose. Real users simply arrived. This lesson is the toolkit for that moment, and at the end we'll walk Lumen Bank through it step by step.",
+     "zh": "这个智能体调用的是按 token 付费的 Foundation Model 端点，用 Agent Framework 部署。没有人故意弄坏什么，只是真实用户来了。这一课就是为这个时刻准备的工具箱，最后我们会带着 Lumen Bank 一步一步走一遍。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01"
+     ],
+     "en": "This is the last lesson of the evaluation and monitoring domain, and it carries five objectives. Objective six point two point one: select key metrics to monitor for a specific deployment scenario. Objective six point two point two: use inference logging to assess a deployed R A G application. Objective six point two point three: use Databricks features to control language model costs. Objective six point two point four: use inference tables and Agent Monitoring to track a live endpoint. And objective six point two point five: use the A I Gateway, with its inference tables, usage tables and rate limiting, to track a model or agent deployed with the Agent Framework.",
+     "zh": "这是评估与监控领域的最后一课，覆盖五个目标。目标 6.2.1：针对具体的部署场景，选择要监控的关键指标。目标 6.2.2：用推理日志评估已部署的 RAG 应用。目标 6.2.3：用 Databricks 的功能控制语言模型成本。目标 6.2.4：用推理表和 Agent Monitoring 跟踪一个线上端点。目标 6.2.5：用 AI Gateway，也就是它的推理表、用量表和限流，来跟踪用 Agent Framework 部署的模型或智能体。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K04"
+     ],
+     "en": "The main source is the Academy course Deploying and Monitoring Agent Applications, fifty-eight fifty-five, plus the governance lecture of fifty-eight fifty-six and the online evaluation lecture of fifty sixty-two. Course fifty-eight fifty-five frames a production agent in four verbs, in this order: it must be deployed, so it can serve requests; observed, so you understand its behaviour; evaluated, so you can measure quality; and monitored, continuously, so you catch regressions before users do. And these can happen in any order in practice: you can add tracing before deployment, attach scorers to an agent that's already live, or score traces that were logged weeks ago.",
+     "zh": "主要来源是 Academy 课程“部署与监控智能体应用”，编号 5855，再加上课程 5856 里讲治理的一课，以及课程 5062 里讲在线评估的一课。课程 5855 用四个动词来描述一个生产级智能体，顺序是：先部署，让它能处理请求；再观测，弄清它的行为；再评估，衡量质量；最后持续监控，赶在用户发现之前抓住退化。实际工作中顺序可以灵活：部署前就能加追踪，已经上线的智能体也能挂上评分器，几周前记录的追踪也能补打分。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Evaluation versus monitoring",
+    "zh": "评估和监控的区别"
+   },
+   "items": [
+    {
+     "id": "p006",
+     "kp": [
+      "K03"
+     ],
+     "en": "Start by separating two phases, because exam questions often hinge on it. Evaluation is offline. It runs on a curated dataset, often with expected answers, before deployment, once per candidate version, to decide whether to ship. Monitoring is online. It runs after deployment, on real, unlabelled traffic, scoring a sample of live traces continuously.",
+     "zh": "先把两个阶段分清楚，因为很多考题就卡在这里。评估是离线的：在一个精心整理的数据集上运行，往往带着预期答案，在上线前、针对每个候选版本做一次，用来决定能不能发布。监控是在线的：上线之后，在真实、没有标签的流量上，持续给一部分线上追踪打分。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K03"
+     ],
+     "en": "Think of a restaurant. Evaluation is the tasting before the menu launches: a chef works through every dish on a fixed list, with a recipe to compare against. Monitoring is the manager walking the dining room every night: no recipe card in hand, just watching plates come back, listening for complaints, and spotting a sudden run on one dish.",
+     "zh": "拿餐厅打个比方。评估是新菜单上线前的试菜：厨师按固定清单把每道菜做一遍，手里有菜谱可以对照。监控是经理每天晚上在餐厅里转一圈：手里没有菜谱，只看哪些盘子被退回来，听客人抱怨什么，留意哪道菜突然卖疯了。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K03"
+     ],
+     "en": "Monitoring catches what a static dataset can't: drift in what users ask, brand new topics, a regression after the source documents changed, abuse, and sudden cost spikes. Two rules connect the phases. Run the same scorers in both, so a groundedness score in production means exactly what it meant in testing. And production traces that fail become new rows in the evaluation dataset. In a phrase: monitoring feeds evaluation.",
+     "zh": "监控能发现静态数据集发现不了的问题：用户提问方式的漂移、全新的话题、源文档改动之后的退化、滥用，以及突如其来的成本突增。两个阶段之间有两条规则相连。第一，两边运行同样的评分器，这样生产中的有据性分数，和测试时的意思完全一样。第二，生产中失败的追踪，会成为评估数据集里的新行。一句话：监控反哺评估。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K03"
+     ],
+     "en": "And because live traffic has no labels, production monitoring relies on judges that need no ground truth: Safety, Relevance To Query, Retrieval Groundedness, guideline judges and the multi-turn judges. Correctness and Retrieval Sufficiency stay offline.",
+     "zh": "而且线上流量没有标签，所以生产监控依赖的是不需要标准答案的评审模型：Safety、Relevance To Query、Retrieval Groundedness、规则评审，以及多轮评审。Correctness 和 Retrieval Sufficiency 留在离线阶段。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "What to watch",
+    "zh": "该盯哪些指标"
+   },
+   "items": [
+    {
+     "id": "p010",
+     "kp": [
+      "K05",
+      "K01"
+     ],
+     "en": "Objective six point two point one asks you to pick metrics for a scenario. Think in four families. First, quality, from judges on sampled traces: groundedness for R A G, relevance, safety, guideline adherence, tool-call efficiency for agents, and user frustration for multi-turn chat.",
+     "zh": "目标 6.2.1 要求你针对场景挑选指标。按四大类来想。第一类是质量，来自评审模型对抽样追踪的打分：RAG 看有据性，还有相关性、安全、规则遵守，智能体看工具调用效率，多轮聊天看用户挫败感。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K05"
+     ],
+     "en": "Second, user feedback, the most direct signal: thumbs up and down, free-text comments, and labels collected in the Review App. Third, operational metrics, which are classic service health: request volume, error rate, including four hundreds, five hundreds and four twenty-nine rate-limit hits, latency at p fifty and p ninety-five, time to first token for streaming chat, and retrieval latency. Fourth, cost: input and output tokens per request, tokens per user or per team, and the compute behind the endpoint, such as provisioned throughput units or G P U hours.",
+     "zh": "第二类是用户反馈，最直接的信号：点赞点踩、自由文字评论，以及在 Review App 里收集的标注。第三类是运行指标，也就是经典的服务健康度：请求量；错误率，包括四百系列、五百系列错误和 429 限流；p50 和 p95 延迟；流式聊天的首个 token 到达时间；以及检索延迟。第四类是成本：每个请求的输入和输出 token，每个用户或每个团队的 token 用量，还有端点背后的算力，比如预配置吞吐单元或 GPU 小时数。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K06"
+     ],
+     "en": "Now match the families to the scenario. A customer-facing support chatbot puts safety on every response at the top, then fast time to first token, so the user sees text quickly, then user frustration across the conversation. An internal research agent with tools cares more about groundedness and whether tool calls succeed; its users will happily wait a few extra seconds.",
+     "zh": "然后把指标和场景对上号。面向客户的客服聊天机器人，最重要的是每条回答都安全，其次是首个 token 要快，让用户尽快看到文字，再就是整段对话里的用户挫败感。带工具的内部研究型智能体，更关心有据性和工具调用是否成功；它的用户多等几秒也没关系。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K06"
+     ],
+     "en": "A nightly job that summarises tickets has no user waiting at all, so streaming latency is irrelevant; it cares about throughput and cost per document. And a regulated finance assistant needs safety sampled at a hundred percent, guideline adherence for policy, and a complete audit trail, which points to inference tables and traces stored in Unity Catalog. The trick is to ask: who is waiting, what can go wrong, and who pays?",
+     "zh": "每晚汇总工单的批处理任务，根本没有人在等，所以流式延迟无关紧要；它关心的是吞吐量和每份文档的成本。受监管的金融助手，需要百分之百抽样做安全检查，遵守政策规则，还要完整的审计留痕，这就指向推理表和存放在 Unity Catalog 里的追踪。窍门是问三个问题：谁在等？可能出什么错？谁来买单？"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Quiz: the overnight job",
+    "zh": "小测验：夜间任务"
+   },
+   "items": [
+    {
+     "id": "p014",
+     "kp": [
+      "K36",
+      "K06"
+     ],
+     "en": "Quiz. A team runs a nightly batch job that summarises fifty thousand support tickets. Which metric matters least? Option A: cost per document. Option B: throughput. Option C: time to first token. Option D: error rate.",
+     "zh": "小测验。一个团队每晚运行批处理任务，汇总五万张客服工单。哪个指标最不重要？选项 A：每份文档的成本。选项 B：吞吐量。选项 C：首个 token 的到达时间。选项 D：错误率。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K36",
+      "K06"
+     ],
+     "en": "C. Time to first token measures how quickly a waiting user sees text appear. Nobody is waiting on a nightly job, so throughput, cost per document and errors are what count.",
+     "zh": "答案是 C。首个 token 的到达时间衡量的是，正在等待的用户多快能看到文字。夜间任务没有人在等，真正要紧的是吞吐量、每份文档的成本和错误。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Inference tables: the receipt for every request",
+    "zh": "推理表：每个请求的收据"
+   },
+   "items": [
+    {
+     "id": "p016",
+     "kp": [
+      "K07",
+      "K01"
+     ],
+     "en": "Objective six point two point two is about inference logging. Follow one request. A user calls the agent's serving endpoint; it passes through the gateway layer and reaches Model Serving. Record one is the inference table, also called payload logging. The full request and the full response are written to a Delta table in Unity Catalog. When the exam says inference logging, this is what it means.",
+     "zh": "目标 6.2.2 讲的是推理日志。跟着一个请求走一遍。用户调用智能体的服务端点，请求经过网关层，到达 Model Serving。第一份记录是推理表，也叫 payload logging。完整的请求和完整的回答会写进 Unity Catalog 里的一张 Delta 表。考题里说推理日志，指的就是它。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K07"
+     ],
+     "en": "Think of it as the till roll in a shop: every sale, printed in order, ready to audit. A few facts are worth memorising. You enable payload logging on the endpoint, and the identity needs CREATE TABLE on the target schema. Rows usually appear within about an hour, so if a question needs a real-time alert on every request, the inference table alone isn't the answer. Payloads larger than one mebibyte are not logged. Streaming responses are aggregated into a single row. And payload logging works on every endpoint type, including Databricks agent endpoints. Hold on to that last one; other gateway features don't.",
+     "zh": "可以把它想成商店收银机打出的流水小票：每一笔都按顺序记着，随时可以对账。有几个事实值得背下来。payload logging 是在端点上开启的，执行的身份需要对目标 schema 有 CREATE TABLE 权限。数据通常在大约一小时内出现，所以如果题目要求对每个请求做实时告警，光靠推理表不行。超过 1 MiB 的内容不会被记录。流式回答会被合并成一行。而且 payload logging 在所有类型的端点上都能用，包括 Databricks 智能体端点。记住最后这一点，因为网关的其他功能可不是这样。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K09"
+     ],
+     "en": "Agents deployed with agents dot deploy get inference tables and tracing wired up for you. That route is still available for existing deployments, while new agents are often deployed as Databricks Apps, where the agent code itself is the deployment artifact.",
+     "zh": "用 agents 点 deploy 部署的智能体，会自动配好推理表和追踪。这条路对已有的部署仍然可用；而新的智能体常常部署成 Databricks App，这时智能体代码本身就是部署产物。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K08"
+     ],
+     "en": "Here's how assessing a deployed R A G app works in practice, in three moves. First, query the inference table with SQL for requests from the last day that failed, meaning a status code other than two hundred, or took longer than, say, eight seconds. Second, join with the user feedback table on the Databricks request id, and keep the thumbs down. Then open the matching traces and read the retrieval span: did the right chunks come back? If not, the problem is retrieval, not generation, and no amount of prompt polishing will fix it.",
+     "zh": "实际评估一个已部署的 RAG 应用，分三步。第一步，用 SQL 查推理表，找出最近一天里失败的请求，也就是状态码不是两百的，或者耗时超过八秒之类的。第二步，按 Databricks 请求编号和用户反馈表做关联，留下那些差评。然后打开对应的追踪，看检索 span：取回的文本块对不对？如果不对，问题出在检索，不是生成，提示词改得再漂亮也没用。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K08",
+      "K03"
+     ],
+     "en": "Third, promote those failing requests into the evaluation dataset, so an expert can add expectations and the offline gate covers them next time. That's monitoring feeding evaluation, in SQL.",
+     "zh": "第三步，把这些失败的请求放进评估数据集，让专家补上预期答案，下次离线关卡就能覆盖它们。这就是用 SQL 实现的监控反哺评估。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Traces in production",
+    "zh": "生产环境中的追踪"
+   },
+   "items": [
+    {
+     "id": "p021",
+     "kp": [
+      "K34"
+     ],
+     "en": "The inference table tells you what went in and what came out. The trace tells you why. For an agent, every request produces a trace with a span for each step: retrieval, each tool call, each language model call, with inputs, outputs, status and timing. In traditional machine learning, the unit of observation is a single call; for an agent, it's a span per step, and extra data such as token counts is stored as span attributes, compatible with OpenTelemetry.",
+     "zh": "推理表告诉你进去了什么、出来了什么；追踪告诉你为什么。对智能体来说，每个请求都会生成一条追踪，每一步都有一个 span：检索、每次工具调用、每次语言模型调用，带着输入、输出、状态和耗时。在传统机器学习里，观测单位是一次调用；而对智能体，观测单位是每一步一个 span，token 数这类额外信息作为 span 属性保存，并且兼容 OpenTelemetry。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K34"
+     ],
+     "en": "Course fifty-eight fifty-five shows a trace waterfall for the question, what's the average listing price in the Mission? The root AGENT span takes twelve point five nine seconds. Beneath it, three CHAT MODEL spans take about three and a half, two, and two and a half seconds, while two SQL tool calls take under two seconds and under one. Most of the time is model reasoning, not SQL. So you optimise the prompt or the model first, not the database. A timeline view shows the same thing as bars.",
+     "zh": "课程 5855 展示了一个追踪瀑布，问题是：Mission 区的平均房源价格是多少？根节点 AGENT span 用了 12.59 秒。下面三个 CHAT MODEL span 分别用了大约三秒半、两秒和两秒半，而两次 SQL 工具调用一次不到两秒，一次不到一秒。大部分时间花在模型推理上，不是 SQL。所以要先优化提示词或者换模型，而不是去调数据库。时间线视图用条形展示的是同一件事。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K10"
+     ],
+     "en": "Three settings matter once real traffic arrives. Install the lightweight mlflow dash tracing package instead of the full mlflow package, not alongside it. Asynchronous trace logging, the MLFLOW ENABLE ASYNC TRACE LOGGING variable, writes traces in the background so requests don't wait; it's on by default outside notebooks. And MLFLOW TRACE SAMPLING RATIO exports only a share of traces: zero point one means ten percent, and the default is one. A deployed app usually receives its experiment id through an environment variable set with value from in the app's configuration, and points MLflow at it on startup.",
+     "zh": "真实流量来了以后，有三个设置很重要。安装名叫 mlflow tracing 的轻量包，而不是完整的 mlflow 包，也不要两个一起装。异步追踪记录，也就是 MLFLOW ENABLE ASYNC TRACE LOGGING 这个变量，会在后台写追踪，请求不用等它；在笔记本之外默认开启。MLFLOW TRACE SAMPLING RATIO 只导出一部分追踪：0.1 表示百分之十，默认值是 1。已部署的应用通常通过环境变量拿到实验编号，这个变量在应用配置里用 value from 来设置，应用启动时再把 MLflow 指向这个实验。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K11"
+     ],
+     "en": "Autolog captures model calls, but not the custom logic around them. For tools, retrieval and business rules, add manual spans with the trace decorator and a span type, given as a string or as the SpanType enum, the span type enum value. In the course demo, a CHAIN span called travel agent holds a TOOL span for a weather lookup and an automatic CHAT MODEL span for the model call. A name argument gives a span a readable custom name. One more autolog lesson: in a multi-agent run, autolog alone produces a separate trace for every client call; wrapping the whole run in one parent trace decorator gives one unified trace with every step nested under one root.",
+     "zh": "autolog 能抓到模型调用，但抓不到外面那层自定义逻辑。工具、检索、业务规则，要用 trace 装饰器加上手动 span，并指定 span 类型，可以写字符串，也可以用 SpanType 枚举。课程演示里，一个叫 travel agent 的 CHAIN span 下面，挂着一个查天气的 TOOL span，以及一个自动生成的 CHAT MODEL span。用 name 参数可以给 span 起一个好读的名字。关于 autolog 还有一课：多智能体运行时，光靠 autolog，每次客户端调用都会变成一条单独的追踪；用一个父级 trace 装饰器把整个运行包起来，就能得到一条统一的追踪，所有步骤都挂在同一个根节点下。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K11"
+     ],
+     "en": "Then attach business context, in two different places. Span attributes, set with set attributes on the current active span, hold things like user id, app version and request source. They're searchable and filterable, but you can't add them retroactively, so attach them while the request runs. Trace metadata, set with update current trace, holds the session and the user; that's what the Sessions view uses to group turns. Metadata is immutable once logged, while tags, such as agent name or model service, can still be updated.",
+     "zh": "然后把业务上下文挂上去，放在两个不同的地方。span 属性，用当前活动 span 的 set attributes 来设置，存放用户编号、应用版本、请求来源这类信息。它们可以搜索和筛选，但不能事后补加，所以要在请求运行时就挂上。追踪元数据，用 update current trace 来设置，存放会话和用户；Sessions 视图就是靠它把多轮对话归到一起的。元数据一旦记录就不可变，而标签，比如 agent name 或 model service，之后还可以更新。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K12"
+     ],
+     "en": "In production you won't browse traces one by one. mlflow dot search traces takes a list of locations, meaning experiment ids, plus an optional filter string, max results and order by, and returns a pandas DataFrame with the request id, trace id, request time, state and execution duration. To find failures, filter on trace dot status equals ERROR; to find slow requests, trace dot execution time in milliseconds greater than five thousand. The trace prefix is required, and a filter without it is a classic distractor. Limit the time range too, such as the last hour, so each search scans less data. Search traces is for interactive analysis in Python; for BI dashboards and scheduled reports, query the trace tables in Unity Catalog with SQL.",
+     "zh": "在生产环境里，你不会一条条翻追踪。mlflow 点 search traces 接收一个 locations 列表，也就是实验编号，再加上可选的 filter string、max results 和 order by，返回一个 pandas DataFrame，里面有请求编号、追踪编号、请求时间、状态和执行时长。找失败的，就筛 trace 点 status 等于 ERROR；找慢的，就筛 trace 点 execution time 毫秒数大于五千。trace 这个前缀是必须的，漏掉前缀的写法是经典干扰项。还要限定时间范围，比如最近一小时，让每次搜索扫描的数据少一些。search traces 适合在 Python 里做交互式分析；BI 仪表板和定时报表，则用 SQL 查询 Unity Catalog 里的追踪表。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Keeping traces in Unity Catalog",
+    "zh": "把追踪放进 Unity Catalog"
+   },
+   "items": [
+    {
+     "id": "p027",
+     "kp": [
+      "K13"
+     ],
+     "en": "By default, traces live in the experiment's own store, which holds up to one hundred thousand traces per experiment. Databricks recommends storing production traces in Unity Catalog instead, as Delta tables in OpenTelemetry format. You get no per-experiment limit, long-term retention, SQL access, joins with evaluation results, and governance through catalog and schema permissions instead of experiment access lists. Other OpenTelemetry clients can write to it through OTLP exporters too. It replaces the older trace archival feature, which only copied traces to a Delta table next to the experiment's store.",
+     "zh": "默认情况下，追踪存放在实验自己的存储里，每个实验最多十万条。Databricks 建议把生产追踪改存到 Unity Catalog，以 OpenTelemetry 格式写成 Delta 表。这样就没有单个实验的数量上限，可以长期保留，可以用 SQL 访问，可以和评估结果关联，权限也改由 catalog 和 schema 来管，而不是实验的访问列表。其他 OpenTelemetry 客户端也可以通过 OTLP 导出器写进来。它取代了较早的 trace archival 功能，后者只是把追踪复制一份到实验存储旁边的 Delta 表里。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K13"
+     ],
+     "en": "The rule to remember: the location is chosen when the experiment is created, by passing a trace location naming a catalog, a schema and a table prefix, and it can't be added to or reassigned on an existing experiment. It needs MLflow three point one four or later and a SQL warehouse, named in the MLFLOW TRACING SQL WAREHOUSE ID variable. It creates four tables: spans, one row per span; logs; annotations, holding assessments, feedback and tags; and metrics. The prefix defaults to the experiment id. It also creates two views: trace unified, one row per trace with full detail, and trace metadata, tags and assessments only, for fast filtering.",
+     "zh": "要记住的规则是：存放位置在创建实验时就要定下来，传入一个 trace location，写明 catalog、schema 和表前缀；已有的实验不能再加上或改绑。它需要 MLflow 3.14 或更高版本，以及一个 SQL warehouse，写在 MLFLOW TRACING SQL WAREHOUSE ID 这个变量里。它会创建四张表：spans，每个 span 一行；logs；annotations，存放评估记录、反馈和标签；以及 metrics。前缀默认就是实验编号。它还会创建两个视图：trace unified，每条追踪一行，信息完整；trace metadata，只有标签和评估记录，用来快速筛选。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K13"
+     ],
+     "en": "Limits and rules: ingestion is capped at two hundred traces per second per workspace and one hundred megabytes per second per table. Anyone who can read the tables sees every trace in them, so scope access carefully. And to delete individual traces, use SQL on the tables, not the MLflow user interface.",
+     "zh": "限制和规则：写入上限是每个工作区每秒 200 条追踪，每张表每秒一百兆字节。任何能读这些表的人，都能看到表里的全部追踪，所以访问范围要控制好。要删除单条追踪，得用 SQL 操作表，而不是在 MLflow 界面里删。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K14"
+     ],
+     "en": "Permissions are a favourite exam trap. A Databricks App that writes traces needs its service principal granted Can select and modify on all four tables. A person or job reading them needs MODIFY and SELECT granted explicitly, along with USE CATALOG and USE SCHEMA. The course is precise: ALL PRIVILEGES is not enough.",
+     "zh": "权限是考试最爱设的陷阱之一。负责写追踪的 Databricks App，它的服务主体需要对四张表都有 Can select and modify 权限。读取这些表的人或任务，需要显式授予 MODIFY 和 SELECT，同时还要有 USE CATALOG 和 USE SCHEMA。课程说得很明确：ALL PRIVILEGES 不够。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Quiz: moving old traces",
+    "zh": "小测验：迁移旧追踪"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K36",
+      "K13"
+     ],
+     "en": "Quiz. A team wants an existing experiment's traces to land in Unity Catalog tables from now on. What do they do? Option A: call set experiment again with a trace location. Option B: create a new experiment with a trace location. Option C: grant ALL PRIVILEGES on the schema. Option D: set only the SQL warehouse variable.",
+     "zh": "小测验。一个团队希望某个已有实验的追踪，从现在起写进 Unity Catalog 的表里。他们该怎么做？选项 A：再次调用 set experiment，并传入 trace location。选项 B：新建一个带 trace location 的实验。选项 C：在 schema 上授予 ALL PRIVILEGES。选项 D：只设置 SQL warehouse 变量。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K36",
+      "K13"
+     ],
+     "en": "B. The Unity Catalog location is fixed when the experiment is created; an existing experiment can't be rebound.",
+     "zh": "答案是 B。Unity Catalog 的存放位置在创建实验时就固定了，已有的实验不能改绑。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Agent Monitoring: scorers that never sleep",
+    "zh": "Agent Monitoring：从不打盹的评分器"
+   },
+   "items": [
+    {
+     "id": "p033",
+     "kp": [
+      "K15",
+      "K01"
+     ],
+     "en": "Now objective six point two point four, production monitoring, which the exam calls Agent Monitoring and older docs called Lakehouse Monitoring for GenAI. It's in beta. It runs the same scorers you used offline, but continuously, on live traces, as a background job separate from your notebook.",
+     "zh": "现在讲目标 6.2.4，生产监控。考试里叫它 Agent Monitoring，旧文档里叫 Lakehouse Monitoring for GenAI，目前是 Beta 版。它运行的就是你离线时用的那些评分器，只不过是持续地在线上追踪上运行，作为一个独立于笔记本的后台任务。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K15"
+     ],
+     "en": "Every scorer takes two steps. Register binds it to the active experiment under a name that must be unique there. A registered scorer appears in the Scorers tab, but it's idle; it evaluates nothing yet. Start activates it with a Scorer Sampling Config, holding a sample rate. From then on, it scores new traces at that rate. A safety scorer, for example, is registered as safety, then started with a sample rate of one point zero.",
+     "zh": "每个评分器都要两步。第一步 register，把它绑定到当前活动的实验上，名字在实验里必须唯一。注册好的评分器会出现在 Scorers 标签页里，但处于闲置状态，还什么都不评。第二步 start，用一个 Scorer Sampling Config 激活它，里面写明 sample rate。从这以后，它会按这个比例给新的追踪打分。比如一个安全评分器，先以 safety 这个名字注册，再以 1.0 的 sample rate 启动。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K15"
+     ],
+     "en": "All four scorer types work online: built-in judges, guideline judges, make judge judges, and scorer-decorated code, plus the multi-turn judges. The course lab deploys them three ways, out of the box in code, through the user interface, and as custom code, all on one experiment. And be patient: allow fifteen to twenty minutes before the first results appear on the traces and the monitoring dashboards.",
+     "zh": "四类评分器都能在线运行：内置评审、规则评审、make judge 评审，以及用 scorer 装饰器写的代码，多轮评审也可以。课程实验用三种方式部署它们：用代码直接部署现成的，在界面里创建，以及自定义代码，全部挂在同一个实验上。还要有耐心：第一批结果出现在追踪和监控仪表板上，要等 15 到 20 分钟。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "How much to sample",
+    "zh": "抽样比例怎么定"
+   },
+   "items": [
+    {
+     "id": "p036",
+     "kp": [
+      "K16"
+     ],
+     "en": "How much should each scorer sample? Course fifty-eight fifty-five gives the principle: the higher the risk of missing an issue, the higher the sampling rate. Safety and security scorers run at one hundred percent, because missing one violation costs far more than scoring. Expensive language model judges, which make their own model calls, run at five to twenty percent; the course stresses that five percent is still statistically meaningful at scale.",
+     "zh": "每个评分器该抽多少？课程 5855 给出的原则是：漏掉问题的风险越高，抽样比例就越高。安全类评分器跑百分之百，因为漏掉一次违规的代价，远远超过打分的成本。昂贵的语言模型评审，每次评估都要自己调用模型，跑百分之五到二十；课程特别强调，在大流量下，百分之五依然有统计意义。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K16"
+     ],
+     "en": "While you're actively tuning an agent or a judge, start at thirty to fifty percent for fast feedback, then dial back once results stabilise; the lab's example is a completeness judge whose pass rate has stopped moving, so fifty percent is wasting calls. Code scorers make no model call, so they can run much higher. Think of airport security: every bag goes through the scanner, but only a sample is opened by hand.",
+     "zh": "正在调试智能体或评审的时候，先用百分之三十到五十，快速拿到反馈，结果稳定后再往下调；实验里的例子是一个完整度评审，通过率已经不再变化，继续抽百分之五十就是浪费调用。代码评分器不调用模型，可以设得高很多。想想机场安检：每个包都过扫描机，但只有一部分会被开包检查。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K16"
+     ],
+     "en": "Two limits and two tools. An experiment holds at most twenty scorers. list scorers shows what's registered and at which rate, which is your audit step. A filter string limits which traces a scorer even looks at. And a good strategy balances three things: coverage, quality signal and cost.",
+     "zh": "两个上限，两个工具。一个实验最多 20 个评分器。list scorers 能列出已注册的评分器和各自的比例，这就是你的审计步骤。filter string 可以限定评分器只看哪些追踪。一个好的策略要平衡三件事：覆盖面、质量信号和成本。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "The scorer lifecycle",
+    "zh": "评分器的生命周期"
+   },
+   "items": [
+    {
+     "id": "p039",
+     "kp": [
+      "K17"
+     ],
+     "en": "The lifecycle is a small state machine, and it produces tricky questions. A scorer is born in code only. Register makes it known to the experiment, but idle. Start makes it run. While it's running, update changes its sampling rate; update only works on an active scorer. Stop pauses it: it stays registered, its history is kept, and you resume it with start, not update. That distinction is a classic distractor.",
+     "zh": "生命周期是一个小小的状态机，很容易出刁钻的题。评分器最初只存在于代码里。register 让实验知道它，但它闲着。start 让它跑起来。运行期间，update 可以改抽样比例；update 只对正在运行的评分器有效。stop 让它暂停：它仍然处于注册状态，历史记录保留，要恢复就用 start，而不是 update。这个区别是经典干扰项。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K17"
+     ],
+     "en": "Delete scorer removes it permanently, whether it's running or stopped, and you don't need to stop it first. In every case, assessments already written stay on their traces. One more rule catches people: every lifecycle method returns a new instance. So always reassign, safety equals safety dot stop. If you call stop without reassigning, your variable still holds the running version, and you'll believe something that isn't true.",
+     "zh": "delete scorer 会永久删除它，不管它在运行还是已停止，也不需要先停。无论哪种情况，已经写到追踪上的评估记录都会保留。还有一条规则很容易踩坑：每个生命周期方法都会返回一个新的实例。所以一定要重新赋值，写成 safety 等于 safety 点 stop。如果调用 stop 却不重新赋值，你的变量里还是那个正在运行的版本，你会以为它停了，其实没有。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K17"
+     ],
+     "en": "What if the scorer was created in another notebook, or in the user interface? get scorer fetches any registered scorer by name, with its state and rate, and supports every lifecycle method. It resolves against the active experiment, so set the experiment first. Behind the scenes, a background job called the Trace Metrics Computation Job, with the experiment id in its name, keeps running and making model calls until every scorer in the experiment is stopped. In a shared workspace, abandoned scorers keep costing money, so delete the ones nobody needs.",
+     "zh": "如果评分器是在另一个笔记本里、或者在界面上创建的呢？get scorer 可以按名字取回任何已注册的评分器，连同它的状态和比例，并且支持所有生命周期方法。它在当前活动的实验里查找，所以要先设好实验。在后台，有一个叫 Trace Metrics Computation Job 的任务，名字里带着实验编号，只要实验里还有评分器没停，它就一直运行、一直调用模型。在共享工作区里，没人管的评分器会一直花钱，所以不再需要的就删掉。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Quiz: resuming a scorer",
+    "zh": "小测验：恢复评分器"
+   },
+   "items": [
+    {
+     "id": "p042",
+     "kp": [
+      "K36",
+      "K17"
+     ],
+     "en": "Quiz. You stopped a safety scorer last week, in another notebook. How do you resume it at fifty percent? Option A: call update on it with a sample rate of zero point five. Option B: fetch it with get scorer, then start it with a sample rate of zero point five, and reassign. Option C: register it again under the same name. Option D: run backfill scorers on it.",
+     "zh": "小测验。上周你在另一个笔记本里停掉了一个安全评分器。怎样让它以百分之五十的比例恢复运行？选项 A：对它调用 update，把 sample rate 设为 0.5。选项 B：用 get scorer 取回它，再以 0.5 的 sample rate 调用 start，并重新赋值。选项 C：用同一个名字再注册一次。选项 D：对它运行 backfill scorers。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K36",
+      "K17"
+     ],
+     "en": "B. It lives in another session, so you fetch it by name. A stopped scorer resumes with start. Update only works on an active scorer, registering again clashes with the unique name, and backfill scores old traces but doesn't resume monitoring.",
+     "zh": "答案是 B。它在另一个会话里，所以要按名字取回。已停止的评分器要用 start 恢复。update 只对运行中的评分器有效，重新注册会和唯一名字冲突，backfill 只给旧追踪打分，不会恢复监控。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Who the monitoring job runs as",
+    "zh": "监控任务以谁的身份运行"
+   },
+   "items": [
+    {
+     "id": "p044",
+     "kp": [
+      "K18"
+     ],
+     "en": "Now the operational rules, which make excellent troubleshooting questions. The monitoring job runs as the user who registered the first scorer on the experiment. That user needs CAN USE on the SQL warehouse and CAN EDIT on the experiment.",
+     "zh": "接下来是运维规则，非常适合出排障题。监控任务以在实验上注册第一个评分器的那位用户的身份运行。这位用户需要对 SQL warehouse 有 CAN USE 权限，对实验有 CAN EDIT 权限。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K18"
+     ],
+     "en": "If the traces live in Unity Catalog, the job reads them through a SQL warehouse, so set the warehouse on the experiment with set databricks monitoring sql warehouse id, before registering any scorer. It's saved as an experiment tag, which the job reads. Setting the warehouse environment variable in your notebook is not a substitute, because the job runs separately and never sees your process; skip the step and jobs fail with an error about the missing tag.",
+     "zh": "如果追踪存放在 Unity Catalog，任务要通过 SQL warehouse 去读，所以在注册任何评分器之前，先用 set databricks monitoring SQL warehouse id 把 warehouse 设到实验上。它会保存为一个实验标签，任务就读这个标签。在笔记本里设置 warehouse 的环境变量，不能替代这一步，因为任务是单独运行的，看不到你的进程；漏了这一步，任务就会报错，说缺少那个标签。"
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K18"
+     ],
+     "en": "Scorers run on serverless compute under the workspace's default serverless budget policy. If an admin has disabled that policy, registering a scorer fails with PERMISSION DENIED until you set a budget policy on the experiment.",
+     "zh": "评分器在 serverless 计算上运行，使用工作区默认的 serverless 预算策略。如果管理员把这个策略停用了，注册评分器就会报 PERMISSION DENIED，直到你在实验上指定一个预算策略为止。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Judging whole conversations",
+    "zh": "给整段对话打分"
+   },
+   "items": [
+    {
+     "id": "p047",
+     "kp": [
+      "K19"
+     ],
+     "en": "Chat apps need one more tool. Here's the course's example, three turns from one user. I need to cancel my hotel in Barcelona. No, I said cancel. I've asked twice, this is frustrating. A per-trace Safety judge passes every single response. Nothing looks wrong one trace at a time. Yet the conversation is a failure. It's like grading a phone call by reading each sentence on its own card: every card is polite, and the customer still hung up angry.",
+     "zh": "聊天应用还需要一样工具。课程举的例子是同一个用户的三轮对话。我要取消在巴塞罗那的酒店。不对，我说的是取消。我已经问了两遍了，真让人恼火。逐条追踪的 Safety 评审，每一条回答都判通过，一条一条看，什么问题都没有。可这段对话明明是失败的。这就像给一通电话打分，却把每句话单独抄在一张卡片上看：每张卡片都很礼貌，客户最后还是气得挂了电话。"
+    },
+    {
+     "id": "p048",
+     "kp": [
+      "K19"
+     ],
+     "en": "Multi-turn judges evaluate the whole session: User Frustration, which looks for repeated questions, escalation language and confusion; Conversation Completeness; Conversational Safety, which you'd run on every session; and others. None needs ground truth, they're still experimental, and their assessment attaches to the first trace of the session. In a make judge template, the conversation variable can combine only with expectations.",
+     "zh": "多轮评审评估的是整个会话：User Frustration，看有没有重复提问、升级的语气和困惑的信号；Conversation Completeness；Conversational Safety，这个要对每个会话都跑；还有其他几个。它们都不需要标准答案，目前仍是实验性功能，评估结果挂在会话的第一条追踪上。在 make judge 模板里，conversation 变量只能和 expectations 搭配。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K19"
+     ],
+     "en": "What counts as a session? The traces that share the trace metadata key mlflow dot trace dot session. Set it with update current trace, passing a session id and a user, or the same keys in a metadata dictionary, or wrap the code in mlflow dot tracing dot context, from MLflow three point eleven. A session counts as complete after five minutes of inactivity, a buffer you can configure. One caution: the course's tracing demo groups turns with a span attribute called session id, which is fine for browsing, but production multi-turn judges key off the trace metadata, not a span attribute or a tag.",
+     "zh": "怎样才算一个会话？就是共享同一个追踪元数据键 mlflow 点 trace 点 session 的那些追踪。可以用 update current trace 设置，传入 session id 和 user；也可以把同样的键放进 metadata 字典；或者从 MLflow 3.11 起，用 mlflow 点 tracing 点 context 把代码包起来。会话在五分钟没有动静之后算作结束，也就是 5 分钟的缓冲，可以配置。有一点要注意：课程的追踪演示用一个叫 session id 的 span 属性来归组多轮对话，浏览时没问题；但生产中的多轮评审认的是追踪元数据，不是 span 属性，也不是标签。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "Scoring the past, and querying with SQL",
+    "zh": "给过去补打分，用 SQL 查询"
+   },
+   "items": [
+    {
+     "id": "p050",
+     "kp": [
+      "K20"
+     ],
+     "en": "Metric backfill applies a new scorer to traces logged before it existed, without re-sending the original requests. The function is backfill scorers, and note the package: databricks dot agents dot scorers, not mlflow. The scorers must already be registered and started.",
+     "zh": "指标回填，就是把一个新的评分器应用到它出现之前就已记录的追踪上，不需要重新发送原来的请求。函数叫 backfill scorers，注意它所在的包：databricks 点 agents 点 scorers，不是 mlflow。评分器必须已注册并已启动。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K20"
+     ],
+     "en": "You can pass a list of scorer names, which uses their registered rates, or Backfill Scorer Config objects with custom rates and a time window. With no start or end time, backfill covers only the last seven days; with only an end time, it starts one day before it. It returns a job id and runs as a separate Metric Backfill Computation Job, which takes a few minutes. Best practices: test on a narrow time window first, lower the rates for expensive judges, and check the names with list scorers. Keep the two ideas apart: start scores new traces on a schedule, backfill scores history once.",
+     "zh": "你可以传入一组评分器名字，这样会沿用它们注册时的比例；也可以传入 Backfill Scorer Config 对象，自定义比例和时间窗口。如果不给开始和结束时间，回填只覆盖最近 7 天；如果只给结束时间，就从它的前一天开始。它会返回一个 job id，作为单独的 Metric Backfill Computation Job 运行，需要几分钟。最佳实践是：先在窄的时间窗口上试，昂贵的评审把比例调低，再用 list scorers 核对名字。两个概念要分开：start 按计划给新追踪打分，backfill 一次性给历史打分。"
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K21"
+     ],
+     "en": "With traces in Unity Catalog, assessments are queryable with SQL. The trace metadata view has the same traces without span data, so it's faster when you only need sessions, users and assessments; the unified view adds detail such as duration. Expand the assessments array with LATERAL VIEW explode, and skip the errored assessments, those where the scorer itself failed.",
+     "zh": "追踪放进 Unity Catalog 以后，评估记录就能用 SQL 查询。trace metadata 视图包含同样的追踪，但没有 span 数据，所以如果只需要会话、用户和评估记录，查它更快；unified 视图则多了时长等细节。用 LATERAL VIEW explode 展开评估记录数组，并跳过出错的那些，也就是评分器本身执行失败的记录。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "Quiz: last month's traces",
+    "zh": "小测验：上个月的追踪"
+   },
+   "items": [
+    {
+     "id": "p053",
+     "kp": [
+      "K36",
+      "K20"
+     ],
+     "en": "Quiz. A new hallucination judge must score last month's production traces. What do you do? Option A: re-send last month's requests to the agent. Option B: register and start the scorer, then run backfill scorers with a start time a month back. Option C: run backfill scorers on an unregistered judge. Option D: set the trace sampling ratio to one.",
+     "zh": "小测验。一个新的幻觉评审要给上个月的生产追踪打分。你该怎么做？选项 A：把上个月的请求重新发给智能体。选项 B：先注册并启动这个评分器，再运行 backfill scorers，开始时间设在一个月前。选项 C：对一个没注册的评审运行 backfill scorers。选项 D：把追踪抽样比例设为 1。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K36",
+      "K20"
+     ],
+     "en": "B. Backfill needs a registered, started scorer, and without a start time it covers only seven days.",
+     "zh": "答案是 B。回填需要一个已注册、已启动的评分器，而且不给开始时间的话，只覆盖七天。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "Unity Gateway: one front door",
+    "zh": "Unity Gateway：统一的前门"
+   },
+   "items": [
+    {
+     "id": "p055",
+     "kp": [
+      "K22",
+      "K01"
+     ],
+     "en": "Objective six point two point five is the gateway. The exam guide calls it the A I Gateway; current docs call it Unity Gateway. It sits in front of language model endpoints, and also M C P servers and coding agents such as Cursor, Claude Code and Codex, and adds governance with no code change. Without it, every app would build its own access control, guardrails and logging. It also lets M C P tools run on behalf of the user, and standardises approved models across workspaces.",
+     "zh": "目标 6.2.5 讲网关。考试大纲叫它 AI Gateway，现在的文档叫 Unity Gateway。它挡在语言模型端点前面，也挡在 MCP 服务器和编程智能体前面，比如 Cursor、Claude Code 和 Codex，不用改代码就能加上治理。没有它的话，每个应用都得自己搞一套访问控制、护栏和日志。它还能让 MCP 工具代表用户执行，并且跨工作区统一已批准的模型。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K22"
+     ],
+     "en": "Think of an office building's front desk. Every visitor passes one desk, which checks badges, limits how many people go up at once, logs who visited whom, and redirects visitors when a floor is closed. Nobody on the upper floors has to change how they work.",
+     "zh": "想想写字楼的前台。每位访客都经过同一个前台：查证件，限制同时上楼的人数，登记谁拜访了谁，某层楼关闭时把访客引到别处。楼上的人谁都不用改变自己的工作方式。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K25"
+     ],
+     "en": "The gateway's features, one by one. Guardrails filter unsafe input and output and can mask sensitive data. Traffic splitting supports A B tests and gradual rollouts across model backends. Fallbacks send a request to the next model when one returns four twenty-nine or a five hundred error, with up to two fallbacks in the chain, and whichever model returns two hundred, the request is logged.",
+     "zh": "网关的功能逐一来看。护栏过滤不安全的输入和输出，还能对敏感数据做脱敏。流量拆分支持在多个模型后端之间做 A B 测试和逐步放量。回退是指当一个模型返回 429 或者五百系列错误时，把请求转给下一个模型，链条上最多两个回退；不管最后是哪个模型返回了两百，这个请求都会被记录下来。"
+    },
+    {
+     "id": "p058",
+     "kp": [
+      "K27"
+     ],
+     "en": "Course fifty-eight fifty-six adds the newer building block: the model service. A model service is a Unity Catalog securable, defined once in a catalog and schema, shared across the metastore, discoverable in Catalog Explorer, and permissioned centrally, replacing per-workspace endpoints with duplicated permissions. The code just names the service, for example with the Databricks OpenAI client and use a i gateway set to true, so changing limits or guardrails needs no code change. Its detail panel even shows D B Us per million tokens. And the course diagram shows budget policies with a hard spend cap and chargeback: a consumer that hits fifteen thousand dollars of a fifteen thousand dollar budget is blocked.",
+     "zh": "课程 5856 又加了一块新积木：model service。model service 是 Unity Catalog 里的一个 securable，在某个 catalog 和 schema 里定义一次，就能在整个 metastore 共享，在 Catalog Explorer 里能找到，权限集中管理，取代了每个工作区各自一套、权限重复的端点。代码里只写服务的名字，比如用 Databricks OpenAI 客户端并把 use ai gateway 设为 true，所以改限流或护栏都不用改代码。它的详情面板甚至会显示每百万 token 的 DBU。课程示意中还有带硬性支出上限和费用分摊的预算策略：某个使用方花到一万五千美元预算的一万五千美元时，就会被拦下。"
+    }
+   ]
+  },
+  {
+   "id": "ch18",
+   "title": {
+    "en": "Rate limits and usage tables",
+    "zh": "限流和用量表"
+   },
+   "items": [
+    {
+     "id": "p059",
+     "kp": [
+      "K23"
+     ],
+     "en": "Rate limits come in two units: queries per minute and tokens per minute. You set them for the whole endpoint, per user, which is the default, for a specific user or service principal, or for a user group. A user-specific limit overrides the group limit. If both a query limit and a token limit apply, the stricter one wins. Going over returns HTTP four twenty-nine. Token-per-minute limits can't be applied to custom model or agent endpoints. And an endpoint takes up to twenty limits, five of them for groups.",
+     "zh": "限流有两种单位：每分钟查询数和每分钟 token 数。可以针对整个端点设置；按每个用户设置，这是默认方式；针对某个具体用户或服务主体设置；或者针对用户组设置。针对个人的限制会覆盖组的限制。如果查询数限制和 token 数限制同时生效，以更严格的那个为准。超出时返回 HTTP 429。每分钟 token 数的限制不能用在自定义模型端点或智能体端点上。一个端点最多 20 条限制，其中最多 5 条给用户组。"
+    },
+    {
+     "id": "p060",
+     "kp": [
+      "K24"
+     ],
+     "en": "Usage tracking writes token counts for every request to the system table system dot serving dot endpoint usage. Join it to served entities, on the served entity id, to see which model served each request. Records usually arrive within an hour. To attribute cost, send a usage context map with each request, such as team or project, up to ten kibibytes. Only account admins can query these system tables by default. In the new Unity Gateway, usage tracking is on by default, and cost also shows up in the billable usage system tables, by model service, model, principal and tag.",
+     "zh": "用量跟踪会把每个请求的 token 数写进系统表 system 点 serving 点 endpoint usage。再按 served entity id 和 served entities 表关联，就能看到每个请求是哪个模型处理的。记录通常在一小时内到达。要把成本归到具体团队，就在每个请求里带上一个 usage context 映射，比如团队或项目，最大 10 KiB。默认只有账户管理员能查询这些系统表。在新的 Unity Gateway 里，用量跟踪默认开启，成本也会出现在计费用量系统表里，可以按 model service、模型、主体和标签来看。"
+    },
+    {
+     "id": "p061",
+     "kp": [
+      "K24",
+      "K31"
+     ],
+     "en": "A typical cost query sums input and output tokens over the last thirty days, grouped by the team key from usage context and by model, sorted by output tokens, which are usually the expensive part. That's chargeback: every team sees its own bill.",
+     "zh": "一个典型的成本查询，是把最近三十天的输入和输出 token 加总，按 usage context 里的团队键和模型分组，再按输出 token 排序，因为输出通常是最贵的部分。这就是费用分摊：每个团队都能看到自己的账单。"
+    }
+   ]
+  },
+  {
+   "id": "ch19",
+   "title": {
+    "en": "The agent endpoint trap",
+    "zh": "智能体端点的陷阱"
+   },
+   "items": [
+    {
+     "id": "p062",
+     "kp": [
+      "K26"
+     ],
+     "en": "Here's the trap that catches people. Gateway features differ by endpoint type. Payload logging works everywhere, including agent endpoints. But usage tracking, rate limits and guardrails are not available on agent endpoints. So to cap token spend for an agent deployed with the Agent Framework, put rate limits and usage tracking on the endpoints the agent calls, such as the Foundation Model A P I endpoint, and keep inference tables and traces on the agent endpoint itself.",
+     "zh": "下面这个陷阱很多人都会掉进去。网关功能因端点类型而异。payload logging 到处都能用，包括智能体端点。但用量跟踪、限流和护栏，在智能体端点上都不可用。所以，要给用 Agent Framework 部署的智能体限制 token 开销，就把限流和用量跟踪设在智能体调用的那些端点上，比如 Foundation Model API 端点；推理表和追踪则留在智能体端点本身。"
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K36",
+      "K26"
+     ],
+     "en": "Quiz. An agent deployed with the Agent Framework needs per-user token limits. Where do you configure them? Option A: on the agent endpoint's gateway settings. Option B: on the Foundation Model endpoint the agent calls, through the gateway. Option C: in the inference table. Option D: in the evaluation dataset.",
+     "zh": "小测验。一个用 Agent Framework 部署的智能体，需要按用户限制 token 用量。该在哪里配置？选项 A：在智能体端点的网关设置里。选项 B：通过网关，在智能体调用的 Foundation Model 端点上。选项 C：在推理表里。选项 D：在评估数据集里。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p064",
+     "kp": [
+      "K36",
+      "K26"
+     ],
+     "en": "B. Rate limits aren't supported on agent endpoints, so you govern the model endpoint behind the agent.",
+     "zh": "答案是 B。智能体端点不支持限流，所以要治理智能体背后的模型端点。"
+    }
+   ]
+  },
+  {
+   "id": "ch20",
+   "title": {
+    "en": "Cost: match the lever to the workload",
+    "zh": "成本：按工作负载选杠杆"
+   },
+   "items": [
+    {
+     "id": "p065",
+     "kp": [
+      "K28",
+      "K01"
+     ],
+     "en": "Objective six point two point three is cost, and cost questions usually hide one lever that matches the shape of the workload. Pay-per-token Foundation Model A P Is cost nothing when idle, so they suit development, spiky or low-volume traffic. Provisioned throughput reserves capacity with guaranteed throughput, for steady high-volume production or a fine-tuned model. You pay for it whether or not it's used, so it's wasteful for sporadic traffic. It's taxi versus company car: a taxi costs nothing while you're at your desk, a company car pays off only if you drive every day.",
+     "zh": "目标 6.2.3 讲成本，成本类题目通常藏着一个和工作负载形态相匹配的杠杆。按 token 付费的 Foundation Model API 闲置时不花钱，适合开发、流量忽高忽低或者量很小的场景。预配置吞吐会预留容量，保证吞吐量，适合稳定的大流量生产环境，或者微调过的模型。不管用没用，它都要付钱，所以对零星的流量很浪费。这就像打车和公司配车：坐在办公室时打车一分钱不花，配车只有天天开才划算。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K29"
+     ],
+     "en": "For a large offline job, such as summarising a million tickets overnight, use batch inference with ai query from SQL or a job, running the model over a table instead of calling a real-time endpoint row by row. It's cheaper and simpler.",
+     "zh": "对大型离线任务，比如一夜之间汇总一百万张工单，就用 ai query 做批量推理，从 SQL 或任务里直接在整张表上跑模型，而不是逐行调用实时端点。更便宜，也更简单。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K30"
+     ],
+     "en": "Scale to zero saves money on dev and test endpoints, but the cold start makes it wrong for latency-critical production. For any workload, choose the smallest model that clears the quality bar, or route easy requests to a small model. And send fewer tokens: shorter system prompts, fewer and smaller retrieved chunks by lowering num results, output length limits, and caching repeated answers.",
+     "zh": "scale to zero 能在开发和测试端点上省钱，但冷启动让它不适合对延迟敏感的生产环境。不管什么工作负载，都选能达到质量门槛的最小的模型，或者把简单请求路由给小模型。再就是少发 token：系统提示词写短一点；调低 num results，少取一些、取小一些的文本块；限制输出长度；对重复的答案做缓存。"
+    },
+    {
+     "id": "p068",
+     "kp": [
+      "K31"
+     ],
+     "en": "Then the governance controls: per-user or per-group rate limits to stop runaway usage, usage context tags with the usage and billing system tables for chargeback, and serverless budget policies to tag serverless spend. Finally, sample expensive monitoring judges, at around ten percent, instead of scoring every trace. Monitoring has a cost too.",
+     "zh": "然后是治理手段：按用户或用户组限流，防止用量失控；用 usage context 标签配合用量表和计费系统表，做费用分摊；用 serverless 预算策略给 serverless 开销打标签。最后，昂贵的监控评审抽样大约百分之十就够了，不要每条追踪都打分。监控本身也有成本。"
+    }
+   ]
+  },
+  {
+   "id": "ch21",
+   "title": {
+    "en": "Quiz: forty questions a day",
+    "zh": "小测验：一天四十个问题"
+   },
+   "items": [
+    {
+     "id": "p069",
+     "kp": [
+      "K36",
+      "K28"
+     ],
+     "en": "Quiz. An internal H R assistant gets about forty questions a day, at random times, and users expect an answer in the chat. What's the cheapest serving option? Option A: a provisioned throughput endpoint. Option B: a pay-per-token Foundation Model A P I. Option C: a nightly ai query batch job. Option D: a self-hosted G P U endpoint, always on.",
+     "zh": "小测验。一个内部 HR 助手每天大约收到四十个问题，时间随机，用户希望在聊天里直接得到回答。最便宜的服务方式是什么？选项 A：预配置吞吐端点。选项 B：按 token 付费的 Foundation Model API。选项 C：每晚运行的 ai query 批处理任务。选项 D：自建的 GPU 端点，一直开着。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p070",
+     "kp": [
+      "K36",
+      "K28"
+     ],
+     "en": "B. The traffic is sporadic, so reserved capacity would sit idle. A nightly batch can't answer interactive questions, and an always-on G P U is the most expensive of all.",
+     "zh": "答案是 B。流量很零星，预留的容量会一直闲着。夜间批处理没法回答即时提问，而一直开着的 GPU 是最贵的。"
+    }
+   ]
+  },
+  {
+   "id": "ch22",
+   "title": {
+    "en": "Lumen Bank, step by step",
+    "zh": "Lumen Bank，一步一步来"
+   },
+   "items": [
+    {
+     "id": "p071",
+     "kp": [
+      "K02",
+      "K24"
+     ],
+     "en": "Back to Lumen Bank. Step one: who drives the token growth? The engineer queries system dot serving dot endpoint usage, joined with served entities and grouped by the team tag in usage context. One team stands out.",
+     "zh": "回到 Lumen Bank。第一步：是谁让 token 用量涨上去的？工程师查询 system 点 serving 点 endpoint usage，关联 served entities，再按 usage context 里的团队标签分组。有一个团队格外突出。"
+    },
+    {
+     "id": "p072",
+     "kp": [
+      "K02",
+      "K29"
+     ],
+     "en": "Step two: that team runs a nightly script that calls the agent for two hundred thousand documents. It moves to an ai query batch job over the documents table. Step three: per-user and per-group token limits go on the Foundation Model endpoint, through the gateway, not on the agent endpoint.",
+     "zh": "第二步：这个团队每晚跑一个脚本，为二十万份文档调用智能体。把它改成在文档表上运行的 ai query 批处理任务。第三步：通过网关，在 Foundation Model 端点上设置按用户和按用户组的 token 限制，而不是设在智能体端点上。"
+    },
+    {
+     "id": "p073",
+     "kp": [
+      "K02",
+      "K30",
+      "K08"
+     ],
+     "en": "Step four: the slow answers. The inference table and traces show the slow requests, and their retrieval spans reveal num results set to fifty. Fifty chunks per question bloat every prompt. It drops to eight, and both latency and tokens fall.",
+     "zh": "第四步：回答慢的问题。推理表和追踪找出了那些慢请求，它们的检索 span 显示 num results 被设成了五十。每个问题取五十个文本块，每个提示词都被撑大了。改成八之后，延迟和 token 都降了下来。"
+    },
+    {
+     "id": "p074",
+     "kp": [
+      "K02",
+      "K16",
+      "K03"
+     ],
+     "en": "Step five: compliance. Safety is registered and started at a sample rate of one point zero, and Retrieval Groundedness at zero point two, in production monitoring. Step six: ungrounded traces go into the evaluation dataset, and mlflow dot genai dot evaluate runs again before the next release. The bill is back to normal, and compliance gets a weekly groundedness trend.",
+     "zh": "第五步：合规。在生产监控里，Safety 以 1.0 的抽样比例注册并启动，Retrieval Groundedness 用 0.2。第六步：没有依据的追踪进入评估数据集，下次发布前再跑一遍 mlflow 点 genai 点 evaluate。账单恢复正常，合规部门每周都能拿到有据性的趋势。"
+    }
+   ]
+  },
+  {
+   "id": "ch23",
+   "title": {
+    "en": "One loop, governed end to end",
+    "zh": "一个循环，全程受治理"
+   },
+   "items": [
+    {
+     "id": "p075",
+     "kp": [
+      "K32"
+     ],
+     "en": "Zoom out to the loop course fifty sixty-two draws. Offline evaluation is for quality gates, A B comparisons, hypothesis tests and rapid iteration, and its datasets go stale. Online evaluation is for a generalization check, do offline results hold in production; drift detection; user insight; and dataset mining. Its limits: users may hit failures first, root causes are harder to attribute, and it needs production infrastructure. Online brings auto scoring, sampling, alerting on quality thresholds, and trace inspection.",
+     "zh": "把视角拉远，看课程 5062 画的那个循环。离线评估用于质量关卡、A B 对比、假设检验和快速迭代，它的数据集会过时。在线评估用于泛化检查，也就是离线结果在生产中是否站得住；漂移检测；用户洞察；以及数据集挖掘。它的局限是：用户可能先碰到失败，根本原因更难定位，而且需要生产基础设施。在线评估带来自动打分、抽样、按质量阈值告警，以及追踪排查。"
+    },
+    {
+     "id": "p076",
+     "kp": [
+      "K32",
+      "K33"
+     ],
+     "en": "The course's feedback app shows the loop in seven moves. A user asks the assistant. The app logs a trace. The user picks yes or no, with a comment, saved on the trace as a user feedback assessment. The developer uses search traces to find the no answers for the evaluation dataset, fixes the agent, reruns evaluate, and registers a new version and moves the champion alias. Reviewers need only CAN USE on the app, not edit rights on the experiment. And whenever judges run on real traffic, check whether you agree with the judges; in the lab, a vague flight conversation should be flagged incomplete, and if the judge passes it, fix the judge.",
+     "zh": "课程里的反馈应用用七步展示了这个循环。用户向助手提问。应用记录一条追踪。用户选择是或否，附上评论，作为一条 user feedback 评估记录保存在追踪上。开发者用 search traces 找出那些回答为否的，放进评估数据集，修好智能体，重新运行 evaluate，然后注册新版本，把 champion 别名移过去。评审人员只需要应用的 CAN USE 权限，不需要实验的编辑权限。只要评审模型在真实流量上运行，就要检查你是否同意评审的判断；实验里，一段含糊的航班对话本该被判为不完整，如果评审判它通过，就该修评审。"
+    },
+    {
+     "id": "p077",
+     "kp": [
+      "K32"
+     ],
+     "en": "Unity Catalog governs the whole loop. Agent registration tracks every dependency, vector indexes, functions and endpoints, and aliases such as champion handle promotion. Datasets are versioned. Traces are queryable with SQL. And lineage links datasets, metrics and versions.",
+     "zh": "Unity Catalog 治理着整个循环。智能体注册会跟踪每一个依赖，向量索引、函数和端点，而 champion 这样的别名负责版本晋升。数据集有版本。追踪可以用 SQL 查询。血缘把数据集、指标和版本串在一起。"
+    }
+   ]
+  },
+  {
+   "id": "ch24",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p078",
+     "kp": [
+      "K35",
+      "K03",
+      "K26"
+     ],
+     "en": "The traps. Using Correctness as a production monitoring judge when there's no ground truth. Putting rate limits or guardrails on a Databricks agent endpoint. Choosing provisioned throughput for a few hundred requests a day. Calling a real-time endpoint row by row for a nightly million-row job instead of ai query.",
+     "zh": "来看陷阱。没有标准答案，却把 Correctness 当作生产监控评审。把限流或护栏设在 Databricks 智能体端点上。一天只有几百个请求，却选了预配置吞吐。夜里要处理一百万行，却逐行调用实时端点，而不是用 ai query。"
+    },
+    {
+     "id": "p079",
+     "kp": [
+      "K35",
+      "K16",
+      "K07"
+     ],
+     "en": "Scoring every trace with an expensive judge when sampling would show the same trend. Expecting inference tables to show data instantly, or to log payloads over one mebibyte. Using scale to zero on a latency-critical endpoint.",
+     "zh": "抽样就能看出同样趋势，却让昂贵的评审给每条追踪都打分。以为推理表的数据会立刻出现，或者能记录超过 1 MiB 的内容。在对延迟敏感的端点上用 scale to zero。"
+    },
+    {
+     "id": "p080",
+     "kp": [
+      "K35",
+      "K17",
+      "K14",
+      "K12",
+      "K20"
+     ],
+     "en": "Calling stop without reassigning. Calling update on a stopped scorer. Granting ALL PRIVILEGES on the trace tables and expecting monitoring to work. Filtering search traces with status equals ERROR, without the trace prefix. And expecting backfill to cover all history by default, when it covers seven days.",
+     "zh": "调用 stop 却不重新赋值。对已停止的评分器调用 update。在追踪表上授予 ALL PRIVILEGES，就以为监控能跑起来。用 status 等于 ERROR 去筛 search traces，却漏了 trace 前缀。还有，以为回填默认覆盖全部历史，其实只有七天。"
+    }
+   ]
+  },
+  {
+   "id": "ch25",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p081",
+     "kp": [
+      "K03",
+      "K07"
+     ],
+     "en": "One. Evaluation gates releases on a curated dataset; monitoring scores a sample of live traffic with judges that need no ground truth. Inference tables and traces capture that traffic; turn failures into new evaluation rows.",
+     "zh": "第一。评估在精心整理的数据集上为发布把关；监控用不需要标准答案的评审，给线上流量的一部分打分。推理表和追踪记录这些流量；把失败变成新的评估数据。"
+    },
+    {
+     "id": "p082",
+     "kp": [
+      "K15",
+      "K17"
+     ],
+     "en": "Two. Scorers go register, then start, then update or stop, then delete scorer, and you reassign every time; stopped scorers resume with start.",
+     "zh": "第二。评分器的顺序是 register，然后 start，然后 update 或 stop，最后 delete scorer，每一步都要重新赋值；停掉的评分器用 start 恢复。"
+    },
+    {
+     "id": "p083",
+     "kp": [
+      "K16",
+      "K18"
+     ],
+     "en": "Three. Safety at a hundred percent, language model judges at five to twenty percent, tuning at thirty to fifty; the job runs as the first registering user, and it needs the warehouse set on the experiment.",
+     "zh": "第三。安全百分之百，语言模型评审百分之五到二十，调试期百分之三十到五十；监控任务以第一个注册评分器的用户身份运行，并且要先把 warehouse 设到实验上。"
+    },
+    {
+     "id": "p084",
+     "kp": [
+      "K23",
+      "K24",
+      "K26"
+     ],
+     "en": "Four. The gateway adds rate limits, guardrails, usage tracking, payload logging and fallbacks, but agent endpoints get only payload logging, so govern the model endpoints the agent calls.",
+     "zh": "第四。网关提供限流、护栏、用量跟踪、payload logging 和回退，但智能体端点只有 payload logging，所以要治理智能体调用的模型端点。"
+    },
+    {
+     "id": "p085",
+     "kp": [
+      "K28",
+      "K29"
+     ],
+     "en": "Five. Sporadic traffic means pay-per-token, steady high volume means provisioned throughput, and a nightly job over a table means ai query batch inference.",
+     "zh": "第五。零星流量用按 token 付费，稳定的大流量用预配置吞吐，表上的夜间任务用 ai query 批量推理。"
+    }
+   ]
+  },
+  {
+   "id": "ch26",
+   "title": {
+    "en": "What's next",
+    "zh": "接下来"
+   },
+   "items": [
+    {
+     "id": "p086",
+     "kp": [
+      "K01"
+     ],
+     "en": "That completes the evaluation and monitoring domain, and with it every exam objective, from designing an application to keeping it healthy and affordable. Next comes the Databricks one-oh-one track, starting with the big picture: what the platform is, how the lakehouse fits together, and where every item in your workspace sidebar lives, so the names in these lessons turn into places you can click.",
+     "zh": "评估与监控领域到这里就讲完了，所有的考试目标也随之讲完，从设计一个应用，到让它保持健康、花得起钱。接下来是 Databricks 101 系列，从全景图开始：这个平台是什么，湖仓是怎样拼在一起的，工作区侧边栏里每一项各在哪里，让这些课里出现的名字，变成你能亲手点开的地方。"
+    }
+   ]
+  }
+ ]
+}

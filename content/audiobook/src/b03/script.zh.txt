@@ -1,0 +1,151 @@
+== ch00 | Databricks 101 第三课：Unity Catalog
+
+[p001]
+Databricks 101 第三课。Unity Catalog：catalog、schema、表和权限。这是 Databricks 的心脏。这一课想通了，整个平台大部分也就通了。
+
+[p002]
+场景是这样的。黑客松团队把航空数据，也就是联邦航空管理局的记录和航空公司的数据，拉进各自的笔记本，用的都是只有作者本人才看得懂的临时文件路径。一个队友手里是上周的版本，另一个是昨天的，谁也说不清哪些人可以看乘客信息。你想要的是受治理、找得到、大家都从同一处读取的表。学完这一课，你就知道怎样搭起这个家。
+
+== ch01 | 为什么会有 Unity Catalog
+
+[p003]
+2022 年之前，每个 Databricks 工作区都有自己的 Hive metastore：一份按工作区划分的表清单，权限在每个工作区里分别设置，访问存储往往靠整个集群共用的凭证。三个工作区，就意味着三份“真相”、三套权限，没有血缘，也没办法在同一个地方治理文件、模型或特征。
+
+[p004]
+Unity Catalog 在 2022 年正式发布，从 2023 年底起成为新工作区的默认选项，它用每个账户区域一套治理层取代了旧做法。一个命名空间：每个数据和 AI 资产都有一个三层的名字。一套权限模型：标准 SQL 的 GRANT 和 REVOKE，向下继承，再加上基于标签的属性策略。自动血缘：哪个笔记本、作业、仪表板或模型读写了哪张表、哪一列。还有审计：每一次访问都记录在系统表里，比如审计表、查询历史表和计费用量表。
+
+[p005]
+它治理的远不止表：volume 里的文件、机器学习模型、函数、特征表、Unity Gateway 背后的 AI 模型服务和 MCP 服务、技能、密钥，从 2026 年 11 月起还包括通过 Artifact Registry 管理的容器镜像。
+
+[p006]
+在一些老工作区里，你可能还会看到一个叫 hive metastore 的 catalog。把它当作遗留物，把表迁出来，可以用 UCX 迁移工具、SYNC 命令，或者把表改成托管表。留在那里的表没有血缘，也没法跨工作区授权。
+
+== ch02 | 层级：一座图书馆
+
+[p007]
+想象一座图书馆。metastore 是整栋楼，每个区域一个，由管理员一次性建好，在 SQL 名字里看不到它。catalog 是一个楼层。它是每个名字的第一段，也是一个大的隔离单位；团队通常每个环境建一个，比如 dev 和 prod，或者每个业务部门、每个数据来源建一个，比如 finance 或 samples。
+
+[p008]
+schema 是一个书架：catalog 里一组相关对象的文件夹，常常是每个项目、每个领域或每个数据层一个。在 Databricks 里，schema 和 database 完全是一回事。书就是你真正使用的对象：表、视图、volume、函数和模型。每一个都有一个三段式的名字，比如 prod 点 sales 点 orders。先写上 USE CATALOG prod 和 USE SCHEMA sales，之后就可以只写 orders。
+
+[p009]
+在 schema 里，你会遇到五种像表一样的对象。表存储数据，由你的写入来更新，是事实的来源。它默认是 Delta 格式，也支持 Iceberg，托管的 Iceberg 表从 2026 年 5 月起正式可用。视图不存数据：它是一个保存起来的查询，在你运行时才计算，适合简化或保护访问。物化视图存储预先算好的结果，按计划或在源数据变化时刷新，非常适合快速的仪表板。
+
+[p010]
+流式表由数据管道增量更新，非常适合数据摄取。指标视图则把收入这样的业务度量用 YAML 定义一次，用 MEASURE 函数来查询，这样每一个仪表板、Genie Agent 和 BI 工具，用的都是同一个收入定义。
+
+[p011]
+schema 里还放着不是表的对象。volume 是一个受治理的文件夹，放 PDF、图片、CSV、模型文件等，路径以 Volumes 开头，后面跟着 catalog、schema 和 volume 的名字。函数是 SQL 或 Python 写的函数，也可以充当智能体的工具。注册的模型是带版本和别名的 MLflow 模型，侧边栏的 Models 页面列的就是它们。更新的对象还有技能、密钥、特征定义和模型服务。
+
+[p012]
+在 schema 之上的 metastore 层，放着各种管道件：存储凭证、外部位置、连接、share、接收方、提供方和 clean room。日常很少直接碰它们，但正是它们把 catalog 和存储、和外部系统连起来，就像图书馆墙后的水管。
+
+== ch03 | 托管还是外部：文件归谁管？
+
+[p013]
+每张表的数据都是云存储里的文件。问题是谁来管理这些文件。托管表或托管 volume 把文件放在 metastore、catalog 或 schema 的托管存储位置，或者 Databricks 的默认存储里。Unity Catalog 负责管理文件布局，自动做压缩、liquid clustering、预测性优化和自动清理。删除一张托管表，元数据和文件都会被删掉，不过七天之内可以用 UNDROP 找回来，也就是 7 天。新数据默认就选托管。
+
+[p014]
+外部表或外部 volume 把文件放在你选定的路径上，这个路径位于某个外部位置里。文件布局由你自己管理。删除它只删元数据，文件还在。只有当其他系统需要在固定路径上读取文件时，才选外部。这就像酒店房间和自己的公寓的区别：酒店有保洁打扫，退房时房间被清空；自己的公寓得自己打扫，搬走时东西还留在那里。
+
+[p015]
+为了安全地访问外部路径，Unity Catalog 搭了一条链，让用户永远碰不到云上的密钥。一个 AWS 的 IAM 角色，也就是能访问某个存储桶的云身份，被包装成一个存储凭证。存储凭证加上一个存储路径，就成了一个外部位置，你可以在它上面授权，权限包括 READ FILES 和 CREATE EXTERNAL TABLE。有了这个权限，就能在那里创建外部表或外部 volume。大家拿到的是 catalog 授权，而不是密码。
+
+[p016]
+Lakehouse Federation 是第三种方式。一个连接加上一个外部 catalog，就能就地查询 Postgres、MySQL、Snowflake、BigQuery、SQL Server 等数据库，依然受 Unity Catalog 治理，不需要把任何东西复制进来。删除一个外部表，源数据库里什么也不会被删掉。
+
+== ch04 | GRANT 到底怎么运作
+
+[p017]
+Unity Catalog 的权限遵循三条简单的规则。第一，你需要一条 USE 权限的通路。要读 prod 点 sales 点 orders，你需要在 prod 上有 USE CATALOG，在 prod 点 sales 上有 USE SCHEMA，并且在这个表上有 SELECT，或者在它上面的 schema 或 catalog 上有 SELECT。这些是楼层和书架的钥匙；没有它们，书就够不着。
+
+[p018]
+第二，授权会向下继承。在 prod 点 sales 这个 schema 上把 SELECT 授予分析师组，就覆盖了这个 schema 里的每一张表，包括现在的和以后新建的。第三，所有者，以及在某个对象上有 MANAGE 权限的人，可以在它上面授权；账户管理员和 metastore 管理员什么都能做。同样的规则也适用于智能体：智能体的工具只能碰到已登录用户或服务主体被允许访问的东西。
+
+[p019]
+常用权限有这些。BROWSE 授在 catalog 上，让人能看到元数据而不读取数据，还能申请访问。SELECT 用来读；MODIFY 用来插入、更新和删除。READ VOLUME 和 WRITE VOLUME 对文件做同样的事。EXECUTE 让你调用函数、模型或模型服务。CREATE TABLE 和 CREATE SCHEMA 让你创建下级对象。SHOW GRANTS 告诉你谁有什么权限。授权永远给用户组，而不是个人；作业和应用用服务主体。
+
+[p020]
+除了授权，还有策略来决定返回什么。行过滤隐藏某些行，列掩码遮住某些列，都是按用户区分的；比如社保号码会显示为遮蔽状态，除非你在 PII 读者组里。基于属性的访问控制，从 2026 年 4 月起正式可用，让你用受治理的标签写一条策略，比如 pii 等于 ssn，它就会作用于所有 catalog 里打了这个标签的列，现在还包括视图和 AI 类 securable，也支持 DENY 策略。最后，工作区和 catalog 的绑定，可以限制哪些工作区能看到某个 catalog，比如 prod 只在生产工作区里可见。
+
+[p021]
+小测验。一位同事在 prod 点 sales 点 orders 上有 SELECT 权限，却还是被拒绝访问。缺了什么？选项 A：这个表上的 MODIFY。选项 B：prod 上的 USE CATALOG 和 prod 点 sales 上的 USE SCHEMA。选项 C：他笔记本上的 CAN MANAGE。选项 D：一个新集群。
+
+[pause 5]
+
+[p022]
+答案是 B。光有 SELECT 不够。没有楼层和书架的钥匙，书就够不着。
+
+== ch05 | Catalog Explorer，一个标签页一个标签页地看
+
+[p023]
+点开侧边栏的 Catalog，就打开了 Catalog Explorer。一侧是 catalog、schema 和对象组成的树，还有几个快捷入口：My Data；External Data，里面是外部位置、凭证和连接；OpenSharing；以及 Clean Rooms。打开任意一张表，就能看到一排标签页。
+
+[p024]
+Overview 显示列、类型、注释、标签、列的使用热度，以及新鲜度、完整度这样的健康指标；注释可以让 Genie Code 用你选定的语言起草。Sample Data 预览数据行，需要计算资源和 SELECT 权限。Details 显示格式、位置、大小，以及它是托管还是外部的。Permissions 显示授权情况，带有授权和申请访问的按钮。
+
+[p025]
+History 就是事务日志：每一次写入，都有一个版本号，你可以时间旅行回去，比如用 VERSION AS OF 十二查询第十二个版本，或者恢复到那个版本。Lineage 显示上下游的表、笔记本、作业、仪表板、模型和列，从 2026 年 11 月起还有影响分析，告诉你改动这个表会让谁出问题。Insights 显示谁在查询它、查询有多频繁。Quality 显示数据质量监控和异常检测。注册的模型也有自己的标签页，比如 Overview、Lineage、Artifacts 和 Traces。Unity Catalog 的 wiki 还能让团队写清楚一张表到底是什么意思。
+
+== ch06 | 设计 catalog 和 schema
+
+[p026]
+没有唯一正确的布局，但有两种模式能覆盖大多数团队。第一种，每个环境一个 catalog，每个数据层或领域一个 schema：dev 点 sales bronze、dev 点 sales silver，prod 里也一样。把 prod 只绑定到生产工作区；开发人员在 dev 上有 USE 和 SELECT，在 prod 上什么都没有，或者只读。第二种，每个领域一个 catalog，每个数据层一个 schema：finance 点 bronze、finance 点 silver、finance 点 gold，marketing 也一样。
+
+[p027]
+不管哪种，数据都按奖牌架构流动。bronze 层存放原样摄入的原始数据：只追加，保留历史，可能很乱。silver 层存放清洗、去重、规范了类型的数据，并关联了参考数据，每个真实世界的实体或事件一行。gold 层存放业务层面的汇总和模型，供仪表板、指标视图、机器学习特征和智能体使用。想想自来水厂：先是原水，再是过滤后的水，最后是货架上的瓶装水。每一跳通常是一条数据管道或一个作业任务，Lineage 会把整条链显示出来。
+
+[p028]
+有两个内置 catalog 你到处都会看到。samples 存放只读的演示数据，从 2026 年 7 月起通过 OpenSharing 共享。system 这个 catalog 存放系统表，涵盖审计、计费、血缘、查询历史、计算和作业。
+
+== ch07 | 一张表到底是什么
+
+[p029]
+从物理上看，一张 Databricks 表就是一个装着 Parquet 数据文件的文件夹，加上一份事务日志：Delta Lake 的 delta log 文件夹，或者 Iceberg 的元数据。正是这份日志，把一堆文件变成了一张真正的表。它带来 ACID 事务，并发写入的人永远不会互相破坏，现在还支持多语句、多表事务。时间旅行，可以查询旧版本，用 RESTORE 回滚。schema 约束会拒绝不合规的列，schema 演进可以安全地增加新列，从 2026 年 3 月起还支持类型放宽。
+
+[p030]
+日志还让 MERGE、UPDATE 和 DELETE 在原本不可修改的文件上成为可能。变更数据流把行级的变化暴露出来，下游步骤只需处理变了的部分。liquid clustering、删除向量、Photon 和预测性优化这些性能功能，让它保持快速。一个好的比喻是银行账户：文件是金库里的现金，事务日志是账本，记着哪几张钞票属于哪一个版本的余额。
+
+[p031]
+Iceberg 是另一种开放的表格式。Unity Catalog 支持托管的 Iceberg 表、外部 Iceberg 表，以及 Iceberg REST catalog，这样 Databricks 之外的引擎，比如 Snowflake、Trino 或 Spark，也能读写受治理的表。你很少需要做选择：Delta 是默认格式，UniForm 还能把 Delta 表以 Iceberg 的形式暴露出去。实际的结论是：Databricks 不是一个你把数据装进去的数据库，而是建立在你自己拥有的开放文件之上的引擎和治理。
+
+== ch08 | 给航空数据安个家
+
+[p032]
+回到黑客松。第一步：创建一个叫 hackathon 的 catalog，或者用管理员给你的，里面建三个 schema：aviation bronze、aviation silver 和 aviation gold。第二步：在 bronze 这个 schema 里创建一个叫 raw files 的托管 volume，把源头的 CSV 和 PDF 文件上传到那里，不再东一个路径西一个路径。
+
+[p033]
+第三步：把文件摄入 bronze 表，清洗成 silver，再汇总成 gold，后面几课会讲怎么做。第四步：在 gold 这个 schema 上，把 USE CATALOG、USE SCHEMA 和 SELECT 授予团队用户组；bronze 和 silver 上的 MODIFY 只给数据管道的服务主体。人负责读，自动化负责写。
+
+[p034]
+第五步：给敏感的列打上 pii 标签，加上列掩码，再让 Genie Code 起草列注释。第六步：打开某张 gold 表的 Lineage，确认 bronze、silver、gold 这条链是完整的。现在只有一份数据，每张表一个名字，谁能看什么也只有一个答案。
+
+== ch09 | 陷阱
+
+[p035]
+来看陷阱。我在表上授了 SELECT，可他们还是被拒绝访问。他们还需要 USE CATALOG 和 USE SCHEMA。schema 和 database 是两回事。在 Databricks 里，它们是同义词。
+
+[p036]
+删除外部表会删掉文件。不对，只有托管表才会删文件。volume 是另一个文件系统。不对，它们是 Unity Catalog 里受治理的路径，背后是云存储。Hive metastore 里的表和 Unity Catalog 的表一样受治理。没有血缘，也不能跨工作区授权，迁移出来吧。Catalog 侧边栏显示我的工作区文件。不对：Catalog 显示的是 securable；你的 Home 文件夹在 Workspace 里。
+
+== ch10 | 如果只记住五件事
+
+[p037]
+第一。每个资产都有一个三段式名字，catalog 点 schema 点对象，归属于一个区域级的 metastore。
+
+[p038]
+第二。schema 里装着表、视图、物化视图、流式表、指标视图、volume、函数和模型。
+
+[p039]
+第三。默认用托管，删除时连文件一起删，7 天内可以 UNDROP；外部保留文件，靠的是 IAM 角色、存储凭证和外部位置这条链。
+
+[p040]
+第四。读取需要 USE CATALOG、USE SCHEMA 和 SELECT；授权向下继承；授给用户组，让掩码和标签策略保护敏感列。
+
+[p041]
+第五。用 bronze、silver、gold 来设计，并记住一张表就是 Parquet 文件加上一份事务日志。
+
+== ch11 | 接下来
+
+[p042]
+下一课，第四课：引擎。Compute 和 SQL warehouse，经典和 serverless，通用集群和作业集群，策略和资源池，以及怎样为每种工作挑对机器，不浪费钱。

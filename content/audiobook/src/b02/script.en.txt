@@ -1,0 +1,128 @@
+== ch00 | Databricks one-oh-one, lesson two. Finding things
+
+[p001 K01]
+Databricks one-oh-one, lesson two. Finding things: the Workspace, Recents, Discover and Marketplace. Last lesson gave you the map. This one is about where things live, how to find them again, and how data from outside your company gets in.
+
+[p002 K19]
+Our scene continues on the hackathon team. You've written a notebook that works. It's called New Notebook, followed by a date, it sits in your personal folder, and the team now wants it versioned, reviewed and running every night. Along the way, you also need to find a trusted revenue table without knowing its name, and a partner wants to give you live access to their data. Three small problems, and each one points to a different part of the sidebar.
+
+== ch01 | The Workspace: a file system for work
+
+[p003 K01]
+Click Workspace in the sidebar and you get a file system, but a file system for work, not for data. It has three top-level areas. Home is your personal folder, under Workspace, Users, and your name. It's private by default. Your own Home holds Drafts, a hackathon demo folder, notebooks, an alert and experiments. Shared is a folder everyone in the workspace can see, good for team assets that shouldn't belong to one person. And then there are Git folders, and other users' folders if they've given you permission.
+
+[p004 K02]
+What can live here? Folders, which organise anything below them. Git folders, which we'll come to in a moment. Notebooks: cells of Python, SQL, Scala or R, plus text, attached to compute. Plain files, such as Python modules, SQL files, YAML configuration and requirements files, which notebooks can import. And reports and machine learning objects too: queries, dashboards, alerts and Genie Agents, MLflow experiments with their runs and traces, and Visual Data Prep files, the canvases of the no-code Lakeflow Designer.
+
+[p005 K03]
+You may also notice hidden folders, dot databricks and dot assistant. Dot databricks holds bundle and command-line state; dot assistant holds your personal Genie Code instructions and skills. They're normal. Leave them alone; deleting them to tidy up causes strange problems later.
+
+[p006 K04]
+Every object has workspace permissions, set on the object or inherited from its folder: can view, can run, can edit and can manage. And here's the first trap of the lesson. Sharing a dashboard or a notebook grants one of these levels on the object, not access to the data underneath. A colleague you share a dashboard with also needs access to the tables, unless the dashboard runs with embedded credentials, the owner's own. Giving someone a key to the reading room doesn't give them a library card.
+
+== ch02 | Getting around fast
+
+[p007 K05]
+Three helpers make navigation fast. The New button, first in the sidebar, is the universal create button. It lists notebook, query, dashboard, Genie Agent, alert, job, pipeline, Visual Data Prep, data upload, compute, SQL warehouse, experiment, model, serving endpoint, app and more. When you don't know where something is created, start there.
+
+[p008 K06]
+Recents lists what you opened lately, across every type, notebooks, tables, dashboards and jobs. It's per user, and it's the fastest way back to yesterday's work. Search, the bar at the top, opened with control P or command P, searches both workspace objects and Unity Catalog objects, by name, comment, tag and even column name, and it can answer natural-language questions. Filters narrow the results by type, owner and last modified date.
+
+[p009 K07]
+A few more conveniences once you know they exist. Favorites: the star next to a name pins it. Spaces, in the editor, group your open tabs by project and let you restore a recent tab session. And the Workspace tree view, in public preview since March twenty twenty-six, shows the folder hierarchy in a side panel while you edit.
+
+== ch03 | Git folders: where real code lives
+
+[p010 K08]
+In your Workspace list, one folder carries a branch badge reading main. That's a Git folder, formerly called Repos. It connects a workspace folder to a remote Git repository, on GitHub, GitLab or Azure DevOps, and mirrors it. Your hackathon creator and agent project is one. You pull, commit, push and switch branches from the interface, or, since twenty twenty-six, with ordinary Git commands in the web terminal.
+
+[p011 K09]
+Why does it matter? Three reasons. First, review: changes go through commits and pull requests, instead of being edited live in a shared folder where anyone can break anything. Second, deployment: Declarative Automation Bundles, formerly Databricks Asset Bundles, describe jobs, pipelines, dashboards, apps and serving endpoints as YAML files in the repo, so the same project deploys to dev, staging and prod with one bundle deploy command. Third, real software: Python modules in a Git folder can be imported by notebooks in the same folder, so you can write proper packages and unit tests; the workspace has had a Tests page in the sidebar since early twenty twenty-six.
+
+[p012 K10]
+The usual flow has seven steps. Clone the repository into a Git folder. Create a feature branch. Edit notebooks and files. Commit and push. Open a pull request. Continuous integration deploys the bundle. And a Lakeflow Job runs the code on schedule. Jobs can also point straight at a Git branch or tag, so production always runs reviewed code. Think of a recipe book in a restaurant: cooks try ideas on scrap paper, but only recipes the head chef has signed go into the book the kitchen cooks from.
+
+[p013 K19 K09]
+Now your notebook. Give it a meaningful name and move it into the Git folder, on a new branch. Move the shared helper functions into a Python file in the same folder, and import them. Commit and push from the Git dialog, and open a pull request. Add a job definition to the repo's bundle YAML. Continuous integration runs bundle deploy dash t prod, and the job now runs from the main branch. Finally, check Runs for the first scheduled run, and star the job so it shows up in Recents and Favorites.
+
+== ch04 | Discover: the shop window for data
+
+[p014 K11]
+Your second problem: you need a trusted revenue table, and you don't know its name. That's what Discover is for. It's a curated browsing page for Unity Catalog assets, designed for people who don't know the catalog, schema and table names. It went from beta in February to general availability in October twenty twenty-six.
+
+[p015 K11]
+Data stewards organise assets into domains and subdomains, such as Finance, then Revenue, so you browse by business area instead of technical schema. Discover highlights certified and popular assets, tables, metric views, dashboards and Genie Agents, with descriptions and owners. It's the shop window rather than the warehouse: fewer items, chosen and labelled for customers.
+
+[p016 K12]
+Since November twenty twenty-six, Discover also hosts Pages: governed definitions of business concepts, such as what active customer means, protected by a MANAGE PAGES permission, with search across connected sources. So when two teams argue about whether a customer who bought once last year still counts, there's one agreed page to point at.
+
+[p017 K13]
+How does it compare? Catalog Explorer is the complete, technical view of every securable, with permissions, lineage and history. Discover is the curated, business view, organised by meaning. Both read the same Unity Catalog; Discover is not a separate store and copies nothing. And search finds anything whose name you know, while Discover helps you find what you should trust when you don't.
+
+== ch05 | Marketplace, OpenSharing and Clean Rooms
+
+[p018 K14]
+Your third problem: a partner wants to give you live access to their data. Start with the Marketplace, where data, models, notebooks and apps arrive from outside your organisation, or are published to it. A listing can be free or paid, instant or approval-based. And installing a data listing does not copy files into your storage. It creates a read-only catalog in your metastore, backed by a share, with no copy.
+
+[p019 K15]
+The mechanism underneath is OpenSharing, called Delta Sharing until June twenty twenty-six. It's an open protocol for sharing live tables, views, volumes, models, metric views, and since November twenty twenty-six, agent skills, across organisations and clouds. The provider creates a share, which is a list of objects, and a recipient, which says who receives it. Between two Databricks accounts, the recipient mounts the share as a catalog in its own Unity Catalog. For recipients without Databricks, open sharing gives them a token or credential file that works with pandas, Spark, Power B I and other tools.
+
+[p020 K16]
+Clean Rooms go one step further. Two or more parties bring data and code into a privacy-safe environment, where approved notebooks run on the combined data, but no party sees the other's raw rows; only results come out. Packaged clean rooms, generally available since July twenty twenty-six, let a provider ship notebooks and data that consumers run on their own data without seeing the code. A simple way to remember all three: the Marketplace is the store, OpenSharing is the delivery truck, and a Clean Room is a sealed meeting room where both sides compute, and only the minutes leave.
+
+[p021 K21 K15]
+Quiz. A partner wants to give you live access to one of their tables, without sending files. What do they use? Option A: a Marketplace download into your bucket. Option B: OpenSharing. Option C: a Clean Room. Option D: a shared Workspace folder.
+
+[pause 5]
+
+[p022 K21 K15]
+B, OpenSharing. They add the table to a share, you become a recipient, and it appears as a read-only catalog in your metastore. Nothing is copied, and the data stays live. A Clean Room would only be needed if neither side may see the other's raw rows.
+
+== ch06 | Genie Code, and the Genie family
+
+[p023 K17]
+Almost every page in the workspace has an assistant panel. Its name has changed: Databricks Assistant became Genie Code in March twenty twenty-six, and since June it only runs in agent mode. That means it can read your notebook and tables, write and run code, fix errors, build dashboards and pipelines, and run a web search, generally available since December.
+
+[p024 K17]
+Where you meet it: in notebooks and the SQL editor, as a side panel, inline with control I, or as a full-page Genie Code with parallel threads. In Catalog Explorer, where it drafts table and column comments. In jobs, where a Genie Code task can run inside a Lakeflow Job and Genie Code can schedule recurring tasks. And on the command line, through the Genie Code C L I. Even the Academy course pages show its prompt box.
+
+[p025 K18]
+Don't confuse the Genie family; same family name, four different jobs. Genie Code is for builders, the coding and authoring agent inside the workspace. Genie Agents, formerly Genie spaces, are governed chats over a set of tables, with instructions and example SQL, built by analysts for business users. Genie One is the coworker app for business users, which uses Genie Agents, dashboards and more. And Genie Migrate, formerly the agentic code converter, converts legacy SQL and jobs to Databricks.
+
+[p026 K21 K18]
+Quiz. A data engineer wants help writing and debugging a pipeline notebook. Which Genie do they use? Option A: Genie One. Option B: Genie Agents. Option C: Genie Code. Option D: Genie Migrate.
+
+[pause 5]
+
+[p027 K21 K18]
+C. Genie Code is the builder's agent inside notebooks and editors. Genie Agents and Genie One serve business users, and Genie Migrate converts legacy code.
+
+== ch07 | Traps
+
+[p028 K20 K04]
+The traps. I shared my dashboard, so they can see the data. Not necessarily: viewers also need data access, or the dashboard must use embedded credentials. Marketplace downloads a copy into my bucket. No: data listings mount as a shared, read-only catalog.
+
+[p029 K20 K03 K13]
+Discover is a different data store. No: it's a curated view over the same Unity Catalog. Delete dot databricks and dot assistant to clean up. Don't: they hold bundle state and Genie Code instructions. And Genie Code and Genie Agents are the same. No: one helps builders write code, the other answers business questions over curated tables.
+
+== ch08 | If you remember only five things
+
+[p030 K01 K04]
+One. The Workspace is a file system for work, Home, Shared and Git folders, never data, and its permissions don't grant data access.
+
+[p031 K05 K06]
+Two. New creates anything; Recents and control P search are the fastest way back.
+
+[p032 K08 K09]
+Three. Git folders, formerly Repos, sync with Git, and bundles in the repo take jobs and pipelines to production.
+
+[p033 K11 K14 K15]
+Four. Discover is the curated, business view of Unity Catalog; Marketplace and OpenSharing bring outside data in as a read-only catalog, without copies.
+
+[p034 K17 K18]
+Five. Genie Code is the builder's agent; Genie Agents and Genie One are for business users.
+
+== ch09 | What's next
+
+[p035 K01]
+Next, in lesson three, the big one: Unity Catalog itself. Catalogs, schemas, tables and volumes, managed versus external storage, grants and ownership, lineage, and the governed home of every data and A I asset you'll ever build.

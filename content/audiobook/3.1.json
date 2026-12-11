@@ -1,0 +1,916 @@
+{
+ "id": "3.1",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 3.1. Agent frameworks, MLflow, and Genie",
+    "zh": "第 3.1 课 Agent 框架、MLflow 与 Genie"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02",
+      "K03"
+     ],
+     "en": "Lesson three point one. Agent frameworks, MLflow, and Genie.",
+     "zh": "第 3.1 课，Agent 框架、MLflow 与 Genie。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K43"
+     ],
+     "en": "A freight company, call it Bluewater Logistics, has a sales team that keeps asking two very different kinds of questions. The first kind sounds like this: what does our contract with Acme say about credits for a late delivery? The answer lives in hundreds of signed contract PDFs. The second kind sounds like this: how many late deliveries did Acme have last quarter? That answer lives in a deliveries table with millions of rows.",
+     "zh": "有一家货运公司，我们叫它 Bluewater 物流。它的销售团队总在问两类完全不同的问题。第一类是：我们和 Acme 签的合同里，对延误交付的赔偿额度是怎么规定的？答案藏在几百份签过字的合同 PDF 里。第二类是：Acme 上个季度一共有多少次延误交付？这个答案在一张有几百万行的交付记录表里。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K43"
+     ],
+     "en": "The first prototype tried to answer both from one vector index. It found contract clauses nicely. But when someone asked for a count of late deliveries, it pulled back a few random rows that happened to mention Acme and confidently made up a number. Then the team tried to ship it, and the serving endpoint threw permission errors on the very first request, even though the notebook had worked perfectly. Two failures, two lessons. The wrong tool for the data, and the wrong way of packaging the agent.",
+     "zh": "第一版原型想用同一个向量索引回答这两类问题。找合同条款，它找得挺好。可一旦有人问延误交付的次数，它就随手捞回几行恰好提到 Acme 的记录，然后一本正经地编出一个数字。接着团队准备上线，结果在 notebook 里一切正常，部署到服务端点后第一个请求就报了权限错误。两个失败，两堂课：一是数据用错了工具，二是 agent 打包的方式不对。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K43"
+     ],
+     "en": "By the end of this episode you'll know how Bluewater fixed both. You'll know which framework to reach for, how MLflow and the Agent Framework turn a notebook experiment into a governed, served agent, and how Genie lets an agent answer questions about tables without pretending a table is a pile of documents.",
+     "zh": "听完这一集，你会知道 Bluewater 是怎么把这两个问题都解决的。你会知道该选哪个框架，MLflow 和 Agent Framework 怎样把 notebook 里的实验变成一个受治理、可上线的 agent，以及 Genie 怎样让 agent 回答关于数据表的问题，而不是把表格硬当成一堆文档来检索。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K01",
+      "K02",
+      "K03"
+     ],
+     "en": "This lesson sits in the Application Development domain, the largest domain on the exam. It covers three objectives. Objective three point one point one: select LangChain or similar tools for use in a generative A I application. Objective three point one point two: utilize MLflow and the Agent Framework for developing agentic systems. Objective three point one point three: enable multi-agent systems to leverage Genie spaces, or the conversational A P I, to retrieve data.",
+     "zh": "这一课属于应用开发领域，也就是考试里占比最大的那一块。它覆盖三个考点。考点 3.1.1：为生成式 AI 应用选择 LangChain 或类似工具。考点 3.1.2：使用 MLflow 和 Agent Framework 开发 agent 系统。考点 3.1.3：让多 agent 系统借助 Genie space 或会话式 API 来获取数据。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K02"
+     ],
+     "en": "The chapters run in that order. First the frameworks and how to choose. Then the Agent Framework lifecycle: author, trace, log, evaluate, register, deploy. Then Genie. Then the patterns for wiring several agents together, how tools and M C P fit in, and the hands-on demos from the course. We finish with traps, quizzes, and the five things to remember.",
+     "zh": "章节就按这个顺序展开。先讲各个框架以及怎么选；再讲 Agent Framework 的生命周期：编写、追踪、记录、评估、注册、部署；然后讲 Genie；接着讲怎样把多个 agent 串起来，工具和 MCP 放在哪里，以及课程里的动手演示。最后是陷阱、小测验，和五条最该记住的要点。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Why use a framework at all",
+    "zh": "为什么要用框架"
+   },
+   "items": [
+    {
+     "id": "p007",
+     "kp": [
+      "K04"
+     ],
+     "en": "You can build an agent with nothing but plain Python and an H T T P client. But you'd quickly find yourself rewriting the same plumbing everyone writes: formatting prompts, wiring up a retriever, running the loop where the model asks for a tool and you call it and feed the result back, and parsing the model's output into something your code can use. A framework is a kit of pre-cut parts for that plumbing.",
+     "zh": "其实只用纯 Python 加一个 HTTP 客户端，也能写出一个 agent。但你很快就会发现，自己在重复写每个人都要写的管道代码：拼装提示词、接上检索器、跑那个循环，也就是模型说要调用工具，你去调用，再把结果喂回给它，最后还要把模型的输出解析成程序能用的结构。框架就像一套预先切好的配件，专门解决这些管道活儿。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K04"
+     ],
+     "en": "Here's the key exam idea. The Databricks Agent Framework is library-agnostic. It doesn't care whether you built the agent with LangChain, LangGraph, LlamaIndex, DSPy, the OpenAI Agents SDK, or plain Python. Any of them can be wrapped, logged and served the same way. Think of the Agent Framework as a shipping container. The factory can build the product however it likes; the container is what the port, the cranes and the customs office all understand.",
+     "zh": "这里有一个考试要点：Databricks 的 Agent Framework 与库无关。不管你用的是 LangChain、LangGraph、LlamaIndex、DSPy、OpenAI Agents SDK，还是纯 Python，都可以用同一种方式包装、记录和部署。你可以把 Agent Framework 想成集装箱：工厂怎么造产品随它去，但港口、吊车和海关认的都是集装箱这个标准。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "The framework tour",
+    "zh": "框架巡礼"
+   },
+   "items": [
+    {
+     "id": "p009",
+     "kp": [
+      "K05"
+     ],
+     "en": "Start with LangChain. Its strength is breadth of integrations. It has connectors for almost every model provider, vector store, document loader, text splitter and output parser you can name. It also has a compact way of composing steps called L C E L, the LangChain Expression Language, where you pipe a prompt into a model and the model into a parser, like stations on an assembly line.",
+     "zh": "先说 LangChain。它的长处是集成多。几乎所有你叫得出名字的模型供应商、向量库、文档加载器、文本切分器、输出解析器，它都有现成的连接器。它还有一种简洁的组合方式，叫 LCEL，也就是 LangChain 表达式语言：把提示词接到模型上，再把模型接到解析器上，像流水线上的一个个工位。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K05"
+     ],
+     "en": "On Databricks, the package databricks dash langchain gives you the native pieces. Chat Databricks talks to a model serving endpoint. Databricks Embeddings computes embeddings. Databricks Vector Search connects to an index, now called A I Search. U C Function Toolkit turns Unity Catalog functions into tools. And Genie Agent wraps a Genie space so it can act as a worker. Remember those five names; they show up in answer options.",
+     "zh": "在 Databricks 上，databricks 横杠 langchain 这个包提供了原生组件。ChatDatabricks 负责调用模型服务端点；DatabricksEmbeddings 负责算向量；DatabricksVectorSearch 连接向量索引，这个产品现在叫 AI Search；UCFunctionToolkit 把 Unity Catalog 函数变成工具；GenieAgent 则把一个 Genie space 包装成可以干活的 worker。这五个名字请记牢，它们会出现在选项里。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K06"
+     ],
+     "en": "Next, LangGraph, LangChain's sibling for workflows that aren't a straight line. You describe the application as a directed graph. Nodes are steps, edges are the paths between them, and there's an explicit state object that every node can read and update. Crucially, the graph can have cycles, so the agent can loop back and try again. It can branch with conditional edges, which pick the next node based on the state.",
+     "zh": "接下来是 LangGraph，它是 LangChain 的兄弟项目，专门处理不是一条直线的工作流。你把应用描述成一个有向图：节点是步骤，边是步骤之间的路径，另外还有一个显式的状态对象，每个节点都能读取和更新它。关键在于，这个图可以有循环，agent 能回头再试一次；也可以用条件边来分支，根据当前状态决定下一个节点。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K06"
+     ],
+     "en": "LangGraph also supports a checkpoint after each step. A checkpoint is like a save point in a video game: the conversation's memory survives, a long-running job can pause and resume, and you can stop for human in the loop review, where a person approves a refund or an email before the agent continues. That's why LangGraph is the usual choice for code-based agents and for supervisors that coordinate several workers. MLflow traces it with the same LangChain autolog.",
+     "zh": "LangGraph 还支持在每一步之后保存检查点。检查点就像游戏里的存档：对话记忆能保留下来，长时间运行的任务可以暂停再继续，还能停下来做人在回路的审核，比如退款或者发邮件之前，先让人批准，agent 再往下走。所以基于代码的 agent，以及协调多个 worker 的 supervisor，通常都选 LangGraph。MLflow 用同一个 LangChain autolog 就能追踪它。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K07"
+     ],
+     "en": "LlamaIndex is strongest at the other end of the pipeline: ingestion and indexing. It has rich document loaders, node parsers that split documents into pieces, several index types, and query engines. It also has advanced retrieval patterns such as sub-question retrieval, which splits a complex question into smaller ones, and recursive retrieval, which walks from summaries down to detail. If the hard part of your problem is getting messy documents into a good index, think LlamaIndex.",
+     "zh": "LlamaIndex 的强项在管道的另一头：摄取和建索引。它有丰富的文档加载器、把文档拆成节点的解析器、多种索引类型，还有查询引擎。它也提供进阶的检索方式，比如子问题检索，把复杂问题拆成几个小问题；还有递归检索，从摘要一路往下钻到细节。如果你最难的部分是把一堆乱七八糟的文档建成好用的索引，就想到 LlamaIndex。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K08"
+     ],
+     "en": "DSPy takes a different philosophy: prompts are programs. Instead of hand-tuning a long prompt, you declare signatures, which say what goes in and what comes out, like question goes in, answer comes out. Then the DSPy compiler optimizes the prompt wording, the few-shot examples, and where applicable even the model weights, against a metric you choose. It's the difference between hand-writing assembly code and letting a compiler do it.",
+     "zh": "DSPy 的思路完全不同：提示词就是程序。你不去手工打磨一段长长的提示词，而是声明签名，说明输入是什么、输出是什么，比如输入问题、输出答案。然后由 DSPy 的编译器根据你选定的指标，自动优化提示词的措辞、少样本示例，在适用的情况下甚至优化模型权重。这就像手写汇编和交给编译器之间的区别。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K08"
+     ],
+     "en": "MLflow has a DSPy autolog that captures the program, the evaluation runs, and the compilation traces. Databricks publishes DSPy examples for classification, for RAG over A I Search, for a multi-agent system that uses Genie, and for migrating an existing LangChain app to DSPy.",
+     "zh": "MLflow 有专门的 DSPy autolog，能记录程序本身、评估运行，以及编译过程的 trace。Databricks 提供的 DSPy 示例包括：分类、基于 AI Search 的 RAG、使用 Genie 的多 agent 系统，以及把现有的 LangChain 应用迁移到 DSPy。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K09"
+     ],
+     "en": "Finally, the OpenAI Agents SDK, and other lightweight agent SDKs like it. These are small loops: an agent with instructions, some tools, and the ability to hand off to another agent. Databricks supports them through the same Responses Agent interface you'll meet in a minute. And don't forget the humblest option. For a simple, fixed workflow, plain Python, or a couple of Unity Catalog functions, is often enough. Not every problem needs a framework.",
+     "zh": "最后是 OpenAI Agents SDK，以及类似的轻量级 agent SDK。它们本质上是一个小循环：一个带指令的 agent，几个工具，再加上把任务交接给另一个 agent 的能力。Databricks 通过稍后会讲到的 ResponsesAgent 接口来支持它们。另外别忘了最朴素的选择：对于简单、固定的流程，纯 Python 或者几个 Unity Catalog 函数往往就够了。不是每个问题都需要框架。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K10"
+     ],
+     "en": "On the exam, read the cue words. Many connectors and quick prototyping point to LangChain. Cycles, shared state, multiple agents or human approval point to LangGraph. Complex ingestion and indexing point to LlamaIndex. Systematically optimizing prompts against a metric points to DSPy. And whichever library you pick, always turn on MLflow autolog for it, so every run is traced from day one.",
+     "zh": "考试时要抓关键词。连接器多、要快速原型，选 LangChain。有循环、共享状态、多个 agent 或人工审批，选 LangGraph。复杂的摄取和索引，选 LlamaIndex。要按指标系统地优化提示词，选 DSPy。不管选哪个库，都要打开对应的 MLflow autolog，让每一次运行从第一天起就有 trace。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K10",
+      "K43"
+     ],
+     "en": "Bluewater's choice follows directly. Their assistant has to route between two specialists, sometimes loop back, and keep conversation state across follow-ups. That's LangGraph: a supervisor graph with two worker nodes.",
+     "zh": "Bluewater 的选择顺理成章。他们的助手要在两个专家之间路由，有时要回头重来，还要在追问之间保持对话状态。这就是 LangGraph：一个 supervisor 图，下面挂两个 worker 节点。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Recap: choosing a framework",
+    "zh": "小结：怎么选框架"
+   },
+   "items": [
+    {
+     "id": "p019",
+     "kp": [
+      "K04",
+      "K10"
+     ],
+     "en": "Quick recap. The Agent Framework is library-agnostic and wraps any of them. LangChain for integrations and quick prototypes. LangGraph for cycles, state, multiple agents and approval steps. LlamaIndex for ingestion. DSPy for optimizing prompts against a metric. Plain Python when the workflow is simple. Autolog always on.",
+     "zh": "简单回顾一下。Agent Framework 与库无关，哪个库都能包装。LangChain 适合集成和快速原型；LangGraph 适合循环、状态、多 agent 和人工审批；LlamaIndex 适合摄取；DSPy 适合按指标优化提示词；流程简单时用纯 Python。autolog 永远打开。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "The Agent Framework lifecycle",
+    "zh": "Agent Framework 的生命周期"
+   },
+   "items": [
+    {
+     "id": "p020",
+     "kp": [
+      "K02",
+      "K11"
+     ],
+     "en": "Now objective three point one point two. Think of the lifecycle as six stations on a production line: author, trace, log, evaluate, register, deploy. Let's walk through each.",
+     "zh": "现在进入考点 3.1.2。你可以把生命周期想成生产线上的六个工位：编写、追踪、记录、评估、注册、部署。我们一个一个走一遍。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K11"
+     ],
+     "en": "Station one, author. You write the agent against a standard interface called Responses Agent. In code it's the M L flow dot pyfunc Responses Agent class. You implement predict, which returns a full answer, and predict stream, which streams it token by token. The request and response follow the OpenAI Responses schema. Why bother with a standard shape? Because everything downstream speaks it: the A I Playground, the Review App, evaluation, and monitoring all plug in without adapters. It's like a standard electrical plug. Older agents used Chat Agent or Chat Model; you may still see those names, but Responses Agent is the current recommendation.",
+     "zh": "第一站，编写。你按照一个标准接口来写 agent，叫 ResponsesAgent，代码里是 mlflow 点 pyfunc 点 ResponsesAgent 这个类。你要实现 predict，一次返回完整答案；还有 predict stream，一个词一个词地流式返回。请求和响应都遵循 OpenAI Responses 的格式。为什么非要统一格式？因为下游所有东西都认这个格式：AI Playground、Review App、评估和监控，都能直接接上，不用转接头。就像统一规格的电源插头。老一些的 agent 用的是 ChatAgent 或 ChatModel，你可能还会见到这些名字，但现在推荐的是 ResponsesAgent。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K12"
+     ],
+     "en": "Station two, trace. Turn on autolog for your library, for example M L flow dot langchain dot autolog, or put the M L flow dot trace decorator on your own functions. Now every L L M call, every retrieval, and every tool call becomes a span. A trace is a tree. It has one root span for the whole request, and child spans underneath it that mirror the execution plan. Each child points to its parent, so you know exactly which step called which.",
+     "zh": "第二站，追踪。给你用的库打开 autolog，比如 mlflow 点 langchain 点 autolog，或者在自己的函数上加 mlflow 点 trace 装饰器。这样一来，每一次 LLM 调用、每一次检索、每一次工具调用都会变成一个 span。一条 trace 是一棵树：整个请求对应一个根 span，下面挂着子 span，结构和执行计划一一对应。每个子 span 都指向它的父 span，所以你能清楚看到哪一步调用了哪一步。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K12"
+     ],
+     "en": "Think of a trace as a flight recorder for one request. Traces drive debugging when something goes wrong, they feed evaluation, and they power production monitoring. Keep one distinction straight: traces show what happened inside one request, while MLflow runs compare whole experiments, like this prompt version against that one.",
+     "zh": "把 trace 想成一次请求的飞行记录仪。出问题时靠它排查，评估时靠它提供素材，上线后靠它做监控。有一个区别要分清：trace 展示的是一次请求内部发生了什么；而 MLflow 的 run 用来比较整个实验，比如这一版提示词和那一版提示词谁更好。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K13"
+     ],
+     "en": "Station three, log. The recommended pattern is called models from code. Instead of pickling your Python object, you point MLflow at the source file. In practice you call M L flow dot pyfunc dot log model, with python model set to agent dot py, a name, a list of resources, and an input example. Models from code avoids the fragile serialization problems of pickles, and the code is readable in the logged artifact.",
+     "zh": "第三站，记录。推荐的做法叫 models from code。你不再把 Python 对象 pickle 序列化，而是让 MLflow 直接指向源代码文件。具体就是调用 mlflow 点 pyfunc 点 log model，把 python model 设成 agent 点 py，再给一个名字、一份 resources 列表和一个 input example。models from code 避开了 pickle 那种脆弱的序列化问题，而且记录下来的代码清清楚楚，谁都能读。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K13"
+     ],
+     "en": "The resources list is where Bluewater's first deployment went wrong. Resources declare every Databricks thing the agent touches: serving endpoints, A I Search indexes, Unity Catalog functions, Genie spaces, Lakebase databases, and SQL warehouses. When you declare them, Databricks provisions short-lived credentials for the deployed agent automatically. It's like a guest list at a building's front desk. If your name's on the list, the badge is waiting. If it isn't, security turns you away, no matter how well things went when you were testing from your own desk.",
+     "zh": "Bluewater 第一次部署就栽在这份 resources 列表上。resources 要声明 agent 用到的每一样 Databricks 资源：模型服务端点、AI Search 索引、Unity Catalog 函数、Genie space、Lakebase 数据库，以及 SQL warehouse。声明之后，Databricks 会自动给部署后的 agent 发放短期凭证。这就像大楼前台的访客名单：名单上有你，通行证已经备好；名单上没有你，保安就不让进，哪怕你在自己工位上测试时一切顺利。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K14"
+     ],
+     "en": "Station four, evaluate. You run M L flow dot genai dot evaluate over an evaluation dataset with judges and scorers. That's the subject of domain six, so here just remember that it sits between logging and registering. Station five, register. You set the registry U R I to databricks dash u c, and call register model with a three-level name: catalog, schema, agent. Now the agent is governed in Unity Catalog like any table, with versions, aliases, permissions and lineage.",
+     "zh": "第四站，评估。你用 mlflow 点 genai evaluate，在评估数据集上配合评审器和打分器来跑。这是第六领域的内容，这里只要记住它位于记录和注册之间。第五站，注册。把注册表地址设成 databricks 横杠 uc，然后调用 register model，用三级名称：catalog、schema、agent。这样 agent 就像任何一张表一样受 Unity Catalog 治理，有版本、别名、权限和血缘。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K15"
+     ],
+     "en": "Station six, deploy. One call, agents dot deploy, from the databricks agents package, does a lot of work. It creates a Model Serving endpoint, enables inference tables that record requests and responses, sends traces to the MLflow experiment, and launches the Review App, where subject matter experts can chat with the agent and leave feedback. If an exam question asks what launches the Review App, the answer is agents dot deploy.",
+     "zh": "第六站，部署。databricks agents 包里的 agents 点 deploy，一次调用就做了很多事：创建一个 Model Serving 端点；打开推理表，记录每一次请求和响应；把 trace 发送到 MLflow 实验；还会启动 Review App，让业务专家可以直接和 agent 对话并留下反馈。如果考题问哪个调用会启动 Review App，答案就是 agents 点 deploy。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K16"
+     ],
+     "en": "There's a second hosting option, and it's now the recommended one for new agents: Databricks Apps. The difference is philosophical. With Model Serving, you write a class-based Responses Agent, and you deploy the agent like a model. With Databricks Apps, you write module-level invoke handlers; the orchestration and the tools live in the app's source code, and you deploy the agent like software, with your own routes, user interface and dependencies.",
+     "zh": "还有第二种托管方式，而且现在是新 agent 的推荐方式：Databricks Apps。两者的区别在于思路。用 Model Serving，你写的是基于类的 ResponsesAgent，像部署模型一样部署 agent。用 Databricks Apps，你写的是模块级的 invoke 处理函数，编排逻辑和工具都放在应用源码里，像部署软件一样部署 agent，路由、界面和依赖都由你自己掌控。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K16"
+     ],
+     "en": "And if you'd rather not start from code at all, the A I Playground lets you prototype an agent by picking a model and tools in the browser. When it works, use Get code, then Export to Databricks Apps, and it generates a project built on the OpenAI Agents SDK that you can deploy as an app.",
+     "zh": "如果你压根不想从代码开始，AI Playground 让你在浏览器里选一个模型、挑几个工具，就能做出 agent 原型。跑通之后点 Get code，再点 Export to Databricks Apps，它会生成一个基于 OpenAI Agents SDK 的项目，可以直接作为应用部署。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K17"
+     ],
+     "en": "The exam's wrong answers in this area are predictable. A pickled model with no resources declared, so authentication fails on the endpoint. Skipping tracing, so you can't debug or evaluate. And registering to the old workspace registry instead of Unity Catalog.",
+     "zh": "这一块的错误选项很好预测。一个是 pickle 出来的模型，没有声明 resources，结果端点认证失败。一个是跳过追踪，导致无法排查也无法评估。还有一个是注册到旧的工作区注册表，而不是 Unity Catalog。"
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K13",
+      "K15",
+      "K43"
+     ],
+     "en": "Back to Bluewater. Their supervisor graph sits inside a Responses Agent. They turned on LangChain autolog, logged the agent from code with the contracts index, the Genie space and its SQL warehouse listed as resources, evaluated it, registered it as catalog dot schema dot sales assistant, and ran agents dot deploy. The permission errors vanished, because the guest list was finally complete.",
+     "zh": "回到 Bluewater。他们的 supervisor 图放在一个 ResponsesAgent 里面。他们打开了 LangChain autolog，用 models from code 记录 agent，把合同索引、Genie space 和它的 SQL warehouse 都写进了 resources，做了评估，注册为 catalog 点 schema 点 sales assistant，然后运行 agents 点 deploy。权限错误消失了，因为访客名单终于写全了。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Quiz: a notebook that works, an endpoint that doesn't",
+    "zh": "小测验：notebook 能跑，端点不行"
+   },
+   "items": [
+    {
+     "id": "p032",
+     "kp": [
+      "K45"
+     ],
+     "en": "Quiz time. An agent answers correctly in a notebook. After deployment, every request to the serving endpoint fails with permission errors when it queries the vector index. What's the most likely cause? Option A: the endpoint needs a GPU. Option B: the index was not declared as a resource when the model was logged. Option C: the agent should be registered to the workspace registry. Option D: tracing was left on.",
+     "zh": "小测验。一个 agent 在 notebook 里回答得好好的，部署之后，每次查询向量索引时，服务端点都报权限错误。最可能的原因是什么？选项 A：端点需要 GPU。选项 B：记录模型时没有把索引声明为 resource。选项 C：agent 应该注册到工作区注册表。选项 D：没有关闭追踪。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K45"
+     ],
+     "en": "The answer is B. In the notebook, your own credentials did the work. The endpoint only gets credentials for the resources you declared. A G P U doesn't fix authorization, the workspace registry is the old path, and tracing never causes permission errors.",
+     "zh": "答案是 B。在 notebook 里，干活的是你自己的凭证；端点只会拿到你声明过的资源的凭证。GPU 解决不了授权问题，工作区注册表是旧路子，追踪也从来不会引起权限错误。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Recap: the lifecycle",
+    "zh": "小结：生命周期"
+   },
+   "items": [
+    {
+     "id": "p034",
+     "kp": [
+      "K11",
+      "K12",
+      "K13",
+      "K14",
+      "K15"
+     ],
+     "en": "Recap. Author against Responses Agent. Trace with autolog or the trace decorator; every call is a span in a tree with one root. Log from code with resources declared. Evaluate with genai evaluate. Register to Unity Catalog with databricks dash u c. Deploy with agents dot deploy, which also gives you inference tables and the Review App. Or host on Databricks Apps and deploy like software.",
+     "zh": "小结一下。用 ResponsesAgent 编写；用 autolog 或 trace 装饰器追踪，每次调用都是树里的一个 span，只有一个根。用 models from code 记录，并声明 resources。用 genai evaluate 评估。把注册表设为 databricks 横杠 uc，注册到 Unity Catalog。用 agents 点 deploy 部署，顺带得到推理表和 Review App。或者托管在 Databricks Apps 上，像部署软件一样部署。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Genie: asking questions of tables",
+    "zh": "Genie：向数据表提问"
+   },
+   "items": [
+    {
+     "id": "p035",
+     "kp": [
+      "K03",
+      "K18"
+     ],
+     "en": "Now objective three point one point three. Remember Bluewater's made-up number? Counting late deliveries is not a search problem, it's a SQL problem. A Genie space, now renamed a Genie Agent, is a curated natural language to SQL experience over Unity Catalog tables. A person asks a question in plain English, Genie writes the SQL, runs it, and returns the answer along with the query it used.",
+     "zh": "现在进入考点 3.1.3。还记得 Bluewater 那个编出来的数字吗？统计延误交付次数不是检索问题，而是 SQL 问题。Genie space，现在改名叫 Genie Agent，是建立在 Unity Catalog 表之上、经过精心整理的自然语言转 SQL 服务。有人用大白话提问，Genie 写出 SQL、执行它，然后把答案连同所用的查询一起返回。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K18"
+     ],
+     "en": "The word curated matters. Genie isn't magic. Domain experts set it up the way a good librarian sets up a reading room. They add table and column descriptions. They add sample questions. They add trusted SQL queries for important metrics. And they add instructions that define the company's vocabulary, such as what counts as an active customer. Genie runs the SQL on a SQL warehouse using the caller's permissions. In a multi-agent system, Genie is the natural worker for structured data.",
+     "zh": "“精心整理”这几个字很重要。Genie 不是魔法。领域专家要像好的图书管理员布置阅览室那样把它布置好：补充表和列的描述，添加示例问题，为重要指标添加可信的 SQL 查询，再写一些指令来定义公司内部的说法，比如什么算活跃客户。Genie 在 SQL warehouse 上用调用者的权限执行 SQL。在多 agent 系统里，Genie 天然就是负责结构化数据的那个 worker。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K19"
+     ],
+     "en": "How does an agent talk to Genie? The most direct way is the Genie Conversation A P I. You start conversation on the space with the question. Genie works asynchronously, so you poll the message until its status is complete. Then you fetch the query result from the message's attachment. For follow-up questions, like, and what about the quarter before, you post into the same conversation so Genie keeps the context. In practice, prefer the SDK helper that starts the conversation and waits for you, and keep the conversation id and message ids so you can continue later.",
+     "zh": "agent 怎么和 Genie 对话？最直接的方式是 Genie 会话 API。先在这个 space 上调用 start conversation，把问题传进去。Genie 是异步工作的，所以要轮询这条消息，直到状态变成完成。然后从消息的附件里取出查询结果。如果有追问，比如“那再上一个季度呢”，就发到同一个会话里，Genie 会记住上下文。实际开发中，更推荐用 SDK 里那个“开始会话并等待结果”的辅助方法，并且把 conversation id 和各条消息的 id 保存下来，方便之后接着问。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K20"
+     ],
+     "en": "There are three other ways to plug Genie in. Use Genie Agent from databricks dash langchain as a LangGraph node or as a tool. Call it through the managed M C P server for Genie. Or, with no code at all, add the Genie space as a subagent of a Supervisor Agent in Agent Bricks.",
+     "zh": "接入 Genie 还有另外三种方式。一是用 databricks 横杠 langchain 里的 GenieAgent，把它作为 LangGraph 节点或者工具。二是通过 Genie 的托管 MCP 服务器来调用。三是完全不写代码，在 Agent Bricks 里把这个 Genie space 加成 Supervisor Agent 的一个子 agent。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K22"
+     ],
+     "en": "Those choices behave differently. Genie through managed M C P is a single tool call, and the conversation history is not passed along, so each call stands alone. Genie as a Supervisor subagent is routed by its description, comes with built-in access control, and supports richer multi-turn coordination. If a question stresses follow-ups and context, lean toward the subagent.",
+     "zh": "这几种方式的行为不一样。通过托管 MCP 调用 Genie 只是一次工具调用，对话历史不会传过去，每次调用都是孤立的。把 Genie 作为 Supervisor 的子 agent，则按描述来路由，自带访问控制，还支持更丰富的多轮协作。如果题目强调追问和上下文，就倾向于子 agent 这个答案。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K21"
+     ],
+     "en": "A few design points matter on the exam. Write precise descriptions, because the supervisor routes on them; a vague description is like a mislabeled door. Declare the Databricks Genie Space and its warehouse as resources when you log. Grant the right permissions: CAN RUN on the Genie space, CAN USE on the SQL warehouse, and SELECT on the underlying tables. When Genie gives poor answers, improve it with instructions, trusted queries and column descriptions, not by fine-tuning a model. Genie returns tables that the agent can then summarize in words. And never put tables into a vector index to answer aggregate questions like totals and counts. Vectors find similar text; they don't add.",
+     "zh": "考试里有几个设计要点。描述要写准确，因为 supervisor 就是靠描述来路由的，含糊的描述就像贴错标签的门。记录模型时，要把 DatabricksGenieSpace 和它的 warehouse 声明为 resources。权限要给对：Genie space 上给 CAN RUN，SQL warehouse 上给 CAN USE，底层的表上给 SELECT。Genie 答得不好时，靠补充指令、可信查询和列描述来改进，而不是微调模型。Genie 返回的是结果表，agent 再用文字把它总结出来。还有，永远不要为了回答总数、计数这类汇总问题，把表格塞进向量索引。向量擅长找相似的文字，但它不会做加法。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K24"
+     ],
+     "en": "Access works in two layers. Users need CAN VIEW or CAN RUN on the space. Compute runs under the author's delegation, but data access uses the end user's own Unity Catalog permissions, so row filters and column masks still apply, and the audit log records the actual user. Two sales reps in different regions can ask the same question and correctly see different numbers. Follow-up questions keep context, and users can give answer ratings, which help the curators improve the space.",
+     "zh": "访问控制分两层。用户需要在 space 上有 CAN VIEW 或 CAN RUN 权限。计算资源以作者的委托身份运行，但数据访问用的是最终用户自己的 Unity Catalog 权限，所以行过滤和列掩码照样生效，审计日志里记录的也是真正的用户。两个不同大区的销售问同一个问题，看到不同的数字，这是正确的。追问会保留上下文，用户还可以给答案评分，帮助维护者不断改进这个 space。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K23"
+     ],
+     "en": "When should an agent use Genie and when a Unity Catalog function? Genie is natural language to SQL for exploratory, ad hoc questions, like, what drove growth in the fourth quarter? A Unity Catalog function is parameterized and deterministic, for known logic, like, look up customer twelve thirty-four. One is a research analyst who can answer new questions; the other is a vending machine that gives the same item for the same button every time. They're complementary, and good agents use both.",
+     "zh": "agent 什么时候用 Genie，什么时候用 Unity Catalog 函数？Genie 是自然语言转 SQL，适合探索性的临时问题，比如“第四季度的增长是什么推动的”。Unity Catalog 函数是参数化、结果确定的，适合已知的固定逻辑，比如“查一下客户 1234”。一个像能回答新问题的研究分析师，一个像自动售货机，同一个按钮永远出同一样东西。两者是互补的，好的 agent 两样都会用。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K25"
+     ],
+     "en": "One newer twist: Genie Agents can also work over documents, in Beta. You attach Unity Catalog volumes, wait for indexing to finish, give each document set a description, and ask questions in Agent mode, which answers with citations. In the course demo, a new invoice copied into the volume could only be found after the volume synced. Fresh files aren't searchable until the index catches up.",
+     "zh": "还有一个新变化：Genie Agent 也能处理文档了，目前是 Beta。你挂载 Unity Catalog volume，等索引建好，给每组文档写一段描述，然后在 Agent 模式下提问，回答会带上引用。在课程演示里，一张新发票复制进 volume 之后，要等 volume 同步完才能被找到。新文件在索引追上之前是搜不到的。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K18",
+      "K43"
+     ],
+     "en": "Bluewater built a Genie space over the deliveries table, added a trusted query that defines a late delivery as arriving after the promised date, and wired it into the LangGraph supervisor as a Genie Agent node. Now counts come from SQL, and contract questions go to the RAG node.",
+     "zh": "Bluewater 在交付记录表上建了一个 Genie space，加了一条可信查询，把延误交付定义为晚于承诺日期送达，然后把它作为 GenieAgent 节点接进 LangGraph 的 supervisor。现在，计数类问题由 SQL 回答，合同类问题交给 RAG 节点。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Quiz: which worker?",
+    "zh": "小测验：该交给哪个 worker"
+   },
+   "items": [
+    {
+     "id": "p045",
+     "kp": [
+      "K45"
+     ],
+     "en": "Quiz. A multi-agent assistant receives the question, what was total revenue by region last quarter? Which worker should handle it? Option A: the RAG worker over the document index. Option B: the Genie worker over the sales tables. Option C: a fine-tuned model that has memorized the figures. Option D: the supervisor, by reasoning on its own.",
+     "zh": "小测验。一个多 agent 助手收到这样一个问题：上个季度按地区的收入总额是多少？应该交给哪个 worker？选项 A：基于文档索引的 RAG worker。选项 B：基于销售数据表的 Genie worker。选项 C：一个背下了这些数字的微调模型。选项 D：supervisor 自己推理。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K45"
+     ],
+     "en": "B. Revenue by region is an aggregate over tables, which is exactly what Genie's natural language to SQL is for. Document search can't add, fine-tuned memories go stale and can't be audited, and the supervisor should route, not guess.",
+     "zh": "答案是 B。按地区的收入是对数据表的汇总，正是 Genie 自然语言转 SQL 的用武之地。文档检索不会做加法，微调记住的数字会过时而且无法审计，supervisor 的职责是路由，不是猜。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Recap: Genie",
+    "zh": "小结：Genie"
+   },
+   "items": [
+    {
+     "id": "p047",
+     "kp": [
+      "K18",
+      "K19",
+      "K21",
+      "K23"
+     ],
+     "en": "Recap. Genie turns curated tables into natural language to SQL and runs under the caller's permissions. The Conversation A P I is start, poll, fetch the result, and follow up in the same conversation. Grant CAN RUN, CAN USE and SELECT, declare the space and warehouse as resources, improve with instructions and trusted queries. Genie for exploration, Unity Catalog functions for deterministic lookups.",
+     "zh": "小结。Genie 把整理好的数据表变成自然语言转 SQL，并以调用者的权限执行。会话 API 的流程是：start conversation，轮询，取查询结果，追问时留在同一个会话里。授予 CAN RUN、CAN USE 和 SELECT，把 space 和 warehouse 声明为 resources，用指令和可信查询来改进它，而不是微调。探索性问题交给 Genie，确定的查询交给 Unity Catalog 函数，二者互补。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Wiring several agents together",
+    "zh": "把多个 agent 串起来"
+   },
+   "items": [
+    {
+     "id": "p048",
+     "kp": [
+      "K26"
+     ],
+     "en": "Once you have more than one agent, someone has to decide who does what. There are two families of orchestration. In L L M-driven orchestration, the model decides the next step. An agent here is an L L M with instructions, tools, and handoffs. In code-driven orchestration, your own code decides the order. You give up some flexibility, but you gain predictability and control over speed, cost and performance. A dinner party with a talented host improvising, versus a restaurant kitchen with a fixed ticket flow.",
+     "zh": "一旦有了不止一个 agent，就得有人决定谁干什么。编排分两大类。一类是 LLM 驱动，由模型决定下一步；这里的 agent 就是一个配备了指令、工具和交接能力的 LLM。另一类是代码驱动，由你自己的代码决定顺序；你牺牲一些灵活性，换来可预测性，以及对速度、成本和性能的掌控。一个像晚宴上即兴发挥的高明主人，一个像按固定出单流程运转的餐厅后厨。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K27"
+     ],
+     "en": "The first L L M-driven pattern is handoffs. The supervisor lists its workers in its handoffs. The SDK automatically generates tools named transfer to, followed by the agent's name. When the supervisor calls one, ownership of the conversation transfers to the specialist, who answers the user directly. The supervisor does not post-process the answer. Afterwards, the result's last agent property tells you which worker answered. Use handoffs when the specialist should speak for itself and you want each prompt to stay focused. It's a receptionist transferring your call.",
+     "zh": "第一种 LLM 驱动的模式叫 handoffs，也就是交接。supervisor 在自己的 handoffs 里列出各个 worker，SDK 会自动生成名为 transfer to 加 agent 名字的工具。supervisor 一旦调用其中一个，对话的归属就转给了这位专家，由专家直接回答用户，supervisor 不会再做后处理。事后，结果里的 last agent 属性会告诉你是哪个 worker 回答的。当你希望专家亲自作答、每个提示词都保持专注时，就用交接。就像总机把你的电话转给对应的部门。"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K28"
+     ],
+     "en": "The second pattern is agents as tools. A manager calls each specialist with as tool, so each specialist behaves like a function. The manager keeps control, gathers the pieces, and synthesizes one answer that it owns. It's a project manager who asks three experts and writes the final report. When an exam question can't decide between these two, ask one question: who talks to the user at the end? The specialist means handoffs. The manager means agents as tools.",
+     "zh": "第二种模式叫 agents as tools，把 agent 当工具用。经理 agent 用 as tool 调用每个专家，专家就像一个函数。控制权始终在经理手里，它收集各方结果，综合成一个由它自己负责的答案。就像项目经理请教三位专家，再亲自写出最终报告。考题如果让你在这两种模式之间犹豫，只要问一个问题：最后是谁在跟用户说话？是专家，就是交接；是经理，就是 agents as tools。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K29"
+     ],
+     "en": "Code-driven patterns come next. With structured outputs, an agent returns a typed result, and your code routes on its fields, like an if statement on a category. With sequential chaining, you run agents one after another: research, then outline, then draft, then critique, then revise. Each call to Runner dot run returns a Run Result. Here's the subtle trap. The final output property is only the last text. To carry the whole conversation history into the next agent, use to input list. Passing only the final output is like handing the next person a sticky note instead of the full file.",
+     "zh": "然后是代码驱动的模式。用结构化输出，agent 返回一个有类型的结果，你的代码按字段来路由，就像对分类结果写一个 if 判断。用顺序串联，就让 agent 一个接一个地跑：调研、提纲、起草、评审、修改。每次调用 Runner 点 run 都会返回一个 RunResult。这里有个细节陷阱：final output 属性只是最后那段文字；要把完整的对话历史带给下一个 agent，得用 to input list。只传 final output，就像交接工作时只给下一个人一张便利贴，而不是整份档案。"
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K30"
+     ],
+     "en": "For independent analyses, run them in parallel with asyncio gather, the way you'd send three interns to three libraries at once. And for quality control, use a feedback loop. An evaluator agent with an output type that says approved or not, plus feedback, reviews each draft. The feedback is passed back to the writer on each iteration, until the evaluator approves or you hit max iterations. Always set that ceiling, or a picky evaluator can loop forever.",
+     "zh": "相互独立的分析，可以用 asyncio gather 并行跑，就像同时派三个实习生去三座图书馆。要做质量把关，就用反馈循环：一个评估者 agent，它的 output type 规定了是否通过以及反馈意见，每一稿都由它审阅。反馈在每一轮迭代中传回给写作 agent，直到评估者批准，或者达到最大迭代次数。一定要设这个上限，否则一个挑剔的评估者可能让循环永远停不下来。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Quiz: who talks to the user?",
+    "zh": "小测验：最后谁在跟用户说话"
+   },
+   "items": [
+    {
+     "id": "p053",
+     "kp": [
+      "K45"
+     ],
+     "en": "Quiz. A manager agent must ask a pricing specialist and a market specialist, then combine both views into one recommendation for the user. Which pattern fits? Option A: handoffs to each specialist. Option B: agents as tools. Option C: a single LLM call with no tools. Option D: parallel Genie spaces.",
+     "zh": "小测验。一个经理 agent 需要先问定价专家，再问市场专家，然后把两方面的观点合成一条建议给用户。哪种模式最合适？选项 A：分别交接给两位专家。选项 B：agents as tools。选项 C：不带工具的一次 LLM 调用。选项 D：并行的多个 Genie space。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K45"
+     ],
+     "en": "B, agents as tools. The manager has to talk to the user at the end and combine both answers. With handoffs, the specialist would take over the conversation and the manager could not synthesize.",
+     "zh": "答案是 B，agents as tools。最后要跟用户说话、并把两份答案综合起来的是经理。如果用交接，专家会接管对话，经理就没法再做综合了。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Tools and M C P",
+    "zh": "工具与 MCP"
+   },
+   "items": [
+    {
+     "id": "p055",
+     "kp": [
+      "K31"
+     ],
+     "en": "Agents are only as good as their tools, and every framework builds a tool's schema the same way: from the function's name, its type hints, and its docstring. The model reads that schema to decide when and how to call the tool, so write a clear docstring, Google style is recommended, and test the function on its own first. An agent will misuse a badly documented tool the same way a new employee misuses a machine with no label.",
+     "zh": "agent 的本事取决于它的工具。每个框架构建工具描述的方式都一样：看函数名、类型提示和 docstring。模型就是读这份描述来决定何时、如何调用工具的。所以 docstring 要写清楚，推荐用 Google 风格，并且先单独把函数测一遍。文档写得糟糕的工具，agent 一定会用错，就像新员工面对一台没贴标签的机器。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K31"
+     ],
+     "en": "The syntax varies. In the OpenAI Agents SDK, you use the function tool decorator. In LangChain, you use the tool decorator and pass the tools to create agent, which replaces the older Agent Executor and create tool calling agent. In DSPy, a plain typed function works, optionally wrapped in dspy dot Tool.",
+     "zh": "写法各有不同。在 OpenAI Agents SDK 里，用 function tool 装饰器。在 LangChain 里，用 tool 装饰器，再把工具传给 create agent，它取代了老的 AgentExecutor 和 create tool calling agent。在 DSPy 里，一个带类型的普通函数就行，也可以再用 dspy 点 Tool 包一层。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K32"
+     ],
+     "en": "The course teaches a progression. Prototype with a decorator in your notebook. Then register the function to Unity Catalog for governance. In Python, create python function reads the signature and docstring for you. In SQL, you write CREATE FUNCTION with a COMMENT describing it, and mark it DETERMINISTIC when the same inputs always give the same output. Then expose the function through M C P. Databricks now recommends M C P based tools for most new agents. U C Function Toolkit is still supported, so you'll see both on the exam.",
+     "zh": "课程教的是一条演进路线。先在 notebook 里用装饰器做原型。然后把函数注册到 Unity Catalog，纳入治理。用 Python 的话，create python function 会自动读取函数签名和 docstring；用 SQL 的话，写 CREATE FUNCTION，用 COMMENT 写清楚用途，如果相同输入总是得到相同输出，就标上 DETERMINISTIC。最后通过 MCP 把函数暴露出去。Databricks 现在建议大多数新 agent 使用基于 MCP 的工具，不过 UCFunctionToolkit 依然支持，所以考试里两种你都会见到。"
+    },
+    {
+     "id": "p058",
+     "kp": [
+      "K33"
+     ],
+     "en": "Databricks hosts managed M C P servers at predictable addresses under api slash two point oh slash mcp. For Unity Catalog functions the path is functions, then catalog, then schema. For A I Search it's vector search, then catalog, then schema. For Genie it's genie, then the space id. Tool names follow a pattern: catalog, double underscore, schema, double underscore, function. Other managed M C P servers exist too, including one for Genie One.",
+     "zh": "Databricks 托管的 MCP 服务器地址是有规律的，都在 api 斜杠 2.0 斜杠 mcp 下面。Unity Catalog 函数的路径是 functions，然后是 catalog，再是 schema。AI Search 的路径是 vector search，然后是 catalog 和 schema。Genie 的路径是 genie，然后是 space 的 id。工具的命名规则是：catalog，双下划线，schema，双下划线，函数名。此外还有其他托管 MCP 服务器，包括 Genie One 的。"
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K34"
+     ],
+     "en": "Two clients connect to those servers. The Databricks M C P Client is synchronous and made for notebooks; its call tool method simply wraps the asynchronous acall tool. The McpServer class from databricks openai agents is built for apps. It's an async context manager that extends the SDK's streamable H T T P server class. It injects a Databricks OAuth client provider with automatic token refresh, builds the U R L for you, and traces each call tool as a TOOL span.",
+     "zh": "连接这些服务器有两种客户端。DatabricksMCPClient 是同步的，给 notebook 用，它的 call tool 方法其实只是包了一层异步的 acall tool。databricks openai agents 包里的 McpServer 类则是给应用用的，它是一个异步上下文管理器，继承自 SDK 的可流式 HTTP 服务器类。它会注入 Databricks 的 OAuth 客户端提供者，自动完成 token 刷新，帮你拼好 URL，并把每一次 call tool 记录成一个 TOOL 类型的 span。"
+    },
+    {
+     "id": "p060",
+     "kp": [
+      "K34"
+     ],
+     "en": "McpServer has handy factories: from uc function, which exposes one function, and from vector search, which exposes an index. You pass the servers to the agent's mcp servers list, and the tools are discovered at runtime through tools list, then invoked with tools call. Unity Catalog permissions are still enforced on every call. One rule trips people up: the async with block must wrap the whole flow, including running the agent. Close it early and the connection is gone before the agent needs it.",
+     "zh": "McpServer 有几个方便的工厂方法：from uc function，暴露一个函数；from vector search，暴露一个索引。你把这些服务器放进 agent 的 mcp servers 列表，工具就会在运行时通过 tools list 被发现，再通过 tools call 调用。每次调用依然会执行 Unity Catalog 权限检查。有一条规则很多人会踩坑：async with 代码块必须包住整个流程，包括运行 agent 的那一步。如果提前关闭，agent 要用的时候连接已经断了。"
+    },
+    {
+     "id": "p061",
+     "kp": [
+      "K35"
+     ],
+     "en": "To run the OpenAI Agents SDK on Databricks models, three settings matter. First, set default openai client to an Async Databricks Open A I client. With use ai gateway set to true, calls go through Unity Gateway model services. Second, set default openai api to chat completions. Third, set trace processors to an empty list, so the SDK's own tracing to OpenAI is off and MLflow owns the traces. The model name is then a Databricks serving endpoint, or a model service name such as agent dash training dash model, which the gateway routes to databricks dash gpt dash five dash two.",
+     "zh": "要让 OpenAI Agents SDK 跑在 Databricks 的模型上，有三个设置很关键。第一，set default openai client，设成一个 AsyncDatabricksOpenAI 客户端；把 use ai gateway 设为 true，调用就会经过 Unity Gateway 的 model service。第二，set default openai api，设成 chat completions。第三，set trace processors，设成空列表，这样 SDK 自带的、发往 OpenAI 的追踪就关掉了，trace 全部由 MLflow 接管。模型名就填 Databricks 的服务端点，或者一个 model service 的名字，比如 agent 横杠 training 横杠 model，网关会把它路由到 databricks 横杠 gpt 横杠 5 横杠 2。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Quiz: one function inside an app",
+    "zh": "小测验：应用里用一个函数"
+   },
+   "items": [
+    {
+     "id": "p062",
+     "kp": [
+      "K45"
+     ],
+     "en": "Quiz. A Databricks App runs an OpenAI Agents SDK agent that needs one Unity Catalog function as a tool, with tokens refreshed automatically and each call traced. What's the best approach? Option A: Databricks M C P Client in a notebook cell. Option B: pass mcp servers with McpServer from uc function, inside an async with block that wraps the whole run. Option C: copy the function's SQL into the prompt. Option D: call the SQL warehouse directly with a personal access token.",
+     "zh": "小测验。一个 Databricks App 里运行着一个 OpenAI Agents SDK 的 agent，它需要把一个 Unity Catalog 函数当作工具，要求 token 自动刷新、每次调用都被追踪。最佳做法是什么？选项 A：在 notebook 单元格里用 DatabricksMCPClient。选项 B：在 mcp servers 里传入用 from uc function 创建的 McpServer，并用一个包住整个运行过程的 async with。选项 C：把函数的 SQL 直接贴进提示词。选项 D：用个人访问令牌直接调用 SQL warehouse。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K45"
+     ],
+     "en": "B. McpServer is the async client for apps, from uc function exposes exactly one function, and it handles OAuth refresh and tracing. The notebook client is synchronous, pasting SQL is not a tool, and personal tokens bypass the governed path.",
+     "zh": "答案是 B。McpServer 是给应用用的异步客户端，from uc function 正好只暴露一个函数，而且它会处理 OAuth 刷新和追踪。notebook 那个客户端是同步的；把 SQL 贴进提示词根本不算工具；个人令牌则绕开了受治理的路径。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "The course demos, told as stories",
+    "zh": "用讲故事的方式过一遍课程演示"
+   },
+   "items": [
+    {
+     "id": "p064",
+     "kp": [
+      "K36"
+     ],
+     "en": "The course's single-agent demo uses a vacation rental dataset. The tool is classify price tier. It sorts a nightly price into four tiers. Budget, under one hundred dollars, the bottom twenty-five percent. Mid-Range, from one hundred to one hundred seventy-four dollars. Premium, above that. And Luxury, the top twenty-five percent. Its docstring lists example questions, and it returns JSON.",
+     "zh": "课程的单 agent 演示用的是一个度假民宿数据集。工具叫 classify price tier，把每晚价格分成四档。Budget，一百美元以下，处于最低的百分之二十五。Mid-Range，一百到一百七十四美元。Premium，再往上。Luxury，最高的百分之二十五。它的 docstring 里列出了示例问题，返回的是 JSON。"
+    },
+    {
+     "id": "p065",
+     "kp": [
+      "K36"
+     ],
+     "en": "Ask the agent about one hundred fifty dollars, and Runner dot run returns Mid-Range. Ask about three prices in one message, and you'll see three tool calls in the trace. The function is then registered to Unity Catalog as classify price u c. Here's a telling detail: the Databricks M C P Client lists three tools, everything in the schema, while McpServer from uc function exposes only the one you asked for. The trace tree reads like a story: data analyst, M C P execution, completion, call tool, completion.",
+     "zh": "问 agent 一百五十美元算哪档，Runner 点 run 返回 Mid-Range，也就是 150 美元落在中档。一条消息里问三个价格，trace 里就能看到三次工具调用。接着这个函数被注册到 Unity Catalog，名字叫 classify price uc。有个很能说明问题的细节：DatabricksMCPClient 会列出三个工具，也就是这个 schema 里的全部函数；而用 from uc function 创建的 McpServer 只暴露你指定的那一个。trace 树读起来就像一个故事：data analyst，MCP 执行，补全，call tool，再补全。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K37"
+     ],
+     "en": "The multi-agent demo keeps prompts and endpoints in config files: JSON in the demo, YAML in the lab, with a name, an llm endpoint and a system prompt for each agent. Each worker gets its own McpServer scoped to one Unity Catalog function: one for classify price tier, one for neighborhood summary. The supervisor holds no tools at all. Its routing rules come from its instructions, not from code. Tests compare the result's last agent name with the expected worker.",
+     "zh": "多 agent 演示把提示词和端点放在配置文件里：演示用 JSON，实验用 YAML，每个 agent 有名字、llm endpoint 和系统提示词。每个 worker 都有自己的 McpServer，只对应一个 Unity Catalog 函数：一个是 classify price tier，一个是 neighborhood summary。supervisor 本身没有工具，它的路由规则来自它的指令，而不是代码。测试时，把结果里的 last agent 名字和预期的 worker 做比较。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K37"
+     ],
+     "en": "The lab's lesson is about ambiguity. A mixed question, asking about price and neighborhood at once, routes unpredictably until you refine the routing rules in the YAML. Routing is a prompt, so you fix it by editing the prompt, then re-running the tests.",
+     "zh": "实验想说明的是歧义问题。一个混合的问题，同时问价格和街区，在你改进 YAML 里的路由规则之前，会被路由得飘忽不定。路由本质上就是提示词，所以修它的办法是改提示词，再重新跑测试。"
+    },
+    {
+     "id": "p068",
+     "kp": [
+      "K38"
+     ],
+     "en": "Tracing a multi-agent system has its own trap. Autolog alone gives fractured, separate traces, one per agent, like puzzle pieces from different boxes. The fix is to wrap the whole flow in a parent span: the M L flow dot trace decorator with span type AGENT and a name like supervisor orchestration. Now routing, every worker's L L M calls, and every M C P tool call nest in one tree. If you have a router agent, add a route decision child span with M L flow dot start span. And when agents live in different services, propagate the tracing context headers over H T T P so the trace stays connected.",
+     "zh": "给多 agent 系统做追踪有它自己的陷阱。光靠 autolog，得到的是碎片化的、彼此分离的 trace，每个 agent 一条，就像不同盒子里的拼图块。解决办法是给整个流程包一个父 span：用 mlflow 点 trace 装饰器，span 类型设为 AGENT，名字取 supervisor orchestration。这样路由、每个 worker 的 LLM 调用、每次 MCP 工具调用，都会嵌套在同一棵树里。如果有一个路由 agent，再用 mlflow 点 start span 加一个 route decision 子 span。如果 agent 分布在不同的服务里，就要通过 HTTP 请求头传递追踪上下文，让 trace 保持连通。"
+    },
+    {
+     "id": "p069",
+     "kp": [
+      "K39"
+     ],
+     "en": "The LangChain demo mirrors the SDK demo almost line for line. Tools use the tool decorator. Create agent takes the llm, the tools and a system prompt, and runs a ReAct loop of reasoning and acting. M C P tools arrive wrapped as Structured Tool objects. M L flow dot langchain dot autolog does the tracing. And the same progression applies: decorator, then Unity Catalog, then M C P.",
+     "zh": "LangChain 演示几乎逐行镜像了 SDK 演示。工具用 tool 装饰器；create agent 接收 llm、工具和系统提示词，跑一个推理加行动的 ReAct 循环；MCP 工具被包装成 StructuredTool 对象；追踪交给 mlflow 点 langchain 点 autolog。演进路线也一样：装饰器，然后 Unity Catalog，然后 MCP。"
+    },
+    {
+     "id": "p070",
+     "kp": [
+      "K40"
+     ],
+     "en": "The DSPy lab starts with dspy dot L M plus dspy dot configure, pointed at a databricks model. The simplest program is a shorthand signature, question to answer, run with dspy dot Predict. Then come class signatures with Input Field and Output Field descriptions, built on Pydantic. Chain Of Thought adds a reasoning field before the answer. Behind the scenes, an adapter formats the prompt, calls the L M, and parses the fields back out.",
+     "zh": "DSPy 实验从 dspy 点 LM 加 dspy 点 configure 开始，指向一个 databricks 模型。最简单的程序是一个简写签名，问题到答案，用 dspy 点 Predict 来跑。然后是类形式的签名，用 InputField 和 OutputField 写描述，底层基于 Pydantic。ChainOfThought 会在答案之前加一个推理字段。在幕后，有一个适配器负责拼装提示词、调用 LM，再把各个字段解析出来。"
+    },
+    {
+     "id": "p071",
+     "kp": [
+      "K40"
+     ],
+     "en": "For tools, dspy dot ReAct alternates reasoning and tool calls. The lab wraps a Unity Catalog function using a parameterized query, so a stray quote in user input can't break the SQL. Optimization builds on top of these signatures, and the databricks dash dspy package is the route to production.",
+     "zh": "说到工具，dspy 点 ReAct 会在推理和工具调用之间交替进行。实验里用参数化查询来包装一个 Unity Catalog 函数，这样用户输入里多出来的一个引号也破坏不了 SQL。优化是建立在这些签名之上的，而 databricks 横杠 dspy 这个包是通往生产的路径。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "Two roads to production",
+    "zh": "通往生产的两条路"
+   },
+   "items": [
+    {
+     "id": "p072",
+     "kp": [
+      "K41"
+     ],
+     "en": "Step back and you'll see two production paths. Agent Bricks is the managed road: no-code builders such as Knowledge Assistant, Supervisor Agent, Document Intelligence and custom agents, with automatic optimization and built-in evaluation. It's the fastest path to a governed agent. Code-first frameworks are the custom road, for bespoke orchestration that no builder covers. One is a modular kitchen from a catalog; the other is a carpenter. Note that Knowledge Assistant and Supervisor Agent are now marked legacy in the docs, but the exam still uses those names.",
+     "zh": "退一步看，通往生产有两条路。Agent Bricks 是托管的那条路：无代码的构建器，比如 Knowledge Assistant、Supervisor Agent、Document Intelligence 和自定义 agent，带自动优化和内置评估，是得到一个受治理 agent 的最快路径。代码优先的框架是定制的那条路，用于任何构建器都覆盖不了的定制编排。一个像按目录选购的整体厨房，一个像请木匠现场打造。注意，Knowledge Assistant 和 Supervisor Agent 在文档里已经标为旧版，但考试里仍然用这些名字。"
+    },
+    {
+     "id": "p073",
+     "kp": [
+      "K42"
+     ],
+     "en": "The Databricks ebook on agents frames it the same way. Agent Bricks lets teams build with the tools they already use, coding assistants, frameworks, SDKs and M C P servers, on a shared runtime. Governed model endpoints give you routing, fallbacks and budgets. A harness wires together models, tools, state and traces. And the thing to look for is a unified context layer over both structured and unstructured data, which is exactly the RAG plus Genie combination Bluewater ended up with.",
+     "zh": "Databricks 关于 agent 的电子书也是这么讲的。Agent Bricks 让团队用他们已经在用的工具来构建，包括编程助手、框架、SDK 和 MCP 服务器，运行在一个共享的运行时上。受治理的模型端点提供路由、回退和预算控制。一个 harness 把模型、工具、状态和 trace 串在一起。要寻找的是一个统一的上下文层，同时覆盖结构化和非结构化数据，这恰恰就是 Bluewater 最终采用的 RAG 加 Genie 的组合。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p074",
+     "kp": [
+      "K44"
+     ],
+     "en": "Here are the traps, gathered in one place. Choosing LlamaIndex or plain L C E L for a cyclic, checkpointed flow; that's LangGraph. Logging without resources. Registering to the workspace registry. Skipping tracing. Putting tables into a vector index to answer aggregates. Fine-tuning to fix Genie's SQL instead of adding instructions and trusted queries.",
+     "zh": "把陷阱集中列一下。有循环、要存检查点的流程，却选了 LlamaIndex 或者普通的 LCEL，正确答案是 LangGraph。记录模型时不声明 resources。注册到工作区注册表。跳过追踪。把表格放进向量索引来回答汇总问题。用微调来修 Genie 的 SQL，而不是补充指令和可信查询。"
+    },
+    {
+     "id": "p075",
+     "kp": [
+      "K44"
+     ],
+     "en": "And the rest. Starting a new conversation for every follow-up, which throws away Genie's context. Expecting the supervisor to post-process after a handoff; it doesn't. Passing final output when you needed to input list. Using the wrong M C P path for Unity Catalog functions; it's functions, catalog, schema. And leaving the default OpenAI trace processors on, so traces go to the wrong place instead of MLflow.",
+     "zh": "还有这些。每次追问都开一个新会话，把 Genie 的上下文全丢了。以为交接之后 supervisor 还会做后处理，它不会。该用 to input list 的时候却传了 final output。Unity Catalog 函数的 MCP 路径写错，正确的是 functions、catalog、schema。还有，忘了关掉 OpenAI 默认的 trace processor，trace 跑到了别处，而不是 MLflow。"
+    }
+   ]
+  },
+  {
+   "id": "ch18",
+   "title": {
+    "en": "Quiz: loops and approvals",
+    "zh": "小测验：循环与审批"
+   },
+   "items": [
+    {
+     "id": "p076",
+     "kp": [
+      "K45"
+     ],
+     "en": "Last quiz. A team needs an agent that loops until a quality check passes, keeps shared state across steps, and pauses for a human to approve before sending an email. Which framework fits best? Option A: LlamaIndex. Option B: an L C E L chain. Option C: LangGraph. Option D: DSPy.",
+     "zh": "最后一道小测验。团队需要一个 agent：一直循环直到质量检查通过，在各步骤之间共享状态，并且发邮件前要停下来等人工批准。哪个框架最合适？选项 A：LlamaIndex。选项 B：一条 LCEL 链。选项 C：LangGraph。选项 D：DSPy。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p077",
+     "kp": [
+      "K45"
+     ],
+     "en": "C, LangGraph. Loops, state and human approval are its home turf, with cycles and checkpoints. LlamaIndex is for ingestion, an L C E L chain is a straight line, and DSPy optimizes prompts against a metric.",
+     "zh": "答案是 C，LangGraph。循环、状态和人工审批正是它的主场，靠的是循环和检查点。LlamaIndex 管摄取，LCEL 链是一条直线，DSPy 是按指标优化提示词的。"
+    },
+    {
+     "id": "p078",
+     "kp": [
+      "K45"
+     ],
+     "en": "And one from the lifecycle. Which single call creates the serving endpoint, turns on inference tables, and launches the Review App? Option A: register model. Option B: agents dot deploy. Option C: log model. Option D: genai evaluate.",
+     "zh": "再来一道生命周期的题。哪一个调用会创建服务端点、打开推理表，并启动 Review App？选项 A：register model。选项 B：agents 点 deploy。选项 C：log model。选项 D：genai evaluate。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p079",
+     "kp": [
+      "K45"
+     ],
+     "en": "B, agents dot deploy. Logging packages, registering governs, evaluating measures, and deploying is what launches the Review App.",
+     "zh": "答案是 B，agents 点 deploy。记录是打包，注册是治理，评估是度量，而启动 Review App 的是部署。"
+    }
+   ]
+  },
+  {
+   "id": "ch19",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p080",
+     "kp": [
+      "K04",
+      "K10"
+     ],
+     "en": "One. The Agent Framework is library-agnostic. Pick the library by the cue words: LangChain for integrations, LangGraph for cycles and state, LlamaIndex for ingestion, DSPy for metric-driven prompt optimization.",
+     "zh": "第一，Agent Framework 与库无关。按关键词选库：集成多选 LangChain，循环和状态选 LangGraph，摄取选 LlamaIndex，按指标优化提示词选 DSPy。"
+    },
+    {
+     "id": "p081",
+     "kp": [
+      "K11",
+      "K13",
+      "K15"
+     ],
+     "en": "Two. The lifecycle is author with Responses Agent, trace, log from code with resources, evaluate, register to Unity Catalog, deploy with agents dot deploy, or host on Databricks Apps.",
+     "zh": "第二，生命周期是：用 ResponsesAgent 编写，追踪，用 models from code 记录并声明 resources，评估，注册到 Unity Catalog，用 agents 点 deploy 部署，或者托管在 Databricks Apps 上。"
+    },
+    {
+     "id": "p082",
+     "kp": [
+      "K18",
+      "K21"
+     ],
+     "en": "Three. Tables go to Genie, not to a vector index. Curate it with descriptions, instructions and trusted queries, and grant CAN RUN, CAN USE and SELECT.",
+     "zh": "第三，表格交给 Genie，不要塞进向量索引。用描述、指令和可信查询来整理它，并授予 CAN RUN、CAN USE 和 SELECT。"
+    },
+    {
+     "id": "p083",
+     "kp": [
+      "K27",
+      "K28"
+     ],
+     "en": "Four. Handoffs when the specialist talks to the user; agents as tools when the manager does.",
+     "zh": "第四，专家直接跟用户说话，用交接，也就是 handoffs；经理负责最后作答，用 agents as tools。"
+    },
+    {
+     "id": "p084",
+     "kp": [
+      "K32",
+      "K34"
+     ],
+     "en": "Five. Tools go from decorator, to Unity Catalog, to M C P. In apps, use McpServer inside an async with that wraps the whole run.",
+     "zh": "第五，工具的演进是：装饰器，到 Unity Catalog，再到 MCP。在应用里，用 McpServer，并让 async with 包住整个运行过程。"
+    }
+   ]
+  },
+  {
+   "id": "ch20",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p085",
+     "kp": [
+      "K43"
+     ],
+     "en": "Bluewater's sales assistant now answers contract questions from documents and delivery counts from SQL, inside one traced, governed agent. Next, in lesson three point two, we open up the prompt itself: how to enrich it with the right context from the user's question, how to steer a model from a baseline answer to the one you want, and how to pick a chunking strategy based on evaluation.",
+     "zh": "Bluewater 的销售助手现在能从文档里回答合同问题，从 SQL 里回答交付次数，全都在一个有追踪、受治理的 agent 里完成。下一课，第 3.2 课，我们打开提示词本身：怎样根据用户的问题补充合适的上下文，怎样把模型从基线回答引导到你想要的回答，以及怎样依据评估结果选择分块策略。"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,215 @@
+== ch00 | Lesson 3.2. Prompt augmentation and response shaping
+
+[p001 K01 K02 K03]
+Lesson three point two. Prompt augmentation and response shaping.
+
+[p002 K29]
+A mobile carrier, call it Harborline Mobile, runs a help bot. A customer types four words: my bill went up. The bot answers with five paragraphs of generic text about how pricing works, taxes, promotions and roaming. Accurate, polite, and completely useless. The customer wanted to know one thing: why is my bill higher this month?
+
+[p003 K29]
+Here's what a great answer would look like. It names the customer's plan. It names the specific charge that changed. It cites the tariff page that explains the charge. And it ends with one next step, all in under eighty words. Nothing about the model needs to change to get there. What changes is what goes into the prompt, and how the prompt asks for the answer. That's this lesson.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02 K03]
+This lesson is in the Application Development domain and covers three objectives. Objective three point two point one: augment a prompt with additional context from a user's input, based on key fields, terms, and intents. Objective three point two point two: create a prompt that adjusts a model's response from a baseline to a desired output. Objective three point two point three: select a chunking strategy based on model and retrieval evaluation.
+
+[p005 K02]
+Think of them as three dials. The first improves what the model knows when it answers. The second improves how it answers. The third improves what retrieval hands it in the first place, using numbers instead of hunches.
+
+== ch02 | Why retrieval exists at all
+
+[p006 K12]
+Before we tune prompts, remember why we retrieve. A bare language model has three hard limits. First, a knowledge cutoff: it knows nothing that happened after its training. Second, hallucination: when it doesn't know, it invents plausible facts. Third, no private context: it has never seen your contracts, your tariffs, or your customer's bills.
+
+[p007 K12]
+No prompt wording can fix those three. You can't politely ask a model to know last month's price change. Only injecting real data at query time can. That's retrieval augmented generation. Retrieve: the question searches a governed knowledge base, built from Unity Catalog securables and Lakebase. Augment: the best chunks are placed into the prompt as context. Generate: the model writes a grounded answer from that evidence and cites it. The system that does the routing, the retrieval, and the context assembly is what the course calls a retrieval agent.
+
+[p008 K12]
+The course quiz puts it as a symptom. A base model returns outdated rules and invents missing details. The diagnosis is the training cutoff plus no access to private, changing documents. The cure is retrieval, so the agent stays grounded in governed data rather than frozen training knowledge.
+
+== ch03 | Reading the user's message like a detective
+
+[p009 K04]
+Now objective three point two point one. A raw user message is often a poor search query and a poor prompt. People write the way they talk: short, vague, full of nicknames and pronouns. A good application doesn't pass that straight through. Before retrieval and before generation, it analyses the input and adds context. Think of a good pharmacist reading a handwritten prescription: they check the patient's record, decode the abbreviations, and confirm what the doctor meant before they fill anything.
+
+[p010 K05]
+The first thing to pull out is key fields, sometimes called entities. These are the identifiers and attributes in the message: a product, a model number, a policy id, a region, a date range, a customer tier. You can extract them with a language model that returns structured output, with the A I extract function,, where you define what to extract and the model finds the values, or with simple rules like regular expressions.
+
+[p011 K05]
+Then use them twice. First, as metadata filters on the A I Search query. If the user mentions the X two hundred in the European Union, filter on product equals X two hundred and region equals E U, so the search only looks at the right shelf. Second, use them to look up related records with tools, like the customer's plan or an order status, and add those results to the prompt.
+
+[p012 K06]
+Next come terms. Customers and employees use abbreviations, synonyms and internal jargon that the documents don't. Someone asks about P T O, but the handbook says paid time off. Someone uses a product's old name, but the manuals use the new one. Expand them through a glossary, a lookup table of old and new names and their synonyms, so the query matches the document vocabulary. And when the message contains exact codes or part numbers, favour hybrid search, so the keyword part of the search counts the exact string.
+
+[p013 K07]
+Then intent. What does the user actually want? Common intents are troubleshoot, compare, policy lookup, account action, small talk, and out of scope. Intent works like the triage nurse in an emergency room. It can route to a different index, to a Genie space for numbers, to a tool for an account action, or to a different prompt template. And it can trigger a polite refusal when the request is out of scope.
+
+[p014 K08]
+Conversation context matters too. Follow-up questions are rarely standalone. If the last turn was about the X two hundred headset and the user now asks, does it come in black? then the word it means nothing to a search engine. So rewrite the follow-up into a standalone query using the chat history: does the X two hundred headset come in black?
+
+[p015 K09]
+Finally, user context: the person's language, their role, and their permissions. A technician and a customer can ask the same question and need different documents and a different tone. Role and permissions shape the retrieval filters; role and language shape the tone of the answer.
+
+== ch04 | Assembling the augmented prompt
+
+[p016 K10]
+After all that analysis, the augmented prompt has a clear structure. The instructions come first. Then the extracted fields, stated explicitly, for example: customer tier, gold; product, X two hundred. Then the retrieved chunks, each with its source. Then any tool results. And last, the question itself.
+
+[p017 K10]
+Keep each block delimited and labelled, with a clear heading for each part. The model then knows which text is evidence and which is instruction. It's like a well-organized case file: the lawyer can tell the witness statements from the judge's orders at a glance. Without labels, a sentence inside a retrieved document can be mistaken for an instruction.
+
+[p018 K11]
+The benefit is twofold. Retrieval gets better, because filters and expanded terms find the right chunks. And generation gets better, because the model doesn't have to guess the product or the tier. One practical habit: log the extracted fields in the trace. Then you can evaluate the extraction step on its own, and tell whether a wrong answer started with a wrongly extracted field.
+
+[p019 K05 K06 K29]
+Back to Harborline. The bot now extracts the account id and the plan code from the session and the message, and looks up the last two bills with a Unity Catalog function tool. Customers often type plan codes like U L five G, so the glossary expands that to Unlimited five G, and A I Search is filtered to that plan's tariff pages.
+
+== ch05 | Quiz: the wrong country
+
+[p020 K31]
+Quiz. A user asks, what's the warranty on the X two hundred in Germany? Retrieval returns the United States warranty pages. What's the best augmentation? Option A: raise the temperature. Option B: extract the product and the region, and apply them as A I Search filters. Option C: use a larger model. Option D: increase the chunk size.
+
+[pause 5]
+
+[p021 K31]
+B. Key fields from the input narrow retrieval to the right subset. Temperature changes randomness, not which documents come back. A larger model still only sees the wrong pages. And chunk size doesn't know about Germany.
+
+== ch06 | Recap: augmenting from the input
+
+[p022 K05 K06 K07 K08 K10]
+Recap. Extract key fields and use them as metadata filters and tool lookups. Expand terms with a glossary, and use hybrid search for exact codes. Classify intent to route or to refuse. Rewrite follow-ups into standalone queries from chat history. And state the fields explicitly in labelled, delimited blocks.
+
+== ch07 | From baseline to desired
+
+[p023 K02 K13]
+Objective three point two point two. Exam questions in this area often show you two answers: a baseline response, which is what the model says today, and a desired response, which is what you want. Then they ask which prompt change produces the difference. The method is a doctor's method. Diagnose the gap first, then change one thing at a time, so you know which change helped.
+
+[p024 K14]
+Let's go through the common gaps, one by one. The answer is too long or rambling. State length and structure in the prompt: answer in at most three bullet points. And set max tokens as a hard ceiling. The instruction shapes the answer; the token limit is the fence that stops a runaway.
+
+[p025 K15]
+The answer is in the wrong format, prose when you needed a table or JSON. Specify the format, show an example of it, and where possible use structured output so the format is enforced, not just requested.
+
+[p026 K16]
+The tone or audience is wrong, technical jargon for ordinary customers. Set the role and audience: explain this for a non-technical customer, at a seventh-grade reading level. The model can write for anyone, but only if you tell it who's listening.
+
+[p027 K17]
+The answer contains hallucinated details. Instruct the model to answer only from the provided context, to cite the source for each claim, and to say I don't know when the context is insufficient. And lower the temperature. Giving the model permission to say I don't know is surprisingly powerful; without it, a model feels it must always produce something.
+
+[p028 K18]
+A required element is missing: no policy number, no disclaimer, no next step. Add it explicitly to the output specification, ideally as a named field or a named section. A form with a box labelled next step gets filled in far more reliably than a vague request to be helpful.
+
+[p029 K19]
+The results are inconsistent across runs. Lower the temperature, add few-shot examples that show the pattern, and fix the output schema so there's only one valid shape.
+
+[p030 K20]
+The reasoning is weak on multi-step questions. Ask the model to reason step by step before answering, but keep that reasoning out of the parsed output, so your code only reads the final answer. Or decompose the task into a chain of smaller calls.
+
+[p031 K21]
+The answer is in the wrong language. Tell it to reply in the user's language, or set the language from the detected input language. And if the model happily answers off-topic or unsafe requests, add scope rules and refusals to the prompt, plus guardrails outside the prompt, because a prompt alone is a polite sign, not a locked door.
+
+== ch08 | The diagnostic loop
+
+[p032 K22]
+Not every gap is a prompt problem, so the loop starts with diagnosis. Read the traces and the judge rationales for the failing rows. Then classify the cause. Is it a retrieval problem? Low sufficiency or low recall says the evidence never arrived; fix it with chunking, metadata filters, hybrid search, or a re-ranker. Is it a prompt problem? Wrong format, tone, or missing parts; fix it with an output specification, examples, a fallback, or chat history. Is it a model problem? Reasoning or context-length limits; try a stronger or longer-context model.
+
+[p033 K22]
+Fix one cause, re-run evaluate on the same dataset, and keep the winner. If it's better but not yet right, go round the loop again. Like a mechanic who replaces one part at a time and test drives after each, rather than swapping the engine, the tyres and the battery at once.
+
+[p034 K23]
+Treat each prompt change as an experiment. Keep an evaluation set that describes the desired behaviour, either expected responses or written guidelines. Change the prompt. Run M L flow dot genai evaluate with judges such as Guidelines, with rules like must include the policy number, or no more than three bullets, and Correctness. Keep the change only if scores improve without regressions elsewhere.
+
+[p035 K23]
+Register each candidate as a new version in the Prompt Registry, covered more in lesson four point five, so the comparison and any rollback are traceable, and promote the winner by moving an alias. And remember the order of attack: fixes in the prompt are cheaper and faster than switching models or fine-tuning, so they come first.
+
+[p036 K29]
+Harborline rewrote its prompt. A role for customers. A fields block with the plan and the two bills. Explicit requirements: name the changed charge, cite the tariff page, stay under eighty words, end with one next step. They added a Guidelines judge for each requirement, compared the new prompt version with the baseline, and promoted it through the Prompt Registry alias once scores improved without regressions.
+
+== ch09 | Quiz: four hundred words
+
+[p037 K31]
+Quiz. The baseline is a correct answer of four hundred words. The desired answer has the same facts in three bullets, with a source link. What should change first? Option A: the embedding model. Option B: the output specification in the prompt, three bullets and cite the source. Option C: the chunk size. Option D: the serving endpoint.
+
+[pause 5]
+
+[p038 K31]
+B. The facts are already right, so retrieval is fine. Format and length gaps are fixed in the prompt's output specification.
+
+== ch10 | Recap: shaping the response
+
+[p039 K13 K14 K17 K18 K23]
+Recap. Diagnose the gap, then change one thing at a time. Too long: length, structure and max tokens. Hallucinations: context only, citations, I don't know, lower temperature. Missing pieces: named fields in the output specification. Verify every change with genai evaluate using Guidelines and Correctness, and version it in the Prompt Registry.
+
+== ch11 | Choosing chunking with data
+
+[p040 K03 K24]
+Objective three point two point three. Lesson two point two described the chunking strategies. This objective is about deciding between them with data, like a chef choosing between three recipes by holding a blind tasting instead of arguing in the kitchen. The method has four steps.
+
+[p041 K24]
+Step one. Fix an evaluation set of realistic questions with expected answers, and ideally the expected source documents too. Step two. Build two to four candidate indexes that differ in exactly one variable. That variable might be chunk size, for example two hundred fifty-six, five hundred twelve, or one thousand twenty-four tokens. Or the overlap. Or the strategy: fixed size, structure-aware, or parent-document. Or the embedding model. Keep the language model, the prompt and k constant, otherwise you're not comparing chunking any more.
+
+[p042 K25]
+Step three. Measure two families of metrics with M L flow dot genai dot evaluate, logging each candidate as its own MLflow run. Retrieval metrics: recall at k, precision at k, M R R, which is mean reciprocal rank, and the Retrieval Relevance and Retrieval Sufficiency judges. End-to-end metrics: Correctness, Retrieval Groundedness, answer length, latency, tokens per request, and cost. Step four. Read them together and pick the best trade-off.
+
+[p043 K26]
+Here's how to read the typical patterns. Small chunks give high precision, but sufficiency and correctness drop, because the answer is split across chunks; the chunks are too small, like a recipe torn into single lines. Make chunks larger, or use parent-document retrieval. Large chunks give high recall but low precision, lower groundedness because the model latches onto irrelevant text, and more tokens and cost per call. The chunks are too large. Make them smaller, or add a re-ranker.
+
+[p044 K26]
+Two more patterns. If correctness falls only for questions about tables, the tables are being split; use structure-aware chunking. If text late in long chunks is never retrieved, the embedding model is truncating; use shorter chunks or a longer-context embedder. But a longer-context embedding model helps only if truncation was actually happening. Each strategy has trade-offs, and only the comparison tells you which one wins on your data.
+
+[p045 K27]
+The model matters too. A language model with a small context window forces a smaller k times chunk size, because everything has to fit. A stronger model may tolerate noisier context and still answer well.
+
+[p046 K28]
+So the exam answer is almost always: evaluate the variants on the same dataset and choose using retrieval and generation metrics. Not, use the largest chunk the model accepts. Not, use the default. And weigh the operational cost. Re-chunking means re-embedding and re-indexing everything, so build the new index alongside the old one, and switch only when the evaluation says it's better.
+
+== ch12 | Quiz: three chunk sizes
+
+[p047 K31]
+Quiz. Three chunk sizes were tested. Two hundred fifty-six tokens: recall at five of zero point seven one, correctness zero point six two. Five twelve: recall zero point eight three, correctness zero point seven nine. One thousand twenty-four: recall zero point eight eight, correctness zero point seven four, with twice the tokens per request. Which choice is best supported? Option A: two fifty-six, for precision. Option B: five twelve, best correctness at moderate cost. Option C: one thousand twenty-four, highest recall. Option D: none, switch the model.
+
+[pause 5]
+
+[p048 K31]
+B, five twelve. Pick the best end-to-end quality and cost trade-off, not a single retrieval metric. The largest chunks win on recall but lose on correctness and double the cost.
+
+== ch13 | Traps
+
+[p049 K30]
+The traps. Sending the raw user message as the search query when it contains ids that should be filters. Ignoring abbreviations and old product names, so queries miss the document vocabulary. Changing the prompt, the model and the chunking at once, so you can't tell what helped.
+
+[p050 K30]
+And more. Switching to a bigger model or fine-tuning before trying a prompt fix for format or tone. Choosing chunk size by the largest size the model accepts, rather than by evaluation. Comparing chunking variants that used different models or k values. And judging a chunking change by retrieval metrics alone, while cost and groundedness quietly get worse.
+
+== ch14 | Quiz: too many changes
+
+[p051 K31]
+Last quiz. A team changes the prompt, the chunk size and the model in one release, and correctness drops. What went wrong in their process? Option A: they did not fine-tune. Option B: they changed several variables at once, so the cause cannot be isolated. Option C: they used Unity Catalog. Option D: they used an evaluation set.
+
+[pause 5]
+
+[p052 K31]
+B. Change one variable at a time and evaluate each against the same set. With three changes at once, you can't isolate which one hurt.
+
+== ch15 | If you remember only five things
+
+[p053 K12]
+One. No prompt fixes a knowledge cutoff, hallucination, or missing private context. Retrieval at query time does.
+
+[p054 K05 K06 K07]
+Two. Read the message like a detective: key fields become filters and tool lookups, terms go through a glossary, intent decides the route or a refusal.
+
+[p055 K10]
+Three. State the extracted fields explicitly, and keep instructions, evidence and tool results in labelled, delimited blocks.
+
+[p056 K13 K23]
+Four. Baseline to desired means diagnose, change one thing, evaluate with Guidelines and Correctness, and version the prompt.
+
+[p057 K24 K28]
+Five. Choose chunking by comparing variants that differ in one variable, on the same evaluation set, reading retrieval and end-to-end metrics together.
+
+== ch16 | What's next
+
+[p058 K29]
+Harborline's bot now answers my bill went up in under eighty words, with the plan, the changed charge, the source, and a next step. Next, in lesson three point three, we choose the models themselves: which language model fits an application, which embedding model fits your documents, how to read a model card, and how to compare models with experiment metrics.

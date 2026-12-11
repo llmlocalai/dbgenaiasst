@@ -1,0 +1,509 @@
+{
+ "id": "b08",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Databricks one-oh-one, lesson eight. The app switcher",
+    "zh": "Databricks 101 第八课：应用切换器"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01"
+     ],
+     "en": "Databricks one-oh-one, lesson eight. The app switcher: Analytics and A I, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch. Five doors into the same building, each built for a different kind of visitor.",
+     "zh": "Databricks 101 第八课。应用切换器：Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps 和 Lakewatch。同一栋楼的五扇门，每一扇都为不同的访客而建。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K20"
+     ],
+     "en": "Our scene. Gate agents at the airport, the people at the desk by the boarding door, want an app on their phones. It should show their flights, the predicted delay for each, and a place to log crew notes, and it should answer questions in plain language. It has to respond in milliseconds, work only for the right people, and never leak data. Everything you need lives behind one small icon.",
+     "zh": "场景是这样的。机场登机口的工作人员，也就是守在登机口柜台的那些人，想在手机上用一个应用。它要显示他们负责的航班、每个航班的预测延误，还要有地方记录机组备注，并且能用大白话回答问题。它必须在几毫秒内响应，只对该看的人开放，绝不泄露数据。你需要的一切，都藏在一个小图标后面。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Five doors, one building",
+    "zh": "五扇门，一栋楼"
+   },
+   "items": [
+    {
+     "id": "p003",
+     "kp": [
+      "K01"
+     ],
+     "en": "At the top right of the workspace sits a grid icon: the app switcher. Each entry is a different experience on top of the same account, the same Unity Catalog and the same identity. Think of a hotel: the kitchen, the front desk, the bar, the shop and the security room look nothing alike, but they share one building, one staff list and one set of keys.",
+     "zh": "工作区右上角有一个网格图标，那就是应用切换器。每一项都是建立在同一个账户、同一个 Unity Catalog、同一套身份之上的不同体验。想象一家酒店：厨房、前台、酒吧、商店和安保室看起来毫不相像，但它们在同一栋楼里，共用一份员工名单、一套钥匙。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K01"
+     ],
+     "en": "Analytics and A I is for engineers, analysts and data scientists: the full workspace you've been learning, sidebar and all. Genie One is for business users: a simple home to ask questions, read dashboards and open apps. Lakebase Postgres is for app developers who need a managed, serverless Postgres database for transactions. Databricks Apps hosts web apps and agents with Databricks identity built in. And Lakewatch is for security teams: an agentic SIEM, which means security information and event management, with detections and investigations over security logs.",
+     "zh": "Analytics and AI 给工程师、分析师和数据科学家用：就是你一直在学的完整工作区，包括整个侧边栏。Genie One 给业务用户用：一个简单的主页，用来提问、看仪表板、打开应用。Lakebase Postgres 给需要托管、serverless 的 Postgres 数据库来处理事务的应用开发者用。Databricks Apps 托管网页应用和智能体，自带 Databricks 身份。Lakewatch 给安全团队用：一个智能体化的 SIEM，也就是安全信息与事件管理系统，在安全日志上做检测和调查。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K02"
+     ],
+     "en": "The names have moved. Analytics and A I was called Lakehouse in the switcher until May twenty-first, twenty twenty-six; the same release renamed the sidebar's SQL group to Lakehouse, which is why the two are easy to confuse. Genie One started as Databricks One in June twenty twenty-five, became simply Genie in April twenty twenty-six, and then Genie One on June sixteenth, twenty twenty-six.",
+     "zh": "这些名字都变过。Analytics and AI 在切换器里一直叫 Lakehouse，直到 2026 年 5 月 21 日；同一次发布把侧边栏的 SQL 分组改名为 Lakehouse，所以两者很容易搞混。Genie One 最早在 2025 年 6 月叫 Databricks One，2026 年 4 月改叫 Genie，2026 年 6 月 16 日又改成 Genie One。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K03"
+     ],
+     "en": "The key idea: switching apps does not switch the data. A table governed in Catalog is the same table whether a business user sees it in Genie One, an app reads it through a SQL warehouse, or it's synced into Lakebase. Different doors, same table.",
+     "zh": "关键在于：切换应用不会切换数据。一个在 Catalog 里受治理的表，不管是业务用户在 Genie One 里看到，还是某个应用通过 SQL warehouse 读取，还是被同步进 Lakebase，都是同一个表。门不同，表相同。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Genie One: the reception desk",
+    "zh": "Genie One：酒店前台"
+   },
+   "items": [
+    {
+     "id": "p007",
+     "kp": [
+      "K04"
+     ],
+     "en": "Genie One is Databricks for people who never open a notebook. No sidebar with twenty-five items, no clusters, no code. Just a chat box that talks to Genie Agents, and since late twenty twenty-six, routes each question to the right agent for you. Dashboards and apps shared with you, organized by domain, such as finance or operations. The Genie Ontology, a business-context layer learned from dashboards, metric views, queries and lineage, so answers use your company's words. Plus mobile apps, and Slack and Teams integrations.",
+     "zh": "Genie One 是给从来不打开笔记本的人用的 Databricks。没有二十五个入口的侧边栏，没有集群，没有代码。只有一个对话框，和 Genie Agents 对话，并且从 2026 年底开始，会替你把每个问题路由到合适的智能体。还有分享给你的仪表板和应用，按业务领域组织，比如财务或运营。还有 Genie Ontology，一个从仪表板、指标视图、查询和血缘中学来的业务上下文层，让回答使用你们公司的说法。另外还有手机应用，以及 Slack 和 Teams 集成。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K05"
+     ],
+     "en": "Admins decide who gets what. Users with the consumer access entitlement see only Genie One; everyone else can switch between Genie One and the full workspace. The mental model: analysts build in Analytics and A I; business users consume in Genie One. A dashboard or Genie Agent you publish in the workspace is exactly what appears there.",
+     "zh": "谁能用什么，由管理员决定。拥有 consumer access 权限的用户只能看到 Genie One；其他人可以在 Genie One 和完整工作区之间切换。心智模型：分析师在 Analytics and AI 里构建，业务用户在 Genie One 里使用。你在工作区发布的仪表板或 Genie Agent，就是在那里出现的东西。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K22",
+      "K05"
+     ],
+     "en": "Quiz. A sales vice president should only read dashboards and ask questions, nothing else. What do you give them? Option A: workspace admin. Option B: consumer access, so they land in Genie One. Option C: their own cluster. Option D: Lakebase access.",
+     "zh": "小测验。一位销售副总裁只需要看仪表板、提问题，别的都不需要。你该给他什么？选项 A：工作区管理员。选项 B：consumer access，让他直接进入 Genie One。选项 C：一个专属集群。选项 D：Lakebase 访问权限。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K22",
+      "K05"
+     ],
+     "en": "B. Users with consumer access see only Genie One: dashboards, apps and Genie, with no clusters or notebooks.",
+     "zh": "答案是 B。拥有 consumer access 的用户只能看到 Genie One：仪表板、应用和 Genie，没有集群，也没有笔记本。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Lakebase: the shop counter",
+    "zh": "Lakebase：收银柜台"
+   },
+   "items": [
+    {
+     "id": "p011",
+     "kp": [
+      "K06"
+     ],
+     "en": "Everything so far in this series has been analytical, called O L A P: big scans and totals over Delta tables, answered in seconds. Apps need something different, called O L T P, operational work: thousands of tiny reads and writes per second, one row at a time, in milliseconds, with real transactions. Think of a library's annual report versus the checkout desk. The report reads every record once a year; the checkout desk updates one record, right now, while the borrower waits. The classic answer was a separate Postgres or MySQL database, plus E T L pipelines in both directions. Lakebase puts that Postgres inside Databricks.",
+     "zh": "这个系列到目前为止讲的都是分析型负载，叫 OLAP：在 Delta 表上做大范围扫描和汇总，几秒钟出结果。应用需要的是另一种东西，叫 OLTP，也就是业务操作型负载：每秒成千上万次很小的读写，一次一行，毫秒级响应，还要有真正的事务。想想图书馆的年度报告和借还书柜台。年度报告一年把所有记录读一遍；借还柜台此刻就要更新一条记录，读者还在旁边等着。传统做法是另外架一个 Postgres 或 MySQL 数据库，再加上双向的 ETL 管道。Lakebase 把这个 Postgres 放进了 Databricks 里面。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K07"
+     ],
+     "en": "Some history. Databricks acquired Neon, a serverless Postgres company, in twenty twenty-five, and Lakebase entered public preview in June twenty twenty-five. It is real Postgres, Postgres seventeen for new projects, so any Postgres driver, object mapper or tool works, along with extensions such as post g i s for maps and locations, and p g vector for embeddings.",
+     "zh": "说点历史。Databricks 在 2025 年收购了做 serverless Postgres 的公司 Neon，Lakebase 在 2025 年 6 月进入公开预览。它是真正的 Postgres，新项目用 PostgreSQL 17，所以任何 Postgres 驱动、ORM 或工具都能用，还有扩展，比如处理地图和位置的 PostGIS，以及处理嵌入向量的 pgvector。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K08"
+     ],
+     "en": "It's serverless, with storage and compute separated. Compute can autoscale with load and scale to zero when idle, then wake on the next connection. It supports branching: copy a whole database instantly, using copy-on-write, so the copy costs almost nothing until you change it. Use a branch for development, for tests, or for a risky migration, then throw it away. And you sign in with Databricks o auth tokens; grants map to Databricks users, groups and service principals.",
+     "zh": "它是 serverless 的，存储和计算分离。计算可以随负载自动伸缩，空闲时缩容到零，下一个连接到来时再唤醒。它支持分支：用写时复制的方式瞬间复制整个数据库，在你修改之前，这份副本几乎不花钱。你可以用分支来开发、测试，或者做一次有风险的迁移，用完就扔。登录用的是 Databricks 的 OAuth 令牌；授权对应到 Databricks 的用户、组和服务主体。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K09"
+     ],
+     "en": "And it's wired into the lakehouse. A synced table copies a Unity Catalog Delta table into Postgres for fast lookups; that's reverse E T L with no pipeline to maintain. A Lakebase database can be registered as a Unity Catalog catalog, so you can query it from SQL and see its lineage. And changes can flow back to Delta for analytics.",
+     "zh": "它还和湖仓连在一起。同步表把一个 Unity Catalog 的 Delta 表复制进 Postgres，用于快速查找；这就是反向 ETL，而且不用维护管道。一个 Lakebase 数据库可以注册成 Unity Catalog 里的一个 catalog，这样你就能用 SQL 查询它、看到它的血缘。数据的变化也可以回流到 Delta，供分析使用。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K10"
+     ],
+     "en": "One twenty twenty-six change explains your screen. The first version used fixed-size database instances, called Provisioned. Between March and July twenty twenty-six, Databricks moved to Autoscaling projects, in the Neon style: projects, branches and computes, sized in capacity units, where one capacity unit is roughly two gigabytes of memory, with scale to zero. Existing instances were migrated. That's why your Lakebase page is titled Database Projects.",
+     "zh": "2026 年的一次变化，能解释你在页面上看到的东西。第一个版本用的是固定规格的数据库实例，叫 Provisioned。2026 年 3 月到 7 月之间，Databricks 改成了 Autoscaling 项目，也就是 Neon 那种风格：项目、分支和计算，以 CU 为单位衡量大小，一个 CU 大约相当于 2 GB 内存，并且能缩容到零。原有的实例都迁移了过来。所以你的 Lakebase 页面标题是 Database Projects。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K11"
+     ],
+     "en": "You already use it. Agent memory and state, such as in your agent orchestrator projects. Application data. Online feature stores, which now run on Lakebase. And geospatial lookups, with post g i s.",
+     "zh": "你其实已经在用它了。智能体记忆和状态，比如你的 agent orchestrator 项目。应用数据。在线特征存储，现在就跑在 Lakebase 上。还有用 PostGIS 做的地理空间查找。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K22",
+      "K06",
+      "K09"
+     ],
+     "en": "Quiz. An app needs five thousand single-row lookups per second at millisecond speed, on data that starts life as a Delta table. Where should the app read it? Option A: a Delta table through a SQL warehouse. Option B: a Lakebase synced table. Option C: a dashboard dataset. Option D: a Genie Agent.",
+     "zh": "小测验。一个应用每秒需要五千次单行查找，要求毫秒级速度，而数据最初是一个 Delta 表。应用应该从哪里读？选项 A：通过 SQL warehouse 读 Delta 表。选项 B：一个 Lakebase 同步表。选项 C：一个仪表板数据集。选项 D：一个 Genie Agent。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K22",
+      "K06",
+      "K09"
+     ],
+     "en": "B. Lakebase serves fast transactional lookups, and a synced table brings the Delta data into it. A SQL warehouse is built for big scans in seconds, not tiny lookups in milliseconds.",
+     "zh": "答案是 B。Lakebase 负责快速的事务型查找，同步表把 Delta 数据带进来。SQL warehouse 是为几秒钟的大扫描设计的，不是为毫秒级的小查找设计的。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Reading your Database Projects page",
+    "zh": "读懂你的 Database Projects 页面"
+   },
+   "items": [
+    {
+     "id": "p019",
+     "kp": [
+      "K12"
+     ],
+     "en": "Your own Lakebase page lists projects such as n f s aviation post g i s, ofac, agent orchestrator dev lakebase, agent orchestrator lakebase, m h t orchestrator y v a ten oh six, and one marked Managed by Content Search. Let's read them like a map.",
+     "zh": "你自己的 Lakebase 页面列出了这些项目：NFS Aviation PostGIS、ofac、agent orchestrator dev lakebase、agent orchestrator lakebase、mht orchestrator yva 1006，还有一个标着 Managed by Content Search。我们像读地图一样把它们读一遍。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K13"
+     ],
+     "en": "The top level is the project, like one Postgres server: it has a region, a Postgres version, an owner, permissions and a billing tag. Inside it are branches, each an independent copy of the data. Every project has a default branch, usually called production or main, and you add others, such as dev or test migration. A branch can be reset from its parent, or restored to a point in time.",
+     "zh": "最顶层是项目，相当于一台 Postgres 服务器：它有区域、Postgres 版本、所有者、权限和计费标签。项目里面是分支，每个分支都是一份独立的数据副本。每个项目都有一个默认分支，通常叫 production 或 main，你可以再加别的，比如 dev 或 test migration。分支可以从父分支重置，也可以恢复到某个时间点。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K13"
+     ],
+     "en": "Each branch has a compute, also called an endpoint: the Postgres engine itself, with a minimum and maximum size in capacity units and an idle timeout. There's one read-write compute, plus optional read replicas that spread out read traffic. And inside the branch are ordinary Postgres databases, schemas and tables.",
+     "zh": "每个分支有一个计算，也叫端点：就是 Postgres 引擎本身，有以 CU 计的最小和最大规格，还有一个空闲超时。有一个读写计算，另外可以加只读副本来分担读流量。分支里面则是普通的 Postgres 数据库、schema 和表。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K14"
+     ],
+     "en": "Now read the names. Agent orchestrator dev lakebase next to agent orchestrator lakebase is the classic development and production split done with two projects. The newer pattern is one project with a dev branch, which is cheaper and instant. And Managed by Content Search means another Databricks feature created and runs that project for you: look, don't change.",
+     "zh": "现在来读名字。agent orchestrator dev lakebase 挨着 agent orchestrator lakebase，这是用两个项目来做开发和生产分离的经典做法。较新的做法是一个项目加一个 dev 分支，更便宜，也是瞬间完成。而 Managed by Content Search 的意思是，另一个 Databricks 功能替你创建并运行着这个项目：只看不改。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K14"
+     ],
+     "en": "Cost hygiene. Idle computes scale to zero, but the default timeout is generous, so shorten it for dev. And old branches still hold storage, so delete the ones you no longer need.",
+     "zh": "成本卫生。空闲的计算会缩容到零，但默认超时时间比较宽松，开发环境要把它调短。旧分支仍然占着存储，不需要的就删除。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K22",
+      "K08",
+      "K14"
+     ],
+     "en": "Quiz. You want to test a risky schema migration on production-sized data, cheaply. What do you do? Option A: create a new project and copy all the data. Option B: create a branch of production, run the migration there, then delete it. Option C: run it on production at night. Option D: use a SQL warehouse.",
+     "zh": "小测验。你想在生产规模的数据上测试一次有风险的 schema 迁移，而且要便宜。怎么做？选项 A：新建一个项目，把数据全部复制过去。选项 B：从 production 建一个分支，在上面跑迁移，然后删除它。选项 C：夜里直接在生产上跑。选项 D：用一个 SQL warehouse。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K22",
+      "K08",
+      "K14"
+     ],
+     "en": "B. A branch is an instant copy-on-write copy, so it costs almost nothing until you change it, and you can throw it away.",
+     "zh": "答案是 B。分支是瞬间完成的写时复制副本，在你修改之前几乎不花钱，用完就可以扔掉。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Databricks Apps: the shop window",
+    "zh": "Databricks Apps：橱窗"
+   },
+   "items": [
+    {
+     "id": "p026",
+     "kp": [
+      "K15"
+     ],
+     "en": "Databricks Apps hosts web applications inside your Databricks account, on serverless compute. You bring the code; Databricks brings hosting, single sign-on, networking and governance. Python frameworks such as Streamlit, Dash, Gradio, Flask and Fast A P I are supported, and so is Node, with React, Next and others. Templates get you started, and a file called app dot yaml sets the start command and environment.",
+     "zh": "Databricks Apps 在你的 Databricks 账户内部、在 serverless 计算上托管网页应用。你带来代码；Databricks 提供托管、单点登录、网络和治理。支持的 Python 框架有 Streamlit、Dash、Gradio、Flask 和 FastAPI，也支持 Node，比如 React、Next 等。有模板帮你起步，还有一个叫 app.yaml 的文件，用来设置启动命令和运行环境。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K16"
+     ],
+     "en": "You attach resources: a SQL warehouse, a serving endpoint, a Genie Agent, a Lakebase database, secrets, jobs or catalog volumes. The app receives their connection details as environment variables, so no keys are ever pasted into code.",
+     "zh": "你可以给应用挂上资源：一个 SQL warehouse、一个服务端点、一个 Genie Agent、一个 Lakebase 数据库、密钥、作业或目录里的 volume。应用通过环境变量拿到它们的连接信息，所以代码里永远不用贴任何密钥。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K17"
+     ],
+     "en": "Now the decision that matters most: whose identity does the app use? With app authorization, the app queries as its own service principal, so everyone sees what the app is allowed to see. With on behalf of user authorization, the app acts as the signed-in person, so catalog grants and row filters apply to each user. It's the same choice as embedded credentials on a dashboard. Shared reference data, or background work: app authorization. Personal or sensitive data: on behalf of the user.",
+     "zh": "接下来是最重要的决定：应用用谁的身份？用应用授权时，应用以它自己的服务主体身份查询，所以所有人看到的都是应用被允许看到的东西。用代表用户授权时，应用以当前登录的那个人的身份行事，于是目录授权和行过滤对每个用户分别生效。这和仪表板上的嵌入凭据是同一个选择。共享的参考数据或后台任务：用应用授权。个人数据或敏感数据：代表用户。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K17"
+     ],
+     "en": "Only people in your account who are granted can use permission can open an app, and it sits behind Databricks sign-in. You deploy from the user interface, from Git, from the command line, or as part of a Declarative Automation Bundle. You're billed by compute size while it runs, so stop apps you aren't using. And since October twenty twenty-six, the Agent Runtime, with its durable agent server, lets long-running, resumable agents run as apps, with their state in Lakebase.",
+     "zh": "只有在你的账户里被授予 CAN USE 权限的人才能打开应用，而且它在 Databricks 登录之后。你可以从界面、从 Git、从命令行部署，或者作为 Declarative Automation Bundle 的一部分来部署。应用在运行期间按计算规格计费，所以不用的应用要停掉。另外，从 2026 年 10 月起，Agent Runtime 借助它的 DurableAgentServer，让长时间运行、可以中断后继续的智能体也能作为应用运行，状态存在 Lakebase 里。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K17"
+     ],
+     "en": "The typical shape: an app for the interface, calling a serving endpoint or Genie for the intelligence, a SQL warehouse for analytics, and Lakebase for transactions.",
+     "zh": "典型的结构是：应用负责界面，调用服务端点或 Genie 提供智能，SQL warehouse 负责分析，Lakebase 负责事务。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Lakewatch: the security guard",
+    "zh": "Lakewatch：保安"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K18"
+     ],
+     "en": "Lakewatch, launched on March twenty-fourth, twenty twenty-six, and still in Beta, is Databricks' agentic SIEM. Traditional security tools charge by the amount of data ingested, so teams throw logs away to save money, and then can't investigate. Lakewatch keeps security logs as Delta tables in your own lakehouse, governed by Unity Catalog, at storage prices.",
+     "zh": "Lakewatch 在 2026 年 3 月 24 日发布，目前仍是 Beta，它是 Databricks 的智能体化 SIEM。传统的安全工具按摄入的数据量收费，于是团队为了省钱把日志扔掉，出了事又没法调查。Lakewatch 把安全日志以 Delta 表的形式存在你自己的湖仓里，由 Unity Catalog 治理，按存储价格计费。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K19"
+     ],
+     "en": "Its pages. Data sources and parsers bring in cloud audit logs, identity provider logs, endpoint security, firewall and SaaS logs, and parse them into a common shape. Detections are rules, in SQL or Python, many prebuilt, that run continuously and are mapped to the mitre attack framework of attacker techniques, with a page showing your coverage. Detections that fire become alerts to triage. And investigations use A I agents to gather context, query related logs, summarize what happened and suggest next steps, while an analyst confirms.",
+     "zh": "它有这些页面。数据源和解析器把云审计日志、身份提供方日志、终端安全、防火墙和 SaaS 日志引进来，解析成统一的结构。检测规则用 SQL 或 Python 编写，很多是预置的，持续运行，并且对应到 MITRE ATT&CK 这套攻击者技术框架上，还有一个页面显示你的覆盖情况。触发的检测会变成告警，等待分诊。调查则由 AI 智能体收集上下文、查询相关日志、总结发生了什么、建议下一步，再由分析师确认。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K19"
+     ],
+     "en": "Why is it in a Databricks one-oh-one? Because it repeats the platform's pattern: ingest with Lakeflow, govern with Unity Catalog, analyze with SQL, act with agents, just aimed at security instead of sales. Your own Databricks audit log, the table system dot access dot audit, is a natural first data source.",
+     "zh": "为什么 Databricks 101 要讲它？因为它又一次重复了平台的套路：用 Lakeflow 摄入，用 Unity Catalog 治理，用 SQL 分析，用智能体行动，只不过对象从销售换成了安全。你自己的 Databricks 审计日志，也就是 system.access.audit 这个表，就是天然的第一个数据源。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Scenario: the gate-agent app",
+    "zh": "场景：登机口应用"
+   },
+   "items": [
+    {
+     "id": "p034",
+     "kp": [
+      "K20",
+      "K10",
+      "K13"
+     ],
+     "en": "Back to the gate agents. Step one: create a Lakebase project called gate ops, on Postgres seventeen, with a production branch and a dev branch, autoscaling from half a c u to four.",
+     "zh": "回到登机口的工作人员。第一步：建一个叫 gate ops 的 Lakebase 项目，用 PostgreSQL 17，带一个 production 分支和一个 dev 分支，自动伸缩范围从 0.5 到 4 个 CU。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K20",
+      "K09"
+     ],
+     "en": "Step two: create a synced table from prod dot aviation dot delay predictions into the production branch, refreshing continuously. Step three: create a crew notes table directly in Postgres for the app's writes, and register the database as a catalog so managers can report on it.",
+     "zh": "第二步：从 prod.aviation.delay predictions 建一个同步表，同步到 production 分支，持续刷新。第三步：直接在 Postgres 里建一个 crew notes 表，供应用写入，再把数据库注册成一个 catalog，方便经理们做报表。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K20",
+      "K16",
+      "K17"
+     ],
+     "en": "Step four: build a Databricks App in React, with two resources, the Lakebase database and the ops Genie Agent, using on behalf of user authorization for Genie. Step five: deploy it with a bundle and grant can use to the gate agents group.",
+     "zh": "第四步：用 React 做一个 Databricks App，挂两个资源，Lakebase 数据库和运营团队的 Genie Agent，Genie 部分使用代表用户授权。第五步：用 Bundle 部署，并把 CAN USE 授予登机口工作人员这个组。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K20",
+      "K05",
+      "K19"
+     ],
+     "en": "Managers keep reading the dashboard in Genie One, and Lakewatch picks up the app's audit logs. In the hotel picture: Analytics and A I is the kitchen, Lakebase is the counter where transactions happen, the app is the shop window, Genie One is the reception desk, and Lakewatch is the security guard.",
+     "zh": "经理们继续在 Genie One 里看仪表板，Lakewatch 收集应用的审计日志。用酒店来比喻：Analytics and AI 是厨房，Lakebase 是完成交易的收银柜台，应用是橱窗，Genie One 是前台，Lakewatch 是保安。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p038",
+     "kp": [
+      "K21",
+      "K03",
+      "K06"
+     ],
+     "en": "The traps. Genie One has its own copy of the data. No: it shows the same governed dashboards and Genie Agents. Use Lakebase for big analytics. No: Lakebase is for transactions; scans and aggregations belong on a SQL warehouse over Delta.",
+     "zh": "陷阱来了。“Genie One 有自己的一份数据副本。”不对：它展示的是同一批受治理的仪表板和 Genie Agents。“用 Lakebase 做大规模分析。”不对：Lakebase 处理事务；扫描和汇总应该放在基于 Delta 的 SQL warehouse 上。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K21",
+      "K14",
+      "K17"
+     ],
+     "en": "A dev environment needs a second Lakebase project. Usually a dev branch in the same project is cheaper and instant. Apps with app authorization respect each user's row filters. No: only on behalf of user authorization does that.",
+     "zh": "“开发环境需要第二个 Lakebase 项目。”通常在同一个项目里建一个 dev 分支更便宜，而且瞬间完成。“使用应用授权的应用会遵守每个用户的行过滤。”不对：只有代表用户授权才会。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K21",
+      "K02"
+     ],
+     "en": "And Lakehouse in the switcher and Lakehouse in the sidebar are the same. No: the switcher's Lakehouse became Analytics and A I, while the sidebar's SQL group became Lakehouse, both in May twenty twenty-six.",
+     "zh": "还有，“切换器里的 Lakehouse 和侧边栏里的 Lakehouse 是同一个东西。”不对：切换器里的 Lakehouse 变成了 Analytics and AI，而侧边栏的 SQL 分组变成了 Lakehouse，两件事都发生在 2026 年 5 月。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K01",
+      "K03"
+     ],
+     "en": "One. The app switcher has five entries, Analytics and A I, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch, all sharing one catalog and one identity.",
+     "zh": "第一。应用切换器有五项：Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps 和 Lakewatch，共用同一个目录和同一套身份。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K02",
+      "K05"
+     ],
+     "en": "Two. Genie One, formerly Databricks One and then Genie, is the business-user home; consumer access users see only it.",
+     "zh": "第二。Genie One，以前叫 Databricks One，后来叫 Genie，是业务用户的主页；拥有 consumer access 的用户只能看到它。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K07",
+      "K08",
+      "K09"
+     ],
+     "en": "Three. Lakebase is serverless Postgres from Neon for transactions, with branching, scale to zero, synced tables and catalog registration.",
+     "zh": "第三。Lakebase 是来自 Neon 的 serverless Postgres，用来处理事务，支持分支、缩容到零、同步表和注册到目录。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K10",
+      "K13"
+     ],
+     "en": "Four. Lakebase moved from Provisioned instances to Autoscaling projects in twenty twenty-six: project, then branch, then compute, and one capacity unit is about two gigabytes.",
+     "zh": "第四。Lakebase 在 2026 年从 Provisioned 实例转向 Autoscaling 项目：项目，然后分支，然后计算，一个 CU 大约 2 GB。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K17",
+      "K19"
+     ],
+     "en": "Five. Apps use app authorization or on behalf of user authorization; and Lakewatch is an agentic SIEM on Delta tables, with detections mapped to mitre attack.",
+     "zh": "第五。应用使用应用授权或代表用户授权；Lakewatch 是建立在 Delta 表上的智能体化 SIEM，检测规则对应到 MITRE ATT&CK。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p046",
+     "kp": [
+      "K01"
+     ],
+     "en": "Next, in lesson nine: end-to-end workflows. We'll stitch everything from lessons one to eight into complete journeys, from raw file to dashboard, model, agent and app.",
+     "zh": "下一课，第九课：端到端工作流。我们会把第一课到第八课的所有内容串成完整的旅程，从原始文件一路走到仪表板、模型、智能体和应用。"
+    }
+   ]
+  }
+ ]
+}

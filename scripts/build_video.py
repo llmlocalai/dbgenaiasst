@@ -9,7 +9,7 @@ Default (bilingual) outputs, ignored by git:
   video-out/<id>.en.srt, <id>.zh.srt      subtitles to upload as captions (CC toggle)
   video-out/<id>.youtube.txt              title, description and chapter timestamps
 With --separate: video-out/<id>.<lang>.mp4 per language with burned-in subtitles (the old format).
-  public/audio/deep/<id>.<lang>.mp3       the same narration as a 48 kbps audio file for the app's deep-dive player
+  public/audio/deep/<id>.<lang>.mp3       only with --deep-audio: the same narration as 48 kbps audio (default off; scripts/build_audiobook.py makes these now)
   content/video-chapters.json             chapter start times, used by the app
 
 Usage:
@@ -516,7 +516,8 @@ def build(lesson, L, preview: bool, save_audio: bool = True):
     # chapter index for the app's deep-dive player
     cj = ROOT / "content" / "video-chapters.json"
     allc = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else {}
-    allc.setdefault(lesson["id"], {})[L] = {"seconds": round(t, 1), "chapters": [[round(c[0], 1), c[1]] for c in chapters]}
+    if save_audio:  # en/zh chapters belong to the deep-dive audio; the audiobooks (build_audiobook.py) own them unless --deep-audio
+        allc.setdefault(lesson["id"], {})[L] = {"seconds": round(t, 1), "chapters": [[round(c[0], 1), c[1]] for c in chapters]}
     if not preview:
         cj.write_text(json.dumps(allc, ensure_ascii=False, indent=1), encoding="utf-8")
     mp4 = OUT / f"{lesson['id']}.{L}.mp4"
@@ -640,8 +641,9 @@ def build_dual(lesson, preview: bool, save_audio: bool = True):
             if li == 0: ch.append([round(t, 1), lesson["scenes"][si]["title"][L]])
             last = li == len(lesson["scenes"][si]["lines"]) - 1
             t += speech[L][k] + GAP + (SCENE_GAP if last else 0)
-        allc.setdefault(lid, {})[L] = {"seconds": round(t, 1), "chapters": ch}
-    allc[lid]["video"] = {"seconds": round(total, 1), "chapters": [[round(c[0], 1), c[1]["en"] + " · " + c[1]["zh"]] for c in chapters]}
+        if save_audio:  # see build(): only replace the deep-dive chapters together with the deep-dive MP3s
+            allc.setdefault(lid, {})[L] = {"seconds": round(t, 1), "chapters": ch}
+    allc.setdefault(lid, {})["video"] = {"seconds": round(total, 1), "chapters": [[round(c[0], 1), c[1]["en"] + " · " + c[1]["zh"]] for c in chapters]}
     if not preview:
         cj.write_text(json.dumps(allc, ensure_ascii=False, indent=1), encoding="utf-8")
     title = f"{lesson['title']['en']} | {lesson['title']['zh']}" if TRACK else f"Databricks GenAI Engineer · Lesson {lid}: {lesson['title']['en']} | 第 {lid} 课：{lesson['title']['zh']}"
@@ -657,7 +659,9 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated lesson ids, e.g. 4.4")
     ap.add_argument("--lang", default="en,zh")
     ap.add_argument("--preview", action="store_true", help="skip TTS; silent audio with estimated timing")
-    ap.add_argument("--no-audio", action="store_true", help="do not write public/audio/deep/<id>.<lang>.mp3")
+    ap.add_argument("--deep-audio", action="store_true",
+                    help="also overwrite public/audio/deep/<id>.<lang>.mp3 and the en/zh deep-dive chapters with this narration "
+                         "(off by default: those now hold the audio-first audiobooks from scripts/build_audiobook.py)")
     ap.add_argument("--separate", action="store_true", help="old mode: one video per language with burned-in subtitles")
     ap.add_argument("--track", default="", help="'db101' renders the Databricks 101 videos in content/db101/video")
     a = ap.parse_args()
@@ -668,9 +672,9 @@ def main():
         lesson = json.loads(f.read_text(encoding="utf-8"))
         if want and lesson["id"] not in want: continue
         if not a.separate:
-            build_dual(lesson, a.preview, not a.no_audio); continue
+            build_dual(lesson, a.preview, a.deep_audio); continue
         for L in a.lang.split(","):
-            build(lesson, L, a.preview, not a.no_audio)
+            build(lesson, L, a.preview, a.deep_audio)
 
 
 if __name__ == "__main__":

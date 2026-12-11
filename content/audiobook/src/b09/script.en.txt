@@ -1,0 +1,169 @@
+== ch00 | Databricks one-oh-one, lesson nine. End-to-end workflows
+
+[p001 K01]
+Databricks one-oh-one, lesson nine. End-to-end workflows: how the features connect. Eight lessons gave you the parts. This one builds the whole machine, four times, and shows you that it's the same machine every time.
+
+[p002 K09]
+Our scene is the airline you've been helping all series. Over the next few chapters, its daily on-time file becomes a dashboard and a Genie Agent; then a delay prediction; then a crew helper that reads the manuals; then a phone app for gate agents. Each journey stands on the shoulders of the one before.
+
+== ch01 | One skeleton
+
+[p003 K01]
+Every Databricks project, whatever the team, walks the same five steps. Think of a restaurant. Deliveries arrive at the back door. Someone checks and labels them. The kitchen preps and cooks. The dining room serves. And the manager keeps the books, the schedule and the health inspection in order. Land, govern, transform, use, operate.
+
+[p004 K01]
+Land the data: Data Ingestion, meaning Lakeflow Connect, Auto Loader and file upload, plus Marketplace and OpenSharing for outside data. Govern it: Catalog, meaning Unity Catalog, with three-level names, grants, tags and lineage. Transform it: Jobs and Pipelines, with declarative pipelines, notebooks and SQL, or Visual Data Prep for no-code, turning bronze into silver into gold.
+
+[p005 K01]
+Use it: the SQL Editor, dashboards, Genie Agents and alerts for analytics; Experiments, Features, Models, Agents and Serving for A I; Lakebase and Apps for applications. Operate it: job schedules, Runs, Query History, system tables for cost and audit, the gateway for model traffic, and bundles for continuous delivery. And underneath every step, compute does the work, while Unity Catalog checks every permission.
+
+== ch02 | Journey one: from an emailed file to a dashboard and Genie
+
+[p006 K02]
+The goal. The ops team emails a daily on-time file as a CSV, and leadership wants a dashboard and a way to ask questions. Step one, in Catalog: create a schema called ops dot flights, and a volume inside it called landing, a governed folder for raw files. Step two, in Data Ingestion: point an sftp or SharePoint connector at the source, or simply upload the file into the volume.
+
+[p007 K02]
+Step three, in Jobs and Pipelines: a pipeline where Auto Loader picks up each new file into a table called bronze on time, expectations reject bad rows, the cleaned rows land in silver on time, and a gold daily table sums it all up per day and carrier.
+
+[p008 K03]
+Step four, back in Catalog: create a metric view, ops dot flights dot ontime metrics, and grant select on it to the ops readers group. Step five, in the SQL Editor: explore, and save a few trusted queries. Step six, in Dashboards: build an A I B I dashboard on the metric view, publish it, and schedule a Monday email.
+
+[p009 K03]
+Step seven, in Genie Agents: create an agent on the metric view, with instructions and the trusted queries. Step eight: an alert task in the job, firing when on-time rate drops below seventy percent, posting to Slack. Step nine: a job with a file arrival trigger that runs the pipeline and then the alert task. Step ten: watch Runs, and when a dashboard tile is slow, open Query History. And leadership never leaves Genie One: the dashboard and the Genie Agent appear there.
+
+[p010 K18 K03]
+Quiz. In journey one, what should start the pipeline each day? Option A: a person pressing run every morning. Option B: a job with a file arrival trigger on the landing volume. Option C: the dashboard's schedule. Option D: Genie One.
+
+[pause 5]
+
+[p011 K18 K03]
+B. A job with a file arrival trigger starts the pipeline the moment the file lands, then runs the alert task after it. The dashboard schedule only refreshes and emails the dashboard.
+
+== ch03 | Journey two: a classic model, from features to an endpoint
+
+[p012 K04]
+The goal: predict whether a flight will be delayed, for the gate-agent app. The gold tables already exist from journey one; that's reuse in action. Create a schema, ml dot delay. In Features, build a feature table, ml dot delay dot flight features, keyed by flight id, with a feature view that keeps rolling aggregates, such as average delay for this route over the last week, fresh.
+
+[p013 K04]
+In a notebook on serverless compute, create a point-in-time training set, so no feature leaks information from the future, and train with scikit learn or x g boost, or let auto m l try many models for you.
+
+[p014 K05]
+In Experiments, MLflow logs every run; you compare them on a score such as a u c, which measures how well the model separates late flights from on-time ones, and pick the best. In Models, register ml dot delay dot delay predictor and point the champion alias at it. In Serving, an endpoint loads the champion and looks up features from the online store in Lakebase automatically.
+
+[p015 K05]
+Then keep it fresh. A weekly retraining job, and a deployment job that evaluates each new version and moves the champion alias only if it's better. Monitoring with inference tables watches for drift, when today's data no longer looks like the training data, with an alert on drift. And a batch alternative: skip the endpoint entirely and score all of tomorrow's flights each night, with a i query or a job writing a predictions table. If nobody needs an answer in milliseconds, batch is simpler and cheaper.
+
+== ch04 | Journey three: an agent that reads the manuals
+
+[p016 K06]
+The goal: crew can ask questions about the operating manuals, which are PDFs, and get answers with citations. In Catalog, a volume called k b dot manuals dot raw holds the PDFs, and a SharePoint connector in Data Ingestion keeps it fresh. In Jobs and Pipelines, a pipeline uses a i parse document to read each PDF and split it into a chunks table, with change data feed switched on so changes can be tracked.
+
+[p017 K06]
+In Catalog, create an A I Search Delta Sync index on the chunks table, with managed embeddings, served by an endpoint called k b search. In Playground, try a model with the A I Search tool, test some prompts, and export. A shortcut worth knowing: for many teams, a Genie Agent with documents can answer these questions directly, with no code at all.
+
+[p018 K07]
+For the full build, in Agents: a code agent, using the responses agent interface, with the retriever tool, plus a catalog function tool that looks up live flight status. In Experiments: an evaluation dataset of fifty real crew questions, with judges for correctness, groundedness and safety; iterate on chunking, prompt and model until the scores pass.
+
+[p019 K07]
+Register it as k b dot agents dot crew helper and deploy it, either to a serving endpoint or as a Databricks App on the Agent Runtime. Route its model calls through Unity Gateway, with a budget, a guardrail for personal data, and inference tables. And turn on production monitoring: the same judges run on live traffic, and experts review flagged traces in the Review App.
+
+[p020 K18 K07]
+Quiz. The crew helper gives a wrong answer about de-icing rules. Where do you look first? Option A: Query History. Option B: the trace in Experiments, to see what was retrieved and what the model did. Option C: the dashboard. Option D: the Lakebase compute settings.
+
+[pause 5]
+
+[p021 K18 K07 K13]
+B. The trace shows the retrieved chunks, the tool calls and the prompt, so you can tell whether retrieval or the model went wrong. Then add the question to the evaluation dataset and fix it.
+
+== ch05 | Journey four: the gate-agent app
+
+[p022 K08]
+The goal: gate agents use a phone app to see their flights and predicted delays, log notes, and chat with a helper. In Lakebase Postgres, a project called gate ops, with production and dev branches. Synced tables bring in ml dot delay dot predictions and ops dot flights dot gold daily, continuously.
+
+[p023 K08]
+In Lakebase, the app owns a crew notes table for its writes, and the database is registered as a catalog called gate ops p g, so analysts can join notes with flights. In Databricks Apps, a React app with three resources: the Lakebase database, the crew helper endpoint from journey three, and a SQL warehouse, using on behalf of user authorization for the chat.
+
+[p024 K08]
+One bundle, a Declarative Automation Bundle, defines the app, the job, the pipeline and the endpoint, and continuous integration deploys it to dev, then to production. And Lakewatch reads the audit logs of the app and Lakebase, raising detections on unusual data access.
+
+[p025 K09]
+Now step back. The dashboard's gold tables fed the model. The model's predictions fed the app. The agent appears inside the app. Nothing was copied, exported or rebuilt; each journey reused the one before. That reuse is the whole point of a single platform.
+
+== ch06 | Operating it all
+
+[p026 K10]
+Once things run, keep them healthy. System tables give you SQL over everything the platform did: system dot billing dot usage for spend, system dot access dot audit for who did what, system dot lakeflow tables for jobs and pipelines, system dot query dot history, and system dot serving tables for endpoints. Build a cost dashboard on them; it's the restaurant's ledger.
+
+[p027 K11]
+Tag your compute, jobs, endpoints, warehouses and gateway services, for example team equals ops, and set budget policies and alerts per tag; serverless budget policies attribute serverless spend to the right team. Runs and Query History are your daily operations screens. Declarative Automation Bundles, renamed from Databricks Asset Bundles in March twenty twenty-six, together with Git folders and continuous integration, give you code review and repeatable deploys. And data quality monitoring on important schemas catches freshness and completeness problems without you writing rules.
+
+[p028 K12]
+A healthy setup looks like this: one workspace per environment, dev and production, attached to the same metastore; catalogs per environment, such as dev ops and prod ops, or per business domain; and service principals, not people, running production jobs.
+
+[p029 K18 K12]
+Quiz. Which setup is healthiest for a team with dev and production? Option A: one workspace, everyone clicking in production. Option B: a workspace per environment on the same metastore, catalogs per environment, and service principals running production jobs. Option C: a separate metastore for every person. Option D: production jobs running as the newest intern.
+
+[pause 5]
+
+[p030 K18 K12]
+B. Separate workspaces per environment, sharing one metastore, keep dev and production apart while governance stays in one place, and service principals keep production independent of any one person.
+
+== ch07 | When something breaks
+
+[p031 K13]
+Here's your troubleshooting map, symptom by symptom. The nightly data didn't arrive: open Runs, find the job run and the failed task, read the pipeline's event log, fix, and repair the run. A dashboard is slow: open Query History and the query profile, then check the warehouse size and scaling, or materialize the dataset.
+
+[p032 K13]
+Permission denied: open the object in Catalog, check Permissions, and remember that reading a table needs use catalog, use schema and select. The agent gives wrong answers: open its traces in Experiments, evaluate, and fix the retrieval or the prompt. And the bill jumped: query system billing usage by tag, then add a budget policy, shorten auto-stop, or move to serverless.
+
+== ch08 | The decision guide
+
+[p033 K14]
+Last, a decision guide: I want to do this, so I use that, and not the other thing. Files that keep arriving: Auto Loader in a pipeline, not a notebook that re-reads everything. Copying a SaaS app or database, such as Salesforce or SQL Server: Lakeflow Connect, not custom A P I scripts. Cleaning and joining on a schedule: a pipeline plus a job, not an all-purpose cluster left running. Letting non-coders prepare data: Visual Data Prep, not emailing spreadsheets around.
+
+[p034 K14]
+Answering known questions: a dashboard, not a Genie Agent alone. Answering unknown follow-ups: a Genie Agent, not forty more dashboard pages. Being told when data looks wrong: an alert, or data quality monitoring, not checking a dashboard every day.
+
+[p035 K15]
+Training and tracking models: a notebook with Experiments and Models, not files named model final v three. Answering from documents: A I Search with an agent, or a Genie Agent with documents, not pasting PDFs into prompts. Governing model spend and safety: the gateway, not keys in code. Fast app reads and writes: Lakebase, not a SQL warehouse. Giving people an interface: Databricks Apps, not a serving endpoint. Sharing data with a partner: OpenSharing or Clean Rooms, not exporting files. Deploying everything repeatably: bundles, not clicking in production.
+
+== ch09 | Plan your first real project
+
+[p036 K16]
+Let's turn all of this into a calendar. You have flight data in files; you want a dashboard now and a delay model next quarter. Week one: create a catalog called prod ops, with bronze, silver and gold schemas, a volume for landing files, and grants to groups.
+
+[p037 K16]
+Week two: a pipeline with Auto Loader and expectations, a job with a file arrival trigger, and a daily look at Runs. Week three: a metric view, a dashboard, a Genie Agent with benchmarks, and an alert task in the job. Week four: put the pipeline, job and dashboard into a Declarative Automation Bundle in Git.
+
+[p038 K16]
+Next quarter: a feature table on gold, an experiment, a catalog model and a serving endpoint, plus a synced table into Lakebase for the app. Each step lands on what came before.
+
+== ch10 | Traps
+
+[p039 K17 K09]
+The traps. Each team needs its own copy of the data. No: share governed tables with grants, and reuse gold tables across journeys. Schedule notebooks on an all-purpose cluster. No: use jobs on job compute or serverless.
+
+[p040 K17 K15 K08]
+Deploy by clicking in the production workspace. No: use bundles and continuous integration, so dev and production match. And the serving endpoint is the app. No: the app is the interface; the endpoint is the A P I it calls.
+
+== ch11 | If you remember only five things
+
+[p041 K01]
+One. Every project is land, govern, transform, use, operate, running on compute and checked by Unity Catalog.
+
+[p042 K03]
+Two. The analytics journey: ingestion, pipeline, metric view, then a dashboard, a Genie Agent and an alert, all started by a job.
+
+[p043 K05]
+Three. The machine learning journey: features, experiment, a catalog model with a champion alias, a serving endpoint, and a retraining job.
+
+[p044 K07]
+Four. The agent journey: parse documents, build an A I Search index, build the agent, evaluate it in Experiments, and serve it behind Unity Gateway.
+
+[p045 K08 K10]
+Five. The app journey: synced tables into Lakebase, a Databricks App, a bundle deploy and Lakewatch; and operate everything with system tables, tags, budgets, Runs and Query History.
+
+== ch12 | What's next
+
+[p046 K09]
+Next, in the final lesson, lesson ten: history and the rename decoder. Every product in this series has worn more than one name. We'll lay them out in order, so any tutorial, from any year, makes sense.

@@ -1,0 +1,323 @@
+== ch00 | Lesson 6.2. Monitoring in production: metrics, traces, gateway and cost
+
+[p001 K01]
+Lesson six point two. Monitoring in production: what to watch, how live traffic is recorded, how scorers keep judging it, how the gateway governs it, and how to keep the bill under control.
+
+[p002 K02]
+Lumen Bank launched an internal policy agent on Databricks. Staff ask it things like, can I approve a mortgage exception over two hundred thousand, and it answers from the bank's policy library. The launch went well. A month later, three things land on the engineer's desk at once. The language model bill has doubled. A few users complain that answers are slow. And compliance wants proof, every week, that answers stay grounded in policy.
+
+[p003 K02]
+The agent calls a pay-per-token Foundation Model endpoint and was deployed with the Agent Framework. Nobody broke anything on purpose. Real users simply arrived. This lesson is the toolkit for that moment, and at the end we'll walk Lumen Bank through it step by step.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01]
+This is the last lesson of the evaluation and monitoring domain, and it carries five objectives. Objective six point two point one: select key metrics to monitor for a specific deployment scenario. Objective six point two point two: use inference logging to assess a deployed R A G application. Objective six point two point three: use Databricks features to control language model costs. Objective six point two point four: use inference tables and Agent Monitoring to track a live endpoint. And objective six point two point five: use the A I Gateway, with its inference tables, usage tables and rate limiting, to track a model or agent deployed with the Agent Framework.
+
+[p005 K04]
+The main source is the Academy course Deploying and Monitoring Agent Applications, fifty-eight fifty-five, plus the governance lecture of fifty-eight fifty-six and the online evaluation lecture of fifty sixty-two. Course fifty-eight fifty-five frames a production agent in four verbs, in this order: it must be deployed, so it can serve requests; observed, so you understand its behaviour; evaluated, so you can measure quality; and monitored, continuously, so you catch regressions before users do. And these can happen in any order in practice: you can add tracing before deployment, attach scorers to an agent that's already live, or score traces that were logged weeks ago.
+
+== ch02 | Evaluation versus monitoring
+
+[p006 K03]
+Start by separating two phases, because exam questions often hinge on it. Evaluation is offline. It runs on a curated dataset, often with expected answers, before deployment, once per candidate version, to decide whether to ship. Monitoring is online. It runs after deployment, on real, unlabelled traffic, scoring a sample of live traces continuously.
+
+[p007 K03]
+Think of a restaurant. Evaluation is the tasting before the menu launches: a chef works through every dish on a fixed list, with a recipe to compare against. Monitoring is the manager walking the dining room every night: no recipe card in hand, just watching plates come back, listening for complaints, and spotting a sudden run on one dish.
+
+[p008 K03]
+Monitoring catches what a static dataset can't: drift in what users ask, brand new topics, a regression after the source documents changed, abuse, and sudden cost spikes. Two rules connect the phases. Run the same scorers in both, so a groundedness score in production means exactly what it meant in testing. And production traces that fail become new rows in the evaluation dataset. In a phrase: monitoring feeds evaluation.
+
+[p009 K03]
+And because live traffic has no labels, production monitoring relies on judges that need no ground truth: Safety, Relevance To Query, Retrieval Groundedness, guideline judges and the multi-turn judges. Correctness and Retrieval Sufficiency stay offline.
+
+== ch03 | What to watch
+
+[p010 K05 K01]
+Objective six point two point one asks you to pick metrics for a scenario. Think in four families. First, quality, from judges on sampled traces: groundedness for R A G, relevance, safety, guideline adherence, tool-call efficiency for agents, and user frustration for multi-turn chat.
+
+[p011 K05]
+Second, user feedback, the most direct signal: thumbs up and down, free-text comments, and labels collected in the Review App. Third, operational metrics, which are classic service health: request volume, error rate, including four hundreds, five hundreds and four twenty-nine rate-limit hits, latency at p fifty and p ninety-five, time to first token for streaming chat, and retrieval latency. Fourth, cost: input and output tokens per request, tokens per user or per team, and the compute behind the endpoint, such as provisioned throughput units or G P U hours.
+
+[p012 K06]
+Now match the families to the scenario. A customer-facing support chatbot puts safety on every response at the top, then fast time to first token, so the user sees text quickly, then user frustration across the conversation. An internal research agent with tools cares more about groundedness and whether tool calls succeed; its users will happily wait a few extra seconds.
+
+[p013 K06]
+A nightly job that summarises tickets has no user waiting at all, so streaming latency is irrelevant; it cares about throughput and cost per document. And a regulated finance assistant needs safety sampled at a hundred percent, guideline adherence for policy, and a complete audit trail, which points to inference tables and traces stored in Unity Catalog. The trick is to ask: who is waiting, what can go wrong, and who pays?
+
+== ch04 | Quiz: the overnight job
+
+[p014 K36 K06]
+Quiz. A team runs a nightly batch job that summarises fifty thousand support tickets. Which metric matters least? Option A: cost per document. Option B: throughput. Option C: time to first token. Option D: error rate.
+
+[pause 5]
+
+[p015 K36 K06]
+C. Time to first token measures how quickly a waiting user sees text appear. Nobody is waiting on a nightly job, so throughput, cost per document and errors are what count.
+
+== ch05 | Inference tables: the receipt for every request
+
+[p016 K07 K01]
+Objective six point two point two is about inference logging. Follow one request. A user calls the agent's serving endpoint; it passes through the gateway layer and reaches Model Serving. Record one is the inference table, also called payload logging. The full request and the full response are written to a Delta table in Unity Catalog. When the exam says inference logging, this is what it means.
+
+[p017 K07]
+Think of it as the till roll in a shop: every sale, printed in order, ready to audit. A few facts are worth memorising. You enable payload logging on the endpoint, and the identity needs CREATE TABLE on the target schema. Rows usually appear within about an hour, so if a question needs a real-time alert on every request, the inference table alone isn't the answer. Payloads larger than one mebibyte are not logged. Streaming responses are aggregated into a single row. And payload logging works on every endpoint type, including Databricks agent endpoints. Hold on to that last one; other gateway features don't.
+
+[p018 K09]
+Agents deployed with agents dot deploy get inference tables and tracing wired up for you. That route is still available for existing deployments, while new agents are often deployed as Databricks Apps, where the agent code itself is the deployment artifact.
+
+[p019 K08]
+Here's how assessing a deployed R A G app works in practice, in three moves. First, query the inference table with SQL for requests from the last day that failed, meaning a status code other than two hundred, or took longer than, say, eight seconds. Second, join with the user feedback table on the Databricks request id, and keep the thumbs down. Then open the matching traces and read the retrieval span: did the right chunks come back? If not, the problem is retrieval, not generation, and no amount of prompt polishing will fix it.
+
+[p020 K08 K03]
+Third, promote those failing requests into the evaluation dataset, so an expert can add expectations and the offline gate covers them next time. That's monitoring feeding evaluation, in SQL.
+
+== ch06 | Traces in production
+
+[p021 K34]
+The inference table tells you what went in and what came out. The trace tells you why. For an agent, every request produces a trace with a span for each step: retrieval, each tool call, each language model call, with inputs, outputs, status and timing. In traditional machine learning, the unit of observation is a single call; for an agent, it's a span per step, and extra data such as token counts is stored as span attributes, compatible with OpenTelemetry.
+
+[p022 K34]
+Course fifty-eight fifty-five shows a trace waterfall for the question, what's the average listing price in the Mission? The root AGENT span takes twelve point five nine seconds. Beneath it, three CHAT MODEL spans take about three and a half, two, and two and a half seconds, while two SQL tool calls take under two seconds and under one. Most of the time is model reasoning, not SQL. So you optimise the prompt or the model first, not the database. A timeline view shows the same thing as bars.
+
+[p023 K10]
+Three settings matter once real traffic arrives. Install the lightweight mlflow dash tracing package instead of the full mlflow package, not alongside it. Asynchronous trace logging, the MLFLOW ENABLE ASYNC TRACE LOGGING variable, writes traces in the background so requests don't wait; it's on by default outside notebooks. And MLFLOW TRACE SAMPLING RATIO exports only a share of traces: zero point one means ten percent, and the default is one. A deployed app usually receives its experiment id through an environment variable set with value from in the app's configuration, and points MLflow at it on startup.
+
+[p024 K11]
+Autolog captures model calls, but not the custom logic around them. For tools, retrieval and business rules, add manual spans with the trace decorator and a span type, given as a string or as the SpanType enum, the span type enum value. In the course demo, a CHAIN span called travel agent holds a TOOL span for a weather lookup and an automatic CHAT MODEL span for the model call. A name argument gives a span a readable custom name. One more autolog lesson: in a multi-agent run, autolog alone produces a separate trace for every client call; wrapping the whole run in one parent trace decorator gives one unified trace with every step nested under one root.
+
+[p025 K11]
+Then attach business context, in two different places. Span attributes, set with set attributes on the current active span, hold things like user id, app version and request source. They're searchable and filterable, but you can't add them retroactively, so attach them while the request runs. Trace metadata, set with update current trace, holds the session and the user; that's what the Sessions view uses to group turns. Metadata is immutable once logged, while tags, such as agent name or model service, can still be updated.
+
+[p026 K12]
+In production you won't browse traces one by one. mlflow dot search traces takes a list of locations, meaning experiment ids, plus an optional filter string, max results and order by, and returns a pandas DataFrame with the request id, trace id, request time, state and execution duration. To find failures, filter on trace dot status equals ERROR; to find slow requests, trace dot execution time in milliseconds greater than five thousand. The trace prefix is required, and a filter without it is a classic distractor. Limit the time range too, such as the last hour, so each search scans less data. Search traces is for interactive analysis in Python; for BI dashboards and scheduled reports, query the trace tables in Unity Catalog with SQL.
+
+== ch07 | Keeping traces in Unity Catalog
+
+[p027 K13]
+By default, traces live in the experiment's own store, which holds up to one hundred thousand traces per experiment. Databricks recommends storing production traces in Unity Catalog instead, as Delta tables in OpenTelemetry format. You get no per-experiment limit, long-term retention, SQL access, joins with evaluation results, and governance through catalog and schema permissions instead of experiment access lists. Other OpenTelemetry clients can write to it through OTLP exporters too. It replaces the older trace archival feature, which only copied traces to a Delta table next to the experiment's store.
+
+[p028 K13]
+The rule to remember: the location is chosen when the experiment is created, by passing a trace location naming a catalog, a schema and a table prefix, and it can't be added to or reassigned on an existing experiment. It needs MLflow three point one four or later and a SQL warehouse, named in the MLFLOW TRACING SQL WAREHOUSE ID variable. It creates four tables: spans, one row per span; logs; annotations, holding assessments, feedback and tags; and metrics. The prefix defaults to the experiment id. It also creates two views: trace unified, one row per trace with full detail, and trace metadata, tags and assessments only, for fast filtering.
+
+[p029 K13]
+Limits and rules: ingestion is capped at two hundred traces per second per workspace and one hundred megabytes per second per table. Anyone who can read the tables sees every trace in them, so scope access carefully. And to delete individual traces, use SQL on the tables, not the MLflow user interface.
+
+[p030 K14]
+Permissions are a favourite exam trap. A Databricks App that writes traces needs its service principal granted Can select and modify on all four tables. A person or job reading them needs MODIFY and SELECT granted explicitly, along with USE CATALOG and USE SCHEMA. The course is precise: ALL PRIVILEGES is not enough.
+
+== ch08 | Quiz: moving old traces
+
+[p031 K36 K13]
+Quiz. A team wants an existing experiment's traces to land in Unity Catalog tables from now on. What do they do? Option A: call set experiment again with a trace location. Option B: create a new experiment with a trace location. Option C: grant ALL PRIVILEGES on the schema. Option D: set only the SQL warehouse variable.
+
+[pause 5]
+
+[p032 K36 K13]
+B. The Unity Catalog location is fixed when the experiment is created; an existing experiment can't be rebound.
+
+== ch09 | Agent Monitoring: scorers that never sleep
+
+[p033 K15 K01]
+Now objective six point two point four, production monitoring, which the exam calls Agent Monitoring and older docs called Lakehouse Monitoring for GenAI. It's in beta. It runs the same scorers you used offline, but continuously, on live traces, as a background job separate from your notebook.
+
+[p034 K15]
+Every scorer takes two steps. Register binds it to the active experiment under a name that must be unique there. A registered scorer appears in the Scorers tab, but it's idle; it evaluates nothing yet. Start activates it with a Scorer Sampling Config, holding a sample rate. From then on, it scores new traces at that rate. A safety scorer, for example, is registered as safety, then started with a sample rate of one point zero.
+
+[p035 K15]
+All four scorer types work online: built-in judges, guideline judges, make judge judges, and scorer-decorated code, plus the multi-turn judges. The course lab deploys them three ways, out of the box in code, through the user interface, and as custom code, all on one experiment. And be patient: allow fifteen to twenty minutes before the first results appear on the traces and the monitoring dashboards.
+
+== ch10 | How much to sample
+
+[p036 K16]
+How much should each scorer sample? Course fifty-eight fifty-five gives the principle: the higher the risk of missing an issue, the higher the sampling rate. Safety and security scorers run at one hundred percent, because missing one violation costs far more than scoring. Expensive language model judges, which make their own model calls, run at five to twenty percent; the course stresses that five percent is still statistically meaningful at scale.
+
+[p037 K16]
+While you're actively tuning an agent or a judge, start at thirty to fifty percent for fast feedback, then dial back once results stabilise; the lab's example is a completeness judge whose pass rate has stopped moving, so fifty percent is wasting calls. Code scorers make no model call, so they can run much higher. Think of airport security: every bag goes through the scanner, but only a sample is opened by hand.
+
+[p038 K16]
+Two limits and two tools. An experiment holds at most twenty scorers. list scorers shows what's registered and at which rate, which is your audit step. A filter string limits which traces a scorer even looks at. And a good strategy balances three things: coverage, quality signal and cost.
+
+== ch11 | The scorer lifecycle
+
+[p039 K17]
+The lifecycle is a small state machine, and it produces tricky questions. A scorer is born in code only. Register makes it known to the experiment, but idle. Start makes it run. While it's running, update changes its sampling rate; update only works on an active scorer. Stop pauses it: it stays registered, its history is kept, and you resume it with start, not update. That distinction is a classic distractor.
+
+[p040 K17]
+Delete scorer removes it permanently, whether it's running or stopped, and you don't need to stop it first. In every case, assessments already written stay on their traces. One more rule catches people: every lifecycle method returns a new instance. So always reassign, safety equals safety dot stop. If you call stop without reassigning, your variable still holds the running version, and you'll believe something that isn't true.
+
+[p041 K17]
+What if the scorer was created in another notebook, or in the user interface? get scorer fetches any registered scorer by name, with its state and rate, and supports every lifecycle method. It resolves against the active experiment, so set the experiment first. Behind the scenes, a background job called the Trace Metrics Computation Job, with the experiment id in its name, keeps running and making model calls until every scorer in the experiment is stopped. In a shared workspace, abandoned scorers keep costing money, so delete the ones nobody needs.
+
+== ch12 | Quiz: resuming a scorer
+
+[p042 K36 K17]
+Quiz. You stopped a safety scorer last week, in another notebook. How do you resume it at fifty percent? Option A: call update on it with a sample rate of zero point five. Option B: fetch it with get scorer, then start it with a sample rate of zero point five, and reassign. Option C: register it again under the same name. Option D: run backfill scorers on it.
+
+[pause 5]
+
+[p043 K36 K17]
+B. It lives in another session, so you fetch it by name. A stopped scorer resumes with start. Update only works on an active scorer, registering again clashes with the unique name, and backfill scores old traces but doesn't resume monitoring.
+
+== ch13 | Who the monitoring job runs as
+
+[p044 K18]
+Now the operational rules, which make excellent troubleshooting questions. The monitoring job runs as the user who registered the first scorer on the experiment. That user needs CAN USE on the SQL warehouse and CAN EDIT on the experiment.
+
+[p045 K18]
+If the traces live in Unity Catalog, the job reads them through a SQL warehouse, so set the warehouse on the experiment with set databricks monitoring sql warehouse id, before registering any scorer. It's saved as an experiment tag, which the job reads. Setting the warehouse environment variable in your notebook is not a substitute, because the job runs separately and never sees your process; skip the step and jobs fail with an error about the missing tag.
+
+[p046 K18]
+Scorers run on serverless compute under the workspace's default serverless budget policy. If an admin has disabled that policy, registering a scorer fails with PERMISSION DENIED until you set a budget policy on the experiment.
+
+== ch14 | Judging whole conversations
+
+[p047 K19]
+Chat apps need one more tool. Here's the course's example, three turns from one user. I need to cancel my hotel in Barcelona. No, I said cancel. I've asked twice, this is frustrating. A per-trace Safety judge passes every single response. Nothing looks wrong one trace at a time. Yet the conversation is a failure. It's like grading a phone call by reading each sentence on its own card: every card is polite, and the customer still hung up angry.
+
+[p048 K19]
+Multi-turn judges evaluate the whole session: User Frustration, which looks for repeated questions, escalation language and confusion; Conversation Completeness; Conversational Safety, which you'd run on every session; and others. None needs ground truth, they're still experimental, and their assessment attaches to the first trace of the session. In a make judge template, the conversation variable can combine only with expectations.
+
+[p049 K19]
+What counts as a session? The traces that share the trace metadata key mlflow dot trace dot session. Set it with update current trace, passing a session id and a user, or the same keys in a metadata dictionary, or wrap the code in mlflow dot tracing dot context, from MLflow three point eleven. A session counts as complete after five minutes of inactivity, a buffer you can configure. One caution: the course's tracing demo groups turns with a span attribute called session id, which is fine for browsing, but production multi-turn judges key off the trace metadata, not a span attribute or a tag.
+
+== ch15 | Scoring the past, and querying with SQL
+
+[p050 K20]
+Metric backfill applies a new scorer to traces logged before it existed, without re-sending the original requests. The function is backfill scorers, and note the package: databricks dot agents dot scorers, not mlflow. The scorers must already be registered and started.
+
+[p051 K20]
+You can pass a list of scorer names, which uses their registered rates, or Backfill Scorer Config objects with custom rates and a time window. With no start or end time, backfill covers only the last seven days; with only an end time, it starts one day before it. It returns a job id and runs as a separate Metric Backfill Computation Job, which takes a few minutes. Best practices: test on a narrow time window first, lower the rates for expensive judges, and check the names with list scorers. Keep the two ideas apart: start scores new traces on a schedule, backfill scores history once.
+
+[p052 K21]
+With traces in Unity Catalog, assessments are queryable with SQL. The trace metadata view has the same traces without span data, so it's faster when you only need sessions, users and assessments; the unified view adds detail such as duration. Expand the assessments array with LATERAL VIEW explode, and skip the errored assessments, those where the scorer itself failed.
+
+== ch16 | Quiz: last month's traces
+
+[p053 K36 K20]
+Quiz. A new hallucination judge must score last month's production traces. What do you do? Option A: re-send last month's requests to the agent. Option B: register and start the scorer, then run backfill scorers with a start time a month back. Option C: run backfill scorers on an unregistered judge. Option D: set the trace sampling ratio to one.
+
+[pause 5]
+
+[p054 K36 K20]
+B. Backfill needs a registered, started scorer, and without a start time it covers only seven days.
+
+== ch17 | Unity Gateway: one front door
+
+[p055 K22 K01]
+Objective six point two point five is the gateway. The exam guide calls it the A I Gateway; current docs call it Unity Gateway. It sits in front of language model endpoints, and also M C P servers and coding agents such as Cursor, Claude Code and Codex, and adds governance with no code change. Without it, every app would build its own access control, guardrails and logging. It also lets M C P tools run on behalf of the user, and standardises approved models across workspaces.
+
+[p056 K22]
+Think of an office building's front desk. Every visitor passes one desk, which checks badges, limits how many people go up at once, logs who visited whom, and redirects visitors when a floor is closed. Nobody on the upper floors has to change how they work.
+
+[p057 K25]
+The gateway's features, one by one. Guardrails filter unsafe input and output and can mask sensitive data. Traffic splitting supports A B tests and gradual rollouts across model backends. Fallbacks send a request to the next model when one returns four twenty-nine or a five hundred error, with up to two fallbacks in the chain, and whichever model returns two hundred, the request is logged.
+
+[p058 K27]
+Course fifty-eight fifty-six adds the newer building block: the model service. A model service is a Unity Catalog securable, defined once in a catalog and schema, shared across the metastore, discoverable in Catalog Explorer, and permissioned centrally, replacing per-workspace endpoints with duplicated permissions. The code just names the service, for example with the Databricks OpenAI client and use a i gateway set to true, so changing limits or guardrails needs no code change. Its detail panel even shows D B Us per million tokens. And the course diagram shows budget policies with a hard spend cap and chargeback: a consumer that hits fifteen thousand dollars of a fifteen thousand dollar budget is blocked.
+
+== ch18 | Rate limits and usage tables
+
+[p059 K23]
+Rate limits come in two units: queries per minute and tokens per minute. You set them for the whole endpoint, per user, which is the default, for a specific user or service principal, or for a user group. A user-specific limit overrides the group limit. If both a query limit and a token limit apply, the stricter one wins. Going over returns HTTP four twenty-nine. Token-per-minute limits can't be applied to custom model or agent endpoints. And an endpoint takes up to twenty limits, five of them for groups.
+
+[p060 K24]
+Usage tracking writes token counts for every request to the system table system dot serving dot endpoint usage. Join it to served entities, on the served entity id, to see which model served each request. Records usually arrive within an hour. To attribute cost, send a usage context map with each request, such as team or project, up to ten kibibytes. Only account admins can query these system tables by default. In the new Unity Gateway, usage tracking is on by default, and cost also shows up in the billable usage system tables, by model service, model, principal and tag.
+
+[p061 K24 K31]
+A typical cost query sums input and output tokens over the last thirty days, grouped by the team key from usage context and by model, sorted by output tokens, which are usually the expensive part. That's chargeback: every team sees its own bill.
+
+== ch19 | The agent endpoint trap
+
+[p062 K26]
+Here's the trap that catches people. Gateway features differ by endpoint type. Payload logging works everywhere, including agent endpoints. But usage tracking, rate limits and guardrails are not available on agent endpoints. So to cap token spend for an agent deployed with the Agent Framework, put rate limits and usage tracking on the endpoints the agent calls, such as the Foundation Model A P I endpoint, and keep inference tables and traces on the agent endpoint itself.
+
+[p063 K36 K26]
+Quiz. An agent deployed with the Agent Framework needs per-user token limits. Where do you configure them? Option A: on the agent endpoint's gateway settings. Option B: on the Foundation Model endpoint the agent calls, through the gateway. Option C: in the inference table. Option D: in the evaluation dataset.
+
+[pause 5]
+
+[p064 K36 K26]
+B. Rate limits aren't supported on agent endpoints, so you govern the model endpoint behind the agent.
+
+== ch20 | Cost: match the lever to the workload
+
+[p065 K28 K01]
+Objective six point two point three is cost, and cost questions usually hide one lever that matches the shape of the workload. Pay-per-token Foundation Model A P Is cost nothing when idle, so they suit development, spiky or low-volume traffic. Provisioned throughput reserves capacity with guaranteed throughput, for steady high-volume production or a fine-tuned model. You pay for it whether or not it's used, so it's wasteful for sporadic traffic. It's taxi versus company car: a taxi costs nothing while you're at your desk, a company car pays off only if you drive every day.
+
+[p066 K29]
+For a large offline job, such as summarising a million tickets overnight, use batch inference with ai query from SQL or a job, running the model over a table instead of calling a real-time endpoint row by row. It's cheaper and simpler.
+
+[p067 K30]
+Scale to zero saves money on dev and test endpoints, but the cold start makes it wrong for latency-critical production. For any workload, choose the smallest model that clears the quality bar, or route easy requests to a small model. And send fewer tokens: shorter system prompts, fewer and smaller retrieved chunks by lowering num results, output length limits, and caching repeated answers.
+
+[p068 K31]
+Then the governance controls: per-user or per-group rate limits to stop runaway usage, usage context tags with the usage and billing system tables for chargeback, and serverless budget policies to tag serverless spend. Finally, sample expensive monitoring judges, at around ten percent, instead of scoring every trace. Monitoring has a cost too.
+
+== ch21 | Quiz: forty questions a day
+
+[p069 K36 K28]
+Quiz. An internal H R assistant gets about forty questions a day, at random times, and users expect an answer in the chat. What's the cheapest serving option? Option A: a provisioned throughput endpoint. Option B: a pay-per-token Foundation Model A P I. Option C: a nightly ai query batch job. Option D: a self-hosted G P U endpoint, always on.
+
+[pause 5]
+
+[p070 K36 K28]
+B. The traffic is sporadic, so reserved capacity would sit idle. A nightly batch can't answer interactive questions, and an always-on G P U is the most expensive of all.
+
+== ch22 | Lumen Bank, step by step
+
+[p071 K02 K24]
+Back to Lumen Bank. Step one: who drives the token growth? The engineer queries system dot serving dot endpoint usage, joined with served entities and grouped by the team tag in usage context. One team stands out.
+
+[p072 K02 K29]
+Step two: that team runs a nightly script that calls the agent for two hundred thousand documents. It moves to an ai query batch job over the documents table. Step three: per-user and per-group token limits go on the Foundation Model endpoint, through the gateway, not on the agent endpoint.
+
+[p073 K02 K30 K08]
+Step four: the slow answers. The inference table and traces show the slow requests, and their retrieval spans reveal num results set to fifty. Fifty chunks per question bloat every prompt. It drops to eight, and both latency and tokens fall.
+
+[p074 K02 K16 K03]
+Step five: compliance. Safety is registered and started at a sample rate of one point zero, and Retrieval Groundedness at zero point two, in production monitoring. Step six: ungrounded traces go into the evaluation dataset, and mlflow dot genai dot evaluate runs again before the next release. The bill is back to normal, and compliance gets a weekly groundedness trend.
+
+== ch23 | One loop, governed end to end
+
+[p075 K32]
+Zoom out to the loop course fifty sixty-two draws. Offline evaluation is for quality gates, A B comparisons, hypothesis tests and rapid iteration, and its datasets go stale. Online evaluation is for a generalization check, do offline results hold in production; drift detection; user insight; and dataset mining. Its limits: users may hit failures first, root causes are harder to attribute, and it needs production infrastructure. Online brings auto scoring, sampling, alerting on quality thresholds, and trace inspection.
+
+[p076 K32 K33]
+The course's feedback app shows the loop in seven moves. A user asks the assistant. The app logs a trace. The user picks yes or no, with a comment, saved on the trace as a user feedback assessment. The developer uses search traces to find the no answers for the evaluation dataset, fixes the agent, reruns evaluate, and registers a new version and moves the champion alias. Reviewers need only CAN USE on the app, not edit rights on the experiment. And whenever judges run on real traffic, check whether you agree with the judges; in the lab, a vague flight conversation should be flagged incomplete, and if the judge passes it, fix the judge.
+
+[p077 K32]
+Unity Catalog governs the whole loop. Agent registration tracks every dependency, vector indexes, functions and endpoints, and aliases such as champion handle promotion. Datasets are versioned. Traces are queryable with SQL. And lineage links datasets, metrics and versions.
+
+== ch24 | Traps
+
+[p078 K35 K03 K26]
+The traps. Using Correctness as a production monitoring judge when there's no ground truth. Putting rate limits or guardrails on a Databricks agent endpoint. Choosing provisioned throughput for a few hundred requests a day. Calling a real-time endpoint row by row for a nightly million-row job instead of ai query.
+
+[p079 K35 K16 K07]
+Scoring every trace with an expensive judge when sampling would show the same trend. Expecting inference tables to show data instantly, or to log payloads over one mebibyte. Using scale to zero on a latency-critical endpoint.
+
+[p080 K35 K17 K14 K12 K20]
+Calling stop without reassigning. Calling update on a stopped scorer. Granting ALL PRIVILEGES on the trace tables and expecting monitoring to work. Filtering search traces with status equals ERROR, without the trace prefix. And expecting backfill to cover all history by default, when it covers seven days.
+
+== ch25 | If you remember only five things
+
+[p081 K03 K07]
+One. Evaluation gates releases on a curated dataset; monitoring scores a sample of live traffic with judges that need no ground truth. Inference tables and traces capture that traffic; turn failures into new evaluation rows.
+
+[p082 K15 K17]
+Two. Scorers go register, then start, then update or stop, then delete scorer, and you reassign every time; stopped scorers resume with start.
+
+[p083 K16 K18]
+Three. Safety at a hundred percent, language model judges at five to twenty percent, tuning at thirty to fifty; the job runs as the first registering user, and it needs the warehouse set on the experiment.
+
+[p084 K23 K24 K26]
+Four. The gateway adds rate limits, guardrails, usage tracking, payload logging and fallbacks, but agent endpoints get only payload logging, so govern the model endpoints the agent calls.
+
+[p085 K28 K29]
+Five. Sporadic traffic means pay-per-token, steady high volume means provisioned throughput, and a nightly job over a table means ai query batch inference.
+
+== ch26 | What's next
+
+[p086 K01]
+That completes the evaluation and monitoring domain, and with it every exam objective, from designing an application to keeping it healthy and affordable. Next comes the Databricks one-oh-one track, starting with the big picture: what the platform is, how the lakehouse fits together, and where every item in your workspace sidebar lives, so the names in these lessons turn into places you can click.

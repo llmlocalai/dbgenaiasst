@@ -1,0 +1,151 @@
+== ch00 | Databricks one-oh-one, lesson three. Unity Catalog
+
+[p001 K02]
+Databricks one-oh-one, lesson three. Unity Catalog: catalogs, schemas, tables and permissions. This is the heart of Databricks. Once this clicks, most of the platform clicks.
+
+[p002 K17]
+Our scene. The hackathon team pulls aviation data, federal aviation records and carrier data, into notebooks, using ad hoc file paths that only their authors understand. One teammate's copy is from last week, another's from yesterday, and nobody can say who's allowed to see the passenger details. You want governed, discoverable tables that everyone reads from. By the end of this lesson you'll know exactly how to build that home.
+
+== ch01 | Why Unity Catalog exists
+
+[p003 K01]
+Before twenty twenty-two, every Databricks workspace had its own Hive metastore: a per-workspace list of tables, with permissions set separately in each workspace, and storage access often granted through credentials shared by a whole cluster. Three workspaces meant three copies of the truth, three sets of permissions, no lineage, and no way to govern files, models or features in the same place.
+
+[p004 K02]
+Unity Catalog, generally available in twenty twenty-two and the default for new workspaces since late twenty twenty-three, replaced that with one governance layer for each account region. One namespace: every data and A I asset has a three-level name. One permission model: standard SQL grant and revoke, inherited downward, plus attribute-based policies with tags. Automatic lineage: which notebook, job, dashboard or model read and wrote each table and column. And auditing: every access is recorded in system tables, such as the audit, query history and billing usage tables.
+
+[p005 K02]
+It also governs far more than tables: files in volumes, machine learning models, functions, feature tables, A I model services and M C P services behind Unity Gateway, skills, secrets, and since November twenty twenty-six, container images through the Artifact Registry.
+
+[p006 K01]
+You may still see a catalog called hive metastore in older workspaces. Treat it as legacy and move tables out of it, using the U C X migration tool, the SYNC command, or by altering a table to make it managed. Tables left there have no lineage and no cross-workspace grants.
+
+== ch02 | The hierarchy: a library
+
+[p007 K03]
+Think of a library. The metastore is the building, one per region, set up once by admins and invisible in SQL names. A catalog is a floor. It's the first part of every name, and a big unit of isolation; teams usually make one per environment, such as dev and prod, or one per business unit or source, such as finance or samples.
+
+[p008 K03]
+A schema is a bookshelf: a folder of related objects inside a catalog, often one per project, domain or data layer. In Databricks, schema and database mean exactly the same thing. And the books are the objects you actually use: tables, views, volumes, functions and models. Each one has a three-part name, such as prod dot sales dot orders. Write use catalog prod and use schema sales first, and you can say just orders.
+
+[p009 K04]
+Inside a schema you'll meet five table-like objects. A table stores data and is updated by your writes; it's the source of truth. It's Delta by default, and Iceberg is supported too, with managed Iceberg tables generally available since May twenty twenty-six. A view stores no data: it's a saved query, computed when you run it, useful to simplify or secure access. A materialized view stores a precomputed result and refreshes on a schedule or when sources change: great for fast dashboards.
+
+[p010 K04]
+A streaming table is updated incrementally by pipelines, perfect for ingestion. And a metric view defines business measures, such as revenue, once, in YAML, queried with the MEASURE function, so every dashboard, Genie Agent and BI tool uses the same definition of revenue.
+
+[p011 K04]
+Schemas hold non-table objects too. A volume is a governed folder of files, PDFs, images, CSVs, model artifacts, with a path that starts with Volumes, then the catalog, schema and volume names. A function is a SQL or Python function, which can also serve as an agent tool. A registered model is an MLflow model with versions and aliases; that's what the Models page in the sidebar lists. And newer objects include skills, secrets, feature definitions and model services.
+
+[p012 K05]
+Above the schema level, at the metastore, sit the plumbing objects: storage credentials, external locations, connections, shares, recipients, providers and clean rooms. You rarely touch them day to day, but they connect the catalog to storage and to outside systems, like the pipes behind a library's walls.
+
+== ch03 | Managed or external: who owns the files?
+
+[p013 K06]
+Every table's data is files in cloud storage. The question is who manages those files. A managed table or volume keeps its files in the managed storage location of the metastore, catalog or schema, or in Databricks default storage. Unity Catalog manages the layout, with automatic compaction, liquid clustering, predictive optimization and automatic clean-up. Dropping a managed table deletes the metadata and the files, though you can UNDROP it within seven days. Managed is the default choice for new data.
+
+[p014 K06]
+An external table or volume keeps its files at a path you choose, inside an external location. You manage the layout. Dropping it removes the metadata only; the files stay. Choose external only when other systems need files at a fixed path. It's the difference between a hotel room, where housekeeping tidies up and clears it when you check out, and your own flat, where you do the cleaning and your things stay when you leave.
+
+[p015 K07]
+To reach external paths safely, Unity Catalog builds a chain so that users never touch cloud keys. An AWS I A M role, a cloud identity that can reach a bucket, is wrapped in a storage credential. A storage credential plus a storage path becomes an external location, which you can grant on, with privileges such as READ FILES and CREATE EXTERNAL TABLE. And with that privilege, you create external tables or volumes there. People get catalog grants, never passwords.
+
+[p016 K08]
+Lakehouse Federation is a third way. A connection plus a foreign catalog lets you query Postgres, MySQL, Snowflake, BigQuery, SQL Server and others in place, still governed by Unity Catalog, without copying anything in. Dropping a foreign table deletes nothing in the source database.
+
+== ch04 | How GRANT really works
+
+[p017 K09]
+Unity Catalog permissions follow three simple rules. First, you need a path of USE privileges. To read prod dot sales dot orders, you need USE CATALOG on prod, USE SCHEMA on prod dot sales, and SELECT on the table, or on the schema or catalog above it. These are the keys to the floor and the shelf; without them, the book is out of reach.
+
+[p018 K09]
+Second, grants inherit downward. Granting SELECT on the schema prod dot sales to the analysts group covers every table in that schema, now and in the future. Third, owners, and anyone with MANAGE on an object, can grant on it, and account and metastore admins can do everything. The same rules reach agents: an agent's tools can only touch what the signed-in user or the service principal is allowed to.
+
+[p019 K10]
+The common privileges. BROWSE, on a catalog, lets people see metadata without reading data, and request access. SELECT reads; MODIFY inserts, updates and deletes. READ VOLUME and WRITE VOLUME do the same for files. EXECUTE lets you call a function, a model or a model service. CREATE TABLE and CREATE SCHEMA let you create children. And SHOW GRANTS tells you who has what. Always grant to groups, not individuals, and use service principals for jobs and apps.
+
+[p020 K11]
+Beyond grants, policies shape what comes back. Row filters hide rows, and column masks mask columns, per user; for example, a social security number shows as masked unless you're in a P I I readers group. Attribute-based access control, generally available since April twenty twenty-six, lets you write one policy using governed tags, such as pii equals ssn, and it applies to every tagged column across catalogs, and now to views and A I securables, including DENY policies. Finally, workspace-catalog binding limits which workspaces can see a catalog, for example prod only in the prod workspace.
+
+[p021 K19 K09]
+Quiz. A colleague has SELECT on prod dot sales dot orders, but still gets permission denied. What's missing? Option A: MODIFY on the table. Option B: USE CATALOG on prod and USE SCHEMA on prod dot sales. Option C: CAN MANAGE on their notebook. Option D: a new cluster.
+
+[pause 5]
+
+[p022 K19 K09]
+B. SELECT alone isn't enough. Without the keys to the floor and the shelf, the book is out of reach.
+
+== ch05 | Catalog Explorer, tab by tab
+
+[p023 K12]
+Click Catalog in the sidebar and Catalog Explorer opens. On one side is the tree of catalogs, schemas and objects, plus shortcuts: My Data, External Data with locations, credentials and connections, OpenSharing, and Clean Rooms. Open any table and you get tabs.
+
+[p024 K12]
+Overview shows columns, types, comments, tags, column popularity and health indicators such as freshness and completeness; Genie Code can draft the comments, in your chosen language. Sample Data previews rows, which needs compute and SELECT. Details shows the format, location, size, and whether it's managed or external. Permissions shows grants, with Grant and Request access buttons.
+
+[p025 K12]
+History is the transaction log: every write, with a version number you can time travel to, for example select from the table version as of twelve, or restore. Lineage shows the upstream and downstream tables, notebooks, jobs, dashboards, models and columns, and since November twenty twenty-six an impact analysis of who breaks if you change the table. Insights shows who queries it and how often. Quality shows data quality monitoring and anomaly detection. Registered models have their own tabs too, such as Overview, Lineage, Artifacts and Traces. And Unity Catalog wikis let teams write down what a table actually means.
+
+== ch06 | Designing catalogs and schemas
+
+[p026 K13]
+There's no single right layout, but two patterns cover most teams. The first is a catalog per environment, with a schema per layer or domain: dev dot sales bronze, dev dot sales silver, and the same in prod. Bind prod only to the prod workspace; developers get use and select on dev, and nothing, or read-only, on prod. The second is a catalog per domain, with a schema per layer: finance dot bronze, finance dot silver, finance dot gold, and the same for marketing.
+
+[p027 K14]
+Either way, data moves through the medallion architecture. Bronze holds raw data exactly as ingested: append-only, keeping history, possibly messy. Silver holds cleaned, de-duplicated, typed data, joined to reference data, with one row per real-world entity or event. Gold holds business-level aggregates and models for dashboards, metric views, machine learning features and agents. Think of a water plant: raw intake, filtered water, then bottled water on the shelf. Each hop is usually a pipeline or a job task, and Lineage then shows the whole chain.
+
+[p028 K14]
+Two built-in catalogs you'll see everywhere. samples holds read-only demo data, shared through OpenSharing since July twenty twenty-six. And the system catalog holds the system tables for audit, billing, lineage, query history, compute and jobs.
+
+== ch07 | What a table really is
+
+[p029 K15]
+Physically, a Databricks table is a folder of Parquet data files plus a transaction log: Delta Lake's delta log folder, or Iceberg's metadata. The log is what turns a pile of files into a real table. It gives you ACID transactions, so concurrent writers never corrupt each other, now including multi-statement and multi-table transactions. Time travel, to query older versions, and RESTORE to roll back. Schema enforcement, which rejects bad columns, and schema evolution, which adds new ones safely, plus type widening since March twenty twenty-six.
+
+[p030 K15]
+The log also makes MERGE, UPDATE and DELETE possible on files that are otherwise immutable. The change data feed exposes row-level changes, so downstream steps only process what changed. And performance features such as liquid clustering, deletion vectors, Photon and predictive optimization keep it fast. A good picture is a bank account: the files are the cash in the vault, and the transaction log is the ledger that says which notes belong to which version of the balance.
+
+[p031 K16]
+Iceberg is the other open table format. Unity Catalog supports managed Iceberg tables, foreign Iceberg tables, and an Iceberg REST catalog, so engines outside Databricks, such as Snowflake, Trino or Spark, can read and write governed tables. You rarely have to choose: Delta is the default, and UniForm can expose Delta tables as Iceberg. The practical consequence: Databricks isn't a database you load data into. It's engines and governance over open files you own.
+
+== ch08 | Building the aviation home
+
+[p032 K17 K13]
+Back to the hackathon. Step one: create a catalog called hackathon, or use one the admins give you, with three schemas: aviation bronze, aviation silver and aviation gold. Step two: create a managed volume called raw files in the bronze schema, and upload the source CSV and PDF files there, instead of scattered paths.
+
+[p033 K17 K10]
+Step three: ingest the files into bronze tables, clean them into silver, and aggregate into gold; the next lessons show how. Step four: grant USE CATALOG, USE SCHEMA and SELECT on the gold schema to the team group, and give MODIFY on bronze and silver only to the pipeline's service principal. People read; automation writes.
+
+[p034 K17 K11 K12]
+Step five: tag the sensitive columns as pii and add a column mask, and let Genie Code draft the column comments. Step six: open Lineage on a gold table and confirm the bronze, silver, gold chain. Now there's one copy, one name for every table, and one answer to who can see what.
+
+== ch09 | Traps
+
+[p035 K18 K09 K03]
+The traps. I granted SELECT on the table, but they still get permission denied. They also need USE CATALOG and USE SCHEMA. A schema and a database are different. In Databricks, they're synonyms.
+
+[p036 K18 K06 K01]
+Dropping an external table deletes the files. No, only managed tables delete files. Volumes are a separate file system. No, they're governed paths in Unity Catalog, backed by cloud storage. Hive metastore tables are governed like Unity Catalog tables. No lineage and no cross-workspace grants: migrate them. And the Catalog sidebar shows my workspace files. No: Catalog shows securables; your Home folder is in the Workspace.
+
+== ch10 | If you remember only five things
+
+[p037 K03]
+One. Every asset has a three-part name, catalog dot schema dot object, under one regional metastore.
+
+[p038 K04]
+Two. Schemas hold tables, views, materialized views, streaming tables, metric views, volumes, functions and models.
+
+[p039 K06 K07]
+Three. Managed is the default, and dropping it deletes files, with UNDROP for seven days; external keeps files, through the chain of I A M role, storage credential and external location.
+
+[p040 K09 K11]
+Four. Reading needs USE CATALOG, USE SCHEMA and SELECT; grants inherit downward; grant to groups, and let masks and tag policies protect sensitive columns.
+
+[p041 K14 K15]
+Five. Design with bronze, silver and gold, and remember a table is Parquet files plus a transaction log.
+
+== ch11 | What's next
+
+[p042 K02]
+Next, in lesson four: the engines. Compute and SQL warehouses, classic and serverless, all-purpose and job clusters, policies and pools, and how to pick the right machine for each kind of work without wasting money.

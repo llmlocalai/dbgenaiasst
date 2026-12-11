@@ -1,0 +1,252 @@
+== ch00 | Lesson 1.3. Agent tools and Agent Bricks
+
+[p001 K01 K02]
+Lesson one point three. Agent tools and Agent Bricks.
+
+[p002 K37 K08]
+Harbor Outfitters sells outdoor gear online. Last spring they launched a returns assistant, and in its first week it did something nobody expected. A customer wrote, my tent arrived torn, I want my money back. The assistant was friendly, fast, and confident. It issued a full refund within seconds. The tent had been bought fourteen months earlier, well outside the return window. The policy was right there in the documents. The assistant simply never looked at it before it acted.
+
+[p003 K03 K07]
+Nothing was wrong with the model. It was smart enough. What was wrong was the tools: what they were called, how they were described, and the order in which the assistant was allowed to use them. That is what this lesson is about. How you describe tools so a language model picks the right one, how you order them so an agent looks before it leaps, and when you can skip most of the code entirely and use a ready-made agent from Agent Bricks.
+
+== ch01 | Where this lesson fits, and what makes something an agent
+
+[p004 K01 K02]
+This lesson covers two objectives in the Design domain. Objective one point three point one asks you to define and order tools that gather knowledge or take actions, for multi-stage reasoning. Objective one point three point two asks you to determine how and when to use Agent Bricks. The exam guide names three of them: Knowledge Assistant, the Multi-Agent Supervisor, and Information Extraction.
+
+[p005 K13]
+First, a definition, because the word agent gets stretched to cover almost anything. An AI agent is a software system that perceives its situation, makes decisions, and takes actions toward a goal. A plain call to a language model maps one prompt to one response, and that's it. An agent wraps the model in a loop.
+
+[p006 K13]
+Think of the difference between a reference librarian who answers from memory and a research assistant you send off with a task. The research assistant can reason and plan, breaking the goal into steps instead of answering in one shot. They use tools: they search the catalog, query a database, phone a supplier. They observe and adapt: they read what came back, decide the next step, and keep going until the goal is met. And a good one stays grounded, working from the actual records rather than guesses.
+
+[p007 K13]
+The courses test this with a simple pattern. If a system takes a goal, makes a plan, uses tools, and adapts to what it finds, it's an agent. Not an E T L pipeline, which follows a fixed script. Not a chatbot, which only talks. And not a fine-tuned model, which is still one prompt in and one response out.
+
+== ch02 | How a language model sees a tool
+
+[p008 K03]
+Here's the single most important fact in this lesson. The language model never sees your tool's code. It sees exactly three things: the tool's name, its description, and its parameter schema. When a request comes in, the model reads those descriptions and matches the request against them, a bit like a new hire choosing which colleague to email based only on their job titles in the company directory. So writing a tool definition is not plumbing. It's prompt engineering.
+
+[p009 K04]
+That leads to a handful of rules. Name tools clearly and specifically. Get order status, not tool two, and not query. Describe what the tool does, when to use it, when not to use it, and what it returns. For example: returns shipping status for one order id; use after you have an order id; does not return refunds. That last sentence prevents a whole class of mistakes.
+
+[p010 K04]
+Type the parameters with a JSON schema and describe each one, including formats and allowed values. Order id is a string of ten digits. Room type is one of three values. Make it explicit which parameters are required and which are optional. Then return compact, structured results, a small JSON object with exactly the fields the next step needs, rather than a raw page of text that burns the context window.
+
+[p011 K04 K15]
+Finally, keep the toolset small and non-overlapping. Two tools with similar descriptions cause wrong choices, just as two colleagues with the same job title get each other's emails. And dozens of tools dilute the model's attention. If you need many tools, group related ones behind a sub-agent, so each agent only sees a few.
+
+[p012 K28]
+One more habit from the course demos: when a tool fails, it should say so clearly rather than crash. A pricing tool that receives a negative number should return a small structured error message, something like an error field saying price must be a positive value. The agent can read that, recover, and ask the user for a correct number. A stack trace teaches it nothing.
+
+[p013 K20]
+The courses make this vivid with a lab. You're handed a tool that estimates the yearly revenue of a rental listing. Its parameters are named p one, p two, and p three. Its description is two words long. And its docstring is out of date: it says p one is the price, but the code actually uses p one as the number of bedrooms. Here's the twist. The function's logic is correct. The problem is entirely in the documentation. And when documentation is wrong, the agent doesn't hesitate. It confidently follows it, passing the price where the bedrooms should go.
+
+[p014 K20]
+The fix is to rewrite the signature and the docstring, not the logic. Descriptive names: nightly price U S D, number of bedrooms, room type. Type hints on every parameter and on the return value. A structured docstring that says what the function is for, when to use it, and which room type values are allowed. And output formatted as text an agent can easily read. Then you re-register the function in Unity Catalog with replace set to true, and check it through the M C P server. The next time the model is asked the same question, it passes the nightly price, the bedrooms, and a room type from the allowed list, all taken correctly from the question. The lab's summary is worth memorizing: good documentation means clear names, detailed descriptions with examples, and business context.
+
+[p015 K03 K04]
+Let's check that it stuck. An agent keeps calling a search orders tool when users ask about refunds, though a separate refund status tool exists. Both tools are described as, looks up order information. What is the best first fix? Option A: switch to a larger model. Option B: rewrite both descriptions to say what each returns, when to use it, and when not to. Option C: add more examples to the system prompt. Option D: merge both tools into one.
+
+[pause 5]
+
+[p016 K03 K04]
+The answer is B. The model chooses tools only from their names, descriptions, and parameter schemas. When two descriptions are identical, no model can tell them apart. A bigger model is guessing between the same two job titles. Fix the descriptions first.
+
+== ch03 | Two families of tools, and four common patterns
+
+[p017 K05]
+For the exam, tools come in two families. Knowledge-gathering tools read. A retriever over documents, a Genie space or a SQL warehouse over tables, a feature lookup, a web search. They have no side effects, so they're safe to retry, and they belong early in a plan, when you're collecting facts.
+
+[p018 K05]
+Action tools change the world. Create a ticket, issue a refund, send an email, update a record. Think of the difference between reading a bank statement and wiring money. Reading can happen a hundred times with no harm. Wiring needs a confirmation, a permission check, and a record of who did it. So action tools need confirmation from the user or a human reviewer for anything costly or irreversible, they need execute grants, they should be idempotent so a retry doesn't refund twice, and they should leave an audit log. They belong late in the plan, after the decision.
+
+[p019 K17]
+The Databricks agent course groups tools into four common patterns. One: structured data retrieval, querying SQL tables, using a Genie space, a Unity Catalog SQL function, or the Databricks SQL M C P server. Two: unstructured data retrieval, searching documents for RAG, typically an AI Search index, formerly Vector Search, reached through M C P. Three: a code interpreter, which runs Python for calculations; the built-in one is system dot A I dot python underscore exec. Four: external connections to services and APIs, such as a Unity Catalog connection to Slack or an external M C P server.
+
+== ch04 | Building tools on Databricks
+
+[p020 K06]
+On Databricks, the governed way to register a tool is a Unity Catalog function. You write a SQL or Python function inside a catalog and schema. Its comment becomes the description the model reads. Access is controlled with the execute permission. And the same function can then be used from the Agent Framework, from the managed M C P servers, and from the AI Playground. Governed, discoverable, permission-checked, and auditable, all in one place.
+
+[p021 K18]
+The course demo walks through this. You install the unitycatalog A I package, with the databricks extra. Then you create a SQL function that calculates the average listing price for a neighborhood. Notice where the documentation goes: a comment clause on the function itself, and a comment on each parameter. Those comments are what the model will read. Called for the Mission neighborhood, it returns one hundred eighty-eight point six two five.
+
+[p022 K18]
+The Python tool follows five rules so that Unity Catalog can infer its interface. Explicit type hints. Types that Spark understands. A Google style docstring. Imports placed inside the function body, because the function runs in isolation. And an explicit return type. You register it with the Databricks function client, using create python function with replace set to true, and test it with execute function. For listing nine five eight, it returns the description, five hundred thirty-four reviews, and a rating of four point eight nine stars.
+
+[p023 K18]
+Next, the agent discovers these tools through the managed M C P server for that schema, instead of hard-coding names. Listing the tools shows every function in the schema, each named catalog, double underscore, schema, double underscore, function. In a notebook you first call nest asyncio dot apply, because the M C P client runs asynchronously underneath. And pick the tool by name, never by its position in the list, because the order is not guaranteed. The course's rule of thumb: SQL functions for data analysis, Python functions for external integrations and complex logic.
+
+[p024 K19]
+Then comes the satisfying part, in the AI Playground. You choose a tools-enabled model, which matters, because not every model can call tools. You add tools, up to twenty, by browsing the M C P servers and Unity Catalog functions. The prompt: compare the average price in the Mission with the details of listing nine five eight. Without tools, the model can only ask you for the data. With tools, it calls the Python tool for the listing, calls the SQL tool for the neighborhood average, and combines both into one answer. Same model. The tools made it useful.
+
+== ch05 | Ordering tools for multi-stage reasoning
+
+[p025 K07]
+Back to Harbor Outfitters and the torn tent. Most real requests need several tools in sequence, where each step's output is the next step's input. The exam gives you a scenario and asks for the right order. The general rule fits in four words: gather, decide, act, confirm. Expanded, it's five steps.
+
+[p026 K07]
+Step one, identify the entity. Work out who or what the request is about: look up the customer id from the email address, or the order id from the description. Step two, gather knowledge. Read the return policy, query the order history, check inventory. Independent lookups can run in parallel if the framework allows. Step three, reason and decide. The model compares the facts with the policy and plans the action, and if something is missing, it asks the user. Step four, act, with validated parameters, ideally after the user or a human reviewer confirms anything irreversible or costly. Step five, verify and respond. Read back the result, the refund id or the ticket number, and tell the user, citing your sources.
+
+[p027 K07 K05]
+It's how a careful pharmacist works. Who is this patient? What does the prescription say, and what else are they taking? Is it safe? Only then, hand over the medicine, and confirm the instructions. Nobody wants a pharmacist who hands over pills first and checks the chart afterwards.
+
+[p028 K08]
+The wrong answers on the exam break this order in predictable ways. Acting before checking eligibility, like issuing the refund before reading the policy, exactly what Harbor Outfitters' first version did. Calling a tool that needs an id before the id has been looked up. Sending a notification before the record is actually updated. Or retrieving documents after the answer has already been generated, which is decoration, not grounding.
+
+[p029 K09]
+How does the agent move through the steps? Three styles. The ReAct pattern, reason, act, observe, repeat, lets the model choose the next tool after seeing each result. It suits open-ended tasks. A fixed chain, always retrieve, then generate, is cheaper and more predictable when the steps never change. And a planner agent writes the whole plan first, then executes it. That helps with long tasks, but it must re-plan when a step fails. Whatever the style, cap the number of iterations and add a stop condition, so a confused agent can't loop forever, spending money on every lap.
+
+[p030 K39 K07]
+Let's check that it stuck. An agent must refund a customer who emails about a damaged item. Which tool order is correct? Option A: create refund, then lookup customer, then read policy. Option B: lookup customer, then read policy, then create refund after confirmation. Option C: read policy, then create refund, then lookup customer. Option D: send email, then create refund, then lookup customer.
+
+[pause 5]
+
+[p031 K39 K08]
+The answer is B. Identify the customer, check eligibility against the policy, then act once confirmed. Every other option acts before it knows who the customer is or whether the refund is allowed.
+
+[p032 K07 K09]
+Chapter recap. Identify, gather, decide, act, verify. Knowledge tools early, action tools late and confirmed. ReAct for open-ended work, a fixed chain when the steps never change, a planner for long tasks, and always a cap on iterations.
+
+== ch06 | One agent or many
+
+[p033 K14]
+As Harbor Outfitters added features, someone proposed giving the assistant every tool in the company. That raises a design question the courses answer clearly: start with a single agent. A single agent works well while the tool count stays modest, about eight to ten tools as a rule of thumb, while the domain is focused, the prompt is coherent, and one team owns it. It also has the lowest latency, because there are fewer model calls.
+
+[p034 K14]
+Split into several agents when you see the warning signs. The agent picks the wrong tools. The instructions grow long or start contradicting each other. The work spans several domains. You need to isolate failures so one broken capability doesn't take down the rest. Or different teams own different capabilities and need to change them independently.
+
+[p035 K14 K15]
+The usual design is called supervisor and worker, also known as router and delegate. The supervisor reads the intent of each request and delegates it to the right worker, or handles a simple request itself. The worker runs its specialized tools. Then the supervisor synthesizes the reply. Think of a hospital front desk that routes you to cardiology or orthopedics. Each worker gets a focused role, its own instructions, and just one or two tools, and specialized agents like that choose tools more accurately. The price is extra routing calls, which add latency and token cost.
+
+[p036 K27]
+Databricks' ebook on operationalizing agent fleets frames where this is heading. Teams often split work across a document analysis agent, a data retrieval agent, and a synthesis agent, all under shared guardrails and shared metrics. Claims, service, and support organizations are natural fits, because their rule-driven processes already span CRMs, policy systems, and knowledge bases. The leadership lesson: avoid architectures where every new agent needs a new stack. One governed platform makes each new agent easier to understand, control, and improve.
+
+[p037 K14]
+Let's check that it stuck. One agent has about twenty tools across finance, H R, and I T. It keeps picking the wrong tool, its prompt has conflicting instructions, and three teams own the tools. What should you do? Option A: fine-tune the model on tool calls. Option B: write a longer, more detailed prompt. Option C: decompose into a supervisor with domain worker agents. Option D: switch to a model with a larger context window.
+
+[pause 5]
+
+[p038 K14]
+The answer is C. Tool-selection errors, conflicting instructions, and separate team ownership are exactly the three signals for splitting into a supervisor with workers. A longer prompt makes the conflicts worse, and a bigger window doesn't fix overlapping tools.
+
+== ch07 | Agent Bricks: agents you describe instead of code
+
+[p039 K02 K31]
+Now the second objective. Agent Bricks builds task-specific agents from a declarative description. You describe the task and point at your data, and Databricks builds the agent, evaluates it, optimizes it, and creates a serving endpoint. It's like ordering a kitchen from a fitter rather than building the cabinets yourself. The exam names three bricks.
+
+[p040 K31]
+The first is the Knowledge Assistant, a question-answering chatbot over documents that answers with citations. Its sources can be files in a Unity Catalog volume, such as PDF, Word, PowerPoint, text and Markdown, a Unity Catalog table of files, or an existing AI Search index. You can attach up to ten sources, each with its own description. You add instructions for tone and format. And subject-matter experts improve it in the Examples tab, by labeling questions with natural-language guidelines, like, always mention the return window in days.
+
+[p041 K32 K26]
+The second is Information Extraction. It turns unstructured documents, or a text column, into JSON that matches a schema you define, or that it generates from your description. It can add citations and confidence scores. You evaluate it against a labeled ground-truth table, field by field, with precision, recall, and F one. And you run it at scale with the A I extract SQL function inside a Lakeflow job. Use it for invoices, contracts, claims, or emails, anywhere you need fields, not a chat. A quiz detail: when A I extract is given the content and a list of field names, the result is a structure, and you read the vendor as the result, colon, response dot vendor.
+
+[p042 K33]
+The third is the Supervisor Agent, which the exam calls the Multi-Agent Supervisor. It coordinates up to fifty subagents and tools: Genie spaces, Knowledge Assistant endpoints, other agent endpoints, Unity Catalog functions, and M C P servers. It routes each request using the descriptions you write, so those descriptions matter as much as tool descriptions do. And access control is built in: each user can only reach the subagents and data they're allowed to use. Use it when one entry point must answer across documents and structured data.
+
+[p043 K36 K23]
+The current Agent Bricks family also includes a Classification brick, which labels documents into categories. The course gives a simple picking rule. Questions and answers over documents: Knowledge Assistant. Orchestrating many sources: Supervisor Agent. Labeling documents: Classification. Pulling fields out of documents: Information Extraction.
+
+[p044 K23]
+Every brick follows the same lifecycle. Specify: pick the brick, define the task and users, prepare the Unity Catalog resources, and set success metrics. Configure and evaluate: set up sources or subagents, test in the Playground with MLflow Tracing, and score with judges. Improve continuously: deploy the endpoint, monitor production traces, collect S M E feedback, align the judges with expert opinion, update sources, instructions, and routing, and re-run the evaluations.
+
+[p045 K39 K32]
+Let's check that it stuck. Finance needs the vendor name, total, and due date from thirty thousand PDF invoices loaded into a table every week, with minimal code. What fits? Option A: Knowledge Assistant. Option B: Supervisor Agent. Option C: Information Extraction, run with A I extract in a scheduled job. Option D: a custom ReAct agent.
+
+[pause 5]
+
+[p046 K32 K38]
+The answer is C. Information Extraction produces schema-conforming fields and scales in batch. A Knowledge Assistant answers questions in chat, it doesn't fill tables. A supervisor routes conversations. And a custom agent is far more code than the requirement allows.
+
+== ch08 | Inside a Knowledge Assistant
+
+[p047 K22]
+Let's open a Knowledge Assistant, the way the R A G course does. First, sources. Files in a volume suit document collections that change over time, like policies, manuals, and specs, though files over fifty megabytes are skipped automatically. The app's lesson page quotes a slightly different limit, about a hundred megabytes or five hundred pages, so expect the product to move. An AI Search index suits teams that already own the parsing, chunking, and indexing pipeline. And a Unity Catalog table of files works if it's a streaming table, or has Change Data Feed enabled, with a content column holding the file and a metadata structure with its path. In short, it can ingest Unity Catalog volumes and tables directly.
+
+[p048 K24]
+In the workspace, you find it on the Agents page, which has two tabs, Agents and M C Ps. Its Build tab holds the sources, up to ten, and the settings: optional instructions about format and tone, and a description of what the agent can do. Its Examples tab is where experts add labeled questions and guidelines, a process Databricks calls Agent Learning from Human Feedback. Along the top sit Permissions, Endpoint, Experiment, and Open in Playground.
+
+[p049 K24 K25]
+Ask it which listings are near Golden Gate Park, and a Thoughts panel shows its reasoning, like filtering to the highest-value documents. The answer comes with inline citations and a View Sources link back to each PDF. One warning from the demo: a Knowledge Assistant does retrieval over chunks of text, so if you ask which neighborhood has the most listings, the answer is only approximate. Counting questions belong to Genie or SQL, which can count every row.
+
+[p050 K24]
+To call it from code, the demo lists assistants with the workspace client, which returns each one's display name, its internal name, and its endpoint name. The endpoint is listed under the model type Agent Brick. Then it uses the standard OpenAI client, with the base URL set to your workspace host plus slash serving-endpoints, said in full, host, then serving endpoints. And it calls responses dot create, the Responses API, not chat completions. Turn on mlflow dot openai dot autolog first, and each call produces a trace showing the retriever step and the cited answer.
+
+[p051 K21]
+The course frames the bigger choice like this. The declarative path means you declare what you want, and the system optimizes how. Customization is driven by configuration and feedback, and optimization happens automatically through feedback loops and platform upgrades. The code-first path is essentially unlimited, but every improvement is manual tuning. A quiz scenario: production Q and A over standard operating procedure PDFs, needed in days, points to the managed option. A novel, tool-heavy agent points to code.
+
+== ch09 | The agent spectrum today, and what changed in 2026
+
+[p052 K35]
+Now an important update, because the product moved after the exam guide was written. As of December twenty twenty-six, Databricks marks the Knowledge Assistant and the Supervisor Agent as legacy. For new low-code agents it recommends Genie Agents, and for code-based agents, the Agent Bricks CLI. But the exam guide, dated March twenty twenty-six, still tests the three original bricks. So learn both: the exam names and the current names.
+
+[p053 K16 K10]
+Where does a Genie Agent fit? The course calls it a managed single agent with tool calling. Its main tool is text to SQL: it turns a natural-language question into a SQL query and runs it on a SQL warehouse, optionally augmented with trusted Unity Catalog functions you've registered. You don't write its orchestration loop, its prompt, or its retrieval code. Databricks does. The difference from a code-first agent is ownership. There, you wire the tools. Here, your job is to configure it well.
+
+[p054 K29 K30]
+Genie Agents can also search documents. In the demo, you point one at a Unity Catalog volume of PDFs, give the volume a clear description so Genie knows when to search it, and enable content search so the files get indexed. Then you ask questions in Agent mode and expand the citations to confirm each answer is grounded. One lesson from the demo: when a new invoice was dropped into the volume, the agent couldn't see it until the volume was synced, and triggering that sync needs CAN MANAGE permission on the volume.
+
+[p055 K10 K34]
+So the full spectrum, from managed to code-first, looks like this. The Knowledge Assistant, now legacy, where you bring your own index, choose the chunking, and attach up to ten sources. The Genie Agent, the recommended declarative option for data-aware agents. And custom agents, written in code with the OpenAI Agents SDK, LangGraph, or any Python, and hosted on Databricks Apps, the recommended host. Write code when you need custom control flow, unusual tools, strict latency or cost tuning, or integration logic the declarative options can't express.
+
+[p056 K10]
+New Beta platform features make the code-first end faster. An agent developer command line can produce a hello world custom agent in under ten minutes. There's managed memory and sessions, sandboxes for running code safely, and out-of-the-box tools and M C P servers for things like web search and code execution.
+
+[p057 K11]
+That command line is the Agent Bricks CLI, a package called databricks dash agentbricks, currently in Beta. Three commands carry you from nothing to deployed. Agentbricks init scaffolds a project from a template, either LangGraph or OpenAI. Agentbricks dev runs it locally, on localhost, port eight thousand. And agentbricks deploy ships it to the Databricks agent runtime, as an app named agent dash bricks dash, followed by your agent's name.
+
+[p058 K11]
+The heart of it is a file called agent dot toml. It declares the resources the agent needs: a memory store, a session store, tracing, and tools. You add these with commands like tools add, for example adding the built-in web search M C P server, memory bind, sessions bind, and tracing bind, at any time, not only at init. When you deploy, the CLI reads agent dot toml, creates the stores, and grants the app's service principal access to them. By default, the agent acts on behalf of the signed-in user; a flag switches it to act as the app's own service principal.
+
+[p059 K12]
+Already have an agent in LangGraph or the OpenAI Agents SDK? Running init with the existing flag prepares a migration. It writes an agent bricks migrate folder with instructions, a prompt, and a reference project, without touching your code or your workspace.
+
+== ch10 | Harbor Outfitters, done right
+
+[p060 K37]
+Let's rebuild Harbor Outfitters' assistant properly. The requirements: answer questions about a forty-page return policy, check a customer's order history in Delta tables, open a return label, and, a separate request from finance, turn every incoming supplier invoice into rows in a payables table. The team has two weeks and little Python experience.
+
+[p061 K37 K31]
+For the policy, a Knowledge Assistant over the policy PDFs in a Unity Catalog volume, so every answer comes with a citation. For order history, a Genie space over the orders tables. For the action, create return label is registered as a Unity Catalog function, with a clear description and execute granted to the agent's identity.
+
+[p062 K37 K33 K07]
+In front of everything sits a Supervisor Agent with precise descriptions for each subagent. Its routing follows the five-step order: look up the order, check the policy, and only then offer the label, after the customer confirms. The torn tent from fourteen months ago now gets a polite explanation of the return window, with a link to the policy page, instead of a refund.
+
+[p063 K37 K32]
+For finance, Information Extraction with an invoice schema, then A I extract running in a scheduled Lakeflow job to fill the payables table. All of it fits in two weeks, with very little Python. And if they started today, they'd likely use a Genie Agent in place of the legacy pieces, but on the exam, this is the answer.
+
+== ch11 | Traps
+
+[p064 K38]
+Now the traps. Each one is a wrong answer that looks right. Trap one: vague tool names or missing descriptions, so the model can't tell tools apart. The fix is always better descriptions, not a bigger model.
+
+[p065 K08 K38]
+Trap two: calling the action tool before the knowledge tool that checks eligibility or policy. Trap three: calling a tool that needs an id before a lookup tool has produced the id.
+
+[p066 K38]
+Trap four: choosing a Knowledge Assistant when the requirement is structured fields for a table. That's Information Extraction. Trap five: writing a custom LangGraph agent when a Knowledge Assistant meets a requirement for the fastest option with the least code. Trap six: expecting a supervisor to route well when subagent descriptions are blank or overlapping.
+
+[p067 K25 K35]
+And two bonus traps from the 2026 courses. Asking a Knowledge Assistant to count things, which it can only approximate. And forgetting that the exam still uses the old names even though the product now calls those bricks legacy.
+
+== ch12 | If you remember only five things
+
+[p068 K03 K04]
+If you remember only five things from this lesson, make it these. One. The model chooses tools only from their name, description, and parameter schema. Write them like prompts, keep tools few and non-overlapping, and return compact, structured results.
+
+[p069 K05 K06]
+Two. Knowledge tools read and are safe to retry. Action tools change things and need confirmation, execute grants, idempotency, and an audit trail. On Databricks, register tools as Unity Catalog functions, where the comment becomes the description.
+
+[p070 K07 K09]
+Three. Order matters: identify, gather, decide, act, verify. ReAct for open-ended tasks, a fixed chain when the steps never change, and always a cap on iterations.
+
+[p071 K31 K32 K33]
+Four. The three exam bricks. Knowledge Assistant for cited answers over documents. Information Extraction for schema fields at scale, with A I extract in a job. Supervisor Agent, the Multi-Agent Supervisor, for routing across up to fifty subagents by their descriptions.
+
+[p072 K14 K35]
+Five. Start with one agent, and split into a supervisor and workers on wrong tool choices, conflicting instructions, or separate team ownership. And remember: today Databricks recommends Genie Agents and the Agent Bricks CLI, while the exam still asks about the original three.
+
+[p073 K01]
+In the next lesson, two point one, we move from agents to the data that feeds them: choosing source documents, extracting their content, and cleaning out the noise that quietly ruins retrieval.

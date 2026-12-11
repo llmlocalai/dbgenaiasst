@@ -1,0 +1,246 @@
+== ch00 | Lesson 1.2. From business goals to pipeline inputs, outputs and chains
+
+[p001 K36]
+Lesson one point two. From business goals to pipeline inputs, outputs, and chains.
+
+[p002 K36 K03]
+The chief operating officer of a regional insurer walks into a planning meeting and says one sentence: we need AI that helps our claims adjusters work faster. Then she leaves. That's it. That's the whole brief.
+
+[p003 K36]
+If you're the engineer in that room, what do you build? You could reach for the biggest model you can find, or the framework everyone's talking about this month. Plenty of teams do. And months later, they discover they've built a beautiful chatbot that nobody needed, while the real bottleneck, adjusters typing twelve fields out of a twenty-page PDF by hand, is still there.
+
+[p004 K03 K38]
+This lesson is about the work that comes before any tool is chosen. First, turning a fuzzy business goal into a precise description of what goes into the pipeline and what must come out. Second, choosing the chain components that connect the two. Get these right, and the architecture almost designs itself.
+
+== ch01 | Where this lesson fits on the exam
+
+[p005 K01 K02]
+This lesson covers two objectives in the Design domain. Objective one point two point one asks you to select chain components for a desired model input and output. Objective one point two point two asks you to translate business use case goals into a description of the desired inputs and outputs for the AI pipeline.
+
+[p006 K02 K01]
+By the end, you should be able to do three things. Write an input and output specification from a vague business request. Pick the chain components that turn a given input into the required output. And look at a proposed design and spot the missing piece, whether that's a retriever, an output parser, memory, or a guardrail. We'll start with the specification, because every later choice depends on it.
+
+== ch02 | The input and output contract
+
+[p007 K03]
+Business stakeholders describe outcomes, not pipelines. They say things like, reduce the time agents spend searching manuals. Your job is to turn that outcome into a concrete contract. Think of an architect meeting a family who say, we want a house that feels bigger. The architect doesn't start drawing. They ask how many people live there, how they cook, where the light comes from, and what the budget is. The drawing comes after. A useful contract for an AI pipeline answers six questions.
+
+[p008 K04]
+Question one: who is the user, and where do they ask? Support agents working in a web app. Customers in a chat window. An analyst in a notebook. Or, very often, nobody at all: a nightly job that runs while everyone sleeps.
+
+[p009 K05]
+Question two: what is the input? Its type, whether a free-text question, a document, an email, a table row, or an image. Its language, and its typical length. Its volume, measured in requests per minute, or in rows per night. And whether it contains sensitive data.
+
+[p010 K06]
+Question three: what knowledge is needed that the model doesn't already have? Private documents, tables, live systems. This one question decides a lot. Private documents point to retrieval. Questions over tables point to Genie. Live systems point to tools.
+
+[p011 K07]
+Question four: what is the output? Its form, which might be an answer with citations, a JSON record, a label, a summary, a SQL query, or an action that gets taken. Its consumer, meaning a person who reads it, or a system that parses it. And its length, language, tone, and required fields. The consumer matters enormously. A person needs readable text with citations. A system needs structured, validated output.
+
+[p012 K08]
+Question five: what are the constraints? Latency, meaning interactive, under a few seconds, or batch. Cost per request. The accuracy bar. Safety and compliance rules. And explainability and audit.
+
+[p013 K09]
+Question six: how will success be measured? With metrics such as answer correctness, groundedness, deflection rate, meaning how many questions get resolved without a human, extraction F1, or time saved. Here's the quiet superpower of this question. The success metrics you write down on day one become your evaluation dataset and your judges later. You're writing the exam before you build the student.
+
+[p014 K10]
+Let's apply it to the adjusters. Help claims adjusters process claims faster becomes this. Input: a PDF claim form, plus the adjuster's question. Knowledge: the policy wording, and the claimant's history table. Output: a JSON record of twelve fields, plus a cited answer to the question. Constraints: under five seconds per question, personal data masked, and every answer cites a policy clause. Success: field-level F1 above zero point nine five, and the rate at which adjusters accept the answers.
+
+[p015 K11]
+Writing this down exposes the right architecture. A batch input, with structured output and no user waiting, suggests A I query or A I extract running inside a job. An interactive question over documents suggests a RAG agent on a serving endpoint. And a need to change records suggests tools, with a confirmation step before anything is changed.
+
+[p016 K12]
+That batch versus interactive split is worth a moment, because the exam tests it constantly. An interactive pipeline takes one question at a time, aims for an answer in seconds, runs as an agent on a serving endpoint, and returns a chat answer with citations. A batch pipeline takes millions of rows in a Delta table, aims for throughput per hour, runs A I query or A I extract inside a Lakeflow job, and its output is new columns, or a new table. Building a chat endpoint for a nightly batch with no user is a classic wrong answer.
+
+[p017 K37 K03]
+Let's check that it stuck. Leadership asks for AI to speed up procurement. What should the engineer do first? Option A: choose the largest available model. Option B: fine-tune a model on past purchase orders. Option C: define the users, inputs, outputs, constraints and success metrics. Option D: deploy a Knowledge Assistant.
+
+[pause 5]
+
+[p018 K37 K38]
+The answer is C. The input and output contract decides which tasks and components you need. Choosing a model or a framework before defining the input, the output, and the success criteria is precisely the trap. And both fine-tuning and a Knowledge Assistant are solutions in search of a problem until you know what the problem is.
+
+[p019 K03 K09 K11]
+Chapter recap. Six questions: who and where, what goes in, what knowledge is missing, what comes out and for whom, what constraints apply, and how success is measured. Batch work with no user belongs in a job, not behind a chat endpoint. And success metrics written up front become your evaluation set.
+
+== ch03 | Chain components and how to choose them
+
+[p020 K13]
+Now for the parts list. A chain is a sequence of components, where each one's output feeds the next. Think of an assembly line in a factory. The frameworks you'll hear about, LangChain, LangGraph, LlamaIndex, DSPy, or just plain Python, are different brands of conveyor belt. They all carry the same kinds of stations. The exam asks which station is needed for a given input and output. Let's walk the line.
+
+[p021 K14]
+Station one is input preprocessing. It cleans and truncates the input, detects the language, masks personal data, or rewrites the user's question into a better search query. Query rewriting has variants with names you should recognise: multi-query, which generates several phrasings of the same question, and HyDE, which writes a hypothetical answer first and searches with that.
+
+[p022 K15]
+Station two is the prompt template. It's a prompt with blanks, variables such as context and question, filled in at runtime. Every LLM chain has one, and the best practice is to version it in the Prompt Registry, which you'll meet in lesson four point five.
+
+[p023 K16]
+Station three is the retriever. Given the query, it fetches relevant chunks from a vector index, which on Databricks means A I Search, optionally narrowed by metadata filters and re-ordered by a re-ranker. You need a retriever whenever the output depends on private or recent knowledge.
+
+[p024 K17]
+Station four is the LLM itself, the chat model that writes the response. You choose it by quality, context length, latency, and cost, which is the subject of lesson three point three, and it's served from Model Serving.
+
+[p025 K18]
+Station five is the output parser. It turns the model's raw text into the structure you need, using something like a JSON parser, a Pydantic model, or a list parser, and it validates the result. You need one whenever a system, rather than a person, consumes the output.
+
+[p026 K19]
+Station six is tools. These are functions the model can call to fetch live data or take an action: Unity Catalog functions, Genie, or external APIs. You need tools when the answer requires current data, or when the output is itself an action, like creating an order.
+
+[p027 K20]
+Station seven is memory: the conversation history, or stored facts. You need it for multi-turn chat, where follow-up questions refer back to earlier turns. A user who asks, what about the second one, is relying on memory. Without it, the chain has no idea what the second one was.
+
+[p028 K21]
+Station eight is guardrails: safety checks on the way in and on the way out, for personal data, toxicity, jailbreak attempts, and off-topic requests. On Databricks these come from Unity Gateway, or from custom checks.
+
+[p029 K22]
+And station nine is the router, a conditional branch that sends different kinds of input down different paths. For example, policy questions go to the RAG branch, and data questions go to Genie.
+
+[p030 K23]
+Now the selection logic, which follows straight from the contract. If the input can be a follow-up question, add memory and query rewriting. If the output must be JSON, add an output parser, and structured output. If the knowledge is private, add a retriever. If the output is an action, add tools, with confirmation. And if the inputs are untrusted, or the outputs are public, add guardrails.
+
+[p031 K25]
+Here are five pairings to memorise, with their Databricks example. Answer from private manuals: add a retriever, an A I Search index. Output goes into an API: add an output parser plus structured output, such as a Pydantic or JSON parser with response format. Users ask follow-up questions: add memory and query rewriting, for example a Lakebase session store. Must check live stock or create orders: add tools, such as Unity Catalog functions or a managed M C P server. A public chatbot with personal-data risk: add Unity Gateway guardrails.
+
+[p032 K24]
+In LangChain Expression Language, the classic RAG chain reads like a sentence once you know the stations. A dictionary builds the inputs: the context comes from the retriever, piped into a small helper called format docs, and the question is passed through untouched by something called Runnable Passthrough. That dictionary is piped into the prompt, the prompt into the LLM, and the LLM into a String Output Parser. Retriever, prompt, model, parser. Four stations in a row.
+
+[p033 K26]
+Let's trace one request through a complete RAG chain. A follow-up question arrives together with the chat history. Two things happen first. An input guardrail checks it for personal data and jailbreak attempts. And memory plus query rewriting turn the follow-up into a standalone query, one that makes sense without the history. The standalone query goes to the retriever, which uses A I Search with a filter and a re-ranker, and returns chunks. The chunks fill the prompt template, which is stored in the Prompt Registry. The prompt goes to an LLM on Model Serving. The output parser turns the reply into JSON with an answer and its citations. And the cited answer goes back to the app.
+
+[p034 K37 K20]
+Let's check that it stuck. A chatbot answers the first question well, but fails on, and what about the deductible for that? Which component is missing? Option A: an output parser. Option B: memory with query rewriting. Option C: a re-ranker. Option D: a guardrail.
+
+[pause 5]
+
+[p035 K37 K20]
+The answer is B. A follow-up needs the history to turn the word that into a standalone query. A parser shapes the output, a re-ranker reorders results that were already found, and a guardrail filters unsafe content. None of them remembers the previous turn.
+
+[p036 K37 K18]
+Another one. A pipeline posts its output to an ERP system's API, which rejects malformed records. Which component must be included? Option A: an output parser with schema validation. Option B: a larger LLM. Option C: memory. Option D: a Genie space.
+
+[pause 5]
+
+[p037 K37 K18]
+The answer is A. A system consumer needs structured, validated output. A larger model can still produce a malformed record. Memory and Genie solve other problems entirely.
+
+[p038 K37 K19 K38]
+And a third. An assistant must report today's inventory level for a product SKU. Which component provides it? Option A: a retriever over product manuals. Option B: a tool, or a Genie query, against the live inventory table. Option C: a prompt template. Option D: memory.
+
+[pause 5]
+
+[p039 K37 K38]
+The answer is B. Live transactional data comes from a tool or from text to SQL, not from document retrieval. Adding a retriever when the answer needs live transactional data is one of this lesson's traps. A manual can tell you what a product is, but never how many are on the shelf right now.
+
+[p040 K23]
+Chapter recap. A chain is an assembly line of stations: preprocessing, prompt template, retriever, LLM, output parser, tools, memory, guardrails, and router. The contract tells you which stations you need. Private knowledge, a retriever. A system consumer, a parser. Follow-ups, memory and rewriting. Actions or live data, tools. Untrusted input or public output, guardrails.
+
+== ch04 | The four stages every RAG system shares
+
+[p041 K27]
+The RAG course in the Academy starts from a simple observation: a prompt alone fails for three reasons. Knowledge cutoffs, because the model only knows what it saw in training. Hallucination, because a model that lacks real data invents plausible facts. And missing private context, because your company's documents were never in its training data. RAG fixes all three by doing three things: retrieve, augment, generate. Find the evidence, put it into the prompt, then write the answer. The goal, in the words of the agentic course, is to stay grounded in retrieved, governed data, rather than in the model's frozen training knowledge.
+
+[p042 K27]
+The course also defines a retrieval agent. It's the concrete system that implements this pattern for real: it handles query routing, orchestrates the retrieval, and assembles the context the model will see.
+
+[p043 K28]
+Whatever framework or product you choose, every RAG system follows the same four stages. Picture a public library. Stage one is indexing, and it happens offline, before anyone asks anything. Documents are ingested and parsed into chunks with metadata, then embedded and indexed. That's the librarians cataloguing new books overnight.
+
+[p044 K28]
+Stage two is retrieval, and it happens online, when a question arrives. The system receives the query. It plans and routes, choosing which sources to search and writing tailored sub-queries for each. Then it searches and ranks: vector search first, then a re-rank, producing an evidence set. That's the reference librarian deciding which shelves to check, and bringing back the best few books.
+
+[p045 K28]
+Stage three is generation, also online. The LLM writes a grounded answer, with source citations. Stage four is the feedback loop, and it runs continuously. Traces, LLM judges, and human feedback flow back to refine both retrieval and the index itself. That's the library noticing which questions it answered badly, and fixing its catalogue.
+
+[p046 K29]
+The same four stages exist whether you build or buy. With managed RAG, a Genie Agent does the parsing, chunking, embedding, indexing, and serving for you. It's best when speed to production matters, and it improves automatically from feedback. With custom RAG, you assemble it yourself: A I parse document reads the files, A I prep search prepares chunks, the result lands in a Delta table, an A I Search index is built on that table, and your own agent queries it. You get full control of parsing, chunking, the embedding model, and retrieval logic, which suits unique requirements and novel architectures. So the real question is never which stages exist. It's who owns each stage.
+
+[p047 K28 K29]
+Chapter recap. A prompt alone fails because of knowledge cutoffs, hallucination, and missing private context, and RAG answers with retrieve, augment, generate. Every RAG system has four stages: indexing offline, retrieval and generation online, and a continuous feedback loop. Managed or custom only changes who owns each stage.
+
+== ch05 | Prompt, context, and harness engineering
+
+[p048 K30]
+The same course offers a way to see the whole job in three widening circles. The innermost circle is prompt engineering: the instruction text itself, meaning the system instructions, few-shot examples, and the user's prompt.
+
+[p049 K30]
+The middle circle is context engineering: everything the model sees. That's the prompt, plus retrieval, plus memory across sessions, plus tools. The question it answers is, what does the model see?
+
+[p050 K30]
+The outer circle is harness engineering: how the whole system runs. It covers the runtime loop that executes each turn of the conversation, the source of truth codified in the repository, deterministic guardrails, and workflow automation. It answers a different question: how does the system around the model operate? Context engineering is one component of it, and one framing the course cites, the Foundry framing, calls this context engineering plus plus.
+
+[p051 K30]
+The course's analogy is memorable. Prompt engineering is writing a good exam question. Context engineering is designing the exam room: what's on the desk, what notes are allowed, how much time there is. Harness engineering is running the whole institution: the timetable, the invigilators, the rules, and the records.
+
+[p052 K31]
+Databricks' ebook on operationalizing agent fleets adds a sharp point here. Agent quality depends on business-aware context. Agents miss the key clause in a contract, join the wrong tables, or choose the wrong tool, not because the model can't reason, but because the business context is fragmented across systems. The fix it recommends is to treat context as a shared layer, with a consistent ontology, shared business semantics, and unified memory, instead of rebuilding it inside every agent.
+
+[p053 K32]
+The ebook also separates the harness from the agent. A harness is the runtime that wires the pieces together: which models are called, how tools are invoked, how state passes between steps, and how traces and errors are captured. A meta-harness sits above many harnesses, so policies and observability are shared. Databricks has published an open-source one, called Omnigent. You don't need its details for the exam, but it's the clearest picture of what harness engineering means in practice.
+
+== ch06 | One agent or several
+
+[p054 K33]
+One more design decision sits at this level: should the pipeline be a single agent, or several agents working together? The agentic course gives six factors. Picture a small restaurant where one cook does everything, compared with a large kitchen with a head chef and stations.
+
+[p055 K33]
+Number of tools. A single agent works best with a modest number, roughly eight to ten at most. That's a rule of thumb, not a hard limit. Beyond it, tool selection and prompt management degrade. Multi-agent designs suit many tools spread across distinct capabilities, often more than ten.
+
+[p056 K33]
+Domains. One focused domain suits one agent. Several distinct domains suit several agents. Instructions. If one coherent system prompt does the job, keep one agent. If a single prompt would have to be very long, fragmented, or conflicting, split it.
+
+[p057 K33]
+Failure isolation. If it's acceptable for the system to fail as one unit, a single agent is easier to reason about. If you need to isolate, debug, and replace individual capabilities, split. Ownership. One team owning everything suits one agent. Different teams owning different capabilities, evolving them independently, suits several. And finally, latency and cost. One agent makes fewer model calls. Routing between agents adds latency and tokens.
+
+[p058 K34]
+The course's advice is blunt: start with a single agent. Decompose into multiple agents only when you actually observe tool selection errors, instruction conflicts, or a need for different teams to own capabilities independently.
+
+[p059 K35]
+When you do split, the standard shape is supervisor and workers, also called router and delegate. The supervisor receives the request and analyses the intent. Simple requests it may answer itself. Otherwise it delegates to the right worker, and each worker has a small, specialised tool set: for example, a data agent with Unity Catalog functions and SQL, a research agent with A I Search over documents, and a general agent for knowledge and reasoning. The workers return their results, and the supervisor synthesises one answer.
+
+[p060 K35]
+In the OpenAI Agents SDK, which the course uses, delegation is expressed with a parameter called handoffs. You create the supervisor as an agent named Supervisor, with instructions like route requests to the appropriate specialist, and a handoffs list containing the data agent and the business agent. The handoffs list tells the supervisor which agents it can delegate to. When a request arrives, the supervisor's LLM reads the request, looks at the available handoffs, and reads each worker's name and instructions to decide which one should take it. So the names and instructions of your workers are not decoration. They are the routing logic.
+
+== ch07 | Putting it together for the claims adjusters
+
+[p061 K36]
+Back to the chief operating officer and her one sentence. Here's how the contract turns it into a design. Adjusters open a claim, read a twenty-page PDF, check the policy wording, and fill twelve fields in the claims system. They also ask ad hoc questions, such as, is water damage from a burst pipe covered under this policy?
+
+[p062 K36 K11]
+The first insight is that this is two pipelines, not one. Field extraction happens in batch, when a claim arrives. Question answering is interactive. Mixing them into one chatbot would make both worse.
+
+[p063 K36 K18]
+Pipeline one, extraction. Input: the PDF, stored in a Unity Catalog volume. Output: a twelve-field JSON record, validated by an output parser. Runtime: A I extract, inside a job. Success: field-level F1.
+
+[p064 K36 K20 K16 K21]
+Pipeline two, questions. Input: the adjuster's question, plus the claim id and the conversation history. Knowledge: the policy wording. Components: memory, for follow-ups, and a retriever filtered by policy id, so the answer comes from this customer's policy and nobody else's. Output: an answer with clause citations. Guardrails mask personal data, and the latency target is under five seconds.
+
+[p065 K36 K09]
+And the last step happens before a single line of code: write the success metrics down now, so they become the evaluation set before the build starts.
+
+== ch08 | Six wrong answers that look right
+
+[p066 K38]
+Here are this lesson's traps. One: picking a model or a framework before defining the input, the output, and the success criteria. Two: omitting the output parser when a downstream system consumes the result. Three: omitting memory in a multi-turn assistant, so follow-ups like what about the second one fail.
+
+[p067 K38]
+Four: adding a retriever when the answer needs live transactional data, which needs a tool or Genie instead. Five: building a chat endpoint for a nightly batch with no user. And six: ignoring constraints such as latency, cost, and personal data when choosing components.
+
+== ch09 | If you remember only five things
+
+[p068 K03 K09]
+One. Start with an input and output contract: user and channel, input, needed knowledge, output, constraints, and success metric. The metrics become your evaluation set.
+
+[p069 K07 K11]
+Two. The output's consumer matters. A system needs structured, validated output. A person needs readable, cited text. And batch input with no user means A I query or A I extract in a job, not a chat endpoint.
+
+[p070 K15 K16 K18 K20 K19 K21]
+Three. Match components to the contract. The prompt template is always there, versioned in the Prompt Registry. A retriever for private or recent knowledge. A parser when a system consumes the output. Memory and query rewriting for follow-ups. Tools for live data or actions. Guardrails for untrusted input or public output.
+
+[p071 K28 K30]
+Four. Every RAG system has four stages: indexing, retrieval with planning and ranking, generation with citations, and a feedback loop. And prompt engineering sits inside context engineering, which sits inside harness engineering.
+
+[p072 K34 K35]
+Five. Start with one agent. Split into a supervisor and workers only when tools are chosen wrongly, instructions conflict, or different teams own different capabilities.
+
+[p073 K01]
+In the next lesson, one point three, we go deeper into tools themselves: how to define and order them for multi-step reasoning, and when to reach for Agent Bricks.

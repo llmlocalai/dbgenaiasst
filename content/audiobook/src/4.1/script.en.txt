@@ -1,0 +1,212 @@
+== ch00 | Lesson 4.1. Chains, pyfunc models and Unity Catalog registration
+
+[p001 K01 K02 K03 K04]
+Lesson four point one. Chains, pyfunc models, and Unity Catalog registration.
+
+[p002 K28]
+An appliance maker, call it Cobalt Appliances, built a warranty assistant in a notebook. Ask it, is the compressor on my fridge still covered? and it finds the right page of the manual and answers well. Everyone's happy, until three teams show up with requests.
+
+[p003 K28]
+The front-end team needs every answer as a stable JSON object with two fields, answer and sources, so the website never breaks. The legal team wants serial numbers removed before any text reaches the model. And the platform team wants governed promotion between development and production, with a clean way to roll back. None of these is about making the answers smarter. They're all about packaging. And packaging is where many notebooks die on their way to production.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02 K03 K04]
+This is the first lesson of the Assembling and Deploying Applications domain, and it covers four objectives. Objective four point one point one: code a chain using a pyfunc model with pre- and post-processing. Objective four point one point two: code a simple chain according to requirements. Objective four point one point three: choose the basic elements needed to create a RAG application: model flavor, embedding model, retriever, dependencies, input examples, and model signature. Objective four point one point four: register the model to Unity Catalog using MLflow.
+
+== ch02 | What a chain is
+
+[p005 K05]
+A chain is a fixed sequence of steps where each step's output feeds the next, like an assembly line where every station does one job and passes the part along. The classic RAG chain has five stations. Take the question. Retrieve relevant chunks. Format a prompt that contains those chunks. Call the language model. Parse its output into what your code needs.
+
+[p006 K06]
+In LangChain's expression language, that reads almost like a sentence. You start with a small dictionary with two entries. Context comes from the retriever, piped into a helper called format docs that joins the chunks into text. Question comes from Runnable Passthrough, which simply passes the user's question through untouched. That dictionary is piped into the prompt, the prompt into Chat Databricks pointed at an endpoint such as Llama three point three seventy B instruct, and finally into Str Output Parser, which turns the model's message into a plain string.
+
+[p007 K07]
+Those pieces map straight onto exam vocabulary. The retriever: on Databricks, a vector search retriever, for example Databricks Vector Search with as retriever on the end, or the Vector Search Retriever Tool. The prompt template: system instructions plus placeholders for the context and the question, like a form letter with blanks. The language model: a chat model wrapper pointed at a Model Serving endpoint, such as Chat Databricks. And the output parser, which turns the model's message into a string or a structured object.
+
+[p008 K02 K08]
+When do you need a chain, and when an agent? If the requirements say answer from documents, cite sources, no tool use, a chain is enough, and it's easier to test than an agent because it always takes the same path. If the steps depend on the question, sometimes look up an order, sometimes search the policies, you need an agent that chooses tools. And code the chain to the stated requirements, no more. If the requirement says return citations, keep the source column in the retriever output and include it in the parser. If it says remember the last few turns, add the chat history to the prompt.
+
+[p009 K08 K28]
+Cobalt's flow never changes: retrieve manual chunks, prompt, model, parse. No tools needed. So it stays a chain.
+
+== ch03 | The pyfunc wrapper
+
+[p010 K01 K09]
+Now objective four point one point one. M L flow dot pyfunc is MLflow's generic Python model flavor, the universal adapter. You write a class that subclasses Python Model and implement two methods. Load context runs once, when the model loads. That's where you create clients, read configuration, and load artifacts. Predict runs per request; it receives the context, the model input, and optional params.
+
+[p011 K09 K29]
+Why the split? Think of a restaurant. Load context is setting up the kitchen before opening: lighting the ovens, laying out the knives. Predict is cooking each order. If you lit the ovens for every order, service would crawl. In the same way, creating a vector search client or a model client inside predict, on every request, is a classic trap. Build them once in load context.
+
+[p012 K10]
+Pre-processing and post-processing are simply code around the chain call inside predict. Picture a class called Support Chain. Its predict method takes the question, strips extra spaces, and calls a helper to redact account numbers. That's pre-processing. Then it invokes the chain. Then it truncates the answer to twelve hundred characters and returns a small dictionary with the answer and the extracted sources. That's post-processing.
+
+[p013 K10]
+Typical pre-processing: input validation, normalisation, P I I masking, adding user or session metadata, and routing by intent. Typical post-processing: parsing JSON, adding citations, truncation, safety filtering, and mapping the result to the response schema the front end expects. Think of them as the security desk on the way in and the packing station on the way out.
+
+[p014 K11]
+For agents, Databricks now recommends the Responses Agent interface. It's a pyfunc subclass that follows the OpenAI Responses schema, with predict and predict stream. Older material shows Chat Agent and Chat Model. These interfaces give you a known signature automatically, plus streaming, tool-call messages, and compatibility with the Review App, evaluation, and the A I Playground. When an exam answer says wrap the chain in a custom pyfunc and put the extra logic in predict, it's describing exactly this pattern.
+
+[p015 K10 K28]
+Cobalt wraps its chain in a pyfunc. Predict masks serial numbers before the chain runs, and returns the answer and the sources after it. The retriever and the model client are created in load context, so they're built once per container.
+
+== ch04 | Quiz: where does the logic live?
+
+[p016 K30]
+Quiz. A front end needs every answer as an object with answer and sources, and inputs must have account numbers removed. Where should this logic live? Option A: in the system prompt. Option B: in predict, in a pyfunc that wraps the chain. Option C: in the vector search index. Option D: in the model signature only.
+
+[pause 5]
+
+[p017 K30]
+B. Pre- and post-processing are code around the chain call in predict. A prompt can ask the model to behave, but it can't guarantee either the masking or the format. The index stores documents, and the signature describes the shape but doesn't do any work.
+
+== ch05 | The six elements of a RAG application
+
+[p018 K03 K12]
+Objective four point one point three lists six basic elements you choose when packaging a RAG application. For each, know what it does and what breaks without it. Think of moving house with a fragile piece of equipment: you need the right box, the right parts inside, the manual, the list of cables, a test run, and a label on the outside.
+
+[p019 K12]
+Element one: the model flavor. That's how MLflow saves and loads the model. Use the langchain or openai flavors for framework chains, and pyfunc for custom logic or a Responses Agent. Pick the flavor that matches your code; pyfunc is the universal fallback. Get it wrong and the model can't load, or it loads but loses your custom logic.
+
+[p020 K13]
+Element two: the embedding model. It must be the same model at query time as at index time, so the vectors share one space; otherwise similarity scores are meaningless. With managed embeddings, A I Search handles this for you. With self-managed embeddings, your own code must call the same endpoint.
+
+[p021 K14]
+Element three: the retriever. It queries the index with num results, which is k, with filters, and with the columns to return, for example the text and the source U R L. Get it wrong and you'll see missing citations or the wrong chunks.
+
+[p022 K15]
+Element four: dependencies. Pip requirements, or a conda env, handle the pinning of library versions, for example databricks dash langchain, the vector search or A I search client, and MLflow. Alongside them you declare Databricks resources, the model endpoint and the index, for authentication passthrough. Missing or unpinned dependencies are the most common reason a model works in a notebook but fails to serve. It's like a recipe that says some flour; the serving kitchen buys a different kind and the cake collapses.
+
+[p023 K15]
+Two related details from the course labs. If MLflow warns that the serving environment has a different library version than the one you logged with, you can inspect what was recorded with get model dependencies. And log model can also carry a model config, such as a YAML file of settings, plus extra artifacts, so configuration travels with the model.
+
+[p024 K16]
+Element five: the input example. It's a sample request saved with the model. MLflow uses it to infer the signature, and to validate the model before deployment with M L flow dot models dot predict. Without it, you have no inferred signature and no pre-deployment test.
+
+[p025 K17]
+Element six: the model signature, the input and output schema. Serving uses it to validate requests, and the front end relies on it. It can be inferred from the input example, defined with infer signature, or provided automatically by Responses Agent. Get it wrong and you get requests rejected at the endpoint, or a broken front end.
+
+== ch06 | Quiz: unrelated chunks
+
+[p026 K30]
+Quiz. After deployment, retrieval returns unrelated chunks, although the index looks fine. What's the most likely cause? Option A: the signature is missing. Option B: queries are embedded with a different model than the index. Option C: the model is registered in Unity Catalog. Option D: num results is five.
+
+[pause 5]
+
+[p027 K30]
+B. Mismatched embedding models put the queries and the documents in different vector spaces, so the nearest neighbours are nonsense. A missing signature would cause request errors, not unrelated chunks.
+
+== ch07 | Recap: chains and elements
+
+[p028 K05 K09 K10 K12 K13 K14 K15 K16 K17]
+Recap. A chain is a fixed sequence: retriever, prompt, model, parser. A pyfunc builds clients once in load context and runs predict per request, with pre- and post-processing around the chain. The six elements are flavor, embedding model, retriever, dependencies, input example, and signature. Same embedder at query and index time. Pin your dependencies.
+
+== ch08 | Logging with models from code
+
+[p029 K18]
+Objective four point one point four. Databricks recommends models from code. The agent lives in a Python file that ends with a call to M L flow dot models dot set model, passing your agent. When you log, you log the path to that file, rather than pickling a Python object. Pickling a live object is like freeze-drying a phone call in progress: the clients and network connections inside don't survive. Models from code avoids those serialisation errors entirely.
+
+[p030 K18]
+The logging call looks like this, in words. First set the registry, which we'll come to in a moment. Inside start run, call M L flow dot pyfunc dot log model with python model set to agent dot py, an artifact path such as agent, an input example containing a sample user message like what is the refund policy?, a resources list containing a Databricks Serving Endpoint for the model and a Databricks Vector Search Index for the index, and pip requirements listing MLflow and databricks dash langchain. Then register the resulting model U R I.
+
+== ch09 | Registering to Unity Catalog
+
+[p031 K19]
+To register into Unity Catalog, call set registry U R I with databricks dash u c. In newer workspaces it's already the default. The model name is three-level: catalog, then schema, then model, for example main dot support dot support agent. You need CREATE MODEL permission on the schema. And if you prefer, pass registered model name to log model, and it logs and registers in one step.
+
+[p032 K20]
+Each registration creates a new version. To mark which version is which, Unity Catalog uses aliases, such as champion and challenger, instead of the old workspace registry stages called Staging and Production. Deployments and C I C D pipelines point at an alias. So promotion is just moving the alias to a new version, and rollback is moving it back. It's like the sign on a shop that says today's special. You don't rebuild the menu; you move the sign.
+
+[p033 K21]
+Registering in Unity Catalog gives the model the same governance as a table. Permissions, with EXECUTE to use the model. Lineage back to the training or index tables. And cross-workspace access.
+
+[p034 K22]
+Before deploying, validate with M L flow dot models dot predict, passing the model U R I, some input data, and env manager set to uv. That rebuilds the environment from your declared dependencies in a fresh sandbox and runs the model, so a missing import shows up now, on your laptop, rather than at midnight on the endpoint.
+
+[p035 K28]
+Cobalt logs from code with an input example, pinned requirements, and resources for the model endpoint and the index. They validate with models dot predict, register as main dot support dot warranty assistant, and point the production endpoint at the champion alias. Promotion and rollback are now alias moves.
+
+== ch10 | Quiz: the correct registration
+
+[p036 K30]
+Quiz. Which call registers a model to Unity Catalog correctly? Option A: register model with the name support agent. Option B: register model with the name main dot support dot support agent, after setting the registry U R I to databricks dash u c. Option C: log artifact with the model U R I. Option D: transition the model to the Production stage.
+
+[pause 5]
+
+[p037 K30]
+B. Unity Catalog needs the databricks dash u c registry and a three-level name. Stages don't exist in Unity Catalog; aliases replace them.
+
+== ch11 | Quiz: the import error
+
+[p038 K30]
+Quiz. A model serves fine in the notebook but fails to start on the endpoint with an import error. What prevents this? Option A: pinned pip requirements and validation with models dot predict. Option B: a larger language model. Option C: hybrid search. Option D: a champion alias.
+
+[pause 5]
+
+[p039 K30]
+A. Declared, pinned dependencies plus validation that rebuilds the environment catch missing imports before serving.
+
+== ch12 | Any framework, one interface
+
+[p040 K23]
+The agentic apps course gives one rule for every framework: wrap the agent in MLflow's Responses Agent interface to deploy it. That holds for the OpenAI Agents SDK, for LangChain or LangGraph, where create agent replaced the old Agent Executor, and for DSPy, through databricks dash dspy.
+
+[p041 K23]
+Two small details from the course demos. In the LangChain demo, tools that arrive from an M C P server describe their inputs as JSON schema, and a small lookup turns those into the Python types LangChain expects; then the agent is rebuilt with the M C P tools and autolog switched on. In DSPy, an adapter formats each call. Chat Adapter is the default, and you can swap in JSON Adapter or Two Step Adapter through dspy dot configure, without changing the program.
+
+[p042 K24]
+Turn on the matching autolog. M L flow dot openai dot autolog, which covers any OpenAI-compatible client. Then langchain dot autolog, dspy dot autolog, llama index dot autolog, or anthropic dot autolog. For your own code, use the M L flow trace decorator.
+
+[p043 K25]
+Why do agents need traces when classic machine learning models didn't? A classic model is one call; you observe it by its input and output. An agent is multi-step, so you need a span per step, with that step's inputs and outputs, tokens, and tool arguments. A trace is a tree with one root span and child spans typed AGENT, CHAT MODEL, TOOL, and RETRIEVER. There are also general-purpose types, CHAIN and FUNCTION, for higher-level chains and helper functions.
+
+[p044 K25]
+Extra data such as token counts, or per-turn details in a conversation, is stored as span attributes, following the OpenTelemetry specification. With autolog on, calling a tool and then the model inside a chain automatically nests a TOOL span and a CHAT MODEL span under that CHAIN. In the course demo, the first trace showed only the language model call and no tool calls; when M C P tools were added, new child spans appeared without any change to the tracing code. A typical tree reads like a diary: predict, predict stream, a completion, execute tool, then another completion. The first completion ends with a finish reason of tool calls, which is the model saying, I need a tool before I can answer.
+
+[p045 K26]
+The course demos assemble a RAG application from six concrete pieces. A Unity Catalog volume with the source files. A chunk table with Change Data Feed enabled, so the index can sync incrementally. An A I Search endpoint and index with an embedding model. A language model on Model Serving or behind a model service. The retriever tool, either an index exposed through the managed M C P server at api slash two point oh slash mcp slash vector search slash catalog slash schema, or McpServer from vector search with the catalog, schema and index name. And MLflow tracing, so RETRIEVER spans exist for the groundedness judges to read.
+
+== ch13 | An agent as a model, or as an application
+
+[p046 K27]
+The deployment course adds one more comparison: Model Serving versus Databricks Apps. Model Serving asks, how do I host this artifact? Databricks Apps asks, how do I run this software? With Model Serving, the unit of deployment is a versioned model artifact: you log, register, and deploy an endpoint, and versions live in the registry. With Apps, the unit is a codebase: you edit the code and deploy the app, often through Git C I C D, and versions are Git commits and branches.
+
+[p047 K27]
+With Model Serving, Databricks owns the server and you fit its interface. With Apps, you own the routes and middleware, for example an async chat function that handles each request, and Databricks hosts your server code; importing the agent registers its invoke and stream handlers with that server. Iteration with Model Serving is slower, because each change means repackaging and redeploying. With Apps, you change code, redeploy in seconds, and debug locally.
+
+[p048 K27]
+Model Serving fits request and response. Apps fit long-running, async or streaming interactions. For identity, a serving endpoint uses the endpoint owner's credentials or on-behalf-of-user access; an app uses its service principal, the user's identity, or both. And with Model Serving, the front end is separate, such as the Review App, while an app can ship its own chat U I with the agent.
+
+[p049 K27]
+The course's view is that packaging an agent as a static model artifact adds friction, and treating it as an application fits how agents are actually built and changed. So Apps are recommended for new custom agents, and the platform handles the infrastructure. But note: Apps host the agent; serving endpoints still host the models behind it. The evaluation course even registers its agent in Unity Catalog, evaluates it in notebooks, and then deploys the same registered model as an app, using bundle deploy plus apps deploy.
+
+== ch14 | Traps
+
+[p050 K29]
+The traps. Creating the vector search client or model client inside predict, on every request, instead of in load context. Embedding queries with a different model from the one used to build the index. Registering with a two-level name, or forgetting to set the registry U R I to databricks dash u c.
+
+[p051 K29]
+And more. Looking for Staging and Production stages in Unity Catalog; it uses aliases. Omitting the input example, so there's no inferred signature and no pre-deployment validation. Leaving dependencies unpinned, so the serving environment installs a different library version. And choosing an agent when the requirements describe a fixed retrieve-then-answer flow.
+
+== ch15 | If you remember only five things
+
+[p052 K05 K08]
+One. A chain is a fixed sequence of retriever, prompt, model and parser. Use an agent only when the steps depend on the question.
+
+[p053 K09 K10]
+Two. In a pyfunc, load context runs once and predict runs per request. Pre- and post-processing live inside predict.
+
+[p054 K12 K13 K15 K16 K17]
+Three. The six RAG elements: flavor, embedding model, retriever, dependencies, input example, signature. Same embedder at query and index time, and pin everything.
+
+[p055 K18 K19 K20]
+Four. Log from code, set the registry to databricks dash u c, use a three-level name, and promote with aliases, not stages.
+
+[p056 K22 K23]
+Five. Validate with models dot predict before serving, and wrap any framework in Responses Agent to deploy it.
+
+== ch16 | What's next
+
+[p057 K28]
+Cobalt's warranty assistant now returns clean JSON, never sees a serial number, and moves between development and production with one alias. Next, in lesson four point two, we turn to the index behind the retriever: how to create and query a vector search index, its key concepts and components, and how to configure it for the number of embeddings, update frequency, latency and cost.

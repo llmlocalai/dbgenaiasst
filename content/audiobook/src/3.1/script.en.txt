@@ -1,0 +1,308 @@
+== ch00 | Lesson 3.1. Agent frameworks, MLflow, and Genie
+
+[p001 K01 K02 K03]
+Lesson three point one. Agent frameworks, MLflow, and Genie.
+
+[p002 K43]
+A freight company, call it Bluewater Logistics, has a sales team that keeps asking two very different kinds of questions. The first kind sounds like this: what does our contract with Acme say about credits for a late delivery? The answer lives in hundreds of signed contract PDFs. The second kind sounds like this: how many late deliveries did Acme have last quarter? That answer lives in a deliveries table with millions of rows.
+
+[p003 K43]
+The first prototype tried to answer both from one vector index. It found contract clauses nicely. But when someone asked for a count of late deliveries, it pulled back a few random rows that happened to mention Acme and confidently made up a number. Then the team tried to ship it, and the serving endpoint threw permission errors on the very first request, even though the notebook had worked perfectly. Two failures, two lessons. The wrong tool for the data, and the wrong way of packaging the agent.
+
+[p004 K43]
+By the end of this episode you'll know how Bluewater fixed both. You'll know which framework to reach for, how MLflow and the Agent Framework turn a notebook experiment into a governed, served agent, and how Genie lets an agent answer questions about tables without pretending a table is a pile of documents.
+
+== ch01 | Where this lesson fits on the exam
+
+[p005 K01 K02 K03]
+This lesson sits in the Application Development domain, the largest domain on the exam. It covers three objectives. Objective three point one point one: select LangChain or similar tools for use in a generative A I application. Objective three point one point two: utilize MLflow and the Agent Framework for developing agentic systems. Objective three point one point three: enable multi-agent systems to leverage Genie spaces, or the conversational A P I, to retrieve data.
+
+[p006 K02]
+The chapters run in that order. First the frameworks and how to choose. Then the Agent Framework lifecycle: author, trace, log, evaluate, register, deploy. Then Genie. Then the patterns for wiring several agents together, how tools and M C P fit in, and the hands-on demos from the course. We finish with traps, quizzes, and the five things to remember.
+
+== ch02 | Why use a framework at all
+
+[p007 K04]
+You can build an agent with nothing but plain Python and an H T T P client. But you'd quickly find yourself rewriting the same plumbing everyone writes: formatting prompts, wiring up a retriever, running the loop where the model asks for a tool and you call it and feed the result back, and parsing the model's output into something your code can use. A framework is a kit of pre-cut parts for that plumbing.
+
+[p008 K04]
+Here's the key exam idea. The Databricks Agent Framework is library-agnostic. It doesn't care whether you built the agent with LangChain, LangGraph, LlamaIndex, DSPy, the OpenAI Agents SDK, or plain Python. Any of them can be wrapped, logged and served the same way. Think of the Agent Framework as a shipping container. The factory can build the product however it likes; the container is what the port, the cranes and the customs office all understand.
+
+== ch03 | The framework tour
+
+[p009 K05]
+Start with LangChain. Its strength is breadth of integrations. It has connectors for almost every model provider, vector store, document loader, text splitter and output parser you can name. It also has a compact way of composing steps called L C E L, the LangChain Expression Language, where you pipe a prompt into a model and the model into a parser, like stations on an assembly line.
+
+[p010 K05]
+On Databricks, the package databricks dash langchain gives you the native pieces. Chat Databricks talks to a model serving endpoint. Databricks Embeddings computes embeddings. Databricks Vector Search connects to an index, now called A I Search. U C Function Toolkit turns Unity Catalog functions into tools. And Genie Agent wraps a Genie space so it can act as a worker. Remember those five names; they show up in answer options.
+
+[p011 K06]
+Next, LangGraph, LangChain's sibling for workflows that aren't a straight line. You describe the application as a directed graph. Nodes are steps, edges are the paths between them, and there's an explicit state object that every node can read and update. Crucially, the graph can have cycles, so the agent can loop back and try again. It can branch with conditional edges, which pick the next node based on the state.
+
+[p012 K06]
+LangGraph also supports a checkpoint after each step. A checkpoint is like a save point in a video game: the conversation's memory survives, a long-running job can pause and resume, and you can stop for human in the loop review, where a person approves a refund or an email before the agent continues. That's why LangGraph is the usual choice for code-based agents and for supervisors that coordinate several workers. MLflow traces it with the same LangChain autolog.
+
+[p013 K07]
+LlamaIndex is strongest at the other end of the pipeline: ingestion and indexing. It has rich document loaders, node parsers that split documents into pieces, several index types, and query engines. It also has advanced retrieval patterns such as sub-question retrieval, which splits a complex question into smaller ones, and recursive retrieval, which walks from summaries down to detail. If the hard part of your problem is getting messy documents into a good index, think LlamaIndex.
+
+[p014 K08]
+DSPy takes a different philosophy: prompts are programs. Instead of hand-tuning a long prompt, you declare signatures, which say what goes in and what comes out, like question goes in, answer comes out. Then the DSPy compiler optimizes the prompt wording, the few-shot examples, and where applicable even the model weights, against a metric you choose. It's the difference between hand-writing assembly code and letting a compiler do it.
+
+[p015 K08]
+MLflow has a DSPy autolog that captures the program, the evaluation runs, and the compilation traces. Databricks publishes DSPy examples for classification, for RAG over A I Search, for a multi-agent system that uses Genie, and for migrating an existing LangChain app to DSPy.
+
+[p016 K09]
+Finally, the OpenAI Agents SDK, and other lightweight agent SDKs like it. These are small loops: an agent with instructions, some tools, and the ability to hand off to another agent. Databricks supports them through the same Responses Agent interface you'll meet in a minute. And don't forget the humblest option. For a simple, fixed workflow, plain Python, or a couple of Unity Catalog functions, is often enough. Not every problem needs a framework.
+
+[p017 K10]
+On the exam, read the cue words. Many connectors and quick prototyping point to LangChain. Cycles, shared state, multiple agents or human approval point to LangGraph. Complex ingestion and indexing point to LlamaIndex. Systematically optimizing prompts against a metric points to DSPy. And whichever library you pick, always turn on MLflow autolog for it, so every run is traced from day one.
+
+[p018 K10 K43]
+Bluewater's choice follows directly. Their assistant has to route between two specialists, sometimes loop back, and keep conversation state across follow-ups. That's LangGraph: a supervisor graph with two worker nodes.
+
+== ch04 | Recap: choosing a framework
+
+[p019 K04 K10]
+Quick recap. The Agent Framework is library-agnostic and wraps any of them. LangChain for integrations and quick prototypes. LangGraph for cycles, state, multiple agents and approval steps. LlamaIndex for ingestion. DSPy for optimizing prompts against a metric. Plain Python when the workflow is simple. Autolog always on.
+
+== ch05 | The Agent Framework lifecycle
+
+[p020 K02 K11]
+Now objective three point one point two. Think of the lifecycle as six stations on a production line: author, trace, log, evaluate, register, deploy. Let's walk through each.
+
+[p021 K11]
+Station one, author. You write the agent against a standard interface called Responses Agent. In code it's the M L flow dot pyfunc Responses Agent class. You implement predict, which returns a full answer, and predict stream, which streams it token by token. The request and response follow the OpenAI Responses schema. Why bother with a standard shape? Because everything downstream speaks it: the A I Playground, the Review App, evaluation, and monitoring all plug in without adapters. It's like a standard electrical plug. Older agents used Chat Agent or Chat Model; you may still see those names, but Responses Agent is the current recommendation.
+
+[p022 K12]
+Station two, trace. Turn on autolog for your library, for example M L flow dot langchain dot autolog, or put the M L flow dot trace decorator on your own functions. Now every L L M call, every retrieval, and every tool call becomes a span. A trace is a tree. It has one root span for the whole request, and child spans underneath it that mirror the execution plan. Each child points to its parent, so you know exactly which step called which.
+
+[p023 K12]
+Think of a trace as a flight recorder for one request. Traces drive debugging when something goes wrong, they feed evaluation, and they power production monitoring. Keep one distinction straight: traces show what happened inside one request, while MLflow runs compare whole experiments, like this prompt version against that one.
+
+[p024 K13]
+Station three, log. The recommended pattern is called models from code. Instead of pickling your Python object, you point MLflow at the source file. In practice you call M L flow dot pyfunc dot log model, with python model set to agent dot py, a name, a list of resources, and an input example. Models from code avoids the fragile serialization problems of pickles, and the code is readable in the logged artifact.
+
+[p025 K13]
+The resources list is where Bluewater's first deployment went wrong. Resources declare every Databricks thing the agent touches: serving endpoints, A I Search indexes, Unity Catalog functions, Genie spaces, Lakebase databases, and SQL warehouses. When you declare them, Databricks provisions short-lived credentials for the deployed agent automatically. It's like a guest list at a building's front desk. If your name's on the list, the badge is waiting. If it isn't, security turns you away, no matter how well things went when you were testing from your own desk.
+
+[p026 K14]
+Station four, evaluate. You run M L flow dot genai dot evaluate over an evaluation dataset with judges and scorers. That's the subject of domain six, so here just remember that it sits between logging and registering. Station five, register. You set the registry U R I to databricks dash u c, and call register model with a three-level name: catalog, schema, agent. Now the agent is governed in Unity Catalog like any table, with versions, aliases, permissions and lineage.
+
+[p027 K15]
+Station six, deploy. One call, agents dot deploy, from the databricks agents package, does a lot of work. It creates a Model Serving endpoint, enables inference tables that record requests and responses, sends traces to the MLflow experiment, and launches the Review App, where subject matter experts can chat with the agent and leave feedback. If an exam question asks what launches the Review App, the answer is agents dot deploy.
+
+[p028 K16]
+There's a second hosting option, and it's now the recommended one for new agents: Databricks Apps. The difference is philosophical. With Model Serving, you write a class-based Responses Agent, and you deploy the agent like a model. With Databricks Apps, you write module-level invoke handlers; the orchestration and the tools live in the app's source code, and you deploy the agent like software, with your own routes, user interface and dependencies.
+
+[p029 K16]
+And if you'd rather not start from code at all, the A I Playground lets you prototype an agent by picking a model and tools in the browser. When it works, use Get code, then Export to Databricks Apps, and it generates a project built on the OpenAI Agents SDK that you can deploy as an app.
+
+[p030 K17]
+The exam's wrong answers in this area are predictable. A pickled model with no resources declared, so authentication fails on the endpoint. Skipping tracing, so you can't debug or evaluate. And registering to the old workspace registry instead of Unity Catalog.
+
+[p031 K13 K15 K43]
+Back to Bluewater. Their supervisor graph sits inside a Responses Agent. They turned on LangChain autolog, logged the agent from code with the contracts index, the Genie space and its SQL warehouse listed as resources, evaluated it, registered it as catalog dot schema dot sales assistant, and ran agents dot deploy. The permission errors vanished, because the guest list was finally complete.
+
+== ch06 | Quiz: a notebook that works, an endpoint that doesn't
+
+[p032 K45]
+Quiz time. An agent answers correctly in a notebook. After deployment, every request to the serving endpoint fails with permission errors when it queries the vector index. What's the most likely cause? Option A: the endpoint needs a GPU. Option B: the index was not declared as a resource when the model was logged. Option C: the agent should be registered to the workspace registry. Option D: tracing was left on.
+
+[pause 5]
+
+[p033 K45]
+The answer is B. In the notebook, your own credentials did the work. The endpoint only gets credentials for the resources you declared. A G P U doesn't fix authorization, the workspace registry is the old path, and tracing never causes permission errors.
+
+== ch07 | Recap: the lifecycle
+
+[p034 K11 K12 K13 K14 K15]
+Recap. Author against Responses Agent. Trace with autolog or the trace decorator; every call is a span in a tree with one root. Log from code with resources declared. Evaluate with genai evaluate. Register to Unity Catalog with databricks dash u c. Deploy with agents dot deploy, which also gives you inference tables and the Review App. Or host on Databricks Apps and deploy like software.
+
+== ch08 | Genie: asking questions of tables
+
+[p035 K03 K18]
+Now objective three point one point three. Remember Bluewater's made-up number? Counting late deliveries is not a search problem, it's a SQL problem. A Genie space, now renamed a Genie Agent, is a curated natural language to SQL experience over Unity Catalog tables. A person asks a question in plain English, Genie writes the SQL, runs it, and returns the answer along with the query it used.
+
+[p036 K18]
+The word curated matters. Genie isn't magic. Domain experts set it up the way a good librarian sets up a reading room. They add table and column descriptions. They add sample questions. They add trusted SQL queries for important metrics. And they add instructions that define the company's vocabulary, such as what counts as an active customer. Genie runs the SQL on a SQL warehouse using the caller's permissions. In a multi-agent system, Genie is the natural worker for structured data.
+
+[p037 K19]
+How does an agent talk to Genie? The most direct way is the Genie Conversation A P I. You start conversation on the space with the question. Genie works asynchronously, so you poll the message until its status is complete. Then you fetch the query result from the message's attachment. For follow-up questions, like, and what about the quarter before, you post into the same conversation so Genie keeps the context. In practice, prefer the SDK helper that starts the conversation and waits for you, and keep the conversation id and message ids so you can continue later.
+
+[p038 K20]
+There are three other ways to plug Genie in. Use Genie Agent from databricks dash langchain as a LangGraph node or as a tool. Call it through the managed M C P server for Genie. Or, with no code at all, add the Genie space as a subagent of a Supervisor Agent in Agent Bricks.
+
+[p039 K22]
+Those choices behave differently. Genie through managed M C P is a single tool call, and the conversation history is not passed along, so each call stands alone. Genie as a Supervisor subagent is routed by its description, comes with built-in access control, and supports richer multi-turn coordination. If a question stresses follow-ups and context, lean toward the subagent.
+
+[p040 K21]
+A few design points matter on the exam. Write precise descriptions, because the supervisor routes on them; a vague description is like a mislabeled door. Declare the Databricks Genie Space and its warehouse as resources when you log. Grant the right permissions: CAN RUN on the Genie space, CAN USE on the SQL warehouse, and SELECT on the underlying tables. When Genie gives poor answers, improve it with instructions, trusted queries and column descriptions, not by fine-tuning a model. Genie returns tables that the agent can then summarize in words. And never put tables into a vector index to answer aggregate questions like totals and counts. Vectors find similar text; they don't add.
+
+[p041 K24]
+Access works in two layers. Users need CAN VIEW or CAN RUN on the space. Compute runs under the author's delegation, but data access uses the end user's own Unity Catalog permissions, so row filters and column masks still apply, and the audit log records the actual user. Two sales reps in different regions can ask the same question and correctly see different numbers. Follow-up questions keep context, and users can give answer ratings, which help the curators improve the space.
+
+[p042 K23]
+When should an agent use Genie and when a Unity Catalog function? Genie is natural language to SQL for exploratory, ad hoc questions, like, what drove growth in the fourth quarter? A Unity Catalog function is parameterized and deterministic, for known logic, like, look up customer twelve thirty-four. One is a research analyst who can answer new questions; the other is a vending machine that gives the same item for the same button every time. They're complementary, and good agents use both.
+
+[p043 K25]
+One newer twist: Genie Agents can also work over documents, in Beta. You attach Unity Catalog volumes, wait for indexing to finish, give each document set a description, and ask questions in Agent mode, which answers with citations. In the course demo, a new invoice copied into the volume could only be found after the volume synced. Fresh files aren't searchable until the index catches up.
+
+[p044 K18 K43]
+Bluewater built a Genie space over the deliveries table, added a trusted query that defines a late delivery as arriving after the promised date, and wired it into the LangGraph supervisor as a Genie Agent node. Now counts come from SQL, and contract questions go to the RAG node.
+
+== ch09 | Quiz: which worker?
+
+[p045 K45]
+Quiz. A multi-agent assistant receives the question, what was total revenue by region last quarter? Which worker should handle it? Option A: the RAG worker over the document index. Option B: the Genie worker over the sales tables. Option C: a fine-tuned model that has memorized the figures. Option D: the supervisor, by reasoning on its own.
+
+[pause 5]
+
+[p046 K45]
+B. Revenue by region is an aggregate over tables, which is exactly what Genie's natural language to SQL is for. Document search can't add, fine-tuned memories go stale and can't be audited, and the supervisor should route, not guess.
+
+== ch10 | Recap: Genie
+
+[p047 K18 K19 K21 K23]
+Recap. Genie turns curated tables into natural language to SQL and runs under the caller's permissions. The Conversation A P I is start, poll, fetch the result, and follow up in the same conversation. Grant CAN RUN, CAN USE and SELECT, declare the space and warehouse as resources, improve with instructions and trusted queries. Genie for exploration, Unity Catalog functions for deterministic lookups.
+
+== ch11 | Wiring several agents together
+
+[p048 K26]
+Once you have more than one agent, someone has to decide who does what. There are two families of orchestration. In L L M-driven orchestration, the model decides the next step. An agent here is an L L M with instructions, tools, and handoffs. In code-driven orchestration, your own code decides the order. You give up some flexibility, but you gain predictability and control over speed, cost and performance. A dinner party with a talented host improvising, versus a restaurant kitchen with a fixed ticket flow.
+
+[p049 K27]
+The first L L M-driven pattern is handoffs. The supervisor lists its workers in its handoffs. The SDK automatically generates tools named transfer to, followed by the agent's name. When the supervisor calls one, ownership of the conversation transfers to the specialist, who answers the user directly. The supervisor does not post-process the answer. Afterwards, the result's last agent property tells you which worker answered. Use handoffs when the specialist should speak for itself and you want each prompt to stay focused. It's a receptionist transferring your call.
+
+[p050 K28]
+The second pattern is agents as tools. A manager calls each specialist with as tool, so each specialist behaves like a function. The manager keeps control, gathers the pieces, and synthesizes one answer that it owns. It's a project manager who asks three experts and writes the final report. When an exam question can't decide between these two, ask one question: who talks to the user at the end? The specialist means handoffs. The manager means agents as tools.
+
+[p051 K29]
+Code-driven patterns come next. With structured outputs, an agent returns a typed result, and your code routes on its fields, like an if statement on a category. With sequential chaining, you run agents one after another: research, then outline, then draft, then critique, then revise. Each call to Runner dot run returns a Run Result. Here's the subtle trap. The final output property is only the last text. To carry the whole conversation history into the next agent, use to input list. Passing only the final output is like handing the next person a sticky note instead of the full file.
+
+[p052 K30]
+For independent analyses, run them in parallel with asyncio gather, the way you'd send three interns to three libraries at once. And for quality control, use a feedback loop. An evaluator agent with an output type that says approved or not, plus feedback, reviews each draft. The feedback is passed back to the writer on each iteration, until the evaluator approves or you hit max iterations. Always set that ceiling, or a picky evaluator can loop forever.
+
+== ch12 | Quiz: who talks to the user?
+
+[p053 K45]
+Quiz. A manager agent must ask a pricing specialist and a market specialist, then combine both views into one recommendation for the user. Which pattern fits? Option A: handoffs to each specialist. Option B: agents as tools. Option C: a single LLM call with no tools. Option D: parallel Genie spaces.
+
+[pause 5]
+
+[p054 K45]
+B, agents as tools. The manager has to talk to the user at the end and combine both answers. With handoffs, the specialist would take over the conversation and the manager could not synthesize.
+
+== ch13 | Tools and M C P
+
+[p055 K31]
+Agents are only as good as their tools, and every framework builds a tool's schema the same way: from the function's name, its type hints, and its docstring. The model reads that schema to decide when and how to call the tool, so write a clear docstring, Google style is recommended, and test the function on its own first. An agent will misuse a badly documented tool the same way a new employee misuses a machine with no label.
+
+[p056 K31]
+The syntax varies. In the OpenAI Agents SDK, you use the function tool decorator. In LangChain, you use the tool decorator and pass the tools to create agent, which replaces the older Agent Executor and create tool calling agent. In DSPy, a plain typed function works, optionally wrapped in dspy dot Tool.
+
+[p057 K32]
+The course teaches a progression. Prototype with a decorator in your notebook. Then register the function to Unity Catalog for governance. In Python, create python function reads the signature and docstring for you. In SQL, you write CREATE FUNCTION with a COMMENT describing it, and mark it DETERMINISTIC when the same inputs always give the same output. Then expose the function through M C P. Databricks now recommends M C P based tools for most new agents. U C Function Toolkit is still supported, so you'll see both on the exam.
+
+[p058 K33]
+Databricks hosts managed M C P servers at predictable addresses under api slash two point oh slash mcp. For Unity Catalog functions the path is functions, then catalog, then schema. For A I Search it's vector search, then catalog, then schema. For Genie it's genie, then the space id. Tool names follow a pattern: catalog, double underscore, schema, double underscore, function. Other managed M C P servers exist too, including one for Genie One.
+
+[p059 K34]
+Two clients connect to those servers. The Databricks M C P Client is synchronous and made for notebooks; its call tool method simply wraps the asynchronous acall tool. The McpServer class from databricks openai agents is built for apps. It's an async context manager that extends the SDK's streamable H T T P server class. It injects a Databricks OAuth client provider with automatic token refresh, builds the U R L for you, and traces each call tool as a TOOL span.
+
+[p060 K34]
+McpServer has handy factories: from uc function, which exposes one function, and from vector search, which exposes an index. You pass the servers to the agent's mcp servers list, and the tools are discovered at runtime through tools list, then invoked with tools call. Unity Catalog permissions are still enforced on every call. One rule trips people up: the async with block must wrap the whole flow, including running the agent. Close it early and the connection is gone before the agent needs it.
+
+[p061 K35]
+To run the OpenAI Agents SDK on Databricks models, three settings matter. First, set default openai client to an Async Databricks Open A I client. With use ai gateway set to true, calls go through Unity Gateway model services. Second, set default openai api to chat completions. Third, set trace processors to an empty list, so the SDK's own tracing to OpenAI is off and MLflow owns the traces. The model name is then a Databricks serving endpoint, or a model service name such as agent dash training dash model, which the gateway routes to databricks dash gpt dash five dash two.
+
+== ch14 | Quiz: one function inside an app
+
+[p062 K45]
+Quiz. A Databricks App runs an OpenAI Agents SDK agent that needs one Unity Catalog function as a tool, with tokens refreshed automatically and each call traced. What's the best approach? Option A: Databricks M C P Client in a notebook cell. Option B: pass mcp servers with McpServer from uc function, inside an async with block that wraps the whole run. Option C: copy the function's SQL into the prompt. Option D: call the SQL warehouse directly with a personal access token.
+
+[pause 5]
+
+[p063 K45]
+B. McpServer is the async client for apps, from uc function exposes exactly one function, and it handles OAuth refresh and tracing. The notebook client is synchronous, pasting SQL is not a tool, and personal tokens bypass the governed path.
+
+== ch15 | The course demos, told as stories
+
+[p064 K36]
+The course's single-agent demo uses a vacation rental dataset. The tool is classify price tier. It sorts a nightly price into four tiers. Budget, under one hundred dollars, the bottom twenty-five percent. Mid-Range, from one hundred to one hundred seventy-four dollars. Premium, above that. And Luxury, the top twenty-five percent. Its docstring lists example questions, and it returns JSON.
+
+[p065 K36]
+Ask the agent about one hundred fifty dollars, and Runner dot run returns Mid-Range. Ask about three prices in one message, and you'll see three tool calls in the trace. The function is then registered to Unity Catalog as classify price u c. Here's a telling detail: the Databricks M C P Client lists three tools, everything in the schema, while McpServer from uc function exposes only the one you asked for. The trace tree reads like a story: data analyst, M C P execution, completion, call tool, completion.
+
+[p066 K37]
+The multi-agent demo keeps prompts and endpoints in config files: JSON in the demo, YAML in the lab, with a name, an llm endpoint and a system prompt for each agent. Each worker gets its own McpServer scoped to one Unity Catalog function: one for classify price tier, one for neighborhood summary. The supervisor holds no tools at all. Its routing rules come from its instructions, not from code. Tests compare the result's last agent name with the expected worker.
+
+[p067 K37]
+The lab's lesson is about ambiguity. A mixed question, asking about price and neighborhood at once, routes unpredictably until you refine the routing rules in the YAML. Routing is a prompt, so you fix it by editing the prompt, then re-running the tests.
+
+[p068 K38]
+Tracing a multi-agent system has its own trap. Autolog alone gives fractured, separate traces, one per agent, like puzzle pieces from different boxes. The fix is to wrap the whole flow in a parent span: the M L flow dot trace decorator with span type AGENT and a name like supervisor orchestration. Now routing, every worker's L L M calls, and every M C P tool call nest in one tree. If you have a router agent, add a route decision child span with M L flow dot start span. And when agents live in different services, propagate the tracing context headers over H T T P so the trace stays connected.
+
+[p069 K39]
+The LangChain demo mirrors the SDK demo almost line for line. Tools use the tool decorator. Create agent takes the llm, the tools and a system prompt, and runs a ReAct loop of reasoning and acting. M C P tools arrive wrapped as Structured Tool objects. M L flow dot langchain dot autolog does the tracing. And the same progression applies: decorator, then Unity Catalog, then M C P.
+
+[p070 K40]
+The DSPy lab starts with dspy dot L M plus dspy dot configure, pointed at a databricks model. The simplest program is a shorthand signature, question to answer, run with dspy dot Predict. Then come class signatures with Input Field and Output Field descriptions, built on Pydantic. Chain Of Thought adds a reasoning field before the answer. Behind the scenes, an adapter formats the prompt, calls the L M, and parses the fields back out.
+
+[p071 K40]
+For tools, dspy dot ReAct alternates reasoning and tool calls. The lab wraps a Unity Catalog function using a parameterized query, so a stray quote in user input can't break the SQL. Optimization builds on top of these signatures, and the databricks dash dspy package is the route to production.
+
+== ch16 | Two roads to production
+
+[p072 K41]
+Step back and you'll see two production paths. Agent Bricks is the managed road: no-code builders such as Knowledge Assistant, Supervisor Agent, Document Intelligence and custom agents, with automatic optimization and built-in evaluation. It's the fastest path to a governed agent. Code-first frameworks are the custom road, for bespoke orchestration that no builder covers. One is a modular kitchen from a catalog; the other is a carpenter. Note that Knowledge Assistant and Supervisor Agent are now marked legacy in the docs, but the exam still uses those names.
+
+[p073 K42]
+The Databricks ebook on agents frames it the same way. Agent Bricks lets teams build with the tools they already use, coding assistants, frameworks, SDKs and M C P servers, on a shared runtime. Governed model endpoints give you routing, fallbacks and budgets. A harness wires together models, tools, state and traces. And the thing to look for is a unified context layer over both structured and unstructured data, which is exactly the RAG plus Genie combination Bluewater ended up with.
+
+== ch17 | Traps
+
+[p074 K44]
+Here are the traps, gathered in one place. Choosing LlamaIndex or plain L C E L for a cyclic, checkpointed flow; that's LangGraph. Logging without resources. Registering to the workspace registry. Skipping tracing. Putting tables into a vector index to answer aggregates. Fine-tuning to fix Genie's SQL instead of adding instructions and trusted queries.
+
+[p075 K44]
+And the rest. Starting a new conversation for every follow-up, which throws away Genie's context. Expecting the supervisor to post-process after a handoff; it doesn't. Passing final output when you needed to input list. Using the wrong M C P path for Unity Catalog functions; it's functions, catalog, schema. And leaving the default OpenAI trace processors on, so traces go to the wrong place instead of MLflow.
+
+== ch18 | Quiz: loops and approvals
+
+[p076 K45]
+Last quiz. A team needs an agent that loops until a quality check passes, keeps shared state across steps, and pauses for a human to approve before sending an email. Which framework fits best? Option A: LlamaIndex. Option B: an L C E L chain. Option C: LangGraph. Option D: DSPy.
+
+[pause 5]
+
+[p077 K45]
+C, LangGraph. Loops, state and human approval are its home turf, with cycles and checkpoints. LlamaIndex is for ingestion, an L C E L chain is a straight line, and DSPy optimizes prompts against a metric.
+
+[p078 K45]
+And one from the lifecycle. Which single call creates the serving endpoint, turns on inference tables, and launches the Review App? Option A: register model. Option B: agents dot deploy. Option C: log model. Option D: genai evaluate.
+
+[pause 5]
+
+[p079 K45]
+B, agents dot deploy. Logging packages, registering governs, evaluating measures, and deploying is what launches the Review App.
+
+== ch19 | If you remember only five things
+
+[p080 K04 K10]
+One. The Agent Framework is library-agnostic. Pick the library by the cue words: LangChain for integrations, LangGraph for cycles and state, LlamaIndex for ingestion, DSPy for metric-driven prompt optimization.
+
+[p081 K11 K13 K15]
+Two. The lifecycle is author with Responses Agent, trace, log from code with resources, evaluate, register to Unity Catalog, deploy with agents dot deploy, or host on Databricks Apps.
+
+[p082 K18 K21]
+Three. Tables go to Genie, not to a vector index. Curate it with descriptions, instructions and trusted queries, and grant CAN RUN, CAN USE and SELECT.
+
+[p083 K27 K28]
+Four. Handoffs when the specialist talks to the user; agents as tools when the manager does.
+
+[p084 K32 K34]
+Five. Tools go from decorator, to Unity Catalog, to M C P. In apps, use McpServer inside an async with that wraps the whole run.
+
+== ch20 | What's next
+
+[p085 K43]
+Bluewater's sales assistant now answers contract questions from documents and delivery counts from SQL, inside one traced, governed agent. Next, in lesson three point two, we open up the prompt itself: how to enrich it with the right context from the user's question, how to steer a model from a baseline answer to the one you want, and how to pick a chunking strategy based on evaluation.

@@ -1,0 +1,527 @@
+{
+ "id": "b06",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Databricks one-oh-one, lesson six. SQL and analytics",
+    "zh": "Databricks 101 第六课：SQL 与分析"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01"
+     ],
+     "en": "Databricks one-oh-one, lesson six. SQL and analytics: the SQL Editor, Queries, Query History, dashboards, alerts, Genie Agents and metric views. If lesson five was the plumbing, this is the tap: the place where people finally drink the water.",
+     "zh": "Databricks 101 第六课。SQL 与分析：SQL Editor、Queries、Query History、仪表板、告警、Genie Agents 和指标视图。如果说第五课讲的是管道系统，这一课讲的就是水龙头：人们终于在这里喝到水。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K18"
+     ],
+     "en": "Our scene. The gold tables from lesson five are fresh every hour: flights, delays, carriers. Now the operations team wants answers. The director wants a weekly picture. The duty manager wants to be woken up if on-time performance collapses. And the analysts are tired of answering the same question, which carrier was late yesterday, forty times a week. By the end of this lesson, you'll serve all three groups from one definition of the truth.",
+     "zh": "场景是这样的。第五课做出来的 gold 表每小时都会刷新：航班、延误、航空公司。现在运营团队想要答案了。总监想每周看一张全景图；值班经理希望准点率一旦崩盘就被叫醒；分析师则受够了一周回答四十遍同一个问题：昨天哪家航空公司延误了？学完这一课，你会用同一份“真相定义”同时服务这三群人。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "The Lakehouse group: where analysts live",
+    "zh": "Lakehouse 分组：分析师的家"
+   },
+   "items": [
+    {
+     "id": "p003",
+     "kp": [
+      "K01"
+     ],
+     "en": "In the sidebar, these tools sit together in a group called Lakehouse. Until May twenty twenty-six that group was simply called SQL, which is what older tutorials will tell you to look for. In it you'll find the SQL Editor, Queries, Query History, SQL Warehouses, Dashboards, Genie Agents and Alerts. And in the app switcher, the same world is called Analytics and AI.",
+     "zh": "在侧边栏里，这些工具归在一个叫 Lakehouse 的分组下。2026 年 5 月之前，这个分组就叫 SQL，老教程会让你去找它。里面有 SQL Editor、Queries、Query History、SQL Warehouses、仪表板、Genie Agents 和告警。在应用切换器里，同一个世界叫 Analytics and AI。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K02"
+     ],
+     "en": "Think of the SQL Editor as your desk. You open as many tabs as you like, one query per tab. Down the side runs the schema browser, so you can find a table and drop its name into your query without typing it. Above the query, a warehouse picker chooses which SQL warehouse, the engine from lesson four, will run it; the workspace's default warehouse is pre-selected. You can add a parameter, for example a start date written as a colon followed by the name start date, and the editor shows a box where anyone can type a value. And Genie Code, the built-in assistant, writes, explains and fixes SQL for you.",
+     "zh": "把 SQL Editor 想成你的办公桌。你可以开很多个标签页，一个标签放一条查询。旁边是 schema 浏览器，找到表以后直接把表名拖进查询，不用手敲。查询上方有一个 warehouse 选择器，决定由哪一个 SQL warehouse，也就是第四课讲的引擎，来运行它；工作区的默认 warehouse 会预先选好。你还可以加参数，比如写一个冒号再跟上 start date 这个名字，编辑器就会出现一个输入框，谁都可以填值。内置助手 Genie Code 会帮你写 SQL、解释 SQL、修 SQL。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K03"
+     ],
+     "en": "If the editor is your desk, Queries is the filing cabinet. When you save a query, it becomes a workspace object with a name, an owner and permissions. And a saved query is not a dead end: dashboards reuse it, alerts run it on a schedule, a Genie Agent can hold it as trusted example SQL, and a job can run it as a SQL task. Write once, file it, and four other tools can pick it up.",
+     "zh": "如果编辑器是办公桌，Queries 就是文件柜。保存的查询会变成工作区里的一个对象，有名字、有所有者、有权限。而且保存的查询不是终点：仪表板会复用它，告警会按计划运行它，Genie Agent 可以把它当作可信的示例 SQL，作业还能把它当作 SQL 任务来跑。写一次，归档，另外四个工具都能拿来用。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K04"
+     ],
+     "en": "What can you write there? Standard ANSI SQL, plus Databricks extras. MERGE, to update and insert in one statement. Time travel, with VERSION AS OF, to query a table as it was yesterday. read files, to query a raw CSV or JSON file directly. And a family of A I Functions that put a model inside a SQL statement: a i query calls any served model; a i extract pulls fields out of text; a i classify sorts text into labels; a i parse document reads PDFs and images; a i forecast projects a time series forward; and a i search runs a vector search from SQL.",
+     "zh": "在这里能写什么？标准的 ANSI SQL，再加上 Databricks 的扩展。MERGE，一条语句同时完成更新和插入。时间旅行，用 VERSION AS OF 查询一张表昨天的样子。read files，直接查询原始的 CSV 或 JSON 文件。还有一组 AI 函数，把模型放进 SQL 语句里：ai query 调用任何已部署的模型；ai extract 从文本里抽取字段；ai classify 给文本打标签；ai parse document 读取 PDF 和图片；ai forecast 把时间序列往后预测；ai search 直接在 SQL 里做向量检索。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K04"
+     ],
+     "en": "There's more. SQL scripting adds variables, loops and conditions, so a whole procedure fits in one script. Multi-statement transactions, written as BEGIN ATOMIC, then the statements, then END, either commit everything or nothing, like a bank transfer that never leaves money half-moved. And MEASURE, a function you'll meet again later in this lesson, reads a metric from a metric view.",
+     "zh": "还没完。SQL 脚本支持变量、循环和条件判断，整个流程可以写进一个脚本里。多语句事务写成 BEGIN ATOMIC，中间是若干语句，最后是 END，要么全部提交，要么全部不提交，就像银行转账，钱绝不会只转了一半。还有 MEASURE，这个函数这一课后面还会遇到，它从指标视图里读取一个指标。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Query History: the flight recorder",
+    "zh": "Query History：飞行记录仪"
+   },
+   "items": [
+    {
+     "id": "p008",
+     "kp": [
+      "K05"
+     ],
+     "en": "Query History is the flight recorder of SQL. Every SQL statement, from every source, lands here: the editor, dashboards, alerts, Genie Agents, serverless notebooks, outside tools connecting over J D B C or O D B C, even the Excel add-in. For each one you see the status, the duration, the user, the warehouse, the number of rows, and the source it came from. Since September twenty twenty-six, query tags, little labels you attach to a session, are generally available, so you can filter for, say, everything the finance dashboard ran.",
+     "zh": "Query History 是 SQL 的飞行记录仪。所有来源的每一条 SQL 语句都会落在这里：编辑器、仪表板、告警、Genie Agents、serverless 笔记本、通过 JDBC 或 ODBC 连进来的外部工具，甚至 Excel 加载项。每一条你都能看到状态、耗时、用户、warehouse、返回的行数，以及它来自哪个来源。从 2026 年 9 月起，查询标签正式可用，就是你给一个会话贴上的小标签，于是你可以筛出，比如说，财务仪表板跑过的所有查询。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K06"
+     ],
+     "en": "Click a query and open its query profile. It's an operator graph: each step the engine took, how many rows went in and out, and how long each took. It's how you explain a slow query. A full scan when a filter should have skipped files. A skewed join, where one key, say one giant airline, lands on one worker while the others sit idle. Or spill, where memory ran out and data overflowed onto disk. Like a medical scan, it shows you where it hurts.",
+     "zh": "点开一条查询，打开它的查询概要。那是一张算子图：引擎走的每一步、进出多少行、每一步花了多长时间。慢查询就靠它来解释。全表扫描，本该被过滤条件跳过的文件却被读了；数据倾斜的连接，某一个键，比如一家超大的航空公司，全压在一个节点上，其他节点却闲着；还有溢出，内存不够，数据被挤到了磁盘上。就像医院的影像检查，它告诉你哪里疼。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K07"
+     ],
+     "en": "For analysis at scale, the same history lives in a system table, system dot query dot history, generally available since September twenty twenty-six. One privacy detail: since August twenty twenty-six, the query text in that table is masked by default, because queries can contain personal data typed into a filter. Account admins and members of the databricks p i i access group can still read it. And keep the boundary clear: Query History is SQL statements. It is not Runs. Job runs and pipeline updates live in Runs, from lesson five.",
+     "zh": "要做大规模分析，同样的历史也存在一张系统表里，叫 system.query.history，2026 年 9 月正式可用。有一个隐私细节：从 2026 年 8 月起，这个表里的查询文本默认是遮蔽的，因为查询里可能带着有人敲进过滤条件的个人数据。账户管理员和 databricks pii access 组的成员仍然可以看到。还要把边界记清楚：Query History 记录的是 SQL 语句，它不是 Runs。作业运行和管道更新在第五课讲的 Runs 里。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K20",
+      "K05",
+      "K07"
+     ],
+     "en": "Quiz. A nightly job failed, and a colleague searches Query History for it and finds nothing. Why? Option A: Query History keeps only one day. Option B: Query History lists SQL statements; job runs live in Runs. Option C: the job ran on a different warehouse. Option D: query text is masked.",
+     "zh": "小测验。一个每晚运行的作业失败了，同事在 Query History 里搜它，什么都没找到。为什么？选项 A：Query History 只保留一天。选项 B：Query History 记录的是 SQL 语句，作业运行在 Runs 里。选项 C：作业跑在另一个 warehouse 上。选项 D：查询文本被遮蔽了。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K20",
+      "K07"
+     ],
+     "en": "B. Query History records SQL statements from every source, while job runs and pipeline updates live in Runs. Masking hides query text, not whole entries.",
+     "zh": "答案是 B。Query History 记录所有来源的 SQL 语句，作业运行和管道更新都在 Runs 里。遮蔽隐藏的是查询文本，不是整条记录。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Dashboards: the newspaper front page",
+    "zh": "仪表板：报纸头版"
+   },
+   "items": [
+    {
+     "id": "p013",
+     "kp": [
+      "K08"
+     ],
+     "en": "A dashboard is a newspaper front page: someone decided in advance which stories matter, laid them out, and printed them on a schedule. Databricks dashboards are called A I B I dashboards. They began in twenty twenty-three under the name Lakeview, were renamed in twenty twenty-four, and the older legacy dashboards have since been retired. So if a guide mentions Lakeview, it means these.",
+     "zh": "仪表板就像报纸的头版：有人事先决定了哪些新闻重要，排好版，按时付印。Databricks 的仪表板叫 AI BI 仪表板。它们 2023 年以 Lakeview 的名字问世，2024 年改名，更早的旧版仪表板已经退役。所以如果哪份指南提到 Lakeview，说的就是它。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K09"
+     ],
+     "en": "A dashboard has three parts. The Data tab holds datasets: each one is a query, a table, or a metric view, with optional parameters, and a dataset can be materialized, stored ready-made, so the page opens fast. The Canvas is where you place widgets: charts, counters, tables, filters, text. You can ask Genie Code to draft a chart from a sentence, such as average delay by carrier, last thirty days. And Publish freezes a version for viewers, with schedules that refresh the data and send a snapshot by email or to Slack.",
+     "zh": "仪表板由三部分组成。Data 标签页放数据集：每个数据集是一条查询、一个表，或者一个指标视图，可以带参数；数据集还可以物化，也就是预先算好存起来，页面打开就快。画布是放组件的地方：图表、计数器、表格、筛选器、文字。你可以让 Genie Code 根据一句话起草图表，比如“过去三十天各航空公司的平均延误”。最后是发布：给查看者固定一个版本，并按计划刷新数据，把快照通过邮件或 Slack 发出去。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K10"
+     ],
+     "en": "Now the most important switch on the publish screen: embed credentials. By default, credentials are embedded. That means every viewer sees exactly what the publisher sees, queried with the publisher's access, and viewers need no grants on the tables. Convenient, like handing out photocopies of your own newspaper. If you turn embedding off, each viewer's queries run with their own permissions, so row filters and column masks from lesson three apply per person. The east-coast manager sees east-coast flights, and nobody else's.",
+     "zh": "接下来是发布界面上最重要的一个开关：嵌入凭据。默认是嵌入的。这意味着每个查看者看到的都和发布者完全一样，用的是发布者的权限，查看者对底层表不需要任何授权。很方便，就像把你自己那份报纸复印了发给大家。如果关掉嵌入，每个查看者的查询都用他们自己的权限运行，于是第三课讲的行过滤和列掩码会按人生效。东海岸的经理只看到东海岸的航班，看不到别人的。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K10",
+      "K15"
+     ],
+     "en": "Sharing goes wide. You can share a dashboard with account users who aren't even in this workspace, embed it in an internal website, and link a Genie Agent so a Genie button appears on the dashboard for follow-up questions.",
+     "zh": "分享的范围可以很广。你可以把仪表板分享给不在这个工作区里的账户用户，把它嵌入到内部网站，还可以关联一个 Genie Agent，让仪表板上出现一个 Genie 按钮，方便追问。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K20",
+      "K10"
+     ],
+     "en": "Quiz. The director wants a regional dashboard where each manager sees only their own region's flights, enforced by the row filter on the table. How should it be published? Option A: with embedded credentials, the default. Option B: without embedding credentials, so each viewer's own permissions apply. Option C: as a PDF. Option D: by giving every manager the publisher's password.",
+     "zh": "小测验。总监想要一个分区域的仪表板，每位经理只能看到自己区域的航班，由表上的行过滤来保证。应该怎样发布？选项 A：嵌入凭据，也就是默认设置。选项 B：不嵌入凭据，让每个查看者用自己的权限。选项 C：导出成 PDF。选项 D：把发布者的密码告诉每位经理。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K20",
+      "K10"
+     ],
+     "en": "B. With embedded credentials, everyone sees the publisher's view and the row filter is applied only once, for the publisher. Turning embedding off makes each viewer query with their own permissions.",
+     "zh": "答案是 B。嵌入凭据时，所有人看到的都是发布者的视图，行过滤只按发布者算一次。关掉嵌入，每个查看者才会用自己的权限查询。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Alerts: the smoke detector",
+    "zh": "告警：烟雾报警器"
+   },
+   "items": [
+    {
+     "id": "p019",
+     "kp": [
+      "K11"
+     ],
+     "en": "An alert is a smoke detector. It's made of three things: a scheduled query, a condition, and notifications. The query runs on its schedule, the condition checks the result, for example a value greater than zero, and if it's true, notifications go out by email, Slack, Microsoft Teams, Pager Duty or a webhook, through destinations an admin has set up. You can write a custom message template, and choose to be told again when things go back to O K.",
+     "zh": "告警就是烟雾报警器。它由三样东西组成：一条定时运行的查询、一个条件、一组通知。查询按计划运行，条件检查结果，比如某个值大于零；一旦条件成立，就通过管理员配置好的通知目标发出通知：邮件、Slack、Microsoft Teams、PagerDuty 或 webhook。你可以写自定义的消息模板，也可以选择在恢复正常时再通知一次。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K12"
+     ],
+     "en": "In your own hackathon workspace there's a real example: the Air Carrier M C P probe alert. A query counts probe failures against the aviation M C P server, and the condition is failures greater than zero. One failed probe, and someone gets a message before users notice.",
+     "zh": "你自己的黑客松工作区里就有一个真实例子：Air Carrier MCP 探测告警。一条查询统计针对航空 MCP 服务器的探测失败次数，条件是 failures 大于零。只要一次探测失败，用户还没察觉，就已经有人收到消息了。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K11"
+     ],
+     "en": "Alerts were rebuilt and became generally available in May twenty twenty-six. An alert can also run as a SQL alert task inside a job, so it fires right after the pipeline that feeds it, instead of on its own clock. And its history, every evaluation and every trigger, is queryable in the system dot alert tables.",
+     "zh": "告警在 2026 年 5 月经过重建并正式可用。告警还可以作为作业里的一个 SQL 告警任务运行，这样它在给它供数的管道跑完后立刻触发，而不是按自己的时钟。它的历史，每一次评估、每一次触发，都可以在 system.alert 系列表里查询。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K12"
+     ],
+     "en": "Don't confuse three neighbors. An alert watches the result of a query you wrote. Data quality monitoring watches tables automatically for freshness and completeness, without you writing the check. And job notifications tell you when a job run succeeds or fails, not what the data says. Smoke detector, building inspector, and the doorbell.",
+     "zh": "别把三个邻居搞混。告警盯的是你写的那条查询的结果。数据质量监控会自动盯着表的新鲜度和完整性，不用你写检查语句。作业通知告诉你作业运行成功还是失败，而不是数据说了什么。一个是烟雾报警器，一个是楼宇检查员，一个是门铃。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Genie Agents: the analyst who never sleeps",
+    "zh": "Genie Agents：从不睡觉的分析师"
+   },
+   "items": [
+    {
+     "id": "p023",
+     "kp": [
+      "K13"
+     ],
+     "en": "Now the star. A Genie Agent lets a business user ask a question in plain language, such as which carriers were late most often last week, and get back a table, a chart and the SQL behind it. Until July twenty twenty-six they were called Genie spaces; same thing, new name.",
+     "zh": "现在登场的是主角。Genie Agent 让业务用户用大白话提问，比如“上周哪几家航空公司延误最多”，然后拿回一个表、一张图，以及背后的 SQL。2026 年 7 月之前它叫 Genie spaces，是同一个东西，换了个名字。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K13"
+     ],
+     "en": "Think of a Genie Agent as a new analyst you're onboarding. You wouldn't hand a new hire the whole data lake on day one. You give them a curated set of data, ideally fewer than about twenty-five tables or metric views. You give them instructions, the house rules: on-time means an arrival delay under fifteen minutes; our fiscal year starts in October. You give them trusted assets: example SQL for common questions, and certified functions whose answers are marked as verified. And you give them benchmarks, a test of questions with known correct answers, so you can measure whether they're getting better.",
+     "zh": "把 Genie Agent 想成一位你正在带的新分析师。你不会第一天就把整个数据湖丢给新人。你给他一组精选的数据，最好少于大约 25 个表或指标视图。你给他指令，也就是公司的规矩：准点指到达延误少于十五分钟；我们的财年从十月开始。你给他可信资产：常见问题的示例 SQL，以及答案标记为已验证的认证函数。你还给他基准测试，一组有标准答案的问题，用来衡量他是不是越来越好。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K14"
+     ],
+     "en": "Since late twenty twenty-six, Genie Agents do more. They can read documents and files alongside tables, do multi-step reasoning, call subagents, and take actions that write to other systems. And the Genie Ontology is a context layer that learns your business vocabulary from dashboards, queries and lineage.",
+     "zh": "从 2026 年底开始，Genie Agents 能做的更多了。它们可以在表之外读取文档和文件，进行多步推理，调用子智能体，还能执行写入其他系统的动作。Genie Ontology 是一个上下文层，它从仪表板、查询和血缘关系里学会你们业务的术语。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K14"
+     ],
+     "en": "Two facts keep Genie safe. It runs its SQL on a SQL warehouse as the user who asked, so it can never show someone data they couldn't query themselves. And it shows its SQL, so an analyst can check the work.",
+     "zh": "有两点保证 Genie 是安全的。它在 SQL warehouse 上以提问者本人的身份运行 SQL，所以绝不会给人看他自己查不到的数据。而且它会展示自己写的 SQL，分析师可以核对。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K15"
+     ],
+     "en": "Where do people meet a Genie Agent? In the workspace, on the Genie Agents page. From a dashboard's Genie button. In Genie One, the business-user app from lesson eight. In Slack and Microsoft Teams. Through the Genie A P I or its M C P server, so other agents can ask it questions. And on mobile.",
+     "zh": "人们在哪里碰到 Genie Agent？在工作区的 Genie Agents 页面；在仪表板的 Genie 按钮里；在 Genie One 里，就是第八课要讲的业务用户应用；在 Slack 和 Microsoft Teams 里；通过 Genie API 或它的 MCP 服务器，让别的智能体也能向它提问；还有手机上。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K15"
+     ],
+     "en": "Dashboard or Genie? A dashboard answers the questions you predicted. Genie answers the follow-up nobody predicted. The front page tells you delays went up; the analyst tells you why, when you ask.",
+     "zh": "仪表板还是 Genie？仪表板回答你事先预料到的问题；Genie 回答谁也没料到的追问。头版告诉你延误上升了；分析师在你问起时告诉你为什么。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K20",
+      "K13"
+     ],
+     "en": "Quiz. A team builds a Genie Agent, adds two hundred tables so it can answer anything, and the answers get worse. What's the best fix? Option A: add more tables. Option B: curate it down to a focused set of fewer than about twenty-five tables or metric views, with instructions and trusted SQL. Option C: switch to a bigger warehouse. Option D: turn off benchmarks.",
+     "zh": "小测验。一个团队搭了一个 Genie Agent，为了让它什么都能答，加了两百个表，结果回答越来越差。最好的办法是什么？选项 A：再加更多表。选项 B：精简成一组聚焦的数据，少于大约 25 个表或指标视图，并配上指令和可信 SQL。选项 C：换一个更大的 warehouse。选项 D：关掉基准测试。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K20",
+      "K13"
+     ],
+     "en": "B. A Genie Agent works best on a small, curated set of data with instructions, trusted assets and benchmarks. More tables means more ways to guess wrong.",
+     "zh": "答案是 B。Genie Agent 在一小组精选数据上，配合指令、可信资产和基准测试，表现最好。表越多，猜错的路就越多。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Metric views: one definition of the truth",
+    "zh": "指标视图：唯一的真相定义"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K16"
+     ],
+     "en": "Here's an old problem. Finance says on-time rate is eighty-two percent. Operations says seventy-nine. Both are right, because they wrote the formula differently. A metric view fixes this. It's a Unity Catalog object, written in YAML, that defines measures, such as on-time rate and average delay, and dimensions, such as carrier, airport and month, exactly once. Think of it as the official dictionary: everyone looks the word up in the same place.",
+     "zh": "有个老问题。财务说准点率是百分之八十二，运营说是百分之七十九。两边都没错，因为公式写得不一样。指标视图就是来解决这个的。它是 Unity Catalog 里的一个对象，用 YAML 写成，把度量，比如准点率和平均延误，以及维度，比如航空公司、机场和月份，只定义一次。把它想成官方词典：大家都在同一个地方查同一个词。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K16"
+     ],
+     "en": "You query it with MEASURE. In words: select carrier, and MEASURE of on time rate, from prod dot aviation dot flight metrics, grouped by carrier. The metric view knows how to compute the rate correctly at any level, by carrier, by month, or overall.",
+     "zh": "查询它要用 MEASURE。用话说出来就是：选出航空公司，以及 on time rate 的 MEASURE，来自 prod 点 aviation 点 flight metrics，按航空公司分组。指标视图知道在任何粒度上怎样正确计算这个比率，按航空公司、按月，或者整体。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K16"
+     ],
+     "en": "And that single definition travels. Dashboards, Genie Agents and the SQL Editor all use it. So does Power B I, whose semantic models built from metric views became generally available in December twenty twenty-six, along with Tableau and Excel. You can list metric views in Marketplace and share them through OpenSharing. They can be materialized for speed, take parameters, and declare relationships between tables.",
+     "zh": "而且这一份定义走到哪里都一样。仪表板、Genie Agents 和 SQL Editor 都用它。Power BI 也用：基于指标视图的语义模型在 2026 年 12 月正式可用；Tableau 和 Excel 同样如此。你可以在 Marketplace 里上架指标视图，也可以通过 OpenSharing 分享。指标视图还可以物化以提速，可以带参数，可以声明表之间的关系。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Outside tools",
+    "zh": "外部工具"
+   },
+   "items": [
+    {
+     "id": "p034",
+     "kp": [
+      "K17"
+     ],
+     "en": "Many people will never open Databricks; they live in Power B I, Tableau or Excel. Every SQL warehouse has a Connection details tab with the host and path that J D B C and O D B C tools need. Power B I has used the faster A D B C driver by default since February twenty twenty-six, with Entra I D single sign-on. Tableau, Looker, Qlik, ThoughtSpot and Sigma connect through Partner Connect in a few clicks. And in February twenty twenty-six, the Simba Spark O D B C driver was renamed the Databricks O D B C Driver.",
+     "zh": "很多人永远不会打开 Databricks，他们活在 Power BI、Tableau 或 Excel 里。每个 SQL warehouse 都有一个连接详情标签页，列出 JDBC 和 ODBC 工具需要的主机和路径。从 2026 年 2 月起，Power BI 默认使用更快的 ADBC 驱动，并支持 Entra ID 单点登录。Tableau、Looker、Qlik、ThoughtSpot 和 Sigma 通过 Partner Connect 点几下就能连上。还有，2026 年 2 月，Simba Spark ODBC 驱动改名为 Databricks ODBC Driver。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K17"
+     ],
+     "en": "Spreadsheet users get two options. The Excel add-in, generally available since September twenty twenty-six, pulls governed data into a sheet, refreshes it on a schedule, and supports write-back to tables. And a Google Sheets connector does scheduled refreshes too. Whatever the tool, it runs with the connecting user's permissions, and every query it sends shows up in Query History.",
+     "zh": "用电子表格的人有两个选择。Excel 加载项从 2026 年 9 月起正式可用，它把受治理的数据拉进表格，按计划刷新，还支持回写到表里。Google Sheets 连接器同样支持定时刷新。不管用哪个工具，它都以连接用户自己的权限运行，发出的每一条查询都会出现在 Query History 里。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Scenario: on-time performance three ways",
+    "zh": "场景：用三种方式交付准点表现"
+   },
+   "items": [
+    {
+     "id": "p036",
+     "kp": [
+      "K18",
+      "K16"
+     ],
+     "en": "Back to the ops team. Step one: create the metric view prod dot aviation dot flight metrics, with two measures, on time rate and average delay, and dimensions for carrier, airport and day. One definition of the truth.",
+     "zh": "回到运营团队。第一步：创建指标视图 prod.aviation.flight metrics，包含两个度量，on time rate 和平均延误，以及航空公司、机场和日期这几个维度。唯一的真相定义。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K18",
+      "K10"
+     ],
+     "en": "Step two, for the director: a dashboard built on that metric view, published without embedding credentials so each manager sees only their region, and scheduled to email a snapshot every Monday morning.",
+     "zh": "第二步，给总监的：在这个指标视图上建一个仪表板，发布时不嵌入凭据，这样每位经理只能看到自己的区域；再设定每周一早上用邮件发送快照。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K18",
+      "K13",
+      "K15"
+     ],
+     "en": "Step three, for everyone's follow-up questions: a Genie Agent on the same metric view, with instructions such as on-time means under fifteen minutes late, five trusted queries, and twenty benchmarks. Then connect it to Slack, where the ops team already talks.",
+     "zh": "第三步，给所有人的追问准备的：在同一个指标视图上建一个 Genie Agent，配上指令，比如准点指晚到不超过十五分钟，加上 5 条可信查询和 20 个基准测试。然后把它接进 Slack，运营团队本来就在那里聊天。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K18",
+      "K11"
+     ],
+     "en": "Step four, for the duty manager: an alert on on time rate below zero point seven in the last hour, notifying the ops Slack channel. And add the same alert as a task in the job, right after the pipeline, so it checks the moment new data lands.",
+     "zh": "第四步，给值班经理的：建一个告警，条件是最近一小时 on time rate 低于 0.7，通知发到运营的 Slack 频道。再把同一个告警作为作业里的一个任务，放在管道后面，新数据一落地就检查。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K18",
+      "K05"
+     ],
+     "en": "Step five, the next morning: open Query History, filter by source, and see the dashboard refresh, the Genie questions and the alert checks, all running against the same metric view, with durations and users. Three audiences, one definition.",
+     "zh": "第五步，第二天早上：打开 Query History，按来源筛选，你会看到仪表板刷新、Genie 的提问和告警检查，全都在同一个指标视图上运行，还有耗时和用户。三类受众，一份定义。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K19",
+      "K07",
+      "K10"
+     ],
+     "en": "The traps. Query History shows my job runs. No: it shows SQL statements; job runs are in Runs. Embedded credentials still apply each viewer's row filter. No: with embedded credentials, everyone sees the publisher's view.",
+     "zh": "陷阱来了。“Query History 能看到我的作业运行。”不对：它记录的是 SQL 语句，作业运行在 Runs 里。“嵌入凭据时，每个查看者的行过滤照样生效。”不对：嵌入凭据时，所有人看到的都是发布者的视图。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K19",
+      "K14",
+      "K13"
+     ],
+     "en": "Genie can bypass permissions to answer a question. No: it runs as the asking user. Add every table to a Genie Agent so it knows everything. No: curate fewer than about twenty-five. And Genie spaces and Genie Agents are different products. No: same thing, renamed in July twenty twenty-six.",
+     "zh": "“Genie 可以绕过权限来回答问题。”不对：它以提问者本人的身份运行。“把所有表都加进 Genie Agent，它就什么都知道。”不对：要精选，少于大约 25 个。“Genie spaces 和 Genie Agents 是两个不同的产品。”不对：是同一个东西，2026 年 7 月改的名。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p043",
+     "kp": [
+      "K02",
+      "K03"
+     ],
+     "en": "One. The SQL Editor is the desk, Queries is the filing cabinet, and saved queries feed dashboards, alerts, Genie and SQL tasks.",
+     "zh": "第一。SQL Editor 是办公桌，Queries 是文件柜，保存的查询为仪表板、告警、Genie 和 SQL 任务供料。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K05",
+      "K07"
+     ],
+     "en": "Two. Query History is the flight recorder for every SQL statement, from every source; the query profile explains the slow ones; and it is not Runs.",
+     "zh": "第二。Query History 是所有来源每一条 SQL 语句的飞行记录仪；查询概要解释慢查询；它不是 Runs。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K10"
+     ],
+     "en": "Three. Dashboards publish with embedded credentials by default; turn that off when each viewer must see only their own rows.",
+     "zh": "第三。仪表板默认以嵌入凭据的方式发布；如果每个查看者只能看自己的行，就把嵌入关掉。"
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K11",
+      "K13"
+     ],
+     "en": "Four. Alerts are a scheduled query, a condition and notifications; Genie Agents answer follow-ups on curated data, as the asking user.",
+     "zh": "第四。告警由定时查询、条件和通知组成；Genie Agents 在精选数据上回答追问，并以提问者本人的身份运行。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K16"
+     ],
+     "en": "Five. A metric view defines each measure once, and dashboards, Genie, Power B I and Excel all read it with MEASURE.",
+     "zh": "第五。指标视图把每个度量只定义一次，仪表板、Genie、Power BI 和 Excel 都用 MEASURE 来读取它。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p048",
+     "kp": [
+      "K01"
+     ],
+     "en": "Next, in lesson seven: A I and machine learning. The Playground, Agents, the A I Gateway, Experiments, Features, Models and Serving: the tools that turn the same governed data into models and agents.",
+     "zh": "下一课，第七课：AI 与机器学习。Playground、Agents、AI Gateway、Experiments、Features、Models 和 Serving：把同样受治理的数据变成模型和智能体的那套工具。"
+    }
+   ]
+  }
+ ]
+}

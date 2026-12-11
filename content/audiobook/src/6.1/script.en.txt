@@ -1,0 +1,254 @@
+== ch00 | Lesson 6.1. Evaluating agents: judges, scorers and expert feedback
+
+[p001 K01 K02]
+Lesson six point one. Evaluating agents: judges, scorers, expert feedback, and choosing a model by the numbers.
+
+[p002 K04]
+Cityscape Stays runs a short-term rental marketplace, and it has built an assistant for its hosts. A host can ask, what's the average nightly price in the Mission district, or how many private rooms are listed in Nob Hill, and the agent calls tools over the listings data to answer. In the demo, it looked brilliant.
+
+[p003 K04 K23]
+Then the senior support agents tried it. Some answers were wrong. Some were right but rambling. Four senior support agents rated the same sample and disagreed wildly. There's no ground truth, launch is in three weeks, and finance wants to know whether a cheaper model would do. This lesson is about turning it looks good into numbers you can defend.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02]
+The evaluation and monitoring domain is twelve percent of the exam, and this lesson carries five objectives. Objective six point one point one: select a language model, by size and architecture, from quantitative evaluation metrics. Objective six point one point two: evaluate agent performance using MLflow scoring and tracing. Objective six point one point three: identify the evaluation judges that require ground truth. Objective six point one point four: use Databricks custom scorers. And objective six point one point five: incorporate subject-matter expert feedback to improve the agent. The main source is the Academy course Agent Evaluation, fifty sixty-two, plus the monitoring chapters of fifty-eight fifty-five.
+
+== ch02 | Why ordinary tests fail
+
+[p005 K05]
+Traditional software testing rests on three assumptions. The same input gives the same output. You verify by exact match. And behaviour is explicitly programmed. Agents break all three. Non-determinism: temperature and sampling vary the wording every time. Emergent behavior: the model makes its own choices about tools and reasoning. Context dependency: answers depend on what was retrieved, the conversation history, and external data.
+
+[p006 K05]
+The course's example: ask, what's the weather in San Francisco? One answer says sixty-five degrees and clear. Another says it's a clear day, around sixty-five. A third says clear skies, sixty-five Fahrenheit. All three are correct, helpful and appropriate, and none match exactly. An exact-match assertion would fail two good answers. Success becomes a qualitative judgment.
+
+[p007 K05]
+And the final answer isn't the only thing to judge. You must evaluate intermediate steps: multi-step reasoning, tool-calling accuracy, meaning the right tool, the right parameters, and the ability to interpret the result a tool sends back, retrieval quality, and safety and alignment. Production adds real-world variability: queries you never imagined. So evaluation is continuous, not a one-time exam: development, with rapid iteration; pre-deployment, with comprehensive validation; production, with monitoring; then dataset evolution, feeding what you learn back into development.
+
+== ch03 | Traces: the black box recorder
+
+[p008 K03]
+MLflow three's evaluation is built on traces. When an agent runs with MLflow Tracing on, each request produces a trace made of spans: every language model call, the retriever call with the returned chunks, each tool call with its arguments and result, plus latency and token counts. Judges and scorers read those traces, so they can check not just the final answer, but what was retrieved and which tools were called. Think of an aircraft's flight recorder: after an incident, investigators don't just look at where the plane landed; they replay every decision along the way.
+
+[p009 K20]
+Spans have types. The common ones are CHAT MODEL for language model calls, AGENT for an agent operation, often the root, TOOL for function calls, RETRIEVER for search fetches with their documents, and CHAIN for a sequence. There are more, LLM, EMBEDDING, GUARDRAIL, PARSER, RERANKER, EVALUATOR, MEMORY, TASK and WORKFLOW. The span type you set on the mlflow dot trace decorator is a semantic label: it tells MLflow how to render the span and how evaluation should read it. PARSER, for example, marks parsing, formatting or post-processing.
+
+[p010 K20]
+Autolog adds the model and tool spans for you; for your own logic, such as the agent's entry point or a preprocessing step, add custom spans with the trace decorator. A typical agent trace has a root AGENT span, with parent and child spans beneath it. In production, use get current active span to attach business context, such as which user and which session. And remember: if your agent produces no traces, there's nothing for scorers to evaluate.
+
+[p011 K06]
+In the course demo, you load the registered agent with mlflow dot pyfunc dot load model, using models colon slash slash, the Unity Catalog name, at champion. Watch for distractors that use other schemes. Every call produces a trace, where you can click any span to see the exact payload, and read the latency breakdown, how long the language model reasoned versus how long tools ran. A general question such as what tools do you have produces a trace with only a language model span; a data question shows two parallel tool calls. The same agent is also deployed as a Databricks App that calls its model through a model service.
+
+== ch04 | The three ingredients
+
+[p012 K07]
+An offline evaluation run has three ingredients. The first is the evaluation dataset. Each row has inputs, which are required, and optionally expectations, ground truth such as expected facts or an expected response, or per-row guidelines, plus outputs, a source and tags. Datasets can live in Unity Catalog as MLflow evaluation datasets, built from curated questions or from production traces.
+
+[p013 K07]
+What makes a dataset good? Representativeness: the common, high-impact questions your users actually ask, so offline scores predict real life. Edge cases: ambiguous, out-of-scope and adversarial prompts that expose failure modes. And diversity: vary length, complexity, domain and user expertise. Like a driving test that includes a roundabout, a hill start and rain, not just a straight empty road.
+
+[p014 K08]
+The second ingredient is the predict function, your agent. Its contract has four rules. The keys of the inputs dictionary arrive as keyword arguments, so an input called question becomes a parameter called question. The return value must be JSON-serializable. The function must be traced. And each call must emit exactly one trace. The predict function is optional: if the dataset already contains outputs, you can score that answer sheet without calling the agent again.
+
+[p015 K08 K15]
+The third ingredient is the scorers: built-in judges, guideline judges, custom judges and code-based scorers. You pass all three to mlflow dot genai dot evaluate, the harness. It validates the data, calls the predict function for each row, captures a trace, runs every scorer, and aggregates and logs the results. You can combine several judge types in one call, and they share a single set of traces, which saves language model calls.
+
+[p016 K08 K09]
+You get back an Evaluation Result, with a run id, aggregated metrics, and tables. Per-row results live on the traces: call mlflow dot search traces with that run id, and read each trace's assessments. Metric names follow a pattern, the judge name slash mean, such as correctness slash mean, zero point eight zero, and safety slash mean, one point zero zero. MLflow traces are also OpenTelemetry-compatible, so they can be exported to tools such as Datadog, Grafana or Splunk.
+
+[p017 K09]
+Two practical details from the demos. MLflow test-runs the first row to validate the trace; a predict function that emits zero or two traces fails trace validation before any scoring starts, and an environment variable, MLFLOW GENAI EVAL SKIP TRACE VALIDATION, turns that check off. And a judge with boolean feedback produces a mean, where one point zero means every trace passed, while a judge with category labels leaves the aggregated metrics empty.
+
+== ch05 | Quiz: the predict function
+
+[p018 K26 K08]
+Quiz. A predict function sometimes calls the agent twice per row, producing two traces. What happens when you run mlflow dot genai dot evaluate? Option A: MLflow scores the second trace. Option B: it fails trace validation before scoring begins. Option C: it averages the two traces. Option D: it silently skips the row.
+
+[pause 5]
+
+[p019 K26 K08]
+B. The contract says exactly one trace per call, and MLflow checks it on the first row before any scorer runs.
+
+== ch06 | Which judges need the right answer
+
+[p020 K10 K02]
+Objective six point one point three is one of the most directly testable facts on the exam. Built-in judges read the inputs and outputs, and retrieval spans from the trace where relevant. Some also need expectations, ground truth you must supply. Here's the memory rule: if the judge must know the right answer in advance, it needs expectations.
+
+[p021 K10]
+No ground truth needed. Relevance To Query: does the response address the request? Retrieval Relevance: are the retrieved chunks relevant to the request? Retrieval Groundedness: is the response supported by the retrieved context, the hallucination check. Safety: is the content free of harmful or toxic material; it judges the response in isolation, regardless of factual accuracy. Guidelines: does the response follow your natural-language rules? And Tool Call Efficiency: were tool calls free of redundancy?
+
+[p022 K10 K11]
+Ground truth required. Correctness: does the response match the expected facts or expected response? Retrieval Sufficiency: did the retrieved context contain everything needed for the expected facts? It also needs retriever spans. And Tool Call Correctness: were the right tools called with the right arguments? The docs list it as needing expectations, while the course marks them optional. Strictly speaking, only Correctness and Retrieval Sufficiency always require ground truth. All the retrieval judges need RETRIEVER spans, so without tracing they can't run at all. The built-in judges are research-validated against human expert judgments.
+
+[p023 K11 K21]
+The practical consequence: in production you rarely have ground truth, so monitoring relies on relevance, groundedness, safety and guidelines. Correctness and sufficiency belong offline, against a labelled dataset. A note on words: judges are powered by a language model, for subjective, nuanced criteria; scorers include deterministic code checks.
+
+[p024 K19]
+Multi-turn judges evaluate a whole conversation, a session, and need no ground truth: Conversation Completeness, User Frustration, Knowledge Retention, Conversational Guidelines, Conversational Role Adherence, Conversational Safety, and Conversational Tool Call Efficiency. Their A P I is still marked experimental.
+
+[p025 K18]
+Every language model judge uses a judge model. You can override it with the model parameter, in the form databricks colon slash, followed by the catalog, schema and model service name, so the judge model runs through Unity Gateway with its governance. In one demo, the guideline judge used the G P T O S S one hundred and twenty B model.
+
+[p026 K04 K10]
+For Cityscape, with no labelled answers yet, the team starts with Relevance To Query, Retrieval Groundedness and Safety. They need no ground truth and reveal hallucinations on day one.
+
+== ch07 | Quiz: no labels yet
+
+[p027 K26 K10]
+Quiz. Your evaluation dataset has inputs only, no expected answers. Which judge cannot run as is? Option A: Relevance To Query. Option B: Safety. Option C: Correctness. Option D: Retrieval Groundedness.
+
+[pause 5]
+
+[p028 K26 K10]
+C. Correctness compares against expected facts or an expected response. The other three judge the response, or the response against the retrieved context, without ground truth.
+
+== ch08 | Rules in plain language
+
+[p029 K12]
+Guideline judges let you write requirements in plain language, so domain experts can write them without coding. Guidelines, with a name and a list of rules, applies the same rules to every row: tone, style, format and compliance. Expectations Guidelines reads different rules for each row from that row's expectations, under the key guidelines; for example, only refund questions must mention the thirty-day timeframe. It takes no rule list in its constructor, and it needs outputs, either in the data or in a trace. Both return the strings yes or no, not true or false.
+
+[p030 K12]
+The course's phrasing rule: refer to the input as the request and the output as the response, and write the response must, the response must not, or the response may optionally. Keep each rule specific and objectively checkable, and test it on several examples before trusting it. Rules can even reference context keys by name, such as the retrieved documents. In the demo, a rule says the response must be in Spanish, so English answers fail, even good ones. One more distinction from the course quiz: Guidelines works in production monitoring, while Expectations Guidelines is offline-only.
+
+== ch09 | Custom scorers in code
+
+[p031 K13 K02]
+Not every check needs a language model. The scorer decorator turns a plain Python function into a scorer. It may accept any of four keyword arguments: inputs, outputs, expectations, and trace, the full trace object. It can return a boolean, a number, integers included, a string label, or a Feedback object with a value, a rationale and optional metadata. When it comes from a scorer, the feedback's source is CODE automatically. Adding aggregations mean, min and max gives experiment-level statistics.
+
+[p032 K13]
+Use code scorers for deterministic checks: exact match, valid JSON, length, keywords, a regular expression, latency read from the trace, or multi-signal logic that combines several of these. They're cheap and repeatable because no language model is involved. Checking valid JSON with a language model judge is like hiring a poet to count syllables; a ruler is faster and never moody.
+
+[p033 K13]
+Scorers that run in production monitoring are serialized and executed remotely, so they must be self-contained. Imports inside the function. Defined in a Databricks notebook. No subclass of the Scorer class. No references to outside variables. And no type hints that need imports.
+
+[p034 K13]
+Whatever the judge, read its rationales. Read every failure and look for patterns. Spot-check some passes to make sure the judge's reasoning is sound. Cluster repeated phrases into failure categories. And use rationales to show stakeholders why a score is what it is.
+
+== ch10 | Custom judges with make judge
+
+[p035 K14]
+When built-in and guideline judges aren't enough, write a custom judge with make judge. It's declarative: you describe what to evaluate, and MLflow handles the language model call, parsing and structured output. You give it a name, instructions, a feedback value type, and a model. A Literal of yes and no gives a pass or fail judge; a Literal of complete, partial and incomplete, or formal, semi formal and informal, gives graded levels; a plain boolean produces a mean.
+
+[p036 K14]
+The instructions use template variables, and only four are reserved: inputs, outputs, expectations and trace. A variable such as question is not allowed, and creating the judge fails validation; that exact mistake is a favourite distractor. If the instructions use trace, the judge reads the whole execution, and you must set the model explicitly. Multi-turn judges use a conversation variable, which combines only with expectations. A make judge judge's feedback carries the source L L M judge.
+
+[p037 K14 K04]
+In the course, a trace-based judge checks tool usage: did the agent call the right tool with the right arguments? Another example: asked how many private rooms are in Nob Hill, the agent says there are none; with an expected fact of eight, a correctness judge catches it, and the rationale says why.
+
+[p038 K15]
+So which evaluator? Start with built-in judges for a quick baseline. For a business rule you can say in one sentence, use a guideline judge. For nuanced, domain-specific quality or graded labels, write a make judge judge. For anything checkable in code, write a scorer; it's cheaper and fully deterministic. Third-party scorers from open-source frameworks work offline. And as a best practice, keep the evaluation judge model separate from the agent's own model.
+
+[p039 K04 K13 K14]
+For Cityscape, the team adds a scorer that checks every answer cites the listing ids it used, and a make judge judge for follows the host-support procedure.
+
+== ch11 | Quiz: valid JSON
+
+[p040 K26 K13]
+Quiz. Every response must be valid JSON with a citation field. What's the most efficient evaluator? Option A: a make judge judge. Option B: a scorer function. Option C: the Safety judge. Option D: a labeling session.
+
+[pause 5]
+
+[p041 K26 K13]
+B. It's a deterministic check, so code is cheaper and exact. No language model is needed.
+
+== ch12 | Quiz: the failing template
+
+[p042 K26 K14]
+Quiz. A make judge template uses the trace variable and fails validation. What's the most likely fix? Option A: rename the variable to spans. Option B: pass the model parameter. Option C: add the conversation variable. Option D: return a Feedback object manually.
+
+[pause 5]
+
+[p043 K26 K14]
+B. Trace-based judges require an explicit model. Renaming the variable would break it further, because only the reserved names are allowed.
+
+== ch13 | Offline and online, one loop
+
+[p044 K16]
+Course fifty sixty-two frames evaluation as two halves. Offline evaluation runs your agent and scorers on a curated dataset. It's controlled and reproducible: a quality gate before deployment, A B testing of configurations, hypothesis testing such as does the new prompt reduce hallucinations, and baseline metrics. Its limits: a curated set may not represent real users, and static datasets go stale.
+
+[p045 K16]
+Online evaluation starts from real production traffic, captured as traces. The same scorers, registered on the experiment, score traffic continuously with sampling, with alerts and feedback. Built-in judges, Guidelines, make judge and scorer functions all work online; direct Scorer subclasses and third-party scorers do not. Failures and edge cases found in production go back into the curated dataset, so the offline gate keeps getting harder. That loop is the heart of the whole domain; lesson six point two covers the online half in depth.
+
+== ch14 | Bringing the experts in
+
+[p046 K17 K02]
+Objective six point one point five. Subject-matter experts know what a good answer looks like. Their input is stored as assessments on traces, and there are two kinds. Feedback evaluates what the agent actually produced, the outputs or intermediate steps. An expectation records the ground truth, what it should have produced. Both can be added in the MLflow user interface's assessment panel, at the trace level or the session level.
+
+[p047 K17]
+Developers can annotate traces directly. For experts who don't use notebooks, there's the Review App. You add the traces you want reviewed to a labeling session, with a label schema that defines the questions: pass or fail on accuracy, a one-to-five completeness score, free-text comments, or a corrected answer. Trace views have buttons for add to dataset and add to labeling session. Experts can also chat with a deployed feedback app that asks whether each answer was correct, which lands as a user feedback assessment. Agent Bricks' Knowledge Assistant and Supervisor have similar built-in expert feedback.
+
+[p048 K17]
+The experts' corrected answers become expectations in the evaluation dataset, which unlocks Correctness and Retrieval Sufficiency. If a question says experts don't use notebooks and must label two hundred traces, the answer is a labeling session in the Review App.
+
+[p049 K22]
+Expert labels can also align your judges. Once experts have rated enough traces under the same feedback name as a judge, judge dot align tunes the judge to agree with them, using MemAlign as the default optimizer. Databricks requires at least ten labelled traces and recommends fifty to one hundred, from diverse reviewers, with at least thirty percent negative examples and clear rationales. Validate by comparing agreement with human labels before and after. It's like a new restaurant critic shadowing the senior critic for a month until their scores line up.
+
+[p050 K23]
+And when the experts disagree wildly, that's a process problem, not a maths problem. Write a clear rubric, calibrate the experts on shared examples, and only then use their aligned judgments. Averaging noisy scores, dropping every disputed case, or replacing the experts with an unaligned judge all leave the root cause in place.
+
+[p051 K04 K23 K22]
+For Cityscape: the team writes a rubric for accuracy and completeness, calibrates the four senior support agents on ten shared traces, and opens a labeling session. Their corrected answers become expected facts, which unlocks Correctness, and sixty of their labels align the custom procedure judge.
+
+== ch15 | Quiz: four experts, four opinions
+
+[p052 K26 K23]
+Quiz. Four experts rate the same answers very differently. What should the engineer do first? Option A: average the four scores. Option B: keep only unanimous cases. Option C: define rubrics and calibrate the experts. Option D: replace the experts with a language model judge.
+
+[pause 5]
+
+[p053 K26 K23]
+C. The inconsistency comes from unclear criteria, and rubrics with calibration fix the root cause.
+
+== ch16 | Choosing a model by the numbers
+
+[p054 K24 K01]
+Objective six point one point one. Evaluation is also how you choose a model. Run the same dataset and the same scorers against each candidate, for example an eight B model, a seventy B model, and a mixture-of-experts model behind the Foundation Model A P Is, and compare quality alongside operational metrics from the traces: latency at p fifty and p ninety-five, tokens per request, and cost.
+
+[p055 K24]
+The rule: apply the hard requirements first, then pick the cheapest model that passes; in other words, the smallest model that clears the quality bar. The course's example requires correctness of at least zero point eight five and p ninety-five latency under two seconds. Model A scores best, zero point nine one, but takes six point two seconds, so it fails. Model B scores zero point eight nine at one point four seconds and two dollars per thousand requests, and passes both. Model C is fast and cheap but fails correctness. The answer is B. Never pick on raw quality alone.
+
+[p056 K24]
+Similarly, if an eight B model scores zero point eight six and a seventy B model zero point eight eight, and the small one is four times faster and cheaper, the small one wins whenever zero point eight six clears the bar. If the larger model is clearly better only on one hard slice, such as multi-step reasoning or long context, consider routing: the small model by default, the large one for that slice.
+
+[p057 K24]
+Know the architecture terms. A mixture-of-experts model activates only part of its parameters for each token, so it can deliver large-model quality with less inference compute than a dense model of the same total size. Task-specific metrics still apply: ROUGE for summaries against references, exact match or F1 for extraction, perplexity as a rough language-modelling signal, and toxicity scores for safety. Model-card benchmarks such as MMLU are a starting point, but your own evaluation dataset decides. And the context window is an architecture limit: if the prompt plus retrieved chunks exceed it, quality drops or calls fail, whatever the size.
+
+== ch17 | Quiz: eight B or seventy B
+
+[p058 K26 K24]
+Quiz. An eight B and a seventy B model score zero point eight six and zero point eight eight on correctness. The eight B is four times faster and cheaper, and latency matters. Which do you choose? Option A: seventy B, because it scores higher. Option B: eight B, if zero point eight six clears the quality bar. Option C: neither; fine-tune both. Option D: average their outputs.
+
+[pause 5]
+
+[p059 K26 K24]
+B. Choose the smallest model that meets the bar. A two-point gap rarely justifies four times the latency and cost.
+
+== ch18 | Traps
+
+[p060 K25 K11 K10]
+The traps. Choosing Correctness for production monitoring when no ground truth exists. Thinking Retrieval Groundedness needs a reference answer; it compares the answer with the retrieved context. Confusing Retrieval Relevance, are the chunks on topic, with Retrieval Sufficiency, do they contain the expected facts. Using a language model judge for a check that code can do exactly.
+
+[p061 K25 K13 K14 K12]
+And six more. Registering a class-based Scorer for production monitoring. Averaging inconsistent expert ratings and calling the mean ground truth. Picking the largest model because it scores highest. Writing a custom template variable in make judge. Expecting Guidelines to return true or false instead of yes or no. And running Retrieval Groundedness on a predict function without tracing, so there are no retriever spans to read.
+
+== ch19 | If you remember only five things
+
+[p062 K08 K03]
+One. mlflow dot genai dot evaluate takes data, a predict function and scorers; the predict function takes keyword arguments and emits exactly one trace; judges read the traces.
+
+[p063 K10 K11]
+Two. Only Correctness and Retrieval Sufficiency strictly need ground truth; groundedness, relevance, safety and guidelines don't, which is why they power production monitoring.
+
+[p064 K13 K14 K15]
+Three. Code scorers for anything checkable in code, guidelines for one-sentence rules, make judge for nuanced quality, with only the four reserved variables and a model when you use trace.
+
+[p065 K17 K22 K23]
+Four. Experts label in the Review App; their labels become expectations and align judges; when they disagree, fix the rubric and calibrate.
+
+[p066 K24]
+Five. Choose the smallest model that clears the quality bar, after applying the hard thresholds, using your own evaluation set.
+
+== ch20 | What's next
+
+[p067 K04]
+Cityscape now launches with a model it can justify and judges its experts trust. But launch day is where the real questions start. Which metrics should the team watch for this deployment? How do they use inference logs to see how the R A G app is really doing? How do they keep costs under control? Next, in lesson six point two: choosing metrics to monitor, inference logging, cost controls, inference tables and Agent Monitoring, and the A I Gateway's inference tables, usage tables and rate limits for tracking a live agent.

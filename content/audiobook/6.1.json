@@ -1,0 +1,788 @@
+{
+ "id": "6.1",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 6.1. Evaluating agents: judges, scorers and expert feedback",
+    "zh": "第 6.1 课 评估智能体：评审模型、评分器和专家反馈"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "Lesson six point one. Evaluating agents: judges, scorers, expert feedback, and choosing a model by the numbers.",
+     "zh": "第 6.1 课。评估智能体：评审模型、评分器、专家反馈，以及怎样用数字来选模型。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K04"
+     ],
+     "en": "Cityscape Stays runs a short-term rental marketplace, and it has built an assistant for its hosts. A host can ask, what's the average nightly price in the Mission district, or how many private rooms are listed in Nob Hill, and the agent calls tools over the listings data to answer. In the demo, it looked brilliant.",
+     "zh": "Cityscape Stays 是一家短租平台，他们给平台上的房东做了一个助手。房东可以问：Mission 区的平均每晚价格是多少？Nob Hill 有多少套独立房间在出租？智能体会调用工具去查房源数据，再给出回答。演示的时候，它看起来非常聪明。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K04",
+      "K23"
+     ],
+     "en": "Then the senior support agents tried it. Some answers were wrong. Some were right but rambling. Four senior support agents rated the same sample and disagreed wildly. There's no ground truth, launch is in three weeks, and finance wants to know whether a cheaper model would do. This lesson is about turning it looks good into numbers you can defend.",
+     "zh": "后来资深客服们上手试用。有些回答是错的；有些对了，但啰里啰嗦。四位资深客服给同一批样本打分，结果差得离谱。手上没有标准答案，三周后就要上线，财务还想知道换个更便宜的模型行不行。这一课讲的，就是怎样把“看起来不错”变成一组站得住脚的数字。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "The evaluation and monitoring domain is twelve percent of the exam, and this lesson carries five objectives. Objective six point one point one: select a language model, by size and architecture, from quantitative evaluation metrics. Objective six point one point two: evaluate agent performance using MLflow scoring and tracing. Objective six point one point three: identify the evaluation judges that require ground truth. Objective six point one point four: use Databricks custom scorers. And objective six point one point five: incorporate subject-matter expert feedback to improve the agent. The main source is the Academy course Agent Evaluation, fifty sixty-two, plus the monitoring chapters of fifty-eight fifty-five.",
+     "zh": "评估与监控这个领域占考试的百分之十二，这一课覆盖其中五个目标。目标 6.1.1：根据定量评估指标，按规模和架构选择语言模型。目标 6.1.2：用 MLflow 的评分和追踪来评估智能体表现。目标 6.1.3：识别哪些评审模型需要标准答案。目标 6.1.4：使用 Databricks 的自定义评分器。目标 6.1.5：把领域专家的反馈纳入进来，持续改进智能体。主要来源是 Academy 课程 Agent Evaluation，编号 5062，再加上课程 5855 里关于监控的几章。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Why ordinary tests fail",
+    "zh": "传统测试为什么不灵了"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K05"
+     ],
+     "en": "Traditional software testing rests on three assumptions. The same input gives the same output. You verify by exact match. And behaviour is explicitly programmed. Agents break all three. Non-determinism: temperature and sampling vary the wording every time. Emergent behavior: the model makes its own choices about tools and reasoning. Context dependency: answers depend on what was retrieved, the conversation history, and external data.",
+     "zh": "传统软件测试建立在三个假设上：同样的输入得到同样的输出；用精确匹配来验证；行为是明确写好的程序。智能体把这三条全打破了。第一是非确定性：温度和采样让每次的措辞都不一样。第二是涌现行为：模型自己决定调用哪个工具、怎么推理。第三是上下文依赖：答案取决于检索到了什么、之前聊过什么，以及外部数据。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K05"
+     ],
+     "en": "The course's example: ask, what's the weather in San Francisco? One answer says sixty-five degrees and clear. Another says it's a clear day, around sixty-five. A third says clear skies, sixty-five Fahrenheit. All three are correct, helpful and appropriate, and none match exactly. An exact-match assertion would fail two good answers. Success becomes a qualitative judgment.",
+     "zh": "课程里举过一个例子：问“旧金山天气怎么样”。一个回答说“六十五度，晴”；另一个说“今天天气晴朗，大约六十五度”；第三个说“晴空万里，华氏六十五度”。三个都正确、有用、得体，却没有一个能精确匹配。如果用精确匹配来断言，两个好答案都会被判失败。于是，成功与否变成了一种定性判断。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K05"
+     ],
+     "en": "And the final answer isn't the only thing to judge. You must evaluate intermediate steps: multi-step reasoning, tool-calling accuracy, meaning the right tool, the right parameters, and the ability to interpret the result a tool sends back, retrieval quality, and safety and alignment. Production adds real-world variability: queries you never imagined. So evaluation is continuous, not a one-time exam: development, with rapid iteration; pre-deployment, with comprehensive validation; production, with monitoring; then dataset evolution, feeding what you learn back into development.",
+     "zh": "而且要评的不只是最终答案，还有中间步骤：多步推理是否合理；工具调用是否准确，也就是选对工具、填对参数、能正确解读结果；检索质量；以及安全与对齐。到了生产环境，还会冒出你从没想过的真实提问。所以评估是持续进行的，不是一次性考试：开发阶段快速迭代，上线前做全面验证，生产中做监控，然后让数据集不断演进，把学到的东西再喂回开发阶段。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Traces: the black box recorder",
+    "zh": "追踪：智能体的黑匣子"
+   },
+   "items": [
+    {
+     "id": "p008",
+     "kp": [
+      "K03"
+     ],
+     "en": "MLflow three's evaluation is built on traces. When an agent runs with MLflow Tracing on, each request produces a trace made of spans: every language model call, the retriever call with the returned chunks, each tool call with its arguments and result, plus latency and token counts. Judges and scorers read those traces, so they can check not just the final answer, but what was retrieved and which tools were called. Think of an aircraft's flight recorder: after an incident, investigators don't just look at where the plane landed; they replay every decision along the way.",
+     "zh": "MLflow 3 的评估是建立在追踪之上的。智能体在开启 MLflow Tracing 时运行，每个请求都会生成一条追踪，追踪由一个个 span 组成：每一次语言模型调用，检索器调用以及它返回的文本块，每一次工具调用及其参数和结果，还有延迟和 token 数量。评审模型和评分器读的就是这些追踪，所以它们检查的不只是最终答案，还能看到检索了什么、调用了哪些工具。可以想想飞机上的黑匣子：出了事故，调查人员不会只看飞机落在哪里，而是把一路上的每个决定都回放一遍。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K20"
+     ],
+     "en": "Spans have types. The common ones are CHAT MODEL for language model calls, AGENT for an agent operation, often the root, TOOL for function calls, RETRIEVER for search fetches with their documents, and CHAIN for a sequence. There are more, LLM, EMBEDDING, GUARDRAIL, PARSER, RERANKER, EVALUATOR, MEMORY, TASK and WORKFLOW. The span type you set on the mlflow dot trace decorator is a semantic label: it tells MLflow how to render the span and how evaluation should read it. PARSER, for example, marks parsing, formatting or post-processing.",
+     "zh": "span 是有类型的。常见的有：CHAT MODEL，表示语言模型调用；AGENT，表示智能体操作，通常是根节点；TOOL，表示函数调用；RETRIEVER，表示检索以及取回的文档；CHAIN，表示一串步骤。此外还有 LLM、EMBEDDING、GUARDRAIL、PARSER、RERANKER、EVALUATOR、MEMORY、TASK 和 WORKFLOW。你在 mlflow 点 trace 装饰器上设置的 span 类型是一个语义标签，它告诉 MLflow 怎么展示这个 span、评估时该怎么读它。比如 PARSER，表示解析、格式化或后处理。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K20"
+     ],
+     "en": "Autolog adds the model and tool spans for you; for your own logic, such as the agent's entry point or a preprocessing step, add custom spans with the trace decorator. A typical agent trace has a root AGENT span, with parent and child spans beneath it. In production, use get current active span to attach business context, such as which user and which session. And remember: if your agent produces no traces, there's nothing for scorers to evaluate.",
+     "zh": "autolog 会自动帮你加上模型和工具的 span；你自己写的逻辑，比如智能体的入口函数或某个预处理步骤，就用 trace 装饰器加上自定义 span。一条典型的智能体追踪，最上面是一个根 AGENT span，下面挂着父子层级的 span。在生产环境里，可以用 get current active span 把业务上下文挂上去，比如是哪个用户、哪个会话。记住一点：智能体如果不产生追踪，评分器就无从评估。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K06"
+     ],
+     "en": "In the course demo, you load the registered agent with mlflow dot pyfunc dot load model, using models colon slash slash, the Unity Catalog name, at champion. Watch for distractors that use other schemes. Every call produces a trace, where you can click any span to see the exact payload, and read the latency breakdown, how long the language model reasoned versus how long tools ran. A general question such as what tools do you have produces a trace with only a language model span; a data question shows two parallel tool calls. The same agent is also deployed as a Databricks App that calls its model through a model service.",
+     "zh": "在课程演示中，用 mlflow 点 pyfunc 点 load model 加载已注册的智能体，地址写成 models 冒号 斜杠 斜杠，加上 Unity Catalog 里的名字，再加上别名 champion。考题里常有用别的地址格式的干扰项。每次调用都会生成一条追踪，你可以点开任意一个 span 看到确切的数据，还能读到延迟拆解：语言模型思考了多久，工具又跑了多久。像“你有哪些工具”这种一般问题，追踪里只有一个语言模型 span；而数据类问题会出现两个并行的工具调用。同一个智能体还被部署成一个 Databricks App，通过一个 model service 来调用模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "The three ingredients",
+    "zh": "三样原料"
+   },
+   "items": [
+    {
+     "id": "p012",
+     "kp": [
+      "K07"
+     ],
+     "en": "An offline evaluation run has three ingredients. The first is the evaluation dataset. Each row has inputs, which are required, and optionally expectations, ground truth such as expected facts or an expected response, or per-row guidelines, plus outputs, a source and tags. Datasets can live in Unity Catalog as MLflow evaluation datasets, built from curated questions or from production traces.",
+     "zh": "一次离线评估需要三样原料。第一样是评估数据集。每一行都有 inputs，这是必填的；可选的有 expectations，也就是标准答案，比如 expected facts 或 expected response，或者针对这一行的规则；另外还可以有 outputs、来源和标签。数据集可以作为 MLflow 评估数据集存放在 Unity Catalog 中，来源可以是精心整理的问题，也可以是生产环境里的追踪。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K07"
+     ],
+     "en": "What makes a dataset good? Representativeness: the common, high-impact questions your users actually ask, so offline scores predict real life. Edge cases: ambiguous, out-of-scope and adversarial prompts that expose failure modes. And diversity: vary length, complexity, domain and user expertise. Like a driving test that includes a roundabout, a hill start and rain, not just a straight empty road.",
+     "zh": "怎样才算好的数据集？一是代表性：覆盖用户真正常问、影响大的问题，这样离线分数才能预测真实情况。二是边界情况：包括含糊的、超出范围的和对抗性的提问，把失败模式暴露出来。三是多样性：长短、复杂度、领域、用户水平都要有变化。就像驾照考试，不能只考一条空荡荡的直路，还得考环岛、坡道起步和雨天。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K08"
+     ],
+     "en": "The second ingredient is the predict function, your agent. Its contract has four rules. The keys of the inputs dictionary arrive as keyword arguments, so an input called question becomes a parameter called question. The return value must be JSON-serializable. The function must be traced. And each call must emit exactly one trace. The predict function is optional: if the dataset already contains outputs, you can score that answer sheet without calling the agent again.",
+     "zh": "第二样原料是 predict 函数，也就是你的智能体。它的约定有四条。inputs 字典里的键会作为关键字参数传进来，所以一个叫 question 的输入，就对应一个叫 question 的参数。返回值必须可 JSON 序列化。函数必须被追踪。每次调用必须产生恰好一条追踪。predict 函数也可以不提供：如果数据集里已经有 outputs，就可以直接给这份答卷打分，不必再调用智能体。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K08",
+      "K15"
+     ],
+     "en": "The third ingredient is the scorers: built-in judges, guideline judges, custom judges and code-based scorers. You pass all three to mlflow dot genai dot evaluate, the harness. It validates the data, calls the predict function for each row, captures a trace, runs every scorer, and aggregates and logs the results. You can combine several judge types in one call, and they share a single set of traces, which saves language model calls.",
+     "zh": "第三样原料是评分器：内置评审模型、规则评审模型、自定义评审模型，以及基于代码的评分器。把这三样一起交给 mlflow 点 genai 点 evaluate，也就是评估框架。它会校验数据，逐行调用 predict 函数，抓取追踪，运行每一个评分器，然后汇总并记录结果。你可以在一次调用里组合多种评审模型，它们共用同一批追踪，能省下不少语言模型调用。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K08",
+      "K09"
+     ],
+     "en": "You get back an Evaluation Result, with a run id, aggregated metrics, and tables. Per-row results live on the traces: call mlflow dot search traces with that run id, and read each trace's assessments. Metric names follow a pattern, the judge name slash mean, such as correctness slash mean, zero point eight zero, and safety slash mean, one point zero zero. MLflow traces are also OpenTelemetry-compatible, so they can be exported to tools such as Datadog, Grafana or Splunk.",
+     "zh": "返回的是一个 EvaluationResult，里面有运行编号、汇总指标和结果表。每一行的结果存在追踪上：用 mlflow 点 search traces，传入这个运行编号，就能读到每条追踪的评估记录。指标名称有固定格式，评审模型名字加上 斜杠 mean，比如 correctness 斜杠 mean 等于 0.80，safety 斜杠 mean 等于 1.00。MLflow 的追踪还兼容 OpenTelemetry，可以导出到 Datadog、Grafana 或 Splunk 这类工具。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K09"
+     ],
+     "en": "Two practical details from the demos. MLflow test-runs the first row to validate the trace; a predict function that emits zero or two traces fails trace validation before any scoring starts, and an environment variable, MLFLOW GENAI EVAL SKIP TRACE VALIDATION, turns that check off. And a judge with boolean feedback produces a mean, where one point zero means every trace passed, while a judge with category labels leaves the aggregated metrics empty.",
+     "zh": "演示里还有两个实用细节。MLflow 会先拿第一行试跑一次来校验追踪；如果 predict 函数产生零条或两条追踪，在任何评分开始之前就会卡在追踪校验这一步。有一个环境变量 MLFLOW GENAI EVAL SKIP TRACE VALIDATION 可以关掉这项检查。另外，布尔型反馈的评审模型会产生一个平均值，1.0 表示所有追踪都通过；而输出类别标签的评审模型，汇总指标是空的。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Quiz: the predict function",
+    "zh": "小测验：predict 函数"
+   },
+   "items": [
+    {
+     "id": "p018",
+     "kp": [
+      "K26",
+      "K08"
+     ],
+     "en": "Quiz. A predict function sometimes calls the agent twice per row, producing two traces. What happens when you run mlflow dot genai dot evaluate? Option A: MLflow scores the second trace. Option B: it fails trace validation before scoring begins. Option C: it averages the two traces. Option D: it silently skips the row.",
+     "zh": "小测验。某个 predict 函数有时每行会调用两次智能体，产生两条追踪。运行 mlflow 点 genai 点 evaluate 时会怎样？选项 A：MLflow 给第二条追踪打分。选项 B：在评分开始前就没通过追踪校验。选项 C：把两条追踪取平均。选项 D：悄悄跳过这一行。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K26",
+      "K08"
+     ],
+     "en": "B. The contract says exactly one trace per call, and MLflow checks it on the first row before any scorer runs.",
+     "zh": "答案是 B。约定要求每次调用恰好一条追踪，MLflow 会在任何评分器运行之前，用第一行来检查这一点。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Which judges need the right answer",
+    "zh": "哪些评审模型需要正确答案"
+   },
+   "items": [
+    {
+     "id": "p020",
+     "kp": [
+      "K10",
+      "K02"
+     ],
+     "en": "Objective six point one point three is one of the most directly testable facts on the exam. Built-in judges read the inputs and outputs, and retrieval spans from the trace where relevant. Some also need expectations, ground truth you must supply. Here's the memory rule: if the judge must know the right answer in advance, it needs expectations.",
+     "zh": "目标 6.1.3 是考试里最容易直接出题的知识点之一。内置评审模型会读取输入和输出，需要的时候还会读追踪里的检索 span。有些还需要 expectations，也就是你必须提供的标准答案。记忆口诀是：评审模型如果必须事先知道正确答案，它就需要 expectations。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K10"
+     ],
+     "en": "No ground truth needed. Relevance To Query: does the response address the request? Retrieval Relevance: are the retrieved chunks relevant to the request? Retrieval Groundedness: is the response supported by the retrieved context, the hallucination check. Safety: is the content free of harmful or toxic material; it judges the response in isolation, regardless of factual accuracy. Guidelines: does the response follow your natural-language rules? And Tool Call Efficiency: were tool calls free of redundancy?",
+     "zh": "不需要标准答案的有这些。Relevance To Query：回答有没有回应提问？Retrieval Relevance：检索到的文本块和提问相关吗？Retrieval Groundedness：回答有没有检索内容作支撑，这就是查幻觉的。Safety：内容里有没有有害或恶意的东西；它只看回答本身，不管事实对不对。Guidelines：回答是否遵守你用自然语言写的规则？还有 Tool Call Efficiency：工具调用有没有多余的重复？"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K10",
+      "K11"
+     ],
+     "en": "Ground truth required. Correctness: does the response match the expected facts or expected response? Retrieval Sufficiency: did the retrieved context contain everything needed for the expected facts? It also needs retriever spans. And Tool Call Correctness: were the right tools called with the right arguments? The docs list it as needing expectations, while the course marks them optional. Strictly speaking, only Correctness and Retrieval Sufficiency always require ground truth. All the retrieval judges need RETRIEVER spans, so without tracing they can't run at all. The built-in judges are research-validated against human expert judgments.",
+     "zh": "需要标准答案的有这些。Correctness：回答和 expected facts 或 expected response 是否一致？Retrieval Sufficiency：检索到的内容是否包含了预期事实所需的一切？它还需要检索 span。还有 Tool Call Correctness：是否用正确的参数调用了正确的工具？官方文档说它需要 expectations，而课程里标成可选。严格来说，只有 Correctness 和 Retrieval Sufficiency 一定要标准答案。所有检索类评审模型都需要 RETRIEVER span，没有追踪就根本跑不起来。这些内置评审模型都经过研究验证，和人类专家的判断做过对比。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K11",
+      "K21"
+     ],
+     "en": "The practical consequence: in production you rarely have ground truth, so monitoring relies on relevance, groundedness, safety and guidelines. Correctness and sufficiency belong offline, against a labelled dataset. A note on words: judges are powered by a language model, for subjective, nuanced criteria; scorers include deterministic code checks.",
+     "zh": "实际影响是：生产环境里很少有标准答案，所以监控靠的是相关性、有据性、安全性和规则。Correctness 和 Sufficiency 属于离线评估，要配一个带标注的数据集。说一下用词：评审模型由 LLM 驱动，适合主观、微妙的标准；评分器则包括确定性的代码检查。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K19"
+     ],
+     "en": "Multi-turn judges evaluate a whole conversation, a session, and need no ground truth: Conversation Completeness, User Frustration, Knowledge Retention, Conversational Guidelines, Conversational Role Adherence, Conversational Safety, and Conversational Tool Call Efficiency. Their A P I is still marked experimental.",
+     "zh": "多轮评审模型评估的是一整段对话，也就是一个会话，同样不需要标准答案：Conversation Completeness、User Frustration、Knowledge Retention、Conversational Guidelines、Conversational Role Adherence、Conversational Safety，以及 Conversational Tool Call Efficiency。它们的 API 目前仍标注为实验性。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K18"
+     ],
+     "en": "Every language model judge uses a judge model. You can override it with the model parameter, in the form databricks colon slash, followed by the catalog, schema and model service name, so the judge model runs through Unity Gateway with its governance. In one demo, the guideline judge used the G P T O S S one hundred and twenty B model.",
+     "zh": "每个语言模型评审都要用一个评审模型来打分。你可以用 model 参数覆盖它，格式是 databricks 冒号 斜杠，后面跟上 catalog、schema 和 model service 的名字，这样评审模型会经过 Unity Gateway，受到统一治理。在一个演示中，规则评审用的是 GPT OSS 120B 模型。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K04",
+      "K10"
+     ],
+     "en": "For Cityscape, with no labelled answers yet, the team starts with Relevance To Query, Retrieval Groundedness and Safety. They need no ground truth and reveal hallucinations on day one.",
+     "zh": "对 Cityscape 来说，目前还没有标注好的答案，所以团队先用 Relevance To Query、Retrieval Groundedness 和 Safety 起步。这三个不需要标准答案，第一天就能把幻觉揪出来。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Quiz: no labels yet",
+    "zh": "小测验：还没有标注"
+   },
+   "items": [
+    {
+     "id": "p027",
+     "kp": [
+      "K26",
+      "K10"
+     ],
+     "en": "Quiz. Your evaluation dataset has inputs only, no expected answers. Which judge cannot run as is? Option A: Relevance To Query. Option B: Safety. Option C: Correctness. Option D: Retrieval Groundedness.",
+     "zh": "小测验。你的评估数据集只有输入，没有预期答案。下面哪个评审模型不能直接运行？选项 A：Relevance To Query。选项 B：Safety。选项 C：Correctness。选项 D：Retrieval Groundedness。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K26",
+      "K10"
+     ],
+     "en": "C. Correctness compares against expected facts or an expected response. The other three judge the response, or the response against the retrieved context, without ground truth.",
+     "zh": "答案是 C。Correctness 要和预期事实或预期回答做比较。另外三个评的是回答本身，或者回答和检索内容的关系，都不需要标准答案。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Rules in plain language",
+    "zh": "用大白话写规则"
+   },
+   "items": [
+    {
+     "id": "p029",
+     "kp": [
+      "K12"
+     ],
+     "en": "Guideline judges let you write requirements in plain language, so domain experts can write them without coding. Guidelines, with a name and a list of rules, applies the same rules to every row: tone, style, format and compliance. Expectations Guidelines reads different rules for each row from that row's expectations, under the key guidelines; for example, only refund questions must mention the thirty-day timeframe. It takes no rule list in its constructor, and it needs outputs, either in the data or in a trace. Both return the strings yes or no, not true or false.",
+     "zh": "规则评审模型让你用自然语言写要求，领域专家不写代码也能写。Guidelines 带一个名字和一组规则，对每一行都用同样的规则：语气、风格、格式、合规。Expectations Guidelines 则从每一行的 expectations 里，在 guidelines 这个键下面读出这一行专属的规则；比如只有退款类问题才必须提到三十天的期限。它的构造函数里不传规则列表，而且需要有 outputs，要么在数据里，要么在追踪里。两者返回的都是字符串 yes 或 no，而不是 true 或 false。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K12"
+     ],
+     "en": "The course's phrasing rule: refer to the input as the request and the output as the response, and write the response must, the response must not, or the response may optionally. Keep each rule specific and objectively checkable, and test it on several examples before trusting it. Rules can even reference context keys by name, such as the retrieved documents. In the demo, a rule says the response must be in Spanish, so English answers fail, even good ones. One more distinction from the course quiz: Guidelines works in production monitoring, while Expectations Guidelines is offline-only.",
+     "zh": "课程给的写法规则是：把输入称为 the request，把输出称为 the response，然后写成 the response must、the response must not，或者 the response may optionally。每条规则都要具体、能客观检查，先在几个例子上试过再信任它。规则里甚至可以按名字引用上下文的键，比如检索到的文档。演示中有一条规则要求回答必须用西班牙语，于是英文回答一律不通过，哪怕答得很好。课程测验里还有一个区别：Guidelines 可以用于生产监控，而 Expectations Guidelines 只能离线使用。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Custom scorers in code",
+    "zh": "用代码写评分器"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K13",
+      "K02"
+     ],
+     "en": "Not every check needs a language model. The scorer decorator turns a plain Python function into a scorer. It may accept any of four keyword arguments: inputs, outputs, expectations, and trace, the full trace object. It can return a boolean, a number, integers included, a string label, or a Feedback object with a value, a rationale and optional metadata. When it comes from a scorer, the feedback's source is CODE automatically. Adding aggregations mean, min and max gives experiment-level statistics.",
+     "zh": "不是每项检查都需要语言模型。scorer 装饰器能把一个普通的 Python 函数变成评分器。它可以接收四个关键字参数中的任意几个：inputs、outputs、expectations，以及 trace，也就是完整的追踪对象。它可以返回布尔值、数字，整数也行，字符串标签，或者一个 Feedback 对象，里面有取值、理由和可选的元数据。由评分器产生的反馈，来源会自动标为 CODE。加上 aggregations，比如 mean、min 和 max，就能得到实验层面的统计。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K13"
+     ],
+     "en": "Use code scorers for deterministic checks: exact match, valid JSON, length, keywords, a regular expression, latency read from the trace, or multi-signal logic that combines several of these. They're cheap and repeatable because no language model is involved. Checking valid JSON with a language model judge is like hiring a poet to count syllables; a ruler is faster and never moody.",
+     "zh": "代码评分器适合确定性的检查：精确匹配、是否为合法 JSON、长度、关键词、正则表达式、从追踪里读出的延迟，或者把几种信号组合起来的逻辑。因为不涉及语言模型，所以便宜、可重复。用语言模型评审去检查 JSON 合不合法，就像请一位诗人来数音节；拿把尺子量，又快又不会闹情绪。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K13"
+     ],
+     "en": "Scorers that run in production monitoring are serialized and executed remotely, so they must be self-contained. Imports inside the function. Defined in a Databricks notebook. No subclass of the Scorer class. No references to outside variables. And no type hints that need imports.",
+     "zh": "在生产监控里运行的评分器会被序列化，然后在远端执行，所以必须自给自足。import 放在函数里面；在 Databricks 笔记本里定义；不能写成 Scorer 类的子类；不引用外部变量；也不要用需要额外导入的类型注解。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K13"
+     ],
+     "en": "Whatever the judge, read its rationales. Read every failure and look for patterns. Spot-check some passes to make sure the judge's reasoning is sound. Cluster repeated phrases into failure categories. And use rationales to show stakeholders why a score is what it is.",
+     "zh": "不管用哪种评审模型，都要读它给出的理由。每一个失败都要读，从中找规律。通过的也要抽查一些，确认评审的推理靠得住。把反复出现的说法归成几类失败原因。再用这些理由向相关方解释，为什么分数是这样。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Custom judges with make judge",
+    "zh": "用 make judge 写自定义评审"
+   },
+   "items": [
+    {
+     "id": "p035",
+     "kp": [
+      "K14"
+     ],
+     "en": "When built-in and guideline judges aren't enough, write a custom judge with make judge. It's declarative: you describe what to evaluate, and MLflow handles the language model call, parsing and structured output. You give it a name, instructions, a feedback value type, and a model. A Literal of yes and no gives a pass or fail judge; a Literal of complete, partial and incomplete, or formal, semi formal and informal, gives graded levels; a plain boolean produces a mean.",
+     "zh": "内置评审和规则评审不够用时，就用 make judge 写一个自定义评审模型。它是声明式的：你描述要评什么，MLflow 负责调用语言模型、解析结果、生成结构化输出。你要提供名字、说明、feedback value type 和模型。用 Literal 列出 yes 和 no，就是通过或不通过的评审；用 Literal 列出 complete、partial、incomplete，或者 formal、semi formal、informal，就是分档的评审；用普通布尔值，则会产生平均分。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K14"
+     ],
+     "en": "The instructions use template variables, and only four are reserved: inputs, outputs, expectations and trace. A variable such as question is not allowed, and creating the judge fails validation; that exact mistake is a favourite distractor. If the instructions use trace, the judge reads the whole execution, and you must set the model explicitly. Multi-turn judges use a conversation variable, which combines only with expectations. A make judge judge's feedback carries the source L L M judge.",
+     "zh": "说明文字里用模板变量，而保留的只有四个：inputs、outputs、expectations 和 trace。像 question 这样的变量是不允许的，创建评审时就会校验失败；这个错误正是考题里最爱用的干扰项。如果说明里用了 trace，评审就会读取整个执行过程，这时必须显式指定模型。多轮评审使用 conversation 变量，它只能和 expectations 搭配。make judge 产生的反馈，来源标记是 LLM JUDGE。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K14",
+      "K04"
+     ],
+     "en": "In the course, a trace-based judge checks tool usage: did the agent call the right tool with the right arguments? Another example: asked how many private rooms are in Nob Hill, the agent says there are none; with an expected fact of eight, a correctness judge catches it, and the rationale says why.",
+     "zh": "课程里有一个基于追踪的评审，专门检查工具使用：智能体有没有用正确的参数调用正确的工具？另一个例子：问 Nob Hill 有多少套独立房间，智能体说一套都没有；而预期事实是八套，correctness 评审就把它抓出来了，理由里写明了原因。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K15"
+     ],
+     "en": "So which evaluator? Start with built-in judges for a quick baseline. For a business rule you can say in one sentence, use a guideline judge. For nuanced, domain-specific quality or graded labels, write a make judge judge. For anything checkable in code, write a scorer; it's cheaper and fully deterministic. Third-party scorers from open-source frameworks work offline. And as a best practice, keep the evaluation judge model separate from the agent's own model.",
+     "zh": "那么该用哪种评估方式？先用内置评审模型快速拿到基线。一句话能说清的业务规则，用规则评审。细腻的、领域相关的质量判断，或者需要分档标签，就写 make judge 评审。凡是代码能检查的，就写评分器，更便宜，而且完全确定。来自开源框架的第三方评分器可以离线使用。还有一条最佳实践：评审用的模型要和智能体自己的模型分开。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K04",
+      "K13",
+      "K14"
+     ],
+     "en": "For Cityscape, the team adds a scorer that checks every answer cites the listing ids it used, and a make judge judge for follows the host-support procedure.",
+     "zh": "Cityscape 团队加了一个评分器，检查每个回答都引用了它用到的房源编号；又加了一个 make judge 评审，检查回答是否遵循房东支持流程。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Quiz: valid JSON",
+    "zh": "小测验：合法的 JSON"
+   },
+   "items": [
+    {
+     "id": "p040",
+     "kp": [
+      "K26",
+      "K13"
+     ],
+     "en": "Quiz. Every response must be valid JSON with a citation field. What's the most efficient evaluator? Option A: a make judge judge. Option B: a scorer function. Option C: the Safety judge. Option D: a labeling session.",
+     "zh": "小测验。每个回答都必须是带引用字段的合法 JSON。最高效的评估方式是什么？选项 A：一个 make judge 评审。选项 B：一个评分器函数。选项 C：Safety 评审。选项 D：一个标注会话。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K26",
+      "K13"
+     ],
+     "en": "B. It's a deterministic check, so code is cheaper and exact. No language model is needed.",
+     "zh": "答案是 B。这是确定性的检查，用代码更便宜，也更精确，不需要语言模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Quiz: the failing template",
+    "zh": "小测验：校验失败的模板"
+   },
+   "items": [
+    {
+     "id": "p042",
+     "kp": [
+      "K26",
+      "K14"
+     ],
+     "en": "Quiz. A make judge template uses the trace variable and fails validation. What's the most likely fix? Option A: rename the variable to spans. Option B: pass the model parameter. Option C: add the conversation variable. Option D: return a Feedback object manually.",
+     "zh": "小测验。一个 make judge 模板用了 trace 变量，结果校验失败。最可能的修复办法是什么？选项 A：把变量改名为 spans。选项 B：传入 model 参数。选项 C：加上 conversation 变量。选项 D：手动返回一个 Feedback 对象。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K26",
+      "K14"
+     ],
+     "en": "B. Trace-based judges require an explicit model. Renaming the variable would break it further, because only the reserved names are allowed.",
+     "zh": "答案是 B。基于追踪的评审必须显式指定模型。改变量名只会更糟，因为只允许那几个保留名字。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Offline and online, one loop",
+    "zh": "离线和在线，同一个循环"
+   },
+   "items": [
+    {
+     "id": "p044",
+     "kp": [
+      "K16"
+     ],
+     "en": "Course fifty sixty-two frames evaluation as two halves. Offline evaluation runs your agent and scorers on a curated dataset. It's controlled and reproducible: a quality gate before deployment, A B testing of configurations, hypothesis testing such as does the new prompt reduce hallucinations, and baseline metrics. Its limits: a curated set may not represent real users, and static datasets go stale.",
+     "zh": "课程 5062 把评估分成两半。离线评估是在精心整理的数据集上运行智能体和评分器，受控、可复现：上线前的质量关卡，不同配置的 A B 测试，检验假设，比如新提示词能不能减少幻觉，以及建立基线指标。它的局限是：整理好的数据集未必代表真实用户，而且静态数据集会过时。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K16"
+     ],
+     "en": "Online evaluation starts from real production traffic, captured as traces. The same scorers, registered on the experiment, score traffic continuously with sampling, with alerts and feedback. Built-in judges, Guidelines, make judge and scorer functions all work online; direct Scorer subclasses and third-party scorers do not. Failures and edge cases found in production go back into the curated dataset, so the offline gate keeps getting harder. That loop is the heart of the whole domain; lesson six point two covers the online half in depth.",
+     "zh": "在线评估从真实的生产流量出发，流量被记录成追踪。同样的评分器注册到实验上，通过采样持续打分，并配有告警和反馈。内置评审、Guidelines、make judge 和评分器函数都能在线运行；直接继承 Scorer 的子类和第三方评分器则不行。生产中发现的失败和边界情况会回流到整理好的数据集里，于是离线关卡越来越严。这个循环就是整个领域的核心；第 6.2 课会深入讲在线这一半。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Bringing the experts in",
+    "zh": "请专家进来"
+   },
+   "items": [
+    {
+     "id": "p046",
+     "kp": [
+      "K17",
+      "K02"
+     ],
+     "en": "Objective six point one point five. Subject-matter experts know what a good answer looks like. Their input is stored as assessments on traces, and there are two kinds. Feedback evaluates what the agent actually produced, the outputs or intermediate steps. An expectation records the ground truth, what it should have produced. Both can be added in the MLflow user interface's assessment panel, at the trace level or the session level.",
+     "zh": "目标 6.1.5。领域专家知道好答案长什么样。他们的意见以评估记录的形式存放在追踪上，分两种。Feedback 评价智能体实际产出的东西，也就是输出或中间步骤。Expectation 记录标准答案，也就是它本该产出什么。两种都可以在 MLflow 界面的评估面板里添加，可以加在追踪级别，也可以加在会话级别。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K17"
+     ],
+     "en": "Developers can annotate traces directly. For experts who don't use notebooks, there's the Review App. You add the traces you want reviewed to a labeling session, with a label schema that defines the questions: pass or fail on accuracy, a one-to-five completeness score, free-text comments, or a corrected answer. Trace views have buttons for add to dataset and add to labeling session. Experts can also chat with a deployed feedback app that asks whether each answer was correct, which lands as a user feedback assessment. Agent Bricks' Knowledge Assistant and Supervisor have similar built-in expert feedback.",
+     "zh": "开发者可以直接在追踪上做标注。对于不用笔记本的专家，有 Review App。你把想让人审的追踪加入一个标注会话，再配一个标注 schema 来定义问题：准确性是否通过，完整度打一到五分，自由文字评论，或者给出修正后的答案。追踪视图里有 add to dataset 和 add to labeling session 两个按钮。专家还可以和一个部署好的反馈应用聊天，它会问每个回答对不对，结果记为一条 user feedback 评估记录。Agent Bricks 的 Knowledge Assistant 和 Supervisor 也内置了类似的专家反馈功能。"
+    },
+    {
+     "id": "p048",
+     "kp": [
+      "K17"
+     ],
+     "en": "The experts' corrected answers become expectations in the evaluation dataset, which unlocks Correctness and Retrieval Sufficiency. If a question says experts don't use notebooks and must label two hundred traces, the answer is a labeling session in the Review App.",
+     "zh": "专家修正后的答案会成为评估数据集里的 expectations，这样 Correctness 和 Retrieval Sufficiency 就能用了。如果题目说专家不用笔记本，还要标注两百条追踪，答案就是在 Review App 里开一个标注会话。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K22"
+     ],
+     "en": "Expert labels can also align your judges. Once experts have rated enough traces under the same feedback name as a judge, judge dot align tunes the judge to agree with them, using MemAlign as the default optimizer. Databricks requires at least ten labelled traces and recommends fifty to one hundred, from diverse reviewers, with at least thirty percent negative examples and clear rationales. Validate by comparing agreement with human labels before and after. It's like a new restaurant critic shadowing the senior critic for a month until their scores line up.",
+     "zh": "专家的标注还可以用来校准评审模型。当专家在和某个评审同名的反馈项下，评过足够多的追踪，就可以调用 judge 点 align，让评审向专家的判断靠拢，默认的优化器是 MemAlign。Databricks 要求至少 10 条带标注的追踪，建议 50 到 100 条，来自不同的评审人，其中至少百分之三十是负面样例，并且理由要写清楚。验证方法是比较校准前后和人工标注的一致程度。这就像一位新来的美食评论家，跟着资深评论家跑一个月，直到两人的打分对得上。"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K23"
+     ],
+     "en": "And when the experts disagree wildly, that's a process problem, not a maths problem. Write a clear rubric, calibrate the experts on shared examples, and only then use their aligned judgments. Averaging noisy scores, dropping every disputed case, or replacing the experts with an unaligned judge all leave the root cause in place.",
+     "zh": "如果专家之间分歧很大，那是流程问题，不是数学问题。先写清楚评分标准，再用共同的样例对专家做校准，然后才用他们统一后的判断。把乱七八糟的分数取平均、把有争议的样本全部丢掉、或者用一个没校准过的评审模型替代专家，都没有解决根本原因。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K04",
+      "K23",
+      "K22"
+     ],
+     "en": "For Cityscape: the team writes a rubric for accuracy and completeness, calibrates the four senior support agents on ten shared traces, and opens a labeling session. Their corrected answers become expected facts, which unlocks Correctness, and sixty of their labels align the custom procedure judge.",
+     "zh": "Cityscape 的做法是：团队为准确性和完整度写了评分标准，用十条共同的追踪校准了四位资深客服，然后开了一个标注会话。他们修正后的答案成了预期事实，于是 Correctness 可以用了；其中六十条标注又用来校准那个自定义的流程评审。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "Quiz: four experts, four opinions",
+    "zh": "小测验：四位专家，四种意见"
+   },
+   "items": [
+    {
+     "id": "p052",
+     "kp": [
+      "K26",
+      "K23"
+     ],
+     "en": "Quiz. Four experts rate the same answers very differently. What should the engineer do first? Option A: average the four scores. Option B: keep only unanimous cases. Option C: define rubrics and calibrate the experts. Option D: replace the experts with a language model judge.",
+     "zh": "小测验。四位专家给同一批回答打分，差别很大。工程师首先应该做什么？选项 A：把四个分数取平均。选项 B：只保留意见一致的样本。选项 C：制定评分标准并校准专家。选项 D：用语言模型评审替代专家。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K26",
+      "K23"
+     ],
+     "en": "C. The inconsistency comes from unclear criteria, and rubrics with calibration fix the root cause.",
+     "zh": "答案是 C。不一致来自标准不清，评分标准加校准才能解决根本原因。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "Choosing a model by the numbers",
+    "zh": "用数字选模型"
+   },
+   "items": [
+    {
+     "id": "p054",
+     "kp": [
+      "K24",
+      "K01"
+     ],
+     "en": "Objective six point one point one. Evaluation is also how you choose a model. Run the same dataset and the same scorers against each candidate, for example an eight B model, a seventy B model, and a mixture-of-experts model behind the Foundation Model A P Is, and compare quality alongside operational metrics from the traces: latency at p fifty and p ninety-five, tokens per request, and cost.",
+     "zh": "目标 6.1.1。评估也是你选模型的方法。用同一个数据集、同一组评分器，去跑每一个候选模型，比如一个 8B 模型、一个 70B 模型，以及 Foundation Model API 背后的一个混合专家模型；然后把质量和追踪里的运行指标放在一起比较：p50 和 p95 延迟、每个请求的 token 数，以及成本。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K24"
+     ],
+     "en": "The rule: apply the hard requirements first, then pick the cheapest model that passes; in other words, the smallest model that clears the quality bar. The course's example requires correctness of at least zero point eight five and p ninety-five latency under two seconds. Model A scores best, zero point nine one, but takes six point two seconds, so it fails. Model B scores zero point eight nine at one point four seconds and two dollars per thousand requests, and passes both. Model C is fast and cheap but fails correctness. The answer is B. Never pick on raw quality alone.",
+     "zh": "规则是：先套用硬性要求，再在通过的模型里选最便宜的；换句话说，就是选能达到质量门槛的最小的模型。课程的例子要求 correctness 至少 0.85，p95 延迟低于两秒。模型 A 分数最高，0.91，但要 6.2 秒，不合格。模型 B 得 0.89，1.4 秒，每千次请求两美元，两项都通过。模型 C 又快又便宜，但 correctness 不达标。答案是 B。千万不要只看原始质量分来选。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K24"
+     ],
+     "en": "Similarly, if an eight B model scores zero point eight six and a seventy B model zero point eight eight, and the small one is four times faster and cheaper, the small one wins whenever zero point eight six clears the bar. If the larger model is clearly better only on one hard slice, such as multi-step reasoning or long context, consider routing: the small model by default, the large one for that slice.",
+     "zh": "同样，如果 8B 模型得 0.86，70B 模型得 0.88，而小模型快四倍、便宜四倍，那么只要 0.86 达到门槛，小模型就胜出。如果大模型只在某一类难题上明显更强，比如多步推理或长上下文，可以考虑路由：默认用小模型，遇到那一类问题再交给大模型。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K24"
+     ],
+     "en": "Know the architecture terms. A mixture-of-experts model activates only part of its parameters for each token, so it can deliver large-model quality with less inference compute than a dense model of the same total size. Task-specific metrics still apply: ROUGE for summaries against references, exact match or F1 for extraction, perplexity as a rough language-modelling signal, and toxicity scores for safety. Model-card benchmarks such as MMLU are a starting point, but your own evaluation dataset decides. And the context window is an architecture limit: if the prompt plus retrieved chunks exceed it, quality drops or calls fail, whatever the size.",
+     "zh": "还要熟悉架构方面的术语。混合专家模型对每个 token 只激活一部分参数，所以能用比同等总规模的稠密模型更少的推理算力，达到大模型的质量。针对任务的指标依然适用：摘要类用 ROUGE 对照参考答案，抽取类用精确匹配或 F1，困惑度是语言建模的粗略信号，安全方面看毒性分数。模型卡上的基准，比如 MMLU，只是起点，真正拍板的是你自己的评估数据集。上下文窗口则是一个架构上限：如果提示词加上检索的文本块超过了它，不管模型多大，质量都会下降，甚至调用失败。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "Quiz: eight B or seventy B",
+    "zh": "小测验：8B 还是 70B"
+   },
+   "items": [
+    {
+     "id": "p058",
+     "kp": [
+      "K26",
+      "K24"
+     ],
+     "en": "Quiz. An eight B and a seventy B model score zero point eight six and zero point eight eight on correctness. The eight B is four times faster and cheaper, and latency matters. Which do you choose? Option A: seventy B, because it scores higher. Option B: eight B, if zero point eight six clears the quality bar. Option C: neither; fine-tune both. Option D: average their outputs.",
+     "zh": "小测验。一个 8B 模型和一个 70B 模型的 correctness 分别是 0.86 和 0.88。8B 快四倍、便宜四倍，而且延迟很重要。你选哪个？选项 A：70B，因为分数更高。选项 B：8B，只要 0.86 达到质量门槛。选项 C：都不选，两个都微调。选项 D：把两者的输出取平均。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K26",
+      "K24"
+     ],
+     "en": "B. Choose the smallest model that meets the bar. A two-point gap rarely justifies four times the latency and cost.",
+     "zh": "答案是 B。选能达到门槛的最小的模型。两个百分点的差距，很少值得付出四倍的延迟和成本。"
+    }
+   ]
+  },
+  {
+   "id": "ch18",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p060",
+     "kp": [
+      "K25",
+      "K11",
+      "K10"
+     ],
+     "en": "The traps. Choosing Correctness for production monitoring when no ground truth exists. Thinking Retrieval Groundedness needs a reference answer; it compares the answer with the retrieved context. Confusing Retrieval Relevance, are the chunks on topic, with Retrieval Sufficiency, do they contain the expected facts. Using a language model judge for a check that code can do exactly.",
+     "zh": "来看陷阱。没有标准答案，却用 Correctness 做生产监控。以为 Retrieval Groundedness 需要参考答案；其实它比较的是回答和检索到的内容。把 Retrieval Relevance，也就是文本块是否切题，和 Retrieval Sufficiency，也就是是否包含预期事实，搞混。代码能精确检查的事，却用语言模型评审来做。"
+    },
+    {
+     "id": "p061",
+     "kp": [
+      "K25",
+      "K13",
+      "K14",
+      "K12"
+     ],
+     "en": "And six more. Registering a class-based Scorer for production monitoring. Averaging inconsistent expert ratings and calling the mean ground truth. Picking the largest model because it scores highest. Writing a custom template variable in make judge. Expecting Guidelines to return true or false instead of yes or no. And running Retrieval Groundedness on a predict function without tracing, so there are no retriever spans to read.",
+     "zh": "还有六个。把基于类的 Scorer 注册到生产监控里。把不一致的专家评分取平均，再把平均值当作标准答案。因为分数最高就选最大的模型。在 make judge 里写自定义的模板变量。以为 Guidelines 返回 true 或 false，而不是 yes 或 no。还有，在没有追踪的 predict 函数上跑 Retrieval Groundedness，根本没有检索 span 可读。"
+    }
+   ]
+  },
+  {
+   "id": "ch19",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p062",
+     "kp": [
+      "K08",
+      "K03"
+     ],
+     "en": "One. mlflow dot genai dot evaluate takes data, a predict function and scorers; the predict function takes keyword arguments and emits exactly one trace; judges read the traces.",
+     "zh": "第一。mlflow 点 genai 点 evaluate 接收数据、predict 函数和评分器；predict 函数接收关键字参数，产生恰好一条追踪；评审模型读的是追踪，不只是最终答案。"
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K10",
+      "K11"
+     ],
+     "en": "Two. Only Correctness and Retrieval Sufficiency strictly need ground truth; groundedness, relevance, safety and guidelines don't, which is why they power production monitoring.",
+     "zh": "第二。严格来说，只有 Correctness 和 Retrieval Sufficiency 一定需要标准答案；有据性、相关性、安全和规则都不需要，所以生产监控靠的就是它们。"
+    },
+    {
+     "id": "p064",
+     "kp": [
+      "K13",
+      "K14",
+      "K15"
+     ],
+     "en": "Three. Code scorers for anything checkable in code, guidelines for one-sentence rules, make judge for nuanced quality, with only the four reserved variables and a model when you use trace.",
+     "zh": "第三。代码能查的用评分器，一句话的规则用 Guidelines，细腻的质量判断用 make judge，只能用四个保留变量，用了 trace 就要指定模型。"
+    },
+    {
+     "id": "p065",
+     "kp": [
+      "K17",
+      "K22",
+      "K23"
+     ],
+     "en": "Four. Experts label in the Review App; their labels become expectations and align judges; when they disagree, fix the rubric and calibrate.",
+     "zh": "第四。专家在 Review App 里标注；他们的标注变成 expectations，还能校准评审模型；专家意见不一时，先修评分标准，再做校准。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K24"
+     ],
+     "en": "Five. Choose the smallest model that clears the quality bar, after applying the hard thresholds, using your own evaluation set.",
+     "zh": "第五。先套硬性门槛，再用你自己的评估数据集，选能达到质量门槛的最小的模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch20",
+   "title": {
+    "en": "What's next",
+    "zh": "接下来"
+   },
+   "items": [
+    {
+     "id": "p067",
+     "kp": [
+      "K04"
+     ],
+     "en": "Cityscape now launches with a model it can justify and judges its experts trust. But launch day is where the real questions start. Which metrics should the team watch for this deployment? How do they use inference logs to see how the R A G app is really doing? How do they keep costs under control? Next, in lesson six point two: choosing metrics to monitor, inference logging, cost controls, inference tables and Agent Monitoring, and the A I Gateway's inference tables, usage tables and rate limits for tracking a live agent.",
+     "zh": "Cityscape 现在可以带着一个说得清理由的模型、一套专家信得过的评审上线了。可上线那天，真正的问题才开始。这次部署该盯哪些指标？怎样用推理日志看清 RAG 应用的真实表现？成本怎么控制？下一课，第 6.2 课：选择要监控的指标、推理日志、成本控制、推理表和 Agent Monitoring，以及 AI Gateway 的推理表、用量表和限流，用来跟踪一个正在运行的智能体。"
+    }
+   ]
+  }
+ ]
+}

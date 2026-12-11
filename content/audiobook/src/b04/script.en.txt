@@ -1,0 +1,150 @@
+== ch00 | Databricks one-oh-one, lesson four. The engines
+
+[p001 K01]
+Databricks one-oh-one, lesson four. Compute and SQL warehouses: the engines. Storage holds the data, Unity Catalog governs it, and compute is what actually does the work. This lesson makes the Compute page make sense, and saves you money along the way.
+
+[p002 K16]
+Our scene. Finance asks the hackathon team why their D B Us doubled last month. You dig in and find two culprits: a big all-purpose cluster that runs around the clock and also runs the nightly jobs, and a Medium SQL warehouse that times out every morning at nine a m, when everyone opens the dashboard at once. By the end of this lesson, you'll know how to cut that bill in half.
+
+== ch01 | Why there are so many kinds of compute
+
+[p003 K01]
+Open Compute in the sidebar and you see tabs: all-purpose compute, job compute, SQL warehouses, A I Search, pools, policies and apps. It looks like a lot, but every option answers just three questions. First, who manages the machines: Databricks, which is serverless, or you, in your own cloud account, which is classic? Second, what kind of work: interactive exploration with a person waiting, automated jobs with nobody waiting, or SQL and BI with many small queries at once? Third, who shares it: one person, a team, or a single job run?
+
+[p004 K02]
+Now the main kinds. Serverless compute for notebooks: managed by Databricks, for interactive Python and SQL, starting in seconds and switching itself off when idle. The all-purpose cluster: classic, managed by you, interactive and shared by people; you start and stop it, and it auto-terminates after idling. The job cluster, which is classic job compute: created for one automated job run and destroyed afterwards. Serverless compute for jobs and pipelines: per run, with no configuration at all.
+
+[p005 K02]
+Then the specialised engines. The SQL warehouse, serverless, pro or classic, for SQL, dashboards, BI tools and Genie, which auto-starts and auto-stops. Model Serving and Apps compute, managed by Databricks, for real-time endpoints and web apps, always on or scaling to zero. And Lakebase compute, for Postgres behind apps, autoscaling within a range of capacity units, and able to scale to zero.
+
+[p006 K03]
+Since twenty twenty-five, serverless is the recommended default almost everywhere. Classic compute remains for special needs: custom virtual machine types, G P Us not offered on serverless, init scripts, certain libraries, or strict networking setups.
+
+== ch02 | Inside a cluster
+
+[p007 K04]
+A classic cluster is a group of cloud virtual machines running Apache Spark. The driver node runs your notebook's Python process and plans the work. The worker nodes execute tasks in parallel, each on its own partitions of the data. Autoscaling adds or removes workers between a minimum and a maximum. And a single node cluster has just a driver, good for small data or machine learning on one machine. Picture a head chef who reads the order and splits it up, and line cooks who each prepare part of it at the same time.
+
+[p008 K05]
+Each cluster runs a Databricks Runtime: a tested bundle of Spark, Delta, Python, libraries and Photon, Databricks' vectorised engine written in C plus plus. Production should use long-term support versions, such as eighteen L T S, which are supported for three years. The machine learning runtime variants add PyTorch, TensorFlow, XGBoost and MLflow. Runtime nineteen, with Spark four point two, arrived in July twenty twenty-six.
+
+[p009 K05]
+Serverless hides all of this. Instead of a runtime, you choose an environment version, the Python and library baseline, and Databricks picks the machines. Environment version six arrived in September twenty twenty-six; the Academy course notebooks are pinned to serverless version five or version six, and say so at the top.
+
+[p010 K06]
+On a classic cluster, the settings you'll see are the runtime version, node type, minimum and maximum workers, auto-termination minutes, access mode, tags for cost tracking, libraries, init scripts and Spark config. Admins can lock most of these down with policies, which we'll come to.
+
+== ch03 | The costly mistake: all-purpose versus job compute
+
+[p011 K07]
+The most expensive beginner mistake is running scheduled production jobs on an all-purpose cluster. An all-purpose cluster is for interactive development, shared by people, created by a person from the Compute page, and long-lived until it auto-terminates. It's billed at the higher interactive price, and many users and jobs compete on it.
+
+[p012 K07]
+Job compute is created by the job definition at run time, lives exactly as long as the run, and disappears. It's billed at the lower jobs price, and gives a clean, reproducible environment for every run. So the rule is simple: develop on all-purpose or serverless notebooks; run production on job compute or serverless jobs. In a job, each task picks its own compute: a shared job cluster defined in the job, serverless, or, discouraged, an existing all-purpose cluster. It's like hiring a removal van for moving day instead of keeping a lorry parked outside your house all year.
+
+[p013 K08]
+Two newer details. Since August twenty twenty-six, there are built-in Default Interactive Compute and Default Automated Compute objects: serverless compute that admins can grant access to like any other resource. And since November twenty twenty-six, new classic job compute defaults to the Auto access mode.
+
+[p014 K18 K07]
+Quiz. A nightly job runs on a large all-purpose cluster that stays on all day. What's the best fix? Option A: make the cluster bigger. Option B: move the job to job compute or serverless jobs. Option C: add more users to the cluster. Option D: switch the cluster's access mode.
+
+[pause 5]
+
+[p015 K18 K07]
+B. Job compute and serverless jobs are billed at the cheaper jobs price and exist only while the job runs, so nothing sits idle.
+
+== ch04 | Access modes and their old names
+
+[p016 K09]
+Access mode decides how a classic cluster isolates users, and whether it can use Unity Catalog. The names changed in twenty twenty-five. Standard, formerly called Shared, lets many users attach, isolated from one another, with some low-level A P Is restricted; it's best for teams. Dedicated, formerly Single user, and now assignable to a group as well, gives one user or one group full language and A P I support, needed for some machine learning, G P U and R workloads.
+
+[p017 K09]
+Auto is new: Databricks decides from the workload, and it's the default for new job compute. And No isolation shared is legacy. It can't read Unity Catalog data at all; avoid it. Serverless compute is always enabled for Unity Catalog, with standard-style isolation, so you don't choose an access mode there. If a notebook says Unity Catalog is not enabled on this cluster, or can't see prod dot sales dot orders, check the access mode first.
+
+== ch05 | SQL warehouses
+
+[p018 K10]
+A SQL warehouse, called a SQL endpoint before twenty twenty-two, is compute optimised for SQL. It runs the SQL Editor, Queries, Dashboards, Alerts and Genie Agents, and serves external BI tools such as Power B I, Tableau and the Excel add-in, through J D B C and O D B C drivers.
+
+[p019 K10]
+There are three types. Serverless starts in seconds, runs in Databricks-managed compute, and has Photon, intelligent workload management, predictive I O, and the fastest scaling. It's the recommended type. Pro starts in minutes, runs in your cloud account, has Photon and predictive I O, and suits networks that can't use serverless. Classic also runs in your account, with basic features; it's the legacy choice.
+
+[p020 K11]
+Sizing has two dimensions, and confusing them is a classic mistake. Cluster size, from two x small up to five x large, decides how big each cluster is, which affects how fast one heavy query runs. Minimum and maximum clusters decide how many clusters to add when many people query at once, which affects concurrency. Think of a supermarket: a faster cashier helps one huge trolley; more open tills help a long queue.
+
+[p021 K11]
+Other settings: auto stop, the idle minutes before the warehouse shuts down; and, since twenty twenty-six, a statement timeout per warehouse and query tags for cost attribution. A default SQL warehouse, generally available since February twenty twenty-six, is picked automatically in the SQL editor, dashboards, Genie and Alerts.
+
+[p022 K12]
+And the difference in one line: a warehouse is SQL only, served to many people; a cluster runs any language, for engineering and science. Both read the same Unity Catalog tables.
+
+[p023 K18 K11]
+Quiz. Every morning at nine, fifty analysts open dashboards and queries queue up. Each query alone is fast. What do you change? Option A: increase the warehouse's cluster size. Option B: raise the warehouse's maximum clusters. Option C: switch to an all-purpose cluster. Option D: lower the auto stop time.
+
+[pause 5]
+
+[p024 K18 K11]
+B. The problem is concurrency, not the speed of one query, so you scale out with more clusters, not up with a bigger size.
+
+== ch06 | Pools, policies and the bill
+
+[p025 K13]
+Three Compute tabs exist mostly for admins and cost control. Pools, or instance pools, keep a set of idle virtual machines warm so classic clusters start faster. You pay your cloud provider for the idle machines, not D B Us. They matter less now that serverless starts in seconds.
+
+[p026 K13]
+Compute policies are JSON rules that limit what users can create: allowed node types, max workers, required tags, forced auto-termination, a fixed runtime. Instead of giving people free rights to create clusters, you grant them a policy. Serverless has budget policies for tagging serverless usage. And in the account console, budgets and usage dashboards alert you when spending crosses a threshold, including daily per-user thresholds and, since November twenty twenty-six, webhook alerts.
+
+[p027 K14]
+Where the money goes is recorded in system tables: system dot billing dot usage, with D B Us per product, workspace, job, warehouse and tag, and the list prices table. The savings levers are always the same four. Use job compute or serverless for scheduled work. Set auto-termination or auto stop on every interactive resource. Right-size warehouses: scale out for concurrency, scale up for heavy queries. And tag everything, by team and project, and review the usage dashboards every month.
+
+== ch07 | Choosing compute
+
+[p028 K15]
+Here's a decision guide to keep. Writing SQL, building a dashboard, an alert or a Genie Agent, or connecting Power B I or Tableau? A serverless SQL warehouse. Exploring in a notebook? Serverless compute for notebooks, by default; use an all-purpose cluster only for G P Us, a specific machine type, init scripts, R, or Scala A P Is that serverless doesn't support. Running something on a schedule or trigger? Serverless jobs, or a job cluster when you need classic features; never a long-running all-purpose cluster.
+
+[p029 K15]
+Building tables declaratively from sources? Serverless pipelines, using Spark Declarative Pipelines. Training on G P Us? A I Runtime, which is serverless G P U compute, single node generally available and distributed in beta, or a classic G P U cluster. Serving a model or agent over HTTP? Model Serving, where you never pick machines. Hosting a web interface? Databricks Apps compute, in Medium, two virtual C P Us, or Large, four, with horizontal scaling since September twenty twenty-six. And an app that needs millisecond reads and writes of single rows? Lakebase compute.
+
+[p030 K15 K12]
+All of these read and write the same Unity Catalog data, so one workflow can mix them: a pipeline on serverless writes gold tables, a warehouse serves the dashboard, and Model Serving scores the same table. Many engines, one governed data layer in the middle.
+
+== ch08 | Cutting the hackathon bill
+
+[p031 K16 K14]
+Back to the doubled bill. Step one: query system dot billing dot usage, grouped by product and cluster id, to confirm the all-purpose cluster is the top spender. Step two: move the nightly jobs to serverless jobs, or a job cluster; the jobs price is cheaper, and nothing idles.
+
+[p032 K16 K06]
+Step three: set auto-termination to thirty minutes on the all-purpose cluster, or move developers to serverless notebooks. Step four: for the nine a m rush, raise the warehouse's maximum clusters, scaling out, instead of its size.
+
+[p033 K16 K13]
+Step five: create a compute policy that requires a team tag and allows at most eight workers, and grant that policy instead of unrestricted cluster creation. Step six: add a budget with a webhook alert in the account console. Next month, the bill is back where it belongs, and the dashboards open on time.
+
+== ch09 | Traps
+
+[p034 K17 K07 K11]
+The traps. Scheduling a production job on a long-running all-purpose cluster: it costs more and is less reliable. Making the warehouse bigger to support more users: add maximum clusters instead.
+
+[p035 K17 K09 K12]
+The cluster can't see my Unity Catalog table: check the access mode, because No isolation shared can't use Unity Catalog. Stopping compute loses data: no, data is in storage; only cached state and temporary views are lost. And SQL warehouses can run Python notebooks: no, warehouses run SQL; use serverless compute or a cluster for Python.
+
+== ch10 | If you remember only five things
+
+[p036 K01 K03]
+One. Every compute choice answers who manages the machines, what kind of work, and who shares it; serverless is the default.
+
+[p037 K07]
+Two. Develop on all-purpose or serverless notebooks; run production on job compute or serverless jobs, at the cheaper jobs price.
+
+[p038 K09]
+Three. Access modes: Standard was Shared, Dedicated was Single user, Auto is new, and No isolation shared can't use Unity Catalog.
+
+[p039 K11]
+Four. A warehouse's size is the speed of one query; its minimum and maximum clusters are concurrency.
+
+[p040 K13 K14]
+Five. Policies limit what people can create, and system dot billing dot usage shows where the D B Us go.
+
+== ch11 | What's next
+
+[p041 K15]
+Next, in lesson five: Lakeflow, the plumbing of data engineering. Data Ingestion and its connectors, pipelines that build tables declaratively, jobs that run them on schedule, the Runs page as your logbook, the no-code Designer, and bundles that carry it all to production.

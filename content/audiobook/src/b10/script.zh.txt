@@ -1,0 +1,147 @@
+== ch00 | Databricks 101 第十课：历史与改名对照
+
+[p001]
+Databricks 101 第十课，也是最后一课。历史与改名对照。如果你曾经照着教程操作，却发现教程里说的菜单根本不存在，这一课就是为你准备的。Databricks 是一层一层长起来的，每一层都带来新的名字，而旧的部件还继续能用。一旦你知道了这些层次，名字就不再让人糊涂。
+
+[p002]
+场景是这样的。你接手了一份 2023 年的运维手册，写它的人已经离职。上面写着：创建一个 DLT 管道，把存储桶挂载到 mnt 下的 raw 目录，把模型注册到 Production 阶段，使用 Vector Search，通过 Delta Sharing 共享，再问问 Assistant。这六条指令，每一条都用了旧名字或旧方法。学完这一课，你能在脑子里把这六条全部翻译过来。
+
+== ch01 | 十三年，五个时代
+
+[p003]
+第一个时代，云上的 Spark，2013 年到 2017 年。Databricks 由 Apache Spark 的创造者们创立，当时的产品就是笔记本加集群。你侧边栏里的 Workspace 和 Compute 就来自这个时代，它们是这栋房子里最老的房间。
+
+[p004]
+第二个时代，湖仓，2017 年到 2021 年。Delta Lake 在 2019 年开源，给云存储里的普通文件加上了事务。MLflow 在 2018 年出现，用来追踪机器学习。SQL Analytics 在 2020 年推出，后来改叫 Databricks SQL，带来了商业智能，跑在 SQL warehouse 上，而 SQL warehouse 最早叫 SQL endpoint。“湖仓”这个词本身，也是 2020 年出现的。
+
+[p005]
+第三个时代，治理与管道，2021 年到 2023 年。Unity Catalog 在 2022 年正式可用，取代了每个工作区各自一份的 Hive metastore。Delta Live Tables、Delta Sharing、Databricks Workflows 和 serverless 计算相继到来。2023 年收购 MosaicML，诞生了 Mosaic AI 这个品牌。Lakeview 仪表板也出现了。
+
+[p006]
+第四个时代，数据智能，2024 年和 2025 年。AI BI 登场，也就是仪表板加 Genie。Databricks 收购了 Iceberg 表格式背后的公司 Tabular，又在 2025 年收购了 Neon，后来变成了 Lakebase。2025 年 6 月带来了 Lakeflow，包括 Connect、声明式管道和 Jobs；还有 Agent Bricks、Databricks One 和 Lakeflow Designer。产品名里的 Mosaic AI 前缀也被去掉了。
+
+[p007]
+第五个时代，智能体平台，2026 年。Genie 成了面向人的 AI 的总品牌：Genie Code、Genie Agents、Genie One、Genie Ontology 和 Genie Migrate。Unity 成了治理的总品牌，加入了 Unity Gateway。改名遍地开花，Lakewatch 也加入了进来。贯穿这五个时代，每一层新东西都让旧的继续运行，所以在一个老工作区里，你仍然可能看到 hive metastore、共享集群或旧版仪表板。就像一座老城：新楼拔地而起，中世纪的小巷却还在。
+
+== ch02 | 对照表：SQL 和 Genie 的名字
+
+[p008]
+现在开始对照，一个家族一个家族地讲。先说 SQL。SQL endpoint 在 2022 年改名为 SQL warehouse。SQL Analytics 先改叫 Databricks SQL，后来成了侧边栏里叫 SQL 的分组，2026 年 5 月 21 日，这个分组又改名为 Lakehouse。同一天，应用切换器里原来叫 Lakehouse 的那一项，改成了 Analytics and AI。Lakeview 仪表板则在 2024 年改名为 AI BI 仪表板。
+
+[p009]
+Genie 家族。Genie spaces 在 2026 年 7 月改名为 Genie Agents。Databricks One 在 2026 年 4 月改叫 Genie，6 月 16 日再改为 Genie One。Databricks Assistant，就是笔记本和编辑器里那个小助手，在 2026 年 3 月 11 日改名为 Genie Code。智能体化的代码转换器，属于 Lakebridge 迁移工具的一部分，在 2026 年 10 月改名为 Genie Migrate。
+
+[p010]
+小测验。一篇 2025 年的教程说：打开你的 Genie space，添加指令。现在它在哪里？选项 A：已经被删除了。选项 B：在 Genie Agents 里；Genie spaces 在 2026 年 7 月改了名。选项 C：在 Genie Code 里。选项 D：在 Lakewatch 里。
+
+[pause 5]
+
+[p011]
+答案是 B。Genie spaces 和 Genie Agents 是同一个功能，只是换了名字。Genie Code 是编程助手，是这个家族里的另一个成员。
+
+== ch03 | 对照表：管道、AI 和其他
+
+[p012]
+Lakeflow 家族。Delta Live Tables，也就是 DLT，在 2025 年 6 月改叫 Lakeflow Declarative Pipelines，现在叫 Lakeflow Spark Declarative Pipelines。Databricks Jobs 长期以 Workflows 的名字出现，后来改为 Lakeflow Jobs，Workflows 菜单也变成了 Jobs and Pipelines，同样是在 2025 年 6 月。Databricks Asset Bundles，简称 DABs，在 2026 年 3 月 16 日改名为 Declarative Automation Bundles。
+
+[p013]
+AI 家族。Mosaic AI Gateway 在 2025 年 6 月改叫 AI Gateway，后来成为 Unity Gateway，2026 年 8 月 4 日正式可用。Mosaic AI Vector Search 先改叫 Vector Search，2026 年 6 月 1 日又改为 AI Search。Delta Sharing 在 2026 年 6 月 10 日改名为 OpenSharing。Multi-Agent Supervisor 在 2026 年 2 月改名为 Supervisor Agent，到 10 月又成了旧版。
+
+[p014]
+还有平台层面的部件。Lakebase 数据库实例在 2026 年 3 月到 7 月间变成了 Lakebase Autoscaling 项目。集群的 Shared 和 Single user 访问模式，在 2024 年到 2025 年间改为 Standard 和 Dedicated。Simba Spark ODBC 驱动在 2026 年 2 月改名为 Databricks ODBC Driver。Workspace Feature Store 让位给 Unity Catalog 里的特征工程，外加 Feature Views。Workspace Model Registry 和它的阶段，让位给 Unity Catalog 中带别名的模型。Hive metastore 则让位给 Unity Catalog。
+
+[p015]
+一个价值千金的小窍门：文档里一个改过名的产品第一次出现时，通常会写上 formerly，后面跟着旧名字。哪个名字让你犯糊涂，就在文档里搜 formerly 这个词。
+
+== ch04 | 2026 年，逐月回顾
+
+[p016]
+如果你想把 2026 年排成一条时间线，下面一口气说完。2 月：Simba 驱动改名为 Databricks ODBC Driver，Multi-Agent Supervisor 改名为 Supervisor Agent。3 月：Assistant 变成 Genie Code，Asset Bundles 变成 Declarative Automation Bundles，Lakewatch 发布。4 月：Databricks One 改叫 Genie，Unity AI Gateway 宣布。
+
+[p017]
+5 月：侧边栏的 SQL 分组改名为 Lakehouse，切换器里的 Lakehouse 改名为 Analytics and AI。6 月：Vector Search 改为 AI Search，Delta Sharing 改为 OpenSharing，Genie 改为 Genie One。7 月：Genie spaces 改为 Genie Agents，Lakebase 的 Autoscaling 迁移完成。8 月：Unity Gateway 正式可用。10 月：代码转换器改名为 Genie Migrate，Knowledge Assistant 和 Supervisor Agent 成为旧版，agent server 迁到了 Agent Runtime。
+
+== ch05 | 名字家族：看前缀
+
+[p018]
+2025 年和 2026 年的这些改名并不是随意的。Databricks 把产品归进了几个家族，所以名字的第一个词就告诉你它是干什么的，就像姓氏告诉你一个人属于哪个家族。
+
+[p019]
+Lake 代表数据平台本身：Lakehouse 是 SQL 区域，Lakeflow 负责摄入、管道、作业和 Designer，Lakebase 是 Postgres，Lakewatch 管安全，Lakebridge 是迁移工具。Unity 代表治理：Unity Catalog 管数据和 AI 资产，Unity Gateway 管 AI 流量，还有目录指标，也就是指标视图，以及 ABAC 策略，即基于属性的访问控制。
+
+[p020]
+Genie 代表面向人的 AI：Genie Agents 用来向数据提问，Genie One 是业务用户的主页，Genie Code 是编程助手，Genie Ontology 提供业务上下文，Genie Migrate 负责代码转换。Agent 代表构建 AI：Agent Bricks、Agent Framework、Agent Runtime 和 Agent Bricks CLI。Open 代表互通：OpenSharing，以及 Delta 和 Iceberg 这些开放格式。
+
+[p021]
+所以一个全新的名字出现时，只问一个问题：它是 Lake 家族的、Unity 家族的、Genie 家族的，还是 Agent 家族的？平台、治理、面向人的 AI，还是构建 AI。这通常就能告诉你它住在侧边栏的哪个区域。
+
+[p022]
+小测验。一篇新闻稿宣布了一个叫 Unity Lineage Insights 的新产品。不往下读，你对它的用途最好的猜测是什么？选项 A：一个新的 Postgres 数据库。选项 B：和治理有关的东西，因为 Unity 是治理家族。选项 C：一个给业务用户用的聊天助手。选项 D：一个安全日志工具。
+
+[pause 5]
+
+[p023]
+答案是 B。Unity 前缀代表治理。Lake 会暗示平台，Genie 会暗示面向人的 AI。
+
+== ch06 | 你仍会遇到的旧版功能
+
+[p024]
+旧部件在替代品发布后还会继续运行一段时间。认出它们，就不会在上面搭新东西。hive metastore 这个 catalog，是 Unity Catalog 之前、每个工作区各自一份的 metastore，在 Catalog 里仍然看得到；用 SYNC、用 CTAS，也就是 create table as select，或者用 UCX 迁移工具，把它的表迁移到 Unity Catalog。DBFS 根目录和挂载，就是以 mnt 开头的那些路径，已经被 Unity Catalog 的 volume 和外部位置取代。还有无隔离的共享集群，以及存放在 DBFS 上的初始化脚本，都和 Unity Catalog 不兼容。
+
+[p025]
+更多旧版功能。从保存的查询做出来的旧版仪表板，以及旧版告警，已经被 AI BI 仪表板和新告警取代。Workspace Model Registry、模型阶段和 Workspace Feature Store，被目录模型、别名和目录特征表取代。Knowledge Assistant 和 Supervisor Agent 这两块积木，从 2026 年 10 月 12 日起成为旧版。Lakebase 的 Provisioned 实例，迁移到了 Autoscaling 项目。MLflow 的 AgentServer，对应到了 Agent Runtime 上的 DurableAgentServer。
+
+[p026]
+在老博客里你还会看到：Repos，也就是 Git 文件夹的旧名字；dbx，一个更早的部署工具；以及 DABs 这个名字。规则是：一个页面或帖子里出现了这些东西，先看日期。2025 年之前写的东西，很可能至少用了一个旧名字。
+
+== ch07 | 怎样跟上变化
+
+[p027]
+Databricks 每周都在发布新东西。四个习惯能让你不迷路。第一，发布说明，在文档的 Platform 下面，每月一页：每月把标题扫一遍，因为改名通常会用 is now 或 formerly 这样的字眼来宣布。
+
+[p028]
+第二，Previews 页面，在你的用户菜单里：在工作区里打开 Beta 和预览功能，看看接下来会有什么；Lakewatch 和很多 Lakeflow 功能都是从那里开始的。第三，文档里的 formerly 说明和术语表：搜一个旧名字，文档会把你引到新名字。第四，每年 6 月的 Data and AI Summit 峰会和其他大型活动：大部分改名都集中在这些时候，2025 年 6 月和 2026 年 6 月都是如此。
+
+[p029]
+拿不准的时候，这个系列主页上的功能查找器，会把侧边栏和应用切换器里的每一项，对应到讲解它的那一课，并列出它所有的旧名字。
+
+== ch08 | 场景：破译那份旧运维手册
+
+[p030]
+回到那份 2023 年的运维手册。创建一个 DLT 管道：今天它是 Jobs and Pipelines 下的 Lakeflow Spark Declarative Pipeline。把存储桶挂载到 mnt 下的 raw：根本不要挂载，改为创建一个 Unity Catalog 外部位置和一个 volume。
+
+[p031]
+把模型注册到 Production 阶段：改为注册到 Unity Catalog，并设置 champion 别名。使用 Vector Search：那就是 AI Search，同一套 API，换了个名字。
+
+[p032]
+通过 Delta Sharing 共享：那就是 OpenSharing，在 Catalog 下的 Sharing 里。问问 Assistant：那就是 Genie Code，笔记本和编辑器里那个星形图标。六条指令，六个翻译，没有一条需要新知识，只需要这张对照表。
+
+== ch09 | 陷阱
+
+[p033]
+陷阱来了。“改了名的产品就是新产品。”几乎从来不是：AI Search、OpenSharing 和 Genie Agents 都是换了新名字的老功能。“Lakehouse 在哪里都是同一个意思。”不对：它既是一种架构，又是 2026 年 5 月以来侧边栏里的 SQL 分组，还是 2026 年 5 月之前应用切换器里的旧名字。
+
+[p034]
+“Genie 是一个产品。”不对：Genie 是一个家族，有 Agents、One、Code、Ontology 和 Migrate。“老博客里的步骤现在还适用。”先看日期；名字和默认设置很可能都变了。
+
+== ch10 | 如果只记住五件事
+
+[p035]
+第一。五个时代：云上的 Spark、湖仓、治理与管道、数据智能，以及 2026 年的智能体平台。
+
+[p036]
+第二。2026 年的大改名：Genie Code、Declarative Automation Bundles、Analytics and AI、Lakehouse 分组、AI Search、OpenSharing、Genie One、Genie Agents、Unity Gateway 和 Genie Migrate。
+
+[p037]
+第三。2025 年 6 月：Delta Live Tables 变成 Lakeflow Declarative Pipelines，Jobs 变成 Lakeflow Jobs，Workflows 变成 Jobs and Pipelines，Mosaic AI 前缀被去掉。
+
+[p038]
+第四。看前缀：Lake 是平台，Unity 是治理，Genie 是面向人的 AI，Agent 是构建 AI，Open 是互通。
+
+[p039]
+第五。旧版功能仍然看得到，比如 hive metastore、DBFS 挂载、旧版仪表板和模型阶段；靠发布说明、Previews 页面、formerly 说明和 6 月的峰会跟上变化。
+
+== ch11 | 系列结束
+
+[p040]
+Databricks 101 到这里就结束了。十课内容：全景、找东西、目录、计算、数据工程、SQL 与分析、AI 与机器学习、应用切换器、端到端旅程，以及把它们串在一起的那些名字。现在你知道侧边栏里每一项住在哪里、为什么在那里。准备好了，就回到考试课程，从 1.1 课开始，你会发现里面的每个术语，在你脑子里都已经有了自己的位置。感谢收听。

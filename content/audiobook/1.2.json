@@ -1,0 +1,722 @@
+{
+ "id": "1.2",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 1.2. From business goals to pipeline inputs, outputs and chains",
+    "zh": "第 1.2 课：从业务目标到流水线的输入、输出和链"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K36"
+     ],
+     "en": "Lesson one point two. From business goals to pipeline inputs, outputs, and chains.",
+     "zh": "第 1.2 课：从业务目标到流水线的输入、输出和链。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K36",
+      "K03"
+     ],
+     "en": "The chief operating officer of a regional insurer walks into a planning meeting and says one sentence: we need AI that helps our claims adjusters work faster. Then she leaves. That's it. That's the whole brief.",
+     "zh": "一家地区性保险公司的首席运营官走进规划会议，只说了一句话：“我们需要 AI 帮理赔员干得更快。”说完就走了。就这些，这就是全部需求。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K36"
+     ],
+     "en": "If you're the engineer in that room, what do you build? You could reach for the biggest model you can find, or the framework everyone's talking about this month. Plenty of teams do. And months later, they discover they've built a beautiful chatbot that nobody needed, while the real bottleneck, adjusters typing twelve fields out of a twenty-page PDF by hand, is still there.",
+     "zh": "如果你是会议室里的那位工程师，你会做什么？你可以去找最大的模型，或者这个月大家都在聊的那个框架。很多团队就是这么干的。几个月后他们发现，自己做出了一个漂亮却没人需要的聊天机器人，而真正的瓶颈，也就是理赔员要从一份二十页的 PDF 里手工敲出十二个字段，依然原封不动。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K03",
+      "K38"
+     ],
+     "en": "This lesson is about the work that comes before any tool is chosen. First, turning a fuzzy business goal into a precise description of what goes into the pipeline and what must come out. Second, choosing the chain components that connect the two. Get these right, and the architecture almost designs itself.",
+     "zh": "这一课讲的，是在选择任何工具之前要做的功课。第一，把模糊的业务目标，变成一份精确的描述：流水线里进什么，必须出什么。第二，选出把两头连起来的链的组件。这两步做对了，架构几乎会自己浮现出来。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "This lesson covers two objectives in the Design domain. Objective one point two point one asks you to select chain components for a desired model input and output. Objective one point two point two asks you to translate business use case goals into a description of the desired inputs and outputs for the AI pipeline.",
+     "zh": "这一课覆盖设计领域里的两个目标。目标 1.2.1，要求你为期望的模型输入和输出选择链的组件。目标 1.2.2，要求你把业务用例的目标，转化为对 AI 流水线所需输入和输出的描述。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K02",
+      "K01"
+     ],
+     "en": "By the end, you should be able to do three things. Write an input and output specification from a vague business request. Pick the chain components that turn a given input into the required output. And look at a proposed design and spot the missing piece, whether that's a retriever, an output parser, memory, or a guardrail. We'll start with the specification, because every later choice depends on it.",
+     "zh": "学完这一课，你应该能做三件事。从一个含糊的业务请求写出输入和输出规范；挑出能把给定输入变成所需输出的链组件；看一份设计方案，就能找出缺的那一块，不管缺的是检索器、输出解析器、记忆，还是防护。我们先从规范讲起，因为后面的每个选择都取决于它。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "The input and output contract",
+    "zh": "输入和输出的契约"
+   },
+   "items": [
+    {
+     "id": "p007",
+     "kp": [
+      "K03"
+     ],
+     "en": "Business stakeholders describe outcomes, not pipelines. They say things like, reduce the time agents spend searching manuals. Your job is to turn that outcome into a concrete contract. Think of an architect meeting a family who say, we want a house that feels bigger. The architect doesn't start drawing. They ask how many people live there, how they cook, where the light comes from, and what the budget is. The drawing comes after. A useful contract for an AI pipeline answers six questions.",
+     "zh": "业务方描述的是结果，而不是流水线。他们会说：“减少客服翻手册的时间。”你的工作，是把这个结果变成一份具体的契约。想象一位建筑师见到一家人，他们说：“我们想要一个感觉更大的房子。”建筑师不会马上开始画图。他会先问：家里住几口人，平时怎么做饭，光从哪里进来，预算多少。图纸是后面的事。一份好用的 AI 流水线契约，要回答六个问题。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K04"
+     ],
+     "en": "Question one: who is the user, and where do they ask? Support agents working in a web app. Customers in a chat window. An analyst in a notebook. Or, very often, nobody at all: a nightly job that runs while everyone sleeps.",
+     "zh": "问题一：用户是谁，在哪里提问？可能是在网页应用里工作的客服，可能是聊天窗口里的客户，可能是 notebook 里的分析师。也可能，而且很常见，根本没有人：一个在大家睡觉时运行的每晚作业。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K05"
+     ],
+     "en": "Question two: what is the input? Its type, whether a free-text question, a document, an email, a table row, or an image. Its language, and its typical length. Its volume, measured in requests per minute, or in rows per night. And whether it contains sensitive data.",
+     "zh": "问题二：输入是什么？它的类型，是一段自由文本的问题、一份文档、一封邮件、表的一行，还是一张图片。它的语言和通常的长度。它的量，按每分钟多少请求，或者每晚多少行来算。还有，它是否包含敏感数据。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K06"
+     ],
+     "en": "Question three: what knowledge is needed that the model doesn't already have? Private documents, tables, live systems. This one question decides a lot. Private documents point to retrieval. Questions over tables point to Genie. Live systems point to tools.",
+     "zh": "问题三：需要哪些模型本身没有的知识？私有文档、数据表、实时系统。这一个问题就决定了很多事。私有文档指向检索；对表提问指向 Genie；实时系统指向工具。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K07"
+     ],
+     "en": "Question four: what is the output? Its form, which might be an answer with citations, a JSON record, a label, a summary, a SQL query, or an action that gets taken. Its consumer, meaning a person who reads it, or a system that parses it. And its length, language, tone, and required fields. The consumer matters enormously. A person needs readable text with citations. A system needs structured, validated output.",
+     "zh": "问题四：输出是什么？它的形式，可能是带引用的回答、一条 JSON 记录、一个标签、一段摘要、一条 SQL 查询，或者是一个被执行的动作。它的使用者，是一个阅读它的人，还是一个解析它的系统。以及它的长度、语言、语气和必填字段。使用者这一点非常关键：人需要的是可读、带引用的文字；系统需要的是结构化、经过校验的输出。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K08"
+     ],
+     "en": "Question five: what are the constraints? Latency, meaning interactive, under a few seconds, or batch. Cost per request. The accuracy bar. Safety and compliance rules. And explainability and audit.",
+     "zh": "问题五：有哪些约束？延迟，是要在几秒内交互式地返回，还是批量处理。每次请求的成本。准确率的门槛。安全和合规要求。还有可解释性和审计。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K09"
+     ],
+     "en": "Question six: how will success be measured? With metrics such as answer correctness, groundedness, deflection rate, meaning how many questions get resolved without a human, extraction F1, or time saved. Here's the quiet superpower of this question. The success metrics you write down on day one become your evaluation dataset and your judges later. You're writing the exam before you build the student.",
+     "zh": "问题六：怎么衡量成功？用这样的指标：回答的正确性、有据性、分流率，也就是有多少问题不用人工就解决了，抽取的 F1，或者节省的时间。这个问题有一个不起眼的超能力：你在第一天写下的成功指标，以后就会变成你的评估数据集和评审器。等于是先把考卷写好，再去培养学生。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K10"
+     ],
+     "en": "Let's apply it to the adjusters. Help claims adjusters process claims faster becomes this. Input: a PDF claim form, plus the adjuster's question. Knowledge: the policy wording, and the claimant's history table. Output: a JSON record of twelve fields, plus a cited answer to the question. Constraints: under five seconds per question, personal data masked, and every answer cites a policy clause. Success: field-level F1 above zero point nine five, and the rate at which adjusters accept the answers.",
+     "zh": "把它套到理赔员身上。“帮理赔员更快处理理赔”就变成：输入，一份 PDF 理赔单，加上理赔员的问题。知识，保单条款，以及索赔人的历史记录表。输出，一条包含十二个字段的 JSON 记录，加上一个带引用的回答。约束，每个问题五秒以内，个人数据要脱敏，每个回答都要引用一条保单条款。成功标准，字段级 F1 高于零点九五，以及理赔员对回答的采纳率。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K11"
+     ],
+     "en": "Writing this down exposes the right architecture. A batch input, with structured output and no user waiting, suggests A I query or A I extract running inside a job. An interactive question over documents suggests a RAG agent on a serving endpoint. And a need to change records suggests tools, with a confirmation step before anything is changed.",
+     "zh": "这么一写，正确的架构就显露出来了。批量输入、结构化输出、没有人在等，说明应该在一个作业里运行 A I query 或 A I extract。针对文档的交互式提问，说明应该在服务端点上部署一个 RAG 智能体。需要修改记录，说明需要工具，而且在修改之前要有一个确认步骤。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K12"
+     ],
+     "en": "That batch versus interactive split is worth a moment, because the exam tests it constantly. An interactive pipeline takes one question at a time, aims for an answer in seconds, runs as an agent on a serving endpoint, and returns a chat answer with citations. A batch pipeline takes millions of rows in a Delta table, aims for throughput per hour, runs A I query or A I extract inside a Lakeflow job, and its output is new columns, or a new table. Building a chat endpoint for a nightly batch with no user is a classic wrong answer.",
+     "zh": "批量和交互的区别值得多说一句，因为考试总考。交互式流水线一次处理一个问题，目标是几秒内回答，以智能体的形式跑在服务端点上，返回带引用的聊天回答。批量流水线处理 Delta 表里的几百万行，目标是每小时的吞吐量，在 Lakeflow 作业里运行 A I query 或 A I extract，输出是新的列，或者一张新表。为一个没有用户的每晚批量任务去搭聊天端点，是一个经典的错误答案。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K37",
+      "K03"
+     ],
+     "en": "Let's check that it stuck. Leadership asks for AI to speed up procurement. What should the engineer do first? Option A: choose the largest available model. Option B: fine-tune a model on past purchase orders. Option C: define the users, inputs, outputs, constraints and success metrics. Option D: deploy a Knowledge Assistant.",
+     "zh": "我们来检验一下。领导说：“用 AI 加快采购。”工程师应该先做什么？选项 A：选可用的最大模型。选项 B：用过去的采购订单微调一个模型。选项 C：定义用户、输入、输出、约束和成功指标。选项 D：部署一个 Knowledge Assistant。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K37",
+      "K38"
+     ],
+     "en": "The answer is C. The input and output contract decides which tasks and components you need. Choosing a model or a framework before defining the input, the output, and the success criteria is precisely the trap. And both fine-tuning and a Knowledge Assistant are solutions in search of a problem until you know what the problem is.",
+     "zh": "答案是 C。输入和输出的契约，决定了你需要哪些任务和组件。在定义清楚输入、输出和成功标准之前就去挑模型或框架，正是这道题的陷阱。在你还不知道问题是什么的时候，微调也好，Knowledge Assistant 也好，都只是拿着答案找问题。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K03",
+      "K09",
+      "K11"
+     ],
+     "en": "Chapter recap. Six questions: who and where, what goes in, what knowledge is missing, what comes out and for whom, what constraints apply, and how success is measured. Batch work with no user belongs in a job, not behind a chat endpoint. And success metrics written up front become your evaluation set.",
+     "zh": "本章小结。六个问题：谁在哪里问，进来的是什么，缺什么知识，出去的是什么、给谁用，有什么约束，怎么衡量成功。没有用户的批量工作放进作业里，而不是放在聊天端点后面。事先写好的成功指标，会变成你的评估集。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Chain components and how to choose them",
+    "zh": "链的组件，以及怎么选"
+   },
+   "items": [
+    {
+     "id": "p020",
+     "kp": [
+      "K13"
+     ],
+     "en": "Now for the parts list. A chain is a sequence of components, where each one's output feeds the next. Think of an assembly line in a factory. The frameworks you'll hear about, LangChain, LangGraph, LlamaIndex, DSPy, or just plain Python, are different brands of conveyor belt. They all carry the same kinds of stations. The exam asks which station is needed for a given input and output. Let's walk the line.",
+     "zh": "接下来是零件清单。链，就是一串组件，每一个的输出喂给下一个。想象工厂里的一条装配线。你会听到的那些框架，LangChain、LangGraph、LlamaIndex、DSPy，或者干脆纯 Python，就像不同品牌的传送带，上面装的都是同样几类工位。考试问的是：给定输入和输出，需要哪个工位。我们沿着装配线走一遍。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K14"
+     ],
+     "en": "Station one is input preprocessing. It cleans and truncates the input, detects the language, masks personal data, or rewrites the user's question into a better search query. Query rewriting has variants with names you should recognise: multi-query, which generates several phrasings of the same question, and HyDE, which writes a hypothetical answer first and searches with that.",
+     "zh": "第一个工位，输入预处理。它负责清洗和截断输入、识别语言、给个人数据脱敏，或者把用户的问题改写成更好的搜索查询。查询改写有几个你要认得的名字：多查询，也就是把同一个问题换几种说法；还有 HyDE，先写出一个假想的答案，再拿这个答案去搜索。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K15"
+     ],
+     "en": "Station two is the prompt template. It's a prompt with blanks, variables such as context and question, filled in at runtime. Every LLM chain has one, and the best practice is to version it in the Prompt Registry, which you'll meet in lesson four point five.",
+     "zh": "第二个工位，提示词模板。它是一个带空位的提示词，比如 context 和 question 这样的变量，在运行时填进去。每一条大模型链都有它，最佳实践是在 Prompt Registry 里给它做版本管理，第 4.5 课会讲到。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K16"
+     ],
+     "en": "Station three is the retriever. Given the query, it fetches relevant chunks from a vector index, which on Databricks means A I Search, optionally narrowed by metadata filters and re-ordered by a re-ranker. You need a retriever whenever the output depends on private or recent knowledge.",
+     "zh": "第三个工位，检索器。拿到查询后，它从向量索引里取出相关的分块，在 Databricks 上就是 A I Search，可以用元数据过滤来缩小范围，再用重排序模型调整顺序。只要输出依赖私有的或最新的知识，就需要检索器。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K17"
+     ],
+     "en": "Station four is the LLM itself, the chat model that writes the response. You choose it by quality, context length, latency, and cost, which is the subject of lesson three point three, and it's served from Model Serving.",
+     "zh": "第四个工位，大模型本身，也就是负责写回答的聊天模型。你按质量、上下文长度、延迟和成本来选它，这是第 3.3 课的主题，它通过 Model Serving 提供服务。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K18"
+     ],
+     "en": "Station five is the output parser. It turns the model's raw text into the structure you need, using something like a JSON parser, a Pydantic model, or a list parser, and it validates the result. You need one whenever a system, rather than a person, consumes the output.",
+     "zh": "第五个工位，输出解析器。它把模型的原始文字变成你需要的结构，用的可能是 JSON 解析器、Pydantic 模型，或者列表解析器，并且会校验结果。只要使用输出的是一个系统而不是人，就需要它。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K19"
+     ],
+     "en": "Station six is tools. These are functions the model can call to fetch live data or take an action: Unity Catalog functions, Genie, or external APIs. You need tools when the answer requires current data, or when the output is itself an action, like creating an order.",
+     "zh": "第六个工位，工具。工具是模型可以调用的函数，用来获取实时数据或执行动作：Unity Catalog 函数、Genie，或者外部 API。当回答需要当前数据，或者输出本身就是一个动作，比如创建一张订单时，就需要工具。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K20"
+     ],
+     "en": "Station seven is memory: the conversation history, or stored facts. You need it for multi-turn chat, where follow-up questions refer back to earlier turns. A user who asks, what about the second one, is relying on memory. Without it, the chain has no idea what the second one was.",
+     "zh": "第七个工位，记忆：对话历史，或者存下来的事实。多轮对话需要它，因为后续问题会指向前面的内容。用户问一句“第二个呢”，靠的就是记忆。没有记忆，链根本不知道“第二个”指的是什么。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K21"
+     ],
+     "en": "Station eight is guardrails: safety checks on the way in and on the way out, for personal data, toxicity, jailbreak attempts, and off-topic requests. On Databricks these come from Unity Gateway, or from custom checks.",
+     "zh": "第八个工位，防护：进出两个方向的安全检查，针对个人数据、有害内容、越狱企图和跑题请求。在 Databricks 上，防护来自 Unity Gateway，或者自定义检查。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K22"
+     ],
+     "en": "And station nine is the router, a conditional branch that sends different kinds of input down different paths. For example, policy questions go to the RAG branch, and data questions go to Genie.",
+     "zh": "第九个工位，路由器，一个条件分支，把不同类型的输入送到不同的路径上。比如，保单问题走 RAG 分支，数据问题走 Genie。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K23"
+     ],
+     "en": "Now the selection logic, which follows straight from the contract. If the input can be a follow-up question, add memory and query rewriting. If the output must be JSON, add an output parser, and structured output. If the knowledge is private, add a retriever. If the output is an action, add tools, with confirmation. And if the inputs are untrusted, or the outputs are public, add guardrails.",
+     "zh": "接下来是选择逻辑，它直接来自契约。如果输入可能是后续追问，就加上记忆和查询改写。如果输出必须是 JSON，就加上输出解析器和结构化输出。如果知识是私有的，就加检索器。如果输出是一个动作，就加工具，并带上确认。如果输入不可信，或者输出是公开的，就加防护。"
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K25"
+     ],
+     "en": "Here are five pairings to memorise, with their Databricks example. Answer from private manuals: add a retriever, an A I Search index. Output goes into an API: add an output parser plus structured output, such as a Pydantic or JSON parser with response format. Users ask follow-up questions: add memory and query rewriting, for example a Lakebase session store. Must check live stock or create orders: add tools, such as Unity Catalog functions or a managed M C P server. A public chatbot with personal-data risk: add Unity Gateway guardrails.",
+     "zh": "有五组搭配要记住，附带 Databricks 上的例子。根据私有手册回答：加检索器，用 A I Search 索引。输出要进入一个 API：加输出解析器和结构化输出，比如 Pydantic 或 JSON 解析器，配合 response format。用户会追问：加记忆和查询改写，比如用 Lakebase 做会话存储。必须查实时库存或者下订单：加工具，比如 Unity Catalog 函数或托管 MCP 服务器。有个人数据风险的公开聊天机器人：加 Unity Gateway 防护。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K24"
+     ],
+     "en": "In LangChain Expression Language, the classic RAG chain reads like a sentence once you know the stations. A dictionary builds the inputs: the context comes from the retriever, piped into a small helper called format docs, and the question is passed through untouched by something called Runnable Passthrough. That dictionary is piped into the prompt, the prompt into the LLM, and the LLM into a String Output Parser. Retriever, prompt, model, parser. Four stations in a row.",
+     "zh": "在 LangChain Expression Language 里，只要你认得这些工位，经典的 RAG 链读起来就像一句话。先用一个字典组装输入：context 来自检索器，再交给一个叫 format docs 的小函数整理；question 则由一个叫 Runnable Passthrough 的东西原样传过去。这个字典接到提示词，提示词接到大模型，大模型再接到 Str Output Parser，字符串输出解析器。检索器、提示词、模型、解析器，四个工位排成一排。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K26"
+     ],
+     "en": "Let's trace one request through a complete RAG chain. A follow-up question arrives together with the chat history. Two things happen first. An input guardrail checks it for personal data and jailbreak attempts. And memory plus query rewriting turn the follow-up into a standalone query, one that makes sense without the history. The standalone query goes to the retriever, which uses A I Search with a filter and a re-ranker, and returns chunks. The chunks fill the prompt template, which is stored in the Prompt Registry. The prompt goes to an LLM on Model Serving. The output parser turns the reply into JSON with an answer and its citations. And the cited answer goes back to the app.",
+     "zh": "我们跟着一个请求，走完一条完整的 RAG 链。一个追问连同聊天历史一起进来。先发生两件事：一道输入防护检查其中的个人数据和越狱企图；同时，记忆和查询改写把这个追问变成一个独立的查询，也就是不看历史也能看懂的查询。这个独立查询交给检索器，检索器用带过滤和重排序的 A I Search，返回一批分块。分块填进提示词模板，模板存放在 Prompt Registry 里。提示词发给 Model Serving 上的大模型。输出解析器把回复变成包含回答和引用的 JSON。最后，带引用的回答返回给应用。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K37",
+      "K20"
+     ],
+     "en": "Let's check that it stuck. A chatbot answers the first question well, but fails on, and what about the deductible for that? Which component is missing? Option A: an output parser. Option B: memory with query rewriting. Option C: a re-ranker. Option D: a guardrail.",
+     "zh": "我们来检验一下。一个聊天机器人第一问答得很好，可到了“那这个的免赔额呢？”就答不上来了。缺的是哪个组件？选项 A：输出解析器。选项 B：带查询改写的记忆。选项 C：重排序器。选项 D：防护。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K37",
+      "K20"
+     ],
+     "en": "The answer is B. A follow-up needs the history to turn the word that into a standalone query. A parser shapes the output, a re-ranker reorders results that were already found, and a guardrail filters unsafe content. None of them remembers the previous turn.",
+     "zh": "答案是 B。追问需要历史，才能把“这个”变成一个独立的查询。解析器负责输出的形状，重排序器只是给已经找到的结果重新排序，防护负责过滤不安全的内容，它们都记不住上一轮说了什么。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K37",
+      "K18"
+     ],
+     "en": "Another one. A pipeline posts its output to an ERP system's API, which rejects malformed records. Which component must be included? Option A: an output parser with schema validation. Option B: a larger LLM. Option C: memory. Option D: a Genie space.",
+     "zh": "再来一题。一条流水线把输出发给一个 ERP 系统的 API，而这个 API 会拒绝格式错误的记录。必须包含哪个组件？选项 A：带 schema 校验的输出解析器。选项 B：更大的大模型。选项 C：记忆。选项 D：一个 Genie 空间。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K37",
+      "K18"
+     ],
+     "en": "The answer is A. A system consumer needs structured, validated output. A larger model can still produce a malformed record. Memory and Genie solve other problems entirely.",
+     "zh": "答案是 A。系统作为使用者，需要结构化、经过校验的输出。更大的模型照样可能生成格式错误的记录。记忆和 Genie 解决的是完全不同的问题。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K37",
+      "K19",
+      "K38"
+     ],
+     "en": "And a third. An assistant must report today's inventory level for a product SKU. Which component provides it? Option A: a retriever over product manuals. Option B: a tool, or a Genie query, against the live inventory table. Option C: a prompt template. Option D: memory.",
+     "zh": "第三题。一个助手必须报告某个商品 SKU 今天的库存量。由哪个组件提供？选项 A：针对产品手册的检索器。选项 B：针对实时库存表的工具或 Genie 查询。选项 C：提示词模板。选项 D：记忆。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K37",
+      "K38"
+     ],
+     "en": "The answer is B. Live transactional data comes from a tool or from text to SQL, not from document retrieval. Adding a retriever when the answer needs live transactional data is one of this lesson's traps. A manual can tell you what a product is, but never how many are on the shelf right now.",
+     "zh": "答案是 B。实时的交易数据，来自工具或文本转 SQL，而不是文档检索。答案需要实时交易数据时却加了检索器，正是本课的陷阱之一。手册能告诉你这个商品是什么，但永远告诉不了你货架上此刻还有几件。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K23"
+     ],
+     "en": "Chapter recap. A chain is an assembly line of stations: preprocessing, prompt template, retriever, LLM, output parser, tools, memory, guardrails, and router. The contract tells you which stations you need. Private knowledge, a retriever. A system consumer, a parser. Follow-ups, memory and rewriting. Actions or live data, tools. Untrusted input or public output, guardrails.",
+     "zh": "本章小结。链是一条装配线，工位有：预处理、提示词模板、检索器、大模型、输出解析器、工具、记忆、防护和路由器。契约告诉你需要哪些工位。私有知识，用检索器；系统作为使用者，用解析器；追问，用记忆和改写；动作或实时数据，用工具；不可信的输入或公开的输出，用防护。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "The four stages every RAG system shares",
+    "zh": "每个 RAG 系统都有的四个阶段"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K27"
+     ],
+     "en": "The RAG course in the Academy starts from a simple observation: a prompt alone fails for three reasons. Knowledge cutoffs, because the model only knows what it saw in training. Hallucination, because a model that lacks real data invents plausible facts. And missing private context, because your company's documents were never in its training data. RAG fixes all three by doing three things: retrieve, augment, generate. Find the evidence, put it into the prompt, then write the answer. The goal, in the words of the agentic course, is to stay grounded in retrieved, governed data, rather than in the model's frozen training knowledge.",
+     "zh": "Academy 的 RAG 课程从一个简单的观察开始：光靠提示词会失败，原因有三。知识截止，因为模型只知道训练时见过的东西。幻觉，因为缺少真实数据的模型会编出看似合理的事实。缺少私有上下文，因为你们公司的文档从来不在它的训练数据里。RAG 用三步解决这三个问题：检索、增强、生成。找到证据，放进提示词，再写回答。用智能体课程的话说，目标是让回答立足于检索到的、受治理的数据，而不是模型被冻结的训练知识。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K27"
+     ],
+     "en": "The course also defines a retrieval agent. It's the concrete system that implements this pattern for real: it handles query routing, orchestrates the retrieval, and assembles the context the model will see.",
+     "zh": "课程还定义了检索智能体：它是把这个模式真正落地的具体系统，负责查询路由，编排检索过程，并组装模型将要看到的上下文，也就是上下文组装。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K28"
+     ],
+     "en": "Whatever framework or product you choose, every RAG system follows the same four stages. Picture a public library. Stage one is indexing, and it happens offline, before anyone asks anything. Documents are ingested and parsed into chunks with metadata, then embedded and indexed. That's the librarians cataloguing new books overnight.",
+     "zh": "无论选什么框架或产品，每一个 RAG 系统都遵循同样的四个阶段。想象一座公共图书馆。第一阶段是索引，在离线时完成，在任何人提问之前。文档被摄取、解析成带元数据的分块，再做嵌入并建立索引。这就像图书管理员在夜里给新书编目。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K28"
+     ],
+     "en": "Stage two is retrieval, and it happens online, when a question arrives. The system receives the query. It plans and routes, choosing which sources to search and writing tailored sub-queries for each. Then it searches and ranks: vector search first, then a re-rank, producing an evidence set. That's the reference librarian deciding which shelves to check, and bringing back the best few books.",
+     "zh": "第二阶段是检索，在线进行，也就是问题到来的时候。系统先接收查询；然后规划和路由，决定去搜哪些数据源，并为每个数据源写好有针对性的子查询；接着搜索和排序，先做向量搜索，再做重排序，最后得到一个证据集。这就像参考咨询馆员决定去查哪几排书架，再把最好的几本拿回来。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K28"
+     ],
+     "en": "Stage three is generation, also online. The LLM writes a grounded answer, with source citations. Stage four is the feedback loop, and it runs continuously. Traces, LLM judges, and human feedback flow back to refine both retrieval and the index itself. That's the library noticing which questions it answered badly, and fixing its catalogue.",
+     "zh": "第三阶段是生成，同样在线。大模型写出一个有依据的回答，并附上来源引用。第四阶段是反馈循环，它持续运行。追踪、大模型评审器和人工反馈流回系统，同时改进检索和索引本身。这就像图书馆发现哪些问题答得不好，于是回头修正它的目录。"
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K29"
+     ],
+     "en": "The same four stages exist whether you build or buy. With managed RAG, a Genie Agent does the parsing, chunking, embedding, indexing, and serving for you. It's best when speed to production matters, and it improves automatically from feedback. With custom RAG, you assemble it yourself: A I parse document reads the files, A I prep search prepares chunks, the result lands in a Delta table, an A I Search index is built on that table, and your own agent queries it. You get full control of parsing, chunking, the embedding model, and retrieval logic, which suits unique requirements and novel architectures. So the real question is never which stages exist. It's who owns each stage.",
+     "zh": "不管是自己搭还是直接用现成的，这四个阶段都在。托管式 RAG，由 Genie Agent 替你完成解析、分块、嵌入、索引和服务，最适合看重上线速度的场景，而且会根据反馈自动改进。自定义 RAG，你自己组装：A I parse document 读取文件，A I prep search 准备分块，结果落进一张 Delta 表，在这张 Delta 表上建一个 A I Search 索引，再由你自己的智能体去查询。你能完全掌控解析、分块、嵌入模型和检索逻辑，适合独特的需求和新颖的架构。所以真正的问题从来不是有哪些阶段，而是每个阶段由谁来负责。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K28",
+      "K29"
+     ],
+     "en": "Chapter recap. A prompt alone fails because of knowledge cutoffs, hallucination, and missing private context, and RAG answers with retrieve, augment, generate. Every RAG system has four stages: indexing offline, retrieval and generation online, and a continuous feedback loop. Managed or custom only changes who owns each stage.",
+     "zh": "本章小结。光靠提示词会失败，原因是知识截止、幻觉和缺少私有上下文，RAG 的回答是检索、增强、生成。每个 RAG 系统都有四个阶段：离线的索引，在线的检索和生成，以及持续的反馈循环。托管还是自定义，改变的只是每个阶段由谁负责。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Prompt, context, and harness engineering",
+    "zh": "提示词工程、上下文工程和驾驭工程"
+   },
+   "items": [
+    {
+     "id": "p048",
+     "kp": [
+      "K30"
+     ],
+     "en": "The same course offers a way to see the whole job in three widening circles. The innermost circle is prompt engineering: the instruction text itself, meaning the system instructions, few-shot examples, and the user's prompt.",
+     "zh": "同一门课还给了一个看待整份工作的方式：三个逐层扩大的圆。最里面一圈是提示词工程，也就是指令文字本身：系统指令、少样本示例和用户的提示。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K30"
+     ],
+     "en": "The middle circle is context engineering: everything the model sees. That's the prompt, plus retrieval, plus memory across sessions, plus tools. The question it answers is, what does the model see?",
+     "zh": "中间一圈是上下文工程：模型看到的一切。也就是提示词，加上检索、跨会话的记忆，再加上工具。它回答的问题是：模型看到了什么？"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K30"
+     ],
+     "en": "The outer circle is harness engineering: how the whole system runs. It covers the runtime loop that executes each turn of the conversation, the source of truth codified in the repository, deterministic guardrails, and workflow automation. It answers a different question: how does the system around the model operate? Context engineering is one component of it, and one framing the course cites, the Foundry framing, calls this context engineering plus plus.",
+     "zh": "最外面一圈是驾驭工程，英文叫 harness engineering：整个系统怎么运转。它包括执行每一轮对话的运行循环、在代码仓库里固化下来的唯一事实来源、确定性的防护，以及工作流自动化。它回答的是另一个问题：模型周围的系统是怎么运作的？上下文工程只是其中一部分，课程引用的 Foundry 说法，把它叫做“上下文工程加加”。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K30"
+     ],
+     "en": "The course's analogy is memorable. Prompt engineering is writing a good exam question. Context engineering is designing the exam room: what's on the desk, what notes are allowed, how much time there is. Harness engineering is running the whole institution: the timetable, the invigilators, the rules, and the records.",
+     "zh": "课程的比喻很好记。提示词工程，是出一道好的考题。上下文工程，是设计考场：桌上放什么，允许带什么笔记，给多少时间。驾驭工程，是管好整所学校：课表、监考、规章和档案。"
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K31"
+     ],
+     "en": "Databricks' ebook on operationalizing agent fleets adds a sharp point here. Agent quality depends on business-aware context. Agents miss the key clause in a contract, join the wrong tables, or choose the wrong tool, not because the model can't reason, but because the business context is fragmented across systems. The fix it recommends is to treat context as a shared layer, with a consistent ontology, shared business semantics, and unified memory, instead of rebuilding it inside every agent.",
+     "zh": "Databricks 关于大规模运营智能体集群的电子书，在这里补了一个很尖锐的观点：智能体的质量取决于懂业务的上下文。智能体会漏掉合同里的关键条款、连错数据表、选错工具，往往不是因为模型不会推理，而是因为业务上下文分散在各个系统里，是碎片化的。它建议把上下文当作一个共享层来建设，有统一的本体、共享的业务语义和统一的记忆，而不是在每个智能体里各搞一套。"
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K32"
+     ],
+     "en": "The ebook also separates the harness from the agent. A harness is the runtime that wires the pieces together: which models are called, how tools are invoked, how state passes between steps, and how traces and errors are captured. A meta-harness sits above many harnesses, so policies and observability are shared. Databricks has published an open-source one, called Omnigent. You don't need its details for the exam, but it's the clearest picture of what harness engineering means in practice.",
+     "zh": "这本电子书还把 harness 和智能体区分开。harness 是把各部分连起来的运行时：调用哪些模型，怎样调用工具，状态怎样在步骤之间传递，追踪和错误怎样被记录。元 harness 位于许多 harness 之上，让策略和可观测性可以共享。Databricks 开源了一个，叫 Omnigent。考试不需要它的细节，但它最清楚地展示了驾驭工程在实践中的样子。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "One agent or several",
+    "zh": "一个智能体，还是多个"
+   },
+   "items": [
+    {
+     "id": "p054",
+     "kp": [
+      "K33"
+     ],
+     "en": "One more design decision sits at this level: should the pipeline be a single agent, or several agents working together? The agentic course gives six factors. Picture a small restaurant where one cook does everything, compared with a large kitchen with a head chef and stations.",
+     "zh": "在这一层还有一个设计决定：流水线应该是一个智能体，还是多个智能体协作？智能体课程给了六个因素。想象一家由一位厨师包办一切的小餐馆，和一间有主厨、分设多个工位的大厨房。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K33"
+     ],
+     "en": "Number of tools. A single agent works best with a modest number, roughly eight to ten at most. That's a rule of thumb, not a hard limit. Beyond it, tool selection and prompt management degrade. Multi-agent designs suit many tools spread across distinct capabilities, often more than ten.",
+     "zh": "工具数量。单个智能体最适合工具数量适中的情况，大约八到十个为上限。这是经验法则，不是硬性限制。超过这个数，选工具和管理提示词都会变差。多智能体适合工具很多、分属不同能力的情况，通常超过十个。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K33"
+     ],
+     "en": "Domains. One focused domain suits one agent. Several distinct domains suit several agents. Instructions. If one coherent system prompt does the job, keep one agent. If a single prompt would have to be very long, fragmented, or conflicting, split it.",
+     "zh": "领域。一个聚焦的领域适合一个智能体，几个截然不同的领域适合多个智能体。指令。如果一份连贯的系统提示就能搞定，就保持一个智能体；如果一份提示必须写得很长、很零碎，甚至前后冲突，那就拆开。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K33"
+     ],
+     "en": "Failure isolation. If it's acceptable for the system to fail as one unit, a single agent is easier to reason about. If you need to isolate, debug, and replace individual capabilities, split. Ownership. One team owning everything suits one agent. Different teams owning different capabilities, evolving them independently, suits several. And finally, latency and cost. One agent makes fewer model calls. Routing between agents adds latency and tokens.",
+     "zh": "故障隔离。如果系统作为一个整体出错也可以接受，一个智能体更容易理解。如果你需要单独隔离、调试和替换某项能力，就拆开。归属。一个团队负责全部，适合一个智能体；不同团队各管各的能力、各自演进，适合多个。最后是延迟和成本：一个智能体调用模型的次数更少，而在智能体之间路由，会增加延迟和 token。"
+    },
+    {
+     "id": "p058",
+     "kp": [
+      "K34"
+     ],
+     "en": "The course's advice is blunt: start with a single agent. Decompose into multiple agents only when you actually observe tool selection errors, instruction conflicts, or a need for different teams to own capabilities independently.",
+     "zh": "课程的建议很直接：先从单个智能体开始。只有当你真的观察到选错工具、指令冲突，或者需要不同团队独立负责不同能力时，才拆成多个智能体。"
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K35"
+     ],
+     "en": "When you do split, the standard shape is supervisor and workers, also called router and delegate. The supervisor receives the request and analyses the intent. Simple requests it may answer itself. Otherwise it delegates to the right worker, and each worker has a small, specialised tool set: for example, a data agent with Unity Catalog functions and SQL, a research agent with A I Search over documents, and a general agent for knowledge and reasoning. The workers return their results, and the supervisor synthesises one answer.",
+     "zh": "真要拆的时候，标准形态是主管和工人，也叫路由和委派。主管智能体接收请求，分析意图。简单的请求它可以自己回答；否则就委派给合适的工人，每个工人只有一小套专门的工具。比如，一个数据智能体，用 Unity Catalog 函数和 SQL；一个研究智能体，用 A I Search 查文档；一个通用智能体，负责常识和推理。工人们返回结果，主管再把它们综合成一个回答。"
+    },
+    {
+     "id": "p060",
+     "kp": [
+      "K35"
+     ],
+     "en": "In the OpenAI Agents SDK, which the course uses, delegation is expressed with a parameter called handoffs. You create the supervisor as an agent named Supervisor, with instructions like route requests to the appropriate specialist, and a handoffs list containing the data agent and the business agent. The handoffs list tells the supervisor which agents it can delegate to. When a request arrives, the supervisor's LLM reads the request, looks at the available handoffs, and reads each worker's name and instructions to decide which one should take it. So the names and instructions of your workers are not decoration. They are the routing logic.",
+     "zh": "在课程使用的 OpenAI Agents SDK 里，委派是通过一个叫 handoffs 的参数来表达的。你创建一个名叫 Supervisor 的智能体，指令写“把请求路由给合适的专家”，handoffs 列表里放上数据智能体和业务智能体。handoffs 列表告诉主管它可以委派给谁。请求到来时，主管的大模型读请求、看看有哪些可委派的对象，并阅读每个工人的名字和指令来决定交给谁。所以，工人的名字和指令不是装饰，它们本身就是路由逻辑。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Putting it together for the claims adjusters",
+    "zh": "为理赔员把一切串起来"
+   },
+   "items": [
+    {
+     "id": "p061",
+     "kp": [
+      "K36"
+     ],
+     "en": "Back to the chief operating officer and her one sentence. Here's how the contract turns it into a design. Adjusters open a claim, read a twenty-page PDF, check the policy wording, and fill twelve fields in the claims system. They also ask ad hoc questions, such as, is water damage from a burst pipe covered under this policy?",
+     "zh": "回到那位首席运营官和她的一句话。下面看契约怎样把它变成一份设计。理赔员打开一个案件，读一份二十页的 PDF，核对保单条款，再往理赔系统里填十二个字段。他们还会临时提问，比如：“这份保单承保水管爆裂造成的水损吗？”"
+    },
+    {
+     "id": "p062",
+     "kp": [
+      "K36",
+      "K11"
+     ],
+     "en": "The first insight is that this is two pipelines, not one. Field extraction happens in batch, when a claim arrives. Question answering is interactive. Mixing them into one chatbot would make both worse.",
+     "zh": "第一个洞见是：这是两条流水线，而不是一条。字段抽取在案件到达时批量完成；问答是交互式的。把它们混成一个聊天机器人，两边都会变差。"
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K36",
+      "K18"
+     ],
+     "en": "Pipeline one, extraction. Input: the PDF, stored in a Unity Catalog volume. Output: a twelve-field JSON record, validated by an output parser. Runtime: A I extract, inside a job. Success: field-level F1.",
+     "zh": "第一条流水线，抽取。输入：存放在 Unity Catalog volume 里的 PDF。输出：一条十二个字段的 JSON 记录，由输出解析器校验。运行方式：在一个作业里跑 A I extract。成功标准：字段级 F1。"
+    },
+    {
+     "id": "p064",
+     "kp": [
+      "K36",
+      "K20",
+      "K16",
+      "K21"
+     ],
+     "en": "Pipeline two, questions. Input: the adjuster's question, plus the claim id and the conversation history. Knowledge: the policy wording. Components: memory, for follow-ups, and a retriever filtered by policy id, so the answer comes from this customer's policy and nobody else's. Output: an answer with clause citations. Guardrails mask personal data, and the latency target is under five seconds.",
+     "zh": "第二条流水线，问答。输入：理赔员的问题，加上案件编号和对话历史。知识：保单条款。组件：用于追问的记忆，以及一个按保单编号过滤的检索器，确保答案只来自这位客户的保单。输出：带条款引用的回答。防护负责给个人数据脱敏，延迟目标是五秒以内。"
+    },
+    {
+     "id": "p065",
+     "kp": [
+      "K36",
+      "K09"
+     ],
+     "en": "And the last step happens before a single line of code: write the success metrics down now, so they become the evaluation set before the build starts.",
+     "zh": "最后一步，在写任何一行代码之前就要完成：现在就把成功指标写下来，让它们在开发开始之前就成为评估集。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Six wrong answers that look right",
+    "zh": "六个看起来对、其实错的答案"
+   },
+   "items": [
+    {
+     "id": "p066",
+     "kp": [
+      "K38"
+     ],
+     "en": "Here are this lesson's traps. One: picking a model or a framework before defining the input, the output, and the success criteria. Two: omitting the output parser when a downstream system consumes the result. Three: omitting memory in a multi-turn assistant, so follow-ups like what about the second one fail.",
+     "zh": "这一课的陷阱如下。一：在定义清楚输入、输出和成功标准之前，就去挑模型或框架。二：下游是系统，却漏掉了输出解析器。三：多轮助手漏掉了记忆，于是“第二个呢”这种追问就失败了。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K38"
+     ],
+     "en": "Four: adding a retriever when the answer needs live transactional data, which needs a tool or Genie instead. Five: building a chat endpoint for a nightly batch with no user. And six: ignoring constraints such as latency, cost, and personal data when choosing components.",
+     "zh": "四：答案需要实时交易数据，却加了检索器，其实应该用工具或 Genie。五：为没有用户的每晚批量任务搭一个聊天端点。六：选组件时忽略了延迟、成本和个人数据这些约束。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p068",
+     "kp": [
+      "K03",
+      "K09"
+     ],
+     "en": "One. Start with an input and output contract: user and channel, input, needed knowledge, output, constraints, and success metric. The metrics become your evaluation set.",
+     "zh": "第一，从输入和输出契约开始：用户和渠道、输入、所需知识、输出、约束和成功指标。这些指标会变成你的评估集。"
+    },
+    {
+     "id": "p069",
+     "kp": [
+      "K07",
+      "K11"
+     ],
+     "en": "Two. The output's consumer matters. A system needs structured, validated output. A person needs readable, cited text. And batch input with no user means A I query or A I extract in a job, not a chat endpoint.",
+     "zh": "第二，输出的使用者很重要。系统需要结构化、经过校验的输出；人需要可读、带引用的文字。没有用户的批量输入，意味着在作业里用 A I query 或 A I extract，而不是聊天端点。"
+    },
+    {
+     "id": "p070",
+     "kp": [
+      "K15",
+      "K16",
+      "K18",
+      "K20",
+      "K19",
+      "K21"
+     ],
+     "en": "Three. Match components to the contract. The prompt template is always there, versioned in the Prompt Registry. A retriever for private or recent knowledge. A parser when a system consumes the output. Memory and query rewriting for follow-ups. Tools for live data or actions. Guardrails for untrusted input or public output.",
+     "zh": "第三，按契约匹配组件。提示词模板永远都在，在 Prompt Registry 里做版本管理。私有或最新的知识，用检索器。系统作为使用者，用输出解析器。追问，用记忆和查询改写。实时数据或动作，用工具。不可信的输入或公开的输出，用防护。"
+    },
+    {
+     "id": "p071",
+     "kp": [
+      "K28",
+      "K30"
+     ],
+     "en": "Four. Every RAG system has four stages: indexing, retrieval with planning and ranking, generation with citations, and a feedback loop. And prompt engineering sits inside context engineering, which sits inside harness engineering.",
+     "zh": "第四，每个 RAG 系统都有四个阶段：索引；带规划和排序的检索；带引用的生成；以及反馈循环。提示词工程在上下文工程之内，上下文工程又在驾驭工程之内。"
+    },
+    {
+     "id": "p072",
+     "kp": [
+      "K34",
+      "K35"
+     ],
+     "en": "Five. Start with one agent. Split into a supervisor and workers only when tools are chosen wrongly, instructions conflict, or different teams own different capabilities.",
+     "zh": "第五，先从一个智能体开始。只有在选错工具、指令冲突，或者不同团队负责不同能力时，才拆成主管加工人。"
+    },
+    {
+     "id": "p073",
+     "kp": [
+      "K01"
+     ],
+     "en": "In the next lesson, one point three, we go deeper into tools themselves: how to define and order them for multi-step reasoning, and when to reach for Agent Bricks.",
+     "zh": "下一课是 1.3，我们会更深入地讲工具本身：怎样为多步推理定义工具、安排顺序，以及什么时候该用 Agent Bricks。"
+    }
+   ]
+  }
+ ]
+}

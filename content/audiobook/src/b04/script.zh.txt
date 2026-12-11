@@ -1,0 +1,150 @@
+== ch00 | Databricks 101 第四课：引擎
+
+[p001]
+Databricks 101 第四课。Compute 和 SQL warehouse：引擎。存储装着数据，Unity Catalog 治理数据，而计算才是真正干活的。这一课会让 Compute 页面变得好懂，顺便帮你省钱。
+
+[p002]
+场景是这样的。财务来问黑客松团队，为什么上个月的 DBU 翻了一倍。你查下去，找到两个元凶：一个大型通用集群全天候开着，夜间作业也在它上面跑；还有一个 Medium 规格的 SQL warehouse，每天早上九点大家同时打开仪表板时就超时。学完这一课，你就知道怎样把这笔账单砍掉一半。
+
+== ch01 | 为什么计算有这么多种
+
+[p003]
+打开侧边栏的 Compute，你会看到一排标签页：通用计算、作业计算、SQL warehouse、AI Search、资源池、策略和应用。看起来很多，但每个选项都只是在回答三个问题。第一，谁来管机器：Databricks 管，也就是 serverless；还是你在自己的云账户里管，也就是经典计算？第二，干什么活：有人在等的交互式探索，没人在等的自动化作业，还是大量小查询同时进来的 SQL 和 BI？第三，谁共用：一个人、一个团队，还是一次作业运行？
+
+[p004]
+主要有这几种。笔记本的 serverless 计算：由 Databricks 管理，用于交互式的 Python 和 SQL，几秒启动，闲置时自己关掉。通用集群：经典计算，由你管理，交互式，大家共用；你来启动和停止，闲置一段时间后会自动终止。作业集群，也就是经典的作业计算：为一次自动化作业运行而创建，跑完就销毁。作业和管道的 serverless 计算：按次运行，什么都不用配置。
+
+[p005]
+然后是几种专用引擎。SQL warehouse，有 serverless、pro 和 classic 三种，用于 SQL、仪表板、BI 工具和 Genie，自动启动，自动停止。Model Serving 和应用的计算，由 Databricks 管理，用于实时端点和网页应用，可以一直开着，也可以缩到零。还有 Lakebase 计算，给应用背后的 Postgres 用，在一个容量单位的范围内自动扩缩，也能缩到零。
+
+[p006]
+从 2025 年起，几乎在所有地方，serverless 都是推荐的默认选择。经典计算留给特殊需求：自定义的虚拟机类型、serverless 上没有的 GPU、init 脚本、某些特定的库，或者严格的网络环境。
+
+== ch02 | 集群内部
+
+[p007]
+一个经典集群，就是一组运行 Apache Spark 的云虚拟机。driver 节点运行你笔记本的 Python 进程，并规划工作。worker 节点并行执行任务，每个处理自己那几个数据分区。自动扩缩会在最小值和最大值之间增减 worker。单节点集群只有一个 driver，适合小数据或者单机上的机器学习。想象一位主厨看完订单，把活拆开，几位帮厨同时各做一部分。
+
+[p008]
+每个集群都运行一个 Databricks Runtime：一个经过测试的套装，包含 Spark、Delta、Python、各种库和 Photon，也就是 Databricks 用 C 加加写的向量化引擎。生产环境应该用长期支持版本，比如 18 LTS，支持期三年。机器学习版还额外带上 PyTorch、TensorFlow、XGBoost 和 MLflow。Runtime 19 带着 Spark 4.2，在 2026 年 7 月推出。
+
+[p009]
+serverless 把这些全藏起来了。你不选 runtime，而是选一个环境版本，也就是 Python 和库的基线，机器由 Databricks 来挑。环境版本 6 在 2026 年 9 月推出；Academy 课程的笔记本都固定在 serverless 版本 5 或版本 6 上，开头会写明。
+
+[p010]
+在经典集群上，你会看到这些设置：runtime 版本、节点类型、最小和最大 worker 数、自动终止的分钟数、访问模式、用于成本跟踪的标签、库、init 脚本，以及 Spark 配置。管理员可以用策略把其中大部分锁定，后面会讲。
+
+== ch03 | 代价最高的错误：通用计算和作业计算
+
+[p011]
+新手最贵的错误，就是把定时的生产作业放在通用集群上跑。通用集群用于交互式开发，大家共用，由某个人在 Compute 页面上创建，一直开着，直到自动终止。它按较高的交互式价格计费，许多用户和作业在上面互相争抢。
+
+[p012]
+作业计算由作业定义在运行时创建，作业跑多久它就活多久，然后消失。它按较低的作业价格计费，每次运行都有一个干净、可复现的环境。所以规则很简单：在通用集群或 serverless 笔记本上开发；在作业计算或 serverless 作业上跑生产。在一个作业里，每个任务都可以选自己的计算：作业里定义的共享作业集群、serverless，或者不推荐的、某个已有的通用集群。这就像搬家那天租一辆搬家车，而不是一年到头在家门口停着一辆卡车。
+
+[p013]
+还有两个较新的细节。从 2026 年 8 月起，有了内置的 Default Interactive Compute 和 Default Automated Compute 对象：管理员可以像授权其他资源一样，授予大家使用这些 serverless 计算的权限。从 2026 年 11 月起，新建的经典作业计算默认使用 Auto 访问模式。
+
+[p014]
+小测验。一个夜间作业跑在一个整天开着的大型通用集群上。最好的修复办法是什么？选项 A：把集群调大。选项 B：把作业挪到作业计算或 serverless 作业上。选项 C：让更多用户使用这个集群。选项 D：换一个访问模式。
+
+[pause 5]
+
+[p015]
+答案是 B。作业计算和 serverless 作业按更便宜的作业价格计费，而且只在作业运行时存在，没有任何东西闲着。
+
+== ch04 | 访问模式和它们的旧名字
+
+[p016]
+访问模式决定经典集群怎样隔离用户，以及能不能使用 Unity Catalog。这些名字在 2025 年改过。Standard，以前叫 Shared，允许多个用户挂上来，彼此隔离，部分底层 API 受限，最适合团队。Dedicated，以前叫 Single user，现在也可以分配给一个用户组，给一个用户或一个组完整的语言和 API 支持，某些机器学习、GPU 和 R 的工作负载需要它。
+
+[p017]
+Auto 是新的：由 Databricks 根据工作负载来决定，是新建作业计算的默认值。No isolation shared 是遗留模式，根本读不了 Unity Catalog 的数据，别用。serverless 计算永远启用了 Unity Catalog，采用类似 Standard 的隔离，所以那里不用选访问模式。如果一个笔记本提示这个集群没有启用 Unity Catalog，或者看不到 prod 点 sales 点 orders，先检查访问模式。
+
+== ch05 | SQL warehouse
+
+[p018]
+SQL warehouse 在 2022 年之前叫 SQL endpoint，是专为 SQL 优化的计算。SQL Editor、Queries、Dashboards、Alerts 和 Genie Agents 都跑在它上面，它还通过 JDBC 和 ODBC 驱动，服务 Power BI、Tableau 和 Excel 插件这样的外部 BI 工具。
+
+[p019]
+它有三种类型。serverless 几秒就能启动，运行在 Databricks 管理的计算上，带有 Photon、智能负载管理、预测性 IO，扩展也最快，是推荐的类型。pro 要几分钟启动，运行在你的云账户里，带有 Photon 和预测性 IO，适合用不了 serverless 的网络环境。classic 也运行在你的账户里，功能基础，属于遗留选择。
+
+[p020]
+规格有两个维度，搞混它们是经典错误。集群规格，从 2X Small 到 5X Large，决定每个集群有多大，影响的是一条重查询跑得多快。最小和最大集群数，决定很多人同时查询时要加多少个集群，影响的是并发。想想超市：收银员手更快，能帮一辆堆满的大购物车；多开几个收银台，才能消化长长的队伍。
+
+[p021]
+其他设置：自动停止，也就是闲置多少分钟后关掉 warehouse；从 2026 年起，还有每个 warehouse 的语句超时，以及用于成本归属的查询标签。默认 SQL warehouse 从 2026 年 2 月起正式可用，会在 SQL 编辑器、仪表板、Genie 和告警里被自动选中。
+
+[p022]
+一句话区分：warehouse 只跑 SQL，同时服务很多人；集群可以跑任何语言，用于工程和科学。两者读的是同一批 Unity Catalog 表。
+
+[p023]
+小测验。每天早上九点，五十位分析师打开仪表板，查询开始排队。每条查询单独跑都很快。你该改什么？选项 A：调大 warehouse 的集群规格。选项 B：提高 warehouse 的最大集群数。选项 C：换成通用集群。选项 D：缩短自动停止时间。
+
+[pause 5]
+
+[p024]
+答案是 B。问题在于并发，而不是单条查询的速度，所以要用更多集群横向扩展，而不是用更大的规格纵向扩展。
+
+== ch06 | 资源池、策略和账单
+
+[p025]
+Compute 里有三个标签页主要是给管理员和成本控制用的。资源池，也叫实例池，让一组闲置的虚拟机保持预热，这样经典集群启动更快。闲置的机器付的是云服务商的钱，不是 DBU。既然 serverless 几秒就能启动，它们现在没那么重要了。
+
+[p026]
+计算策略是一组 JSON 规则，限制用户能创建什么：允许的节点类型、最大 worker 数、必填的标签、强制自动终止、固定的 runtime。与其给大家随意创建集群的权利，不如授予他们一个策略。serverless 有预算策略，用来给 serverless 用量打标签。在账户控制台里，预算和用量仪表板会在开销越过阈值时提醒你，包括按用户的每日阈值，从 2026 年 11 月起还支持 webhook 告警。
+
+[p027]
+钱花到哪里去了，都记在系统表里：system 点 billing 点 usage，按产品、工作区、作业、warehouse 和标签记录 DBU；还有 list prices 价格表。省钱的杠杆永远是这四个。定时工作用作业计算或 serverless。每个交互式资源都设上自动终止或自动停止。warehouse 规格要合适：为并发横向扩展，为重查询纵向扩展。还有，所有东西都打标签，按团队和项目分，每个月看一遍用量仪表板。
+
+== ch07 | 怎样挑选计算
+
+[p028]
+这里有一份值得留着的决策指南。写 SQL，做仪表板、告警或 Genie Agent，或者连接 Power BI、Tableau？用 serverless SQL warehouse。在笔记本里做探索？默认用笔记本的 serverless 计算；只有需要 GPU、特定机型、init 脚本、R，或者 serverless 不支持的 Scala API 时，才用通用集群。按计划或触发器跑东西？用 serverless 作业，需要经典功能时用作业集群；永远不要用一直开着的通用集群。
+
+[p029]
+从数据源以声明式的方式构建表？用 serverless 管道，也就是 Spark Declarative Pipelines。在 GPU 上训练？用 AI Runtime，也就是 serverless GPU 计算，单节点已正式可用，分布式还在 Beta；或者用经典的 GPU 集群。通过 HTTP 提供模型或智能体服务？用 Model Serving，你永远不用挑机器。托管一个网页界面？用 Databricks Apps 的计算，有 Medium，两个虚拟 CPU，和 Large，四个，从 2026 年 9 月起支持横向扩展。一个应用需要毫秒级读写单行数据？用 Lakebase 计算。
+
+[p030]
+这些引擎读写的都是同一份 Unity Catalog 数据，所以一个工作流可以把它们混着用：serverless 上的管道写出 gold 表，warehouse 支撑仪表板，Model Serving 给同一张表打分。许多引擎，中间是一层受治理的数据。
+
+== ch08 | 给黑客松的账单瘦身
+
+[p031]
+回到翻了一倍的账单。第一步：查询 system 点 billing 点 usage，按产品和集群编号分组，确认那个通用集群是最大的花钱户。第二步：把夜间作业挪到 serverless 作业或作业集群上；作业价格更便宜，也没有任何东西闲着。
+
+[p032]
+第三步：给通用集群设上 30 分钟自动终止，或者让开发者改用 serverless 笔记本。第四步：为了早上九点的高峰，提高 warehouse 的最大集群数，也就是横向扩展，而不是调大规格。
+
+[p033]
+第五步：创建一个计算策略，要求必须带团队标签，最多 8 个 worker，并授予这个策略，取代不受限制的集群创建权。第六步：在账户控制台里加一个带 webhook 告警的预算。下个月，账单回到该有的水平，仪表板也能准时打开了。
+
+== ch09 | 陷阱
+
+[p034]
+来看陷阱。把生产作业放在一直开着的通用集群上：更贵，也更不可靠。为了支持更多用户而调大 warehouse：应该提高最大集群数。
+
+[p035]
+集群看不到我的 Unity Catalog 表：检查访问模式，因为 No isolation shared 用不了 Unity Catalog。停掉计算会丢数据：不会，数据在存储里，丢的只是缓存状态和临时视图。SQL warehouse 能跑 Python 笔记本：不能，warehouse 只跑 SQL；Python 要用 serverless 计算或集群。
+
+== ch10 | 如果只记住五件事
+
+[p036]
+第一。每次挑选计算，都是在回答谁来管机器、干什么活、谁共用；serverless 是默认选择。
+
+[p037]
+第二。在通用集群或 serverless 笔记本上开发；在作业计算或 serverless 作业上跑生产，按更便宜的作业价格计费。
+
+[p038]
+第三。访问模式：Standard 以前叫 Shared，Dedicated 以前叫 Single user，Auto 是新的，No isolation shared 用不了 Unity Catalog。
+
+[p039]
+第四。warehouse 的规格决定单条查询的速度；最小和最大集群数决定并发。
+
+[p040]
+第五。策略限制大家能创建什么，system 点 billing 点 usage 告诉你 DBU 花到哪里去了。
+
+== ch11 | 接下来
+
+[p041]
+下一课，第五课：Lakeflow，数据工程的管道系统。Data Ingestion 和它的连接器，以声明式方式构建表的管道，按计划运行它们的作业，作为日志本的 Runs 页面，无代码的 Designer，以及把这一切带进生产环境的 bundle。

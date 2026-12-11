@@ -1,0 +1,212 @@
+== ch00 | 第 4.1 课 链、pyfunc 模型与 Unity Catalog 注册
+
+[p001]
+第 4.1 课，链、pyfunc 模型与 Unity Catalog 注册。
+
+[p002]
+有一家家电厂商，我们叫它 Cobalt 家电。他们在 notebook 里做了一个保修助手。你问它：我冰箱的压缩机还在保修期内吗？它能找到说明书里对的那一页，回答得也很好。大家都很满意，直到三个团队带着需求找上门来。
+
+[p003]
+前端团队要求，每个回答都必须是一个稳定的 JSON 对象，只有两个字段：答案和来源，这样网站永远不会出错。法务团队要求，在任何文字送进模型之前，先把序列号去掉。平台团队则要求，开发环境和生产环境之间的发布要受治理，还要能干净利落地回滚。这些需求没有一个是让回答变得更聪明的，全都关乎打包。而很多 notebook，恰恰就倒在从开发走向生产的打包这一步。
+
+== ch01 | 这一课在考试中的位置
+
+[p004]
+这是组装与部署应用领域的第一课，覆盖四个考点。考点 4.1.1：用带有前处理和后处理的 pyfunc 模型编写一条链。考点 4.1.2：按照需求编写一条简单的链。考点 4.1.3：选择构建 RAG 应用所需的基本要素：模型 flavor、嵌入模型、检索器、依赖、输入示例和模型签名。考点 4.1.4：使用 MLflow 注册模型到 Unity Catalog。
+
+== ch02 | 什么是链
+
+[p005]
+链就是一个固定的步骤序列，每一步的输出都是下一步的输入，就像一条流水线，每个工位只干一件事，然后把零件传下去。经典的 RAG 链有五个工位：接收问题；检索相关的文本块；把这些文本块填进提示词；调用语言模型；把输出解析成代码需要的样子。
+
+[p006]
+用 LangChain 的表达式语言写出来，读起来几乎就是一句话。先写一个小字典，有两项：context 来自检索器，再接到一个叫 format docs 的辅助函数，把文本块拼成一段文字；question 来自 RunnablePassthrough，它只是把用户的问题原样传过去。这个字典接到提示词上，提示词接到 ChatDatabricks，指向 Llama 3.3 70B instruct 这样的端点，最后接到 StrOutputParser，把模型的消息变成一个普通字符串。
+
+[p007]
+这些组件和考试用语一一对应。检索器：在 Databricks 上就是向量检索的检索器，比如在 DatabricksVectorSearch 后面加上 as retriever，或者用 VectorSearchRetrieverTool。提示词模板：系统指令，加上给上下文和问题预留的占位符，就像一封留了空格的格式信。语言模型：一个指向 Model Serving 端点的聊天模型封装，比如 ChatDatabricks。还有输出解析器，把模型的消息变成字符串或者结构化对象。
+
+[p008]
+什么时候用链，什么时候用 agent？如果需求写的是：根据文档回答、注明来源、不用工具，那么一条链就够了，而且它比 agent 更容易测试，因为它永远走同一条路。如果步骤取决于问题本身，有时要查订单，有时要查政策，那就需要一个能自己选工具的 agent。还有，链要严格按照需求来写，不多不少。需求说要返回引用，就在检索器的输出里保留来源列，并在解析器里带上它；需求说要记住最近几轮对话，就把聊天历史加进提示词。
+
+[p009]
+Cobalt 的流程是固定不变的：检索说明书的文本块，拼提示词，调模型，解析。不需要工具，所以它就保持是一条链。
+
+== ch03 | pyfunc 外壳
+
+[p010]
+现在看考点 4.1.1。mlflow 点 pyfunc 是 MLflow 通用的 Python 模型 flavor，相当于万能转接头。你写一个类，继承 PythonModel，实现两个方法。load context 在模型加载时只运行一次，在这里创建客户端、读取配置、加载附件。predict 则是每个请求都运行一次，它接收 context、模型输入，以及可选的参数。
+
+[p011]
+为什么要这样分开？想想一家餐厅。load context 就像开门营业之前把厨房准备好：点燃烤炉，摆好刀具。predict 就是给每一张单子做菜。如果每来一张单子都重新点一次炉子，出菜就会慢得要命。同理，在 predict 里为每个请求都新建一个向量检索客户端或模型客户端，是一个经典陷阱。它们应该在 load context 里只建一次。
+
+[p012]
+前处理和后处理，其实就是在 predict 里面、围绕着链的调用写的代码。想象一个叫 SupportChain 的类。它的 predict 方法拿到问题后，先去掉多余的空格，再调用一个辅助函数把账号打码，这是前处理。然后调用链。接着把回答截断到 1200 个字符，返回一个小字典，里面是答案和提取出来的来源，这是后处理。
+
+[p013]
+典型的前处理有：输入校验、规范化、个人敏感信息掩码、附加用户或会话的元数据，以及按意图路由。典型的后处理有：解析 JSON、添加引用、截断、安全过滤，以及把结果映射成前端期望的响应结构。可以把它们想成入口的安检台和出口的打包台。
+
+[p014]
+对于 agent，Databricks 现在推荐 ResponsesAgent 接口。它是 pyfunc 的一个子类，遵循 OpenAI Responses 的格式，有 predict 和 predict stream 两个方法。较早的资料里会看到 ChatAgent 和 ChatModel。这些接口会自动给你一个确定的签名，还有流式输出、工具调用消息，以及与 Review App、评估和 AI Playground 的兼容。考题里说“包装这条链，放进一个自定义 pyfunc，把额外逻辑写在 predict 里”，说的正是这种模式。
+
+[p015]
+Cobalt 把它的链包进一个 pyfunc。predict 在链运行之前给序列号打码，在链运行之后返回答案和来源。检索器和模型客户端在 load context 里创建，每个容器只建一次。
+
+== ch04 | 小测验：逻辑放在哪
+
+[p016]
+小测验。前端要求每个回答都是包含答案和来源的对象，而且输入里的账号必须去掉。这些逻辑应该放在哪里？选项 A：系统提示词里。选项 B：包装这条链的 pyfunc 的 predict 里。选项 C：向量检索索引里。选项 D：只放在模型签名里。
+
+[pause 5]
+
+[p017]
+答案是 B。前处理和后处理是 predict 里围绕链调用的代码。提示词可以请模型配合，但保证不了打码，也保证不了格式。索引存的是文档，签名只描述形状，自己不干活。
+
+== ch05 | RAG 应用的六个要素
+
+[p018]
+考点 4.1.3 列出了打包 RAG 应用时要选的六个基本要素。每一个都要知道它是干什么的，缺了它会坏在哪里。可以想象搬一台精密仪器：你需要合适的箱子、箱子里对的零件、说明书、线缆清单、一次试运行，以及箱子外面的标签。
+
+[p019]
+第一个要素：模型 flavor，也就是 MLflow 保存和加载模型的方式。框架写的链，用 langchain 或 openai 的 flavor；自定义逻辑或 ResponsesAgent，用 pyfunc。选和你的代码匹配的那个，pyfunc 是万能的后备。选错了，模型要么加载不了，要么加载了却丢了你的自定义逻辑。
+
+[p020]
+第二个要素：嵌入模型。查询时和建索引时必须是同一个模型，向量才在同一个空间里，否则相似度分数毫无意义。用托管嵌入的话，AI Search 会替你保证；用自管理嵌入的话，你自己的代码必须调用同一个端点。
+
+[p021]
+第三个要素：检索器。它查询索引时要设定 num results，也就是 k，还有过滤条件，以及要返回哪些列，比如正文和来源 URL。设错了，就会出现引用缺失，或者取回错误的文本块。
+
+[p022]
+第四个要素：依赖。用 pip requirements 或者 conda env 来固定版本，比如 databricks 横杠 langchain、向量检索或 AI Search 的客户端，以及 MLflow。与此同时，还要声明 Databricks 资源，也就是模型端点和索引，用于认证透传。依赖缺失或者没固定版本，是“notebook 里能跑、部署就失败”最常见的原因。就像菜谱上只写了“面粉若干”，结果服务端的厨房买了另一种面粉，蛋糕就塌了。
+
+[p023]
+课程实验里还有两个相关细节。如果 MLflow 警告服务环境里的库版本和你记录时用的不一样，可以用 get model dependencies 查看当时记录了什么。另外，log model 还可以带上一个 model config，比如一份 YAML 配置文件，再加上额外的附件，让配置跟着模型一起走。
+
+[p024]
+第五个要素：输入示例，也就是 input example，一个和模型一起保存的样例请求。MLflow 用它来推断签名，并在部署之前用 mlflow 点 models 点 predict 做验证。没有它，你就既没有推断出的签名，也没有部署前的测试。
+
+[p025]
+第六个要素：模型签名，也就是输入和输出的结构。服务端用它来校验请求，前端也依赖它。它可以从输入示例推断出来，也可以用 infer signature 定义，或者由 ResponsesAgent 自动提供。签名不对，就会出现请求被拒绝，或者前端出错。
+
+== ch06 | 小测验：不相关的文本块
+
+[p026]
+小测验。部署之后，检索返回的都是不相关的文本块，可索引看起来一切正常。最可能的原因是什么？选项 A：缺少签名。选项 B：查询用的嵌入模型和索引用的不一样。选项 C：模型注册在 Unity Catalog 里。选项 D：num results 设成了五。
+
+[pause 5]
+
+[p027]
+答案是 B。嵌入模型不一致，查询和文档就落在不同的向量空间里，找到的最近邻自然是乱的。缺少签名会导致请求报错，而不是返回不相关的文本块。
+
+== ch07 | 小结：链和要素
+
+[p028]
+小结。链是一个固定序列：检索器、提示词、模型、解析器。pyfunc 在 load context 里一次性建好客户端，每个请求运行一次 predict，前处理和后处理围绕着链的调用。六个要素是 flavor、嵌入模型、检索器、依赖、输入示例和签名。查询和建索引用同一个嵌入模型。依赖要固定版本。
+
+== ch08 | 用 models from code 记录模型
+
+[p029]
+考点 4.1.4。Databricks 推荐 models from code。agent 写在一个 Python 文件里，文件最后调用 mlflow 点 models 点 set model，把你的 agent 传进去。记录模型时，记录的是这个文件的路径，而不是去 pickle 一个 Python 对象。pickle 一个活的对象，就像想把一通正在进行的电话冻干保存：里面的客户端和网络连接根本活不下来。models from code 彻底避开了这些序列化错误。
+
+[p030]
+记录模型的调用，用语言描述是这样的。先设置注册表，这个马上会讲到。在 start run 里，调用 mlflow 点 pyfunc 点 log model：python model 设为 agent 点 py；artifact path 比如叫 agent；input example 里放一条样例用户消息，比如“退款政策是什么”；resources 列表里放一个指向模型的 DatabricksServingEndpoint，和一个指向索引的 DatabricksVectorSearchIndex；pip requirements 列出 MLflow 和 databricks 横杠 langchain。然后，用得到的模型 URI 去注册。
+
+== ch09 | 注册到 Unity Catalog
+
+[p031]
+要注册到 Unity Catalog，就调用 set registry uri，参数是 databricks 横杠 uc。在较新的工作区里，这已经是默认设置。模型名称是三级的：catalog，然后 schema，然后模型名，比如 main 点 support 点 support agent。你需要在这个 schema 上有 CREATE MODEL 权限。如果愿意，也可以直接给 log model 传 registered model name，一步完成记录和注册。
+
+[p032]
+每注册一次，就生成一个新版本。为了标明哪个版本是什么角色，Unity Catalog 使用别名，比如 champion 和 challenger，取代了旧的工作区注册表里叫 Staging 和 Production 的阶段。部署和 CI CD 流水线都指向某个别名。所以上线就是把别名挪到新版本上，回滚就是再挪回去。就像店门口“今日特价”的牌子：你不用重做菜单，只要把牌子挪个位置。
+
+[p033]
+注册在 Unity Catalog 里，模型就享有和数据表一样的治理：权限，用 EXECUTE 来授权使用；血缘，可以追溯到训练表或索引表；还有跨工作区访问。
+
+[p034]
+部署之前，用 mlflow 点 models 点 predict 做验证：传入模型 URI、一些输入数据，并把 env manager 设成 uv。它会在一个全新的沙盒里，按你声明的依赖重建环境，再运行模型。这样，缺失的导入现在就会在你的电脑上暴露出来，而不是半夜在端点上爆雷。
+
+[p035]
+Cobalt 用 models from code 记录模型，带上输入示例、固定版本的依赖，以及模型端点和索引这两个资源。他们用 models 点 predict 做了验证，注册为 main 点 support 点 warranty assistant，并把生产端点指向 champion 别名。从此，上线和回滚都只是挪一下别名。
+
+== ch10 | 小测验：正确的注册方式
+
+[p036]
+小测验。下面哪种调用能正确地把模型注册到 Unity Catalog？选项 A：用 support agent 这个名字调用 register model。选项 B：先把注册表 URI 设为 databricks 横杠 uc，再用 main 点 support 点 support agent 这个名字调用 register model。选项 C：用模型 URI 调用 log artifact。选项 D：把模型转到 Production 阶段。
+
+[pause 5]
+
+[p037]
+答案是 B。Unity Catalog 需要 databricks 横杠 uc 注册表和三级名称。Unity Catalog 里没有阶段，取而代之的是别名。
+
+== ch11 | 小测验：导入错误
+
+[p038]
+小测验。一个模型在 notebook 里运行正常，但在端点上启动时报了导入错误。怎样才能预防？选项 A：固定版本的 pip requirements，加上用 models 点 predict 做验证。选项 B：更大的语言模型。选项 C：混合检索。选项 D：一个 champion 别名。
+
+[pause 5]
+
+[p039]
+答案是 A。声明并固定版本的依赖，再加上会重建环境的验证，就能在上线之前抓住缺失的导入。
+
+== ch12 | 任何框架，同一个接口
+
+[p040]
+构建 agent 应用的课程给出了一条适用于所有框架的规则：要部署，就把 agent 包装进 MLflow 的 ResponsesAgent 接口。无论是 OpenAI Agents SDK，还是 LangChain 或 LangGraph，在那里 create agent 取代了旧的 AgentExecutor，还是通过 databricks 横杠 dspy 使用的 DSPy，任何框架都是如此。
+
+[p041]
+课程演示里有两个小细节。在 LangChain 演示中，从 MCP 服务器来的工具用 JSON schema 描述输入，一个小小的映射把它们转换成 LangChain 需要的 Python 类型；然后用这些 MCP 工具重建 agent，并打开 autolog。在 DSPy 里，每次调用都由一个适配器来格式化。默认是 ChatAdapter，你可以通过 dspy 点 configure 换成 JSONAdapter 或 TwoStepAdapter，程序本身不用改。
+
+[p042]
+打开对应的 autolog：mlflow 点 openai 点 autolog，它覆盖所有兼容 OpenAI 的客户端；还有 langchain 点 autolog、dspy 点 autolog、llama index 点 autolog，或者 anthropic 点 autolog。你自己写的代码，用 mlflow 的 trace 装饰器。
+
+[p043]
+为什么传统机器学习模型不需要 trace，agent 却需要？传统模型就是一次调用，看输入和输出就够了。agent 是多步骤的，所以需要每一步一个 span，记录这一步的输入、输出、token 和工具参数。一条 trace 是一棵树：一个根 span，下面是类型为 AGENT、CHAT MODEL、TOOL 和 RETRIEVER 的子 span。另外还有通用类型 CHAIN 和 FUNCTION，用于更高层的链和辅助函数。
+
+[p044]
+token 数量这类额外数据，或者对话中每一轮的细节，都作为 span 的属性保存，遵循 OpenTelemetry 规范。打开 autolog 之后，在一个链里先调工具再调模型，就会自动在这个 CHAIN 下面嵌套一个 TOOL span 和一个 CHAT MODEL span。在课程演示中，第一条 trace 只显示了语言模型的调用，没有任何工具调用；加上 MCP 工具之后，新的子 span 自己就出现了，追踪代码一行没改。一棵典型的树读起来像一篇日记：predict，predict stream，一次补全，execute tool，再一次补全。第一次补全的 finish reason 是 tool calls，意思是模型在说：我得先用个工具，才能回答。
+
+[p045]
+课程演示用六个具体部件组装了一个 RAG 应用：一个存放源文件的 Unity Catalog volume；一张开启了 Change Data Feed 的文本块表，让索引可以增量同步；一个带嵌入模型的 AI Search 端点和索引；一个部署在 Model Serving 上或者藏在 model service 后面的语言模型；检索工具，要么是通过托管 MCP 服务器暴露的索引，路径是 api 斜杠 2.0 斜杠 mcp 斜杠 vector search 斜杠 catalog 斜杠 schema，要么是用 catalog、schema 和索引名创建的 McpServer from vector search；还有 MLflow 追踪，这样才有 RETRIEVER span 供有依据性评审器去读。
+
+== ch13 | agent 是模型，还是应用
+
+[p046]
+部署课程还给了一个对比：Model Serving 和 Databricks Apps。Model Serving 问的是：我怎么托管这个制品？Databricks Apps 问的是：我怎么运行这个软件？用 Model Serving，部署的单位是一个有版本的模型制品：记录、注册、部署成端点，版本保存在注册表里。用 Apps，部署的单位是一个代码库：改代码、部署应用，通常走 Git 的 CI CD，版本就是 Git 的提交和分支。
+
+[p047]
+用 Model Serving，服务器归 Databricks 管，你去适配它的接口。用 Apps，路由和中间件归你管，比如一个处理每个请求的异步 chat 函数，Databricks 负责托管你的服务器代码；导入 agent 时，它的 invoke 和 stream 处理函数就注册到这个服务器上。Model Serving 迭代较慢，每次改动都要重新打包、重新部署。Apps 则是改完代码几秒就能重新部署，还能在本地调试。
+
+[p048]
+Model Serving 适合一问一答的请求响应模式；Apps 适合长时间运行、异步或流式的交互。身份方面，服务端点使用端点所有者的凭证，或者代表用户访问；应用则使用它的服务主体、用户自己的身份，或者两者兼用。还有，Model Serving 的前端是分开的，比如 Review App；而一个应用可以连同 agent 一起带上自己的聊天界面。
+
+[p049]
+课程的观点是：把 agent 打包成静态的模型制品会带来摩擦，而把它当作应用来对待，更符合 agent 实际的开发和变更方式。所以新的自定义 agent 推荐用 Apps，基础设施交给平台处理。但要注意：Apps 托管的是 agent，背后的模型仍然由服务端点托管。评估课程甚至是先把 agent 注册到 Unity Catalog，在 notebook 里做评估，再用 bundle deploy 加 apps deploy，把同一个注册好的模型部署成应用。
+
+== ch14 | 陷阱
+
+[p050]
+陷阱如下。在 predict 里为每个请求新建向量检索客户端或模型客户端，而不是放在 load context 里。查询用的嵌入模型和建索引时的不一样。用两级名称注册，或者忘了把注册表 URI 设成 databricks 横杠 uc。
+
+[p051]
+还有。在 Unity Catalog 里找 Staging 和 Production 阶段，它用的是别名。省略输入示例，结果既没有推断出的签名，也没有部署前的验证。依赖没固定版本，服务环境装上了另一个版本的库。以及需求明明描述的是固定的“先检索再回答”流程，却选了 agent。
+
+== ch15 | 如果只记住五件事
+
+[p052]
+第一，链是检索器、提示词、模型、解析器组成的固定序列。只有当步骤取决于问题时，才用 agent。
+
+[p053]
+第二，pyfunc 里，load context 只运行一次，predict 每个请求运行一次。前处理和后处理放在 predict 里。
+
+[p054]
+第三，RAG 的六个要素：flavor、嵌入模型、检索器、依赖、输入示例、签名。查询和建索引用同一个嵌入模型，所有依赖都固定版本。
+
+[p055]
+第四，用 models from code 记录，把注册表设为 databricks 横杠 uc，用三级名称，用别名而不是阶段来上线。
+
+[p056]
+第五，上线前用 models 点 predict 验证；任何框架，都包装进 ResponsesAgent 来部署。
+
+== ch16 | 下一课
+
+[p057]
+现在，Cobalt 的保修助手返回干净的 JSON，永远看不到序列号，在开发和生产之间切换只需要挪一个别名。下一课，第 4.2 课，我们来看检索器背后的索引：怎样创建和查询向量检索索引，它的核心概念和组件，以及怎样根据嵌入数量、更新频率、延迟和成本来配置它。

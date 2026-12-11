@@ -1,172 +1,204 @@
 {
  "4.4": {
   "en": {
-   "seconds": 1155.8,
+   "seconds": 2106.4,
    "chapters": [
     [
      0.0,
-     "Lesson 4.4: Memory, MCP servers and user interfaces"
+     "Lesson 4.4. Memory, MCP servers and user interfaces"
     ],
     [
-     50.7,
-     "Why agents need a tool protocol"
+     59.8,
+     "Where this lesson fits on the exam"
     ],
     [
-     109.1,
-     "MCP architecture: host, client, server"
+     107.1,
+     "Why an agent forgets"
     ],
     [
-     162.8,
-     "The MCP request lifecycle"
+     157.4,
+     "Three kinds of memory"
     ],
     [
-     249.4,
-     "Three kinds of MCP server on Databricks"
+     259.6,
+     "Where memory lives on Databricks"
     ],
     [
-     308.8,
-     "Managed MCP endpoints and clients"
+     422.9,
+     "Managed memory with the Agent Bricks CLI"
     ],
     [
-     362.8,
-     "Course map: App → Unity Gateway → UC MCPs"
+     566.2,
+     "Quiz: remembering units"
     ],
     [
-     436.5,
-     "Privileges an agent app needs"
+     613.9,
+     "Recap: memory"
     ],
     [
-     507.5,
-     "Unity Catalog functions as tools"
+     642.9,
+     "Why tools need a protocol"
     ],
     [
-     574.2,
-     "MCP in a deployed app: one connection per request"
+     720.1,
+     "Host, clients and servers"
     ],
     [
-     638.1,
-     "External MCP servers through UC connections"
+     771.4,
+     "One conversation between client and server"
     ],
     [
-     685.0,
-     "Custom MCP servers on Databricks Apps"
+     935.8,
+     "Three kinds of M C P server"
     ],
     [
-     736.9,
-     "Unity Gateway governs models and MCPs"
+     1243.3,
+     "Quiz: minimum maintenance"
     ],
     [
-     795.2,
-     "Short-term vs long-term memory"
+     1297.6,
+     "Quiz: pricing tools"
     ],
     [
-     853.1,
-     "Lakebase as the agent's memory store"
+     1353.6,
+     "Calling M C P from code"
     ],
     [
-     914.8,
-     "Choosing the user interface (4.4.3)"
+     1447.7,
+     "M C P inside a deployed app"
     ],
     [
-     970.7,
-     "Exam traps for lesson 4.4"
+     1533.3,
+     "Unity Gateway governs it all"
     ],
     [
-     1022.8,
-     "Worked scenario: an insurance claims agent"
+     1626.9,
+     "Recap: M C P"
     ],
     [
-     1085.8,
-     "Check yourself"
+     1665.1,
+     "Meeting users where they work"
     ],
     [
-     1113.4,
-     "Recap"
+     1851.8,
+     "Quiz: corporate sign-in"
+    ],
+    [
+     1894.8,
+     "Quiz: hanging under load"
+    ],
+    [
+     1944.7,
+     "Traps"
+    ],
+    [
+     2008.3,
+     "If you remember only five things"
+    ],
+    [
+     2070.1,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1347.2,
+   "seconds": 2516.4,
    "chapters": [
     [
      0.0,
-     "第 4.4 课：记忆、MCP 服务器与用户界面"
+     "第 4.4 课 记忆、MCP 服务器与用户界面"
     ],
     [
-     53.9,
-     "为什么智能体需要工具协议"
+     71.2,
+     "这一课在考试中的位置"
     ],
     [
-     121.3,
-     "MCP 架构：宿主、客户端、服务器"
+     119.6,
+     "agent 为什么会忘事"
     ],
     [
-     182.0,
-     "MCP 请求生命周期"
+     183.4,
+     "三种记忆"
     ],
     [
-     281.2,
-     "Databricks 上的三类 MCP 服务器"
+     300.8,
+     "在 Databricks 上，记忆放在哪里"
     ],
     [
-     349.4,
-     "托管 MCP 端点与客户端"
+     496.2,
+     "用 Agent Bricks CLI 管理记忆"
     ],
     [
-     412.9,
-     "课程流程图：应用 → Unity Gateway → UC MCP"
+     661.7,
+     "小测验：记住单位偏好"
     ],
     [
-     501.2,
-     "智能体应用需要的权限"
+     715.6,
+     "小结：记忆"
     ],
     [
-     586.8,
-     "作为工具的 Unity Catalog 函数"
+     750.5,
+     "工具为什么需要一个协议"
     ],
     [
-     662.1,
-     "已部署应用中的 MCP：每个请求一个连接"
+     841.0,
+     "宿主、客户端和服务器"
     ],
     [
-     739.1,
-     "通过 UC 连接使用外部 MCP 服务器"
+     902.5,
+     "客户端和服务器的一次对话"
     ],
     [
-     795.6,
-     "Databricks Apps 上的自定义 MCP 服务器"
+     1094.5,
+     "三类 MCP 服务器"
     ],
     [
-     859.2,
-     "Unity Gateway 统一治理模型与 MCP"
+     1470.1,
+     "小测验：维护成本最低"
     ],
     [
-     926.4,
-     "短期记忆与长期记忆"
+     1536.8,
+     "小测验：定价工具"
     ],
     [
-     994.1,
-     "Lakebase 作为智能体的记忆存储"
+     1604.4,
+     "在代码里调用 MCP"
     ],
     [
-     1067.1,
-     "选择用户界面（4.4.3）"
+     1721.0,
+     "已部署应用里的 MCP"
     ],
     [
-     1128.9,
-     "第 4.4 课考试陷阱"
+     1826.4,
+     "Unity Gateway 统一治理"
     ],
     [
-     1189.4,
-     "实战场景：保险理赔智能体"
+     1935.0,
+     "小结：MCP"
     ],
     [
-     1263.6,
-     "自我检测"
+     1981.1,
+     "在用户所在的地方服务用户"
     ],
     [
-     1296.9,
-     "总结"
+     2208.1,
+     "小测验：公司身份登录"
+    ],
+    [
+     2260.7,
+     "小测验：负载下卡住"
+    ],
+    [
+     2322.6,
+     "常见陷阱"
+    ],
+    [
+     2399.9,
+     "如果只记住五件事"
+    ],
+    [
+     2474.6,
+     "下一课预告"
     ]
    ]
   },
@@ -258,196 +290,172 @@
  },
  "4.5": {
   "en": {
-   "seconds": 1211.1,
+   "seconds": 1741.5,
    "chapters": [
     [
      0.0,
-     "Lesson 4.5: CI/CD and the prompt lifecycle"
+     "Lesson 4.5. CI CD, index updates and prompt version control"
     ],
     [
-     58.5,
-     "Promoting an agent across environments"
+     65.7,
+     "Where this lesson fits on the exam"
     ],
     [
-     171.1,
-     "Promoting an agent across environments"
+     94.9,
+     "An agent is a convoy, not a single file"
     ],
     [
-     212.0,
-     "CI/CD for an agent: code, index and prompt"
+     203.4,
+     "The pipeline from pull request to production"
     ],
     [
-     264.4,
-     "Testing agent components"
+     336.5,
+     "Deploying an agent app: two independent steps"
     ],
     [
-     368.9,
-     "Testing agent components"
+     633.4,
+     "Quiz: the change that isn't live"
     ],
     [
-     387.9,
-     "Production agent lifecycle (course 5855)"
+     678.5,
+     "Keeping the index in step with the data"
     ],
     [
-     419.8,
-     "Prompt version control with the Prompt Registry"
+     771.6,
+     "Quiz: the missing documents"
     ],
     [
-     541.5,
-     "Prompt version control with the Prompt Registry"
+     820.4,
+     "Testing the pieces, not just the whole"
     ],
     [
-     560.4,
-     "Declarative Automation Bundle: files and the two-step deploy (course 5855)"
+     961.2,
+     "The quality gate and a careful rollout"
     ],
     [
-     627.4,
-     "Declarative Automation Bundles: the two-step deploy (Academy)"
+     1061.0,
+     "Observability is part of the pipeline"
     ],
     [
-     666.8,
-     "Declarative Automation Bundles: the two-step deploy (Academy)"
+     1207.0,
+     "Quiz: scores dropped"
     ],
     [
-     670.6,
-     "Declarative Automation Bundles: the two-step deploy (Academy)"
+     1255.1,
+     "Why prompts need a registry"
     ],
     [
-     715.1,
-     "What changes and how it is promoted"
+     1334.8,
+     "Registering a prompt"
     ],
     [
-     756.0,
-     "Hard-coded prompt vs Prompt Registry"
+     1403.2,
+     "Aliases: the movable label"
     ],
     [
-     793.5,
-     "Deploying an observable agent as a Databricks App"
+     1493.0,
+     "Northwind's Monday, done right"
     ],
     [
-     984.4,
-     "Deploying an observable agent as a Databricks App"
+     1561.3,
+     "Quiz: the quick rollback"
     ],
     [
-     989.4,
-     "Case study: Shipping a prompt fix without an outage"
+     1609.5,
+     "Traps"
     ],
     [
-     1049.6,
-     "Exam traps"
+     1649.8,
+     "If you remember only five things"
     ],
     [
-     1088.0,
-     "Key points"
-    ],
-    [
-     1148.1,
-     "Check yourself"
-    ],
-    [
-     1174.0,
-     "Check yourself"
-    ],
-    [
-     1200.8,
-     "Lesson complete"
+     1704.8,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1366.2,
+   "seconds": 2090.1,
    "chapters": [
     [
      0.0,
-     "第 4.5 课：CI/CD 与提示词生命周期"
+     "第 4.5 课 CI CD、索引更新与提示词版本控制"
     ],
     [
-     67.2,
-     "跨环境推广智能体"
+     80.2,
+     "这一课在考试中的位置"
     ],
     [
-     190.3,
-     "跨环境推广智能体"
+     110.8,
+     "agent 是一支车队，不是一个文件"
     ],
     [
-     237.3,
-     "智能体的 CI/CD：代码、索引与提示词"
+     239.1,
+     "从拉取请求到生产的流水线"
     ],
     [
-     300.1,
-     "测试智能体组件"
+     396.4,
+     "部署 agent 应用：两个独立的步骤"
     ],
     [
-     416.5,
-     "测试智能体组件"
+     749.4,
+     "小测验：没有生效的改动"
     ],
     [
-     436.5,
-     "生产智能体生命周期（5855 课程）"
+     801.6,
+     "让索引和数据保持同步"
     ],
     [
-     471.2,
-     "用 Prompt Registry 进行提示词版本控制"
+     909.1,
+     "小测验：找不到的文档"
     ],
     [
-     616.2,
-     "用 Prompt Registry 进行提示词版本控制"
+     969.3,
+     "测试每个零件，而不只是整体"
     ],
     [
-     637.2,
-     "声明式自动化 Bundle：文件与两步部署（5855 课程）"
+     1140.9,
+     "质量关卡与谨慎上线"
     ],
     [
-     707.4,
-     "声明式自动化包：两步部署（Academy 课程）"
+     1263.6,
+     "可观测性是流水线的一部分"
     ],
     [
-     748.8,
-     "声明式自动化包：两步部署（Academy 课程）"
+     1435.9,
+     "小测验：分数下降了"
     ],
     [
-     753.3,
-     "声明式自动化包：两步部署（Academy 课程）"
+     1494.9,
+     "提示词为什么需要注册表"
     ],
     [
-     802.9,
-     "变化的对象及其推广方式"
+     1594.4,
+     "注册一条提示词"
     ],
     [
-     851.5,
-     "硬编码提示词与 Prompt Registry"
+     1679.1,
+     "别名：可以移动的标签"
     ],
     [
-     897.2,
-     "把可观测的智能体部署为 Databricks App"
+     1789.7,
+     "Northwind 的周一，正确的做法"
     ],
     [
-     1116.3,
-     "把可观测的智能体部署为 Databricks App"
+     1871.7,
+     "小测验：快速回滚"
     ],
     [
-     1122.3,
-     "案例：在不中断服务的情况下发布提示词修复"
+     1932.8,
+     "常见陷阱"
     ],
     [
-     1188.4,
-     "考试陷阱"
+     1984.7,
+     "如果只记住五件事"
     ],
     [
-     1230.9,
-     "要点回顾"
-    ],
-    [
-     1295.2,
-     "自我检测"
-    ],
-    [
-     1322.6,
-     "自我检测"
-    ],
-    [
-     1354.4,
-     "本课完成"
+     2046.8,
+     "下一课预告"
     ]
    ]
   },
@@ -551,220 +559,156 @@
  },
  "5.1": {
   "en": {
-   "seconds": 1142.1,
+   "seconds": 1363.9,
    "chapters": [
     [
      0.0,
-     "Lesson 5.1: Masking, input guardrails, licensing and problematic text"
+     "Lesson 5.1. Masking, input guardrails, licensing and problematic text"
     ],
     [
-     51.2,
-     "Masking as a guardrail: where to mask and why"
+     56.6,
+     "Where this lesson fits on the exam"
     ],
     [
-     143.1,
-     "Masking as a guardrail: where to mask and why"
+     97.6,
+     "What masking is for"
     ],
     [
-     161.7,
-     "Defence in depth for a governed RAG agent"
+     148.1,
+     "Three checkpoints for sensitive data"
     ],
     [
-     216.2,
-     "Guardrails against malicious input"
+     294.5,
+     "Quiz: phone numbers in transcripts"
     ],
     [
-     264.3,
-     "Guardrails against malicious input"
+     335.2,
+     "What malicious input looks like"
     ],
     [
-     339.6,
-     "Guardrails against malicious input"
+     405.6,
+     "Controls that actually enforce"
     ],
     [
-     358.0,
-     "Genie Agent governance: who computes, whose data, who is audited (course 5856)"
+     590.2,
+     "Quiz: the custom endpoint"
     ],
     [
-     405.9,
-     "Licensing and legal risk for data and models"
+     634.1,
+     "Identity does the heavy lifting"
     ],
     [
-     467.6,
-     "Licensing and legal risk for data and models"
+     748.8,
+     "Quiz: the shared Genie Agent"
     ],
     [
-     505.7,
-     "Licensing and legal risk for data and models"
+     802.6,
+     "Recap: masking and guardrails"
     ],
     [
-     519.0,
-     "Unity Gateway budgets and hard spend caps (course 5856)"
+     834.8,
+     "Every source comes with terms"
     ],
     [
-     582.0,
-     "Mitigating problematic text in a data source"
+     993.8,
+     "Quiz: the non-commercial dataset"
     ],
     [
-     663.3,
-     "Mitigating problematic text in a data source"
+     1039.5,
+     "When the source itself is the problem"
     ],
     [
-     676.4,
-     "Three places to mask PII"
+     1172.7,
+     "Quiz: the abusive forum"
     ],
     [
-     708.0,
-     "Governance in the agent courses: per-user data access and gateway guardrails (Academy)"
+     1215.1,
+     "Traps"
     ],
     [
-     773.9,
-     "Governance in the agent courses: per-user data access and gateway guardrails (Academy)"
+     1267.4,
+     "If you remember only five things"
     ],
     [
-     792.4,
-     "Malicious input → matching control"
-    ],
-    [
-     841.3,
-     "Where to put a control"
-    ],
-    [
-     893.3,
-     "Licence signals"
-    ],
-    [
-     935.2,
-     "Case study: A benefits assistant for a hospital network"
-    ],
-    [
-     996.5,
-     "Exam traps"
-    ],
-    [
-     1036.8,
-     "Key points"
-    ],
-    [
-     1089.5,
-     "Check yourself"
-    ],
-    [
-     1109.3,
-     "Check yourself"
-    ],
-    [
-     1132.0,
-     "Lesson complete"
+     1329.3,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1272.8,
+   "seconds": 1600.3,
    "chapters": [
     [
      0.0,
-     "第 5.1 课：掩码、输入防护、许可与问题文本"
+     "第 5.1 课 脱敏、输入护栏、许可与问题文本"
     ],
     [
-     56.2,
-     "作为防护机制的掩码：在哪里掩码以及为什么"
+     67.2,
+     "这一课在考试中的位置"
     ],
     [
-     161.5,
-     "作为防护机制的掩码：在哪里掩码以及为什么"
+     106.4,
+     "脱敏是为了什么"
     ],
     [
-     180.3,
-     "受治理 RAG 智能体的纵深防御"
+     167.9,
+     "敏感数据的三道检查站"
     ],
     [
-     240.0,
-     "防御恶意输入的防护机制"
+     344.9,
+     "小测验：通话记录里的电话号码"
     ],
     [
-     291.0,
-     "防御恶意输入的防护机制"
+     392.8,
+     "恶意输入长什么样"
     ],
     [
-     376.8,
-     "防御恶意输入的防护机制"
+     472.5,
+     "真正能强制执行的控制手段"
     ],
     [
-     398.1,
-     "Genie Agent 治理：谁提供计算、用谁的数据、审计归谁（5856 课程）"
+     689.0,
+     "小测验：自定义端点"
     ],
     [
-     452.8,
-     "数据与模型的许可和法律风险"
+     739.9,
+     "让身份来承担重任"
     ],
     [
-     522.0,
-     "数据与模型的许可和法律风险"
+     880.6,
+     "小测验：共享的 Genie Agent"
     ],
     [
-     562.7,
-     "数据与模型的许可和法律风险"
+     943.8,
+     "小结：脱敏与护栏"
     ],
     [
-     578.2,
-     "Unity Gateway 预算与硬性支出上限（5856 课程）"
+     981.6,
+     "每个数据源都附带条款"
     ],
     [
-     639.8,
-     "缓解数据源中的问题文本"
+     1174.3,
+     "小测验：非商业数据集"
     ],
     [
-     732.1,
-     "缓解数据源中的问题文本"
+     1227.0,
+     "当数据源本身就是问题"
     ],
     [
-     745.7,
-     "三个脱敏位置"
+     1382.7,
+     "小测验：充满辱骂的论坛"
     ],
     [
-     782.3,
-     "智能体课程中的治理：按用户的数据访问与网关护栏（Academy 课程）"
+     1432.4,
+     "常见陷阱"
     ],
     [
-     857.5,
-     "智能体课程中的治理：按用户的数据访问与网关护栏（Academy 课程）"
+     1493.0,
+     "如果只记住五件事"
     ],
     [
-     879.1,
-     "恶意输入 → 对应控制"
-    ],
-    [
-     931.3,
-     "控制措施的位置"
-    ],
-    [
-     990.0,
-     "许可信号"
-    ],
-    [
-     1035.7,
-     "案例：医院网络的福利助手"
-    ],
-    [
-     1108.6,
-     "考试陷阱"
-    ],
-    [
-     1155.2,
-     "要点回顾"
-    ],
-    [
-     1212.9,
-     "自我检测"
-    ],
-    [
-     1235.1,
-     "自我检测"
-    ],
-    [
-     1261.1,
-     "本课完成"
+     1559.3,
+     "下一课预告"
     ]
    ]
   },
@@ -880,140 +824,180 @@
  },
  "6.1": {
   "en": {
-   "seconds": 744.9,
+   "seconds": 1773.2,
    "chapters": [
     [
      0.0,
-     "Lesson 6.1: Evaluating agents"
+     "Lesson 6.1. Evaluating agents: judges, scorers and expert feedback"
     ],
     [
-     33.9,
-     "Why agents are hard to evaluate"
+     50.6,
+     "Where this lesson fits on the exam"
     ],
     [
-     67.7,
-     "Three components into mlflow.genai.evaluate()"
+     104.6,
+     "Why ordinary tests fail"
     ],
     [
-     128.8,
-     "The predict_fn contract"
+     201.7,
+     "Traces: the black box recorder"
     ],
     [
-     182.6,
-     "Built-in judges and what they need"
+     347.3,
+     "The three ingredients"
     ],
     [
-     239.3,
-     "Choosing the judge model"
+     527.9,
+     "Quiz: the predict function"
     ],
     [
-     289.8,
-     "Code-based scorers with @scorer"
+     569.8,
+     "Which judges need the right answer"
     ],
     [
-     341.6,
-     "Custom LLM judges with make_judge()"
+     747.1,
+     "Quiz: no labels yet"
     ],
     [
-     397.3,
-     "What a judge reads and returns"
+     786.6,
+     "Rules in plain language"
     ],
     [
-     448.0,
-     "Which judge type should you use?"
+     864.3,
+     "Custom scorers in code"
     ],
     [
-     488.9,
-     "Choosing an LLM from metrics (6.1.1)"
+     964.9,
+     "Custom judges with make judge"
     ],
     [
-     541.6,
-     "Bringing in subject-matter experts (6.1.5)"
+     1091.0,
+     "Quiz: valid JSON"
     ],
     [
-     599.7,
-     "Offline and online evaluation"
+     1126.1,
+     "Quiz: the failing template"
     ],
     [
-     646.5,
-     "Exam traps for lesson 6.1"
+     1166.3,
+     "Offline and online, one loop"
     ],
     [
-     683.9,
-     "Check yourself"
+     1234.8,
+     "Bringing the experts in"
     ],
     [
-     706.6,
-     "Recap"
+     1393.1,
+     "Quiz: four experts, four opinions"
+    ],
+    [
+     1432.3,
+     "Choosing a model by the numbers"
+    ],
+    [
+     1571.6,
+     "Quiz: eight B or seventy B"
+    ],
+    [
+     1619.7,
+     "Traps"
+    ],
+    [
+     1674.2,
+     "If you remember only five things"
+    ],
+    [
+     1736.7,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 868.1,
+   "seconds": 2092.1,
    "chapters": [
     [
      0.0,
-     "第 6.1 课：评估智能体"
+     "第 6.1 课 评估智能体：评审模型、评分器和专家反馈"
     ],
     [
-     38.8,
-     "为什么智能体难以评估"
+     62.5,
+     "这一课在考试中的位置"
     ],
     [
-     79.3,
-     "三个组件汇入 mlflow.genai.evaluate()"
+     116.1,
+     "传统测试为什么不灵了"
     ],
     [
-     154.3,
-     "predict_fn 契约"
+     223.6,
+     "追踪：智能体的黑匣子"
     ],
     [
-     217.1,
-     "内置评审器及其所需数据"
+     405.2,
+     "三样原料"
     ],
     [
-     286.5,
-     "选择评审模型"
+     623.3,
+     "小测验：predict 函数"
     ],
     [
-     346.4,
-     "用 @scorer 编写代码评分器"
+     673.3,
+     "哪些评审模型需要正确答案"
     ],
     [
-     405.0,
-     "用 make_judge() 构建自定义 LLM 评审器"
+     887.0,
+     "小测验：还没有标注"
     ],
     [
-     472.1,
-     "评审器读取什么、返回什么"
+     932.8,
+     "用大白话写规则"
     ],
     [
-     534.4,
-     "应该使用哪种评审器？"
+     1027.1,
+     "用代码写评分器"
     ],
     [
-     584.4,
-     "依据指标选择 LLM（6.1.1）"
+     1149.2,
+     "用 make judge 写自定义评审"
     ],
     [
-     638.6,
-     "引入领域专家（6.1.5）"
+     1304.5,
+     "小测验：合法的 JSON"
     ],
     [
-     706.9,
-     "离线评估与在线评估"
+     1346.7,
+     "小测验：校验失败的模板"
     ],
     [
-     756.9,
-     "第 6.1 课考试陷阱"
+     1393.1,
+     "离线和在线，同一个循环"
     ],
     [
-     798.4,
-     "自我检测"
+     1469.2,
+     "请专家进来"
     ],
     [
-     824.1,
-     "总结"
+     1662.0,
+     "小测验：四位专家，四种意见"
+    ],
+    [
+     1706.7,
+     "用数字选模型"
+    ],
+    [
+     1856.7,
+     "小测验：8B 还是 70B"
+    ],
+    [
+     1910.3,
+     "陷阱"
+    ],
+    [
+     1975.3,
+     "如果只记住五件事"
+    ],
+    [
+     2050.5,
+     "接下来"
     ]
    ]
   },
@@ -1089,180 +1073,228 @@
  },
  "6.2": {
   "en": {
-   "seconds": 952.2,
+   "seconds": 2296.7,
    "chapters": [
     [
      0.0,
-     "Lesson 6.2: Monitoring in production"
+     "Lesson 6.2. Monitoring in production: metrics, traces, gateway and cost"
     ],
     [
-     44.9,
+     57.7,
+     "Where this lesson fits on the exam"
+    ],
+    [
+     149.1,
      "Evaluation versus monitoring"
     ],
     [
-     99.6,
-     "Four families of metrics (6.2.1)"
+     245.2,
+     "What to watch"
     ],
     [
-     151.1,
-     "Match metrics to the scenario"
+     357.5,
+     "Quiz: the overnight job"
     ],
     [
-     193.2,
-     "Two records of live traffic (6.2.2)"
+     397.0,
+     "Inference tables: the receipt for every request"
     ],
     [
-     249.2,
-     "Inference table facts to memorise"
+     529.0,
+     "Traces in production"
     ],
     [
-     285.1,
-     "Assessing a deployed RAG app with SQL"
+     758.0,
+     "Keeping traces in Unity Catalog"
     ],
     [
-     325.8,
-     "Production scorers: register, then start"
+     888.1,
+     "Quiz: moving old traces"
     ],
     [
-     379.3,
-     "Sampling strategy"
+     929.3,
+     "Agent Monitoring: scorers that never sleep"
     ],
     [
-     421.4,
-     "Scorer lifecycle"
+     1008.8,
+     "How much to sample"
     ],
     [
-     460.2,
-     "Monitoring job: identity, permissions, compute"
+     1084.9,
+     "The scorer lifecycle"
     ],
     [
-     501.5,
-     "Multi-turn judges score sessions"
+     1179.6,
+     "Quiz: resuming a scorer"
     ],
     [
-     551.1,
-     "Backfill and traces in Unity Catalog"
+     1230.6,
+     "Who the monitoring job runs as"
     ],
     [
-     605.4,
-     "Unity Gateway (formerly AI Gateway) (6.2.3)"
+     1292.6,
+     "Judging whole conversations"
     ],
     [
-     677.8,
-     "Trap: gateway features on agent endpoints"
+     1393.1,
+     "Scoring the past, and querying with SQL"
     ],
     [
-     714.7,
-     "Cost levers: match the workload (6.2.5)"
+     1478.3,
+     "Quiz: last month's traces"
     ],
     [
-     774.4,
-     "Attributing and capping spend"
+     1521.3,
+     "Unity Gateway: one front door"
     ],
     [
-     816.0,
-     "Exam traps for lesson 6.2"
+     1645.3,
+     "Rate limits and usage tables"
     ],
     [
-     857.3,
-     "Check yourself (1)"
+     1737.1,
+     "The agent endpoint trap"
     ],
     [
-     883.1,
-     "Check yourself (2)"
+     1804.9,
+     "Cost: match the lever to the workload"
     ],
     [
-     906.9,
-     "Recap"
+     1910.5,
+     "Quiz: forty questions a day"
+    ],
+    [
+     1959.0,
+     "Lumen Bank, step by step"
+    ],
+    [
+     2038.2,
+     "One loop, governed end to end"
+    ],
+    [
+     2140.7,
+     "Traps"
+    ],
+    [
+     2198.0,
+     "If you remember only five things"
+    ],
+    [
+     2268.3,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1110.3,
+   "seconds": 2688.0,
    "chapters": [
     [
      0.0,
-     "第 6.2 课：生产环境监控"
+     "第 6.2 课 生产环境监控：指标、追踪、网关和成本"
     ],
     [
-     52.0,
-     "评估与监控的对比"
+     67.0,
+     "这一课在考试中的位置"
     ],
     [
-     111.5,
-     "四类指标（6.2.1）"
+     160.1,
+     "评估和监控的区别"
     ],
     [
-     167.5,
-     "按场景匹配指标"
+     270.3,
+     "该盯哪些指标"
     ],
     [
-     217.0,
-     "线上流量的两种记录（6.2.2）"
+     398.6,
+     "小测验：夜间任务"
     ],
     [
-     279.6,
-     "需要记住的推理表要点"
+     445.4,
+     "推理表：每个请求的收据"
     ],
     [
-     320.0,
-     "用 SQL 评估已部署的 RAG 应用"
+     592.2,
+     "生产环境中的追踪"
     ],
     [
-     365.1,
-     "生产评分器：先注册，再启动"
+     863.5,
+     "把追踪放进 Unity Catalog"
     ],
     [
-     429.9,
-     "采样策略"
+     1012.1,
+     "小测验：迁移旧追踪"
     ],
     [
-     481.9,
-     "评分器生命周期"
+     1061.3,
+     "Agent Monitoring：从不打盹的评分器"
     ],
     [
-     531.8,
-     "监控作业：身份、权限、计算"
+     1158.7,
+     "抽样比例怎么定"
     ],
     [
-     580.4,
-     "多轮评审器为会话打分"
+     1247.7,
+     "评分器的生命周期"
     ],
     [
-     637.2,
-     "回填与 Unity Catalog 中的追踪"
+     1362.5,
+     "小测验：恢复评分器"
     ],
     [
-     700.6,
-     "Unity Gateway（原 AI Gateway）（6.2.3）"
+     1426.3,
+     "监控任务以谁的身份运行"
     ],
     [
-     786.3,
-     "陷阱：智能体端点上的网关功能"
+     1502.0,
+     "给整段对话打分"
     ],
     [
-     829.8,
-     "成本手段：匹配工作负载（6.2.5）"
+     1623.3,
+     "给过去补打分，用 SQL 查询"
     ],
     [
-     897.6,
-     "成本归属与限额"
+     1726.8,
+     "小测验：上个月的追踪"
     ],
     [
-     949.8,
-     "第 6.2 课考试陷阱"
+     1778.3,
+     "Unity Gateway：统一的前门"
     ],
     [
-     999.0,
-     "自我检测（1）"
+     1921.8,
+     "限流和用量表"
     ],
     [
-     1032.6,
-     "自我检测（2）"
+     2035.3,
+     "智能体端点的陷阱"
     ],
     [
-     1058.8,
-     "总结"
+     2115.3,
+     "成本：按工作负载选杠杆"
+    ],
+    [
+     2237.9,
+     "小测验：一天四十个问题"
+    ],
+    [
+     2293.0,
+     "Lumen Bank，一步一步来"
+    ],
+    [
+     2386.9,
+     "一个循环，全程受治理"
+    ],
+    [
+     2506.4,
+     "陷阱"
+    ],
+    [
+     2574.2,
+     "如果只记住五件事"
+    ],
+    [
+     2654.5,
+     "接下来"
     ]
    ]
   },
@@ -1358,164 +1390,76 @@
  },
  "1.1": {
   "en": {
-   "seconds": 798.9,
+   "seconds": 1621.2,
    "chapters": [
     [
      0.0,
-     "Lesson 1.1: Prompts that shape output and choosing model tasks"
+     "Lesson 1.1. Prompts that shape output, and choosing model tasks"
     ],
     [
-     50.5,
-     "Prompt anatomy and format control"
+     93.6,
+     "Where this lesson fits on the exam"
     ],
     [
-     126.9,
-     "Prompt anatomy and format control"
+     143.1,
+     "Read the verbs: from business requirement to model task"
     ],
     [
-     184.6,
-     "Prompt anatomy and format control"
+     684.1,
+     "The six parts of a production prompt"
     ],
     [
-     192.0,
-     "From business requirement to tasks and a formatted prompt"
+     1098.2,
+     "Getting a shape a machine can read"
     ],
     [
-     262.0,
-     "Choosing model tasks for a business requirement"
+     1370.0,
+     "Putting it together at Riverbend Water"
     ],
     [
-     349.8,
-     "Choosing model tasks for a business requirement"
+     1477.9,
+     "Seven wrong answers that look right"
     ],
     [
-     357.4,
-     "Choosing model tasks for a business requirement"
-    ],
-    [
-     393.9,
-     "Anatomy of a production prompt"
-    ],
-    [
-     432.2,
-     "From requirement verb to model task"
-    ],
-    [
-     465.3,
-     "Requirement verb to model task"
-    ],
-    [
-     516.5,
-     "Ways to control output format"
-    ],
-    [
-     552.9,
-     "Prompt failure → fix"
-    ],
-    [
-     606.8,
-     "Case study: Triage and reply for a utility's customer inbox"
-    ],
-    [
-     663.6,
-     "Exam traps"
-    ],
-    [
-     700.1,
-     "Key points"
-    ],
-    [
-     746.7,
-     "Check yourself"
-    ],
-    [
-     769.2,
-     "Check yourself"
-    ],
-    [
-     789.0,
-     "Lesson complete"
+     1533.6,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 889.0,
+   "seconds": 1882.5,
    "chapters": [
     [
      0.0,
-     "第 1.1 课：塑造输出的提示词与模型任务选择"
+     "第 1.1 课：塑造输出的提示词，以及如何选择模型任务"
     ],
     [
-     56.2,
-     "提示词结构与格式控制"
+     113.6,
+     "这一课在考试中的位置"
     ],
     [
-     140.7,
-     "提示词结构与格式控制"
+     169.0,
+     "抓动词：从业务需求到模型任务"
     ],
     [
-     203.3,
-     "提示词结构与格式控制"
+     791.8,
+     "生产级提示词的六个部分"
     ],
     [
-     212.5,
-     "从业务需求到任务与格式化提示词"
+     1275.9,
+     "让输出变成机器读得懂的形状"
     ],
     [
-     288.9,
-     "为业务需求选择模型任务"
+     1593.6,
+     "在 Riverbend 水务把一切串起来"
     ],
     [
-     381.8,
-     "为业务需求选择模型任务"
+     1721.1,
+     "七个看起来对、其实错的答案"
     ],
     [
-     389.9,
-     "为业务需求选择模型任务"
-    ],
-    [
-     430.3,
-     "生产级提示词的结构"
-    ],
-    [
-     472.8,
-     "从需求动词到模型任务"
-    ],
-    [
-     508.8,
-     "需求动词到模型任务"
-    ],
-    [
-     566.0,
-     "控制输出格式的方式"
-    ],
-    [
-     606.0,
-     "提示词问题 → 修复"
-    ],
-    [
-     665.5,
-     "案例：某公用事业公司客户邮箱的分诊与回复"
-    ],
-    [
-     731.3,
-     "考试陷阱"
-    ],
-    [
-     777.2,
-     "要点回顾"
-    ],
-    [
-     828.4,
-     "自我检测"
-    ],
-    [
-     854.9,
-     "自我检测"
-    ],
-    [
-     877.4,
-     "本课完成"
+     1785.3,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -1603,196 +1547,92 @@
  },
  "1.2": {
   "en": {
-   "seconds": 969.3,
+   "seconds": 1656.8,
    "chapters": [
     [
      0.0,
-     "Lesson 1.2: From business goals to pipeline inputs, outputs and chains"
+     "Lesson 1.2. From business goals to pipeline inputs, outputs and chains"
     ],
     [
-     49.6,
-     "Translating a use case into inputs and outputs"
+     62.9,
+     "Where this lesson fits on the exam"
     ],
     [
-     134.3,
-     "Translating a use case into inputs and outputs"
+     111.9,
+     "The input and output contract"
     ],
     [
-     182.5,
-     "A RAG chain mapped to its I/O contract"
+     429.0,
+     "Chain components and how to choose them"
     ],
     [
-     235.3,
-     "Chain components and how to select them"
+     902.6,
+     "The four stages every RAG system shares"
     ],
     [
-     330.8,
-     "Chain components and how to select them"
+     1098.3,
+     "Prompt, context, and harness engineering"
     ],
     [
-     350.6,
-     "Chain components and how to select them"
+     1243.4,
+     "One agent or several"
     ],
     [
-     382.1,
-     "Common retrieval pipeline (course 5857)"
+     1421.3,
+     "Putting it together for the claims adjusters"
     ],
     [
-     430.5,
-     "The four-stage retrieval pipeline and context engineering (Academy)"
+     1516.8,
+     "Six wrong answers that look right"
     ],
     [
-     480.3,
-     "The four-stage retrieval pipeline and context engineering (Academy)"
-    ],
-    [
-     508.7,
-     "The four-stage retrieval pipeline and context engineering (Academy)"
-    ],
-    [
-     516.1,
-     "Prompt → context → harness engineering (course 5857)"
-    ],
-    [
-     543.4,
-     "Supervisor–worker (router–delegate) pattern (course 5856)"
-    ],
-    [
-     577.0,
-     "Managed RAG or custom RAG? (course 5857)"
-    ],
-    [
-     632.5,
-     "Requirement to chain component"
-    ],
-    [
-     681.5,
-     "Interactive vs batch pipeline"
-    ],
-    [
-     715.4,
-     "Single agent or multi-agent? (course 5856)"
-    ],
-    [
-     772.3,
-     "Case study: Turning 'help adjusters' into a pipeline"
-    ],
-    [
-     836.4,
-     "Exam traps"
-    ],
-    [
-     873.5,
-     "Key points"
-    ],
-    [
-     918.9,
-     "Check yourself"
-    ],
-    [
-     938.8,
-     "Check yourself"
-    ],
-    [
-     959.3,
-     "Lesson complete"
+     1561.3,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 1082.8,
+   "seconds": 1876.2,
    "chapters": [
     [
      0.0,
-     "第 1.2 课：从业务目标到管道输入、输出与链"
+     "第 1.2 课：从业务目标到流水线的输入、输出和链"
     ],
     [
-     51.7,
-     "把用例转化为输入与输出"
+     72.8,
+     "这一课在考试中的位置"
     ],
     [
-     143.2,
-     "把用例转化为输入与输出"
+     125.2,
+     "输入和输出的契约"
     ],
     [
-     196.3,
-     "映射到 I/O 契约的 RAG 链"
+     489.5,
+     "链的组件，以及怎么选"
     ],
     [
-     255.6,
-     "链组件及其选择方法"
+     1038.4,
+     "每个 RAG 系统都有的四个阶段"
     ],
     [
-     362.2,
-     "链组件及其选择方法"
+     1261.9,
+     "提示词工程、上下文工程和驾驭工程"
     ],
     [
-     382.7,
-     "链组件及其选择方法"
+     1422.5,
+     "一个智能体，还是多个"
     ],
     [
-     421.1,
-     "通用检索管道（5857 课程）"
+     1618.1,
+     "为理赔员把一切串起来"
     ],
     [
-     472.8,
-     "四阶段检索管道与上下文工程（Academy 课程）"
+     1724.4,
+     "六个看起来对、其实错的答案"
     ],
     [
-     533.0,
-     "四阶段检索管道与上下文工程（Academy 课程）"
-    ],
-    [
-     565.9,
-     "四阶段检索管道与上下文工程（Academy 课程）"
-    ],
-    [
-     573.4,
-     "提示词 → 上下文 → 驾驭工程（5857 课程）"
-    ],
-    [
-     603.0,
-     "监督者–工作者（路由–委派）模式（5856 课程）"
-    ],
-    [
-     639.8,
-     "托管 RAG 还是自定义 RAG？（5857 课程）"
-    ],
-    [
-     703.5,
-     "需求到链组件"
-    ],
-    [
-     759.4,
-     "交互式管道与批处理管道"
-    ],
-    [
-     799.2,
-     "单智能体还是多智能体？（5856 课程）"
-    ],
-    [
-     861.3,
-     "案例：把“帮助理赔员”变成管道"
-    ],
-    [
-     930.9,
-     "考试陷阱"
-    ],
-    [
-     971.5,
-     "要点回顾"
-    ],
-    [
-     1024.3,
-     "自我检测"
-    ],
-    [
-     1047.4,
-     "自我检测"
-    ],
-    [
-     1071.1,
-     "本课完成"
+     1769.8,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -1896,268 +1736,116 @@
  },
  "1.3": {
   "en": {
-   "seconds": 1599.4,
+   "seconds": 2026.1,
    "chapters": [
     [
      0.0,
-     "Lesson 1.3: Agent tools and Agent Bricks"
+     "Lesson 1.3. Agent tools and Agent Bricks"
     ],
     [
-     48.8,
-     "Defining tools an LLM can choose"
+     60.7,
+     "Where this lesson fits, and what makes something an agent"
     ],
     [
-     123.8,
-     "Defining tools an LLM can choose"
+     162.3,
+     "How a language model sees a tool"
     ],
     [
-     151.7,
-     "Defining tools an LLM can choose"
+     427.9,
+     "Two families of tools, and four common patterns"
     ],
     [
-     169.6,
-     "Multi-stage reasoning with a supervisor and tools"
+     531.6,
+     "Building tools on Databricks"
     ],
     [
-     237.1,
+     698.7,
      "Ordering tools for multi-stage reasoning"
     ],
     [
-     297.4,
-     "Ordering tools for multi-stage reasoning"
+     922.3,
+     "One agent or many"
     ],
     [
-     346.1,
-     "Agent Bricks development cycle (course 5856)"
+     1100.6,
+     "Agent Bricks: agents you describe instead of code"
     ],
     [
-     402.5,
-     "Agent Bricks: when no-code agents fit"
+     1348.1,
+     "Inside a Knowledge Assistant"
     ],
     [
-     509.0,
-     "Agent Bricks: when no-code agents fit"
+     1528.1,
+     "The agent spectrum today, and what changed in 2026"
     ],
     [
-     546.5,
-     "Agent Bricks CLI and agent.toml (course 5855 appendix)"
+     1764.5,
+     "Harbor Outfitters, done right"
     ],
     [
-     584.5,
-     "What makes it an agent, and when to split into many (Academy)"
+     1857.6,
+     "Traps"
     ],
     [
-     638.5,
-     "What makes it an agent, and when to split into many (Academy)"
-    ],
-    [
-     674.2,
-     "What makes it an agent, and when to split into many (Academy)"
-    ],
-    [
-     691.4,
-     "What makes an agent: the agent framework (course 5856)"
-    ],
-    [
-     735.5,
-     "The agent spectrum on Databricks today (Academy)"
-    ],
-    [
-     862.2,
-     "The agent spectrum on Databricks today (Academy)"
-    ],
-    [
-     886.2,
-     "Agents on Databricks: managed to code-first (course 5856)"
-    ],
-    [
-     930.4,
-     "Which Agent Bricks agent?"
-    ],
-    [
-     981.4,
-     "Knowledge tools vs action tools"
-    ],
-    [
-     1020.8,
-     "Which agent option? (Academy 5856/5855)"
-    ],
-    [
-     1065.8,
-     "Common tool patterns (course 5856)"
-    ],
-    [
-     1114.3,
-     "Building agent tools: UC functions, MCP and AI Playground"
-    ],
-    [
-     1270.7,
-     "Building agent tools: UC functions, MCP and AI Playground"
-    ],
-    [
-     1275.6,
-     "Exploring a Knowledge Assistant: UI, Playground, endpoint and trace"
-    ],
-    [
-     1383.7,
-     "Exploring a Knowledge Assistant: UI, Playground, endpoint and trace"
-    ],
-    [
-     1388.7,
-     "Case study: A returns assistant for an online retailer"
-    ],
-    [
-     1450.5,
-     "Exam traps"
-    ],
-    [
-     1489.4,
-     "Key points"
-    ],
-    [
-     1541.3,
-     "Check yourself"
-    ],
-    [
-     1563.8,
-     "Check yourself"
-    ],
-    [
-     1589.2,
-     "Lesson complete"
+     1923.7,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 1818.8,
+   "seconds": 2354.3,
    "chapters": [
     [
      0.0,
-     "第 1.3 课：智能体工具与 Agent Bricks"
+     "第 1.3 课：Agent 工具与 Agent Bricks"
     ],
     [
-     60.8,
-     "定义 LLM 能够选择的工具"
+     70.4,
+     "本课在考试中的位置，以及什么才算 agent"
     ],
     [
-     149.2,
-     "定义 LLM 能够选择的工具"
+     190.6,
+     "语言模型眼中的工具"
     ],
     [
-     180.3,
-     "定义 LLM 能够选择的工具"
+     489.4,
+     "两类工具，四种常见模式"
     ],
     [
-     201.8,
-     "监督者与工具协同的多阶段推理"
+     605.0,
+     "在 Databricks 上构建工具"
     ],
     [
-     275.0,
-     "为多阶段推理安排工具顺序"
+     798.2,
+     "为多阶段推理排列工具顺序"
     ],
     [
-     340.4,
-     "为多阶段推理安排工具顺序"
+     1053.1,
+     "一个 agent 还是多个"
     ],
     [
-     393.9,
-     "Agent Bricks 开发循环（5856 课程）"
+     1252.1,
+     "Agent Bricks：描述出来、而不是写出来的 agent"
     ],
     [
-     452.0,
-     "Agent Bricks：何时适合无代码智能体"
+     1542.9,
+     "走进 Knowledge Assistant"
     ],
     [
-     574.6,
-     "Agent Bricks：何时适合无代码智能体"
+     1751.3,
+     "当下的 agent 光谱，以及 2026 年的变化"
     ],
     [
-     619.3,
-     "Agent Bricks CLI 与 agent.toml（5855 课程附录）"
+     2043.3,
+     "把 Harbor Outfitters 做对"
     ],
     [
-     660.5,
-     "什么才算智能体，以及何时拆分为多个（Academy 课程）"
+     2155.9,
+     "陷阱"
     ],
     [
-     717.8,
-     "什么才算智能体，以及何时拆分为多个（Academy 课程）"
-    ],
-    [
-     756.4,
-     "什么才算智能体，以及何时拆分为多个（Academy 课程）"
-    ],
-    [
-     773.7,
-     "什么构成智能体：智能体框架（5856 课程）"
-    ],
-    [
-     825.9,
-     "Databricks 当前的智能体谱系（Academy 课程）"
-    ],
-    [
-     974.9,
-     "Databricks 当前的智能体谱系（Academy 课程）"
-    ],
-    [
-     1001.8,
-     "Databricks 上的智能体：从托管到代码优先（5856 课程）"
-    ],
-    [
-     1054.8,
-     "选择哪种 Agent Bricks 智能体？"
-    ],
-    [
-     1113.1,
-     "知识类工具与操作类工具"
-    ],
-    [
-     1159.3,
-     "选择哪种智能体？（Academy 5856/5855）"
-    ],
-    [
-     1210.7,
-     "常见工具模式（5856 课程）"
-    ],
-    [
-     1264.9,
-     "构建智能体工具：UC 函数、MCP 与 AI Playground"
-    ],
-    [
-     1431.6,
-     "构建智能体工具：UC 函数、MCP 与 AI Playground"
-    ],
-    [
-     1437.6,
-     "探索 Knowledge Assistant：界面、Playground、端点与追踪"
-    ],
-    [
-     1562.0,
-     "探索 Knowledge Assistant：界面、Playground、端点与追踪"
-    ],
-    [
-     1568.0,
-     "案例：面向在线零售商的退货助手"
-    ],
-    [
-     1640.6,
-     "考试陷阱"
-    ],
-    [
-     1689.5,
-     "要点回顾"
-    ],
-    [
-     1747.8,
-     "自我检测"
-    ],
-    [
-     1775.9,
-     "自我检测"
-    ],
-    [
-     1807.1,
-     "本课完成"
+     2237.2,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -2297,212 +1985,84 @@
  },
  "2.1": {
   "en": {
-   "seconds": 1290.5,
+   "seconds": 1567.6,
    "chapters": [
     [
      0.0,
-     "Lesson 2.1: Source documents: selection, extraction and cleanup"
+     "Lesson 2.1. Source documents: selection, extraction and cleanup"
     ],
     [
-     47.1,
-     "Identifying the right source documents"
+     65.2,
+     "Where this lesson fits on the exam"
     ],
     [
-     113.3,
-     "Identifying the right source documents"
+     105.3,
+     "Choosing the right source documents"
     ],
     [
-     159.0,
-     "From raw files to clean text in Delta"
+     324.6,
+     "Getting the text out: the right tool for each format"
     ],
     [
-     211.0,
-     "Extracting content: packages and functions by format"
+     622.3,
+     "Cleaning out the noise"
     ],
     [
-     345.1,
-     "Extracting content: packages and functions by format"
+     842.8,
+     "The AI Functions pipeline, step by step"
     ],
     [
-     362.8,
-     "Document processing with AI Functions (course 5857)"
+     1307.3,
+     "Coastal Rail, cleaned up"
     ],
     [
-     416.8,
-     "Filtering extraneous content"
+     1393.2,
+     "Traps"
     ],
     [
-     511.2,
-     "Filtering extraneous content"
-    ],
-    [
-     545.0,
-     "ai_parse_document: raw PDF to layout-aware VARIANT (course 5857)"
-    ],
-    [
-     620.6,
-     "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)"
-    ],
-    [
-     631.6,
-     "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)"
-    ],
-    [
-     634.6,
-     "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)"
-    ],
-    [
-     743.3,
-     "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)"
-    ],
-    [
-     755.7,
-     "AI Functions pipeline: ai_parse_document, ai_classify, ai_extract (Academy)"
-    ],
-    [
-     774.4,
-     "ai_classify and ai_extract: labels and fields from parsed text (course 5857)"
-    ],
-    [
-     866.6,
-     "Format to extraction tool"
-    ],
-    [
-     916.9,
-     "Noise and the fix"
-    ],
-    [
-     952.6,
-     "Transforming PDFs into a structured Delta table"
-    ],
-    [
-     1079.0,
-     "Case study: A maintenance assistant built from a messy archive"
-    ],
-    [
-     1144.2,
-     "Exam traps"
-    ],
-    [
-     1183.0,
-     "Key points"
-    ],
-    [
-     1235.7,
-     "Check yourself"
-    ],
-    [
-     1258.9,
-     "Check yourself"
-    ],
-    [
-     1280.6,
-     "Lesson complete"
+     1468.3,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 1462.4,
+   "seconds": 1816.9,
    "chapters": [
     [
      0.0,
-     "第 2.1 课：源文档：选择、提取与清理"
+     "第 2.1 课：源文档的选择、提取与清理"
     ],
     [
-     49.0,
-     "确定合适的源文档"
+     70.7,
+     "本课在考试中的位置"
     ],
     [
-     119.5,
-     "确定合适的源文档"
+     107.2,
+     "选对源文档"
     ],
     [
-     171.1,
-     "从原始文件到 Delta 中的干净文本"
+     362.4,
+     "把文字提取出来：每种格式用对工具"
     ],
     [
-     229.8,
-     "提取内容：按格式选择包和函数"
+     710.3,
+     "清除噪声"
     ],
     [
-     375.3,
-     "提取内容：按格式选择包和函数"
+     964.3,
+     "AI Functions 流水线，一步一步来"
     ],
     [
-     394.6,
-     "用 AI 函数处理文档（5857 课程）"
+     1513.0,
+     "把 Coastal Rail 清理干净"
     ],
     [
-     459.0,
-     "过滤无关内容"
+     1611.4,
+     "陷阱"
     ],
     [
-     566.2,
-     "过滤无关内容"
-    ],
-    [
-     604.9,
-     "ai_parse_document：从原始 PDF 到感知版面的 VARIANT（5857 课程）"
-    ],
-    [
-     689.6,
-     "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
-    ],
-    [
-     700.9,
-     "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
-    ],
-    [
-     703.9,
-     "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
-    ],
-    [
-     824.8,
-     "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
-    ],
-    [
-     839.0,
-     "AI 函数管道：ai_parse_document、ai_classify、ai_extract（Academy 课程）"
-    ],
-    [
-     861.4,
-     "ai_classify 与 ai_extract：从解析文本中得到标签和字段（5857 课程）"
-    ],
-    [
-     965.7,
-     "格式与提取工具"
-    ],
-    [
-     1023.8,
-     "噪声与修复方法"
-    ],
-    [
-     1065.0,
-     "把 PDF 转换为结构化 Delta 表"
-    ],
-    [
-     1212.2,
-     "案例：基于杂乱档案构建的维护助手"
-    ],
-    [
-     1289.4,
-     "考试陷阱"
-    ],
-    [
-     1337.7,
-     "要点回顾"
-    ],
-    [
-     1397.7,
-     "自我检测"
-    ],
-    [
-     1426.2,
-     "自我检测"
-    ],
-    [
-     1450.8,
-     "本课完成"
+     1702.5,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -2614,212 +2174,92 @@
  },
  "2.2": {
   "en": {
-   "seconds": 1123.4,
+   "seconds": 1330.7,
    "chapters": [
     [
      0.0,
-     "Lesson 2.2: Chunking strategies and writing chunks to Delta in Unity Catalog"
+     "Lesson 2.2. Chunking strategies and writing chunks to Delta"
     ],
     [
-     49.3,
-     "Choosing a chunking strategy and size"
+     65.8,
+     "Where this lesson fits on the exam"
     ],
     [
-     133.7,
-     "Choosing a chunking strategy and size"
+     98.1,
+     "What a chunk is, and the central trade-off"
     ],
     [
-     187.4,
-     "Files to a synced index: the write sequence"
+     160.4,
+     "Strategies, from simple to structure-aware"
     ],
     [
-     238.8,
-     "Writing chunks to Delta in Unity Catalog"
+     345.7,
+     "Sizing rules the exam checks"
     ],
     [
-     340.2,
-     "Writing chunks to Delta in Unity Catalog"
+     470.2,
+     "Writing chunks to Delta, step by step"
     ],
     [
-     368.9,
-     "Chunks to AI Search index with CDF (course 5857)"
+     877.2,
+     "Advanced chunking: search small, return big"
     ],
     [
-     417.8,
-     "Advanced chunking for better retrieval"
+     1092.0,
+     "Lakeside Health, fixed"
     ],
     [
-     519.4,
-     "Advanced chunking for better retrieval"
+     1167.1,
+     "Traps"
     ],
     [
-     530.3,
-     "Advanced chunking for better retrieval"
-    ],
-    [
-     549.9,
-     "Embed one text, retrieve another (course 5857)"
-    ],
-    [
-     588.6,
-     "ai_prep_search and the embed-versus-retrieve split (Academy)"
-    ],
-    [
-     640.6,
-     "ai_prep_search and the embed-versus-retrieve split (Academy)"
-    ],
-    [
-     672.6,
-     "Incremental RAG with Change Data Feed, and why deletes matter (course 5857)"
-    ],
-    [
-     722.9,
-     "Writing chunks and keeping the index in sync (Academy)"
-    ],
-    [
-     729.3,
-     "Writing chunks and keeping the index in sync (Academy)"
-    ],
-    [
-     807.7,
-     "Chunking strategies"
-    ],
-    [
-     848.6,
-     "Symptom to chunking fix"
-    ],
-    [
-     880.6,
-     "Chunking principles (course 5857)"
-    ],
-    [
-     916.5,
-     "Case study: Chunking a benefits handbook"
-    ],
-    [
-     976.8,
-     "Exam traps"
-    ],
-    [
-     1011.4,
-     "Key points"
-    ],
-    [
-     1070.7,
-     "Check yourself"
-    ],
-    [
-     1092.5,
-     "Check yourself"
-    ],
-    [
-     1113.3,
-     "Lesson complete"
+     1235.3,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 1267.7,
+   "seconds": 1547.8,
    "chapters": [
     [
      0.0,
-     "第 2.2 课：分块策略与将分块写入 Unity Catalog 中的 Delta"
+     "第 2.2 课：切块策略，以及把文本块写入 Delta"
     ],
     [
-     53.8,
-     "选择分块策略与大小"
+     78.5,
+     "本课在考试中的位置"
     ],
     [
-     148.5,
-     "选择分块策略与大小"
+     109.9,
+     "什么是文本块，以及核心的取舍"
     ],
     [
-     208.7,
-     "从文件到已同步索引：写入顺序"
+     183.6,
+     "从简单到感知结构的各种策略"
     ],
     [
-     266.8,
-     "把分块写入 Unity Catalog 中的 Delta"
+     409.9,
+     "考试会考的尺寸规则"
     ],
     [
-     376.6,
-     "把分块写入 Unity Catalog 中的 Delta"
+     548.9,
+     "一步一步把文本块写入 Delta"
     ],
     [
-     406.7,
-     "通过 CDF 把块同步到 AI Search 索引（5857 课程）"
+     1019.9,
+     "高级切块：小块搜索，大块返回"
     ],
     [
-     464.1,
-     "用高级分块改进检索"
+     1272.1,
+     "修好 Lakeside Health"
     ],
     [
-     572.7,
-     "用高级分块改进检索"
+     1361.0,
+     "陷阱"
     ],
     [
-     585.6,
-     "用高级分块改进检索"
-    ],
-    [
-     607.2,
-     "嵌入一种文本，检索另一种文本（5857 课程）"
-    ],
-    [
-     653.2,
-     "ai_prep_search 与“嵌入列/检索列”分离（Academy 课程）"
-    ],
-    [
-     716.0,
-     "ai_prep_search 与“嵌入列/检索列”分离（Academy 课程）"
-    ],
-    [
-     751.3,
-     "借助 Change Data Feed 的增量 RAG，以及为什么删除很重要（5857 课程）"
-    ],
-    [
-     809.1,
-     "写入块并保持索引同步（Academy 课程）"
-    ],
-    [
-     816.1,
-     "写入块并保持索引同步（Academy 课程）"
-    ],
-    [
-     906.3,
-     "分块策略"
-    ],
-    [
-     951.9,
-     "症状与分块修复"
-    ],
-    [
-     990.8,
-     "分块原则（5857 课程）"
-    ],
-    [
-     1031.8,
-     "案例：为福利手册分块"
-    ],
-    [
-     1102.2,
-     "考试陷阱"
-    ],
-    [
-     1141.0,
-     "要点回顾"
-    ],
-    [
-     1207.8,
-     "自我检测"
-    ],
-    [
-     1232.1,
-     "自我检测"
-    ],
-    [
-     1256.0,
-     "本课完成"
+     1439.2,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -2931,164 +2371,76 @@
  },
  "2.3": {
   "en": {
-   "seconds": 808.7,
+   "seconds": 1018.0,
    "chapters": [
     [
      0.0,
-     "Lesson 2.3: Retrieval evaluation and re-ranking"
+     "Lesson 2.3. Retrieval evaluation and re-ranking"
     ],
     [
-     45.9,
-     "Measuring retrieval"
+     62.4,
+     "Where this lesson fits on the exam"
     ],
     [
-     109.3,
-     "Measuring retrieval"
+     85.1,
+     "Measure retrieval separately"
     ],
     [
-     157.7,
-     "Measuring retrieval"
+     333.9,
+     "How search finds candidates: vectors, keywords, and fusion"
     ],
     [
-     185.9,
-     "Two-stage retrieval with evaluation"
+     458.2,
+     "Re-ranking: the second opinion"
     ],
     [
-     237.6,
-     "Re-ranking in the retrieval process"
+     727.3,
+     "Meridian, diagnosed"
     ],
     [
-     281.5,
-     "Re-ranking in the retrieval process"
+     849.9,
+     "Traps"
     ],
     [
-     367.1,
-     "Two-stage retrieval: recall then precision"
-    ],
-    [
-     405.9,
-     "Hybrid retrieval, RRF and the reranker in the Academy course"
-    ],
-    [
-     469.9,
-     "Hybrid retrieval, RRF and the reranker in the Academy course"
-    ],
-    [
-     490.2,
-     "Which retrieval metric answers which question"
-    ],
-    [
-     522.3,
-     "Retrieval metrics"
-    ],
-    [
-     566.2,
-     "Bi-encoder search vs cross-encoder re-ranker"
-    ],
-    [
-     606.3,
-     "Case study: Finding why a parts assistant gives wrong answers"
-    ],
-    [
-     671.4,
-     "Exam traps"
-    ],
-    [
-     709.1,
-     "Key points"
-    ],
-    [
-     755.1,
-     "Check yourself"
-    ],
-    [
-     779.0,
-     "Check yourself"
-    ],
-    [
-     798.5,
-     "Lesson complete"
+     926.7,
+     "If you remember only five things"
     ]
    ]
   },
   "zh": {
-   "seconds": 946.0,
+   "seconds": 1217.6,
    "chapters": [
     [
      0.0,
      "第 2.3 课：检索评估与重排序"
     ],
     [
-     53.4,
-     "衡量检索效果"
+     71.4,
+     "本课在考试中的位置"
     ],
     [
-     132.3,
-     "衡量检索效果"
+     92.8,
+     "把检索单独拿出来衡量"
     ],
     [
-     188.3,
-     "衡量检索效果"
+     390.3,
+     "搜索如何找出候选：向量、关键词与融合"
     ],
     [
-     221.3,
-     "带评估的两阶段检索"
+     549.4,
+     "重排序：请第二位专家再看一遍"
     ],
     [
-     281.9,
-     "检索过程中的重排序"
+     876.9,
+     "给 Meridian 下诊断"
     ],
     [
-     333.1,
-     "检索过程中的重排序"
+     1019.2,
+     "陷阱"
     ],
     [
-     432.7,
-     "两阶段检索：先召回后精排"
-    ],
-    [
-     477.8,
-     "Academy 课程中的混合检索、RRF 与重排器"
-    ],
-    [
-     549.1,
-     "Academy 课程中的混合检索、RRF 与重排器"
-    ],
-    [
-     574.1,
-     "哪个检索指标回答哪个问题"
-    ],
-    [
-     610.6,
-     "检索指标"
-    ],
-    [
-     666.0,
-     "双编码器搜索与交叉编码器重排序"
-    ],
-    [
-     718.2,
-     "案例：找出零件助手答错的原因"
-    ],
-    [
-     786.9,
-     "考试陷阱"
-    ],
-    [
-     830.7,
-     "要点回顾"
-    ],
-    [
-     883.8,
-     "自我检测"
-    ],
-    [
-     911.1,
-     "自我检测"
-    ],
-    [
-     934.3,
-     "本课完成"
+     1114.1,
+     "如果只记住五件事"
     ]
    ]
   },
@@ -3176,340 +2528,180 @@
  },
  "3.1": {
   "en": {
-   "seconds": 1971.1,
+   "seconds": 2297.1,
    "chapters": [
     [
      0.0,
-     "Lesson 3.1: Agent frameworks, MLflow and Genie"
+     "Lesson 3.1. Agent frameworks, MLflow, and Genie"
     ],
     [
-     56.6,
-     "Choosing an orchestration library"
+     80.8,
+     "Where this lesson fits on the exam"
     ],
     [
-     153.1,
-     "Choosing an orchestration library"
+     142.7,
+     "Why use a framework at all"
     ],
     [
-     184.8,
-     "Agent Framework lifecycle with a Genie subagent"
+     202.6,
+     "The framework tour"
     ],
     [
-     231.3,
-     "Building agents with MLflow and the Agent Framework"
+     462.4,
+     "Recap: choosing a framework"
     ],
     [
-     350.5,
-     "Building agents with MLflow and the Agent Framework"
+     491.3,
+     "The Agent Framework lifecycle"
     ],
     [
-     382.0,
-     "Supervisor and MCP-scoped workers (course 5856 demo)"
+     813.2,
+     "Quiz: a notebook that works, an endpoint that doesn't"
     ],
     [
-     431.7,
-     "Genie spaces in multi-agent systems"
+     870.0,
+     "Recap: the lifecycle"
     ],
     [
-     530.7,
-     "Genie spaces in multi-agent systems"
+     901.6,
+     "Genie: asking questions of tables"
     ],
     [
-     576.7,
-     "Prototype tool to governed MCP tool (course 5856)"
+     1187.0,
+     "Quiz: which worker?"
     ],
     [
-     631.4,
-     "Orchestration patterns in the OpenAI Agents SDK (Academy)"
+     1237.2,
+     "Recap: Genie"
     ],
     [
-     678.1,
-     "Orchestration patterns in the OpenAI Agents SDK (Academy)"
+     1269.5,
+     "Wiring several agents together"
     ],
     [
-     728.3,
-     "Orchestration patterns in the OpenAI Agents SDK (Academy)"
+     1438.7,
+     "Quiz: who talks to the user?"
     ],
     [
-     740.6,
-     "LLM-driven orchestration: handoffs vs agents-as-tools (course 5856)"
+     1484.8,
+     "Tools and M C P"
     ],
     [
-     783.8,
-     "Tools from prototype to governed MCP tool (Academy)"
+     1706.6,
+     "Quiz: one function inside an app"
     ],
     [
-     821.0,
-     "Tools from prototype to governed MCP tool (Academy)"
+     1768.9,
+     "The course demos, told as stories"
     ],
     [
-     849.7,
-     "Tools from prototype to governed MCP tool (Academy)"
+     1996.2,
+     "Two roads to production"
     ],
     [
-     885.5,
-     "Tools from prototype to governed MCP tool (Academy)"
+     2068.8,
+     "Traps"
     ],
     [
-     953.0,
-     "Code-driven orchestration: chain, parallel, feedback loop (course 5856)"
+     2123.9,
+     "Quiz: loops and approvals"
     ],
     [
-     997.4,
-     "Supervisor and workers, routing the SDK through Databricks (Academy)"
+     2205.4,
+     "If you remember only five things"
     ],
     [
-     1035.7,
-     "Supervisor and workers, routing the SDK through Databricks (Academy)"
-    ],
-    [
-     1047.4,
-     "Supervisor and workers, routing the SDK through Databricks (Academy)"
-    ],
-    [
-     1079.1,
-     "Supervisor and workers, routing the SDK through Databricks (Academy)"
-    ],
-    [
-     1093.5,
-     "Distributed tracing across a multi-agent run (course 5856)"
-    ],
-    [
-     1145.3,
-     "Genie as a tool versus Genie as a subagent (Academy)"
-    ],
-    [
-     1197.0,
-     "Genie as a tool versus Genie as a subagent (Academy)"
-    ],
-    [
-     1217.6,
-     "Genie as a tool versus Genie as a subagent (Academy)"
-    ],
-    [
-     1238.5,
-     "Two ways to use Genie in an agent system (course 5856)"
-    ],
-    [
-     1279.1,
-     "Which library?"
-    ],
-    [
-     1313.7,
-     "Ways to reach a Genie space"
-    ],
-    [
-     1351.1,
-     "Orchestration patterns (Academy 5856)"
-    ],
-    [
-     1401.5,
-     "Five orchestration patterns at a glance (course 5856)"
-    ],
-    [
-     1467.2,
-     "Single agent with the OpenAI Agents SDK, from @function_tool to MCP"
-    ],
-    [
-     1623.2,
-     "Single agent with the OpenAI Agents SDK, from @function_tool to MCP"
-    ],
-    [
-     1628.1,
-     "Multi-agent supervisor with handoffs and a unified trace"
-    ],
-    [
-     1763.0,
-     "Case study: One assistant for documents and numbers"
-    ],
-    [
-     1824.5,
-     "Exam traps"
-    ],
-    [
-     1866.9,
-     "Key points"
-    ],
-    [
-     1918.6,
-     "Check yourself"
-    ],
-    [
-     1939.0,
-     "Check yourself"
-    ],
-    [
-     1961.0,
-     "Lesson complete"
+     2268.9,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 2252.4,
+   "seconds": 2740.7,
    "chapters": [
     [
      0.0,
-     "第 3.1 课：智能体框架、MLflow 与 Genie"
+     "第 3.1 课 Agent 框架、MLflow 与 Genie"
     ],
     [
-     63.2,
-     "选择编排库"
+     96.7,
+     "这一课在考试中的位置"
     ],
     [
-     175.1,
-     "选择编排库"
+     160.8,
+     "为什么要用框架"
     ],
     [
-     205.5,
-     "带 Genie 子智能体的 Agent Framework 生命周期"
+     228.3,
+     "框架巡礼"
     ],
     [
-     256.8,
-     "用 MLflow 和 Agent Framework 构建智能体"
+     531.6,
+     "小结：怎么选框架"
     ],
     [
-     392.0,
-     "用 MLflow 和 Agent Framework 构建智能体"
+     562.9,
+     "Agent Framework 的生命周期"
     ],
     [
-     427.2,
-     "监督者与按 MCP 限定工具的工作者（5856 课程演示）"
+     944.6,
+     "小测验：notebook 能跑，端点不行"
     ],
     [
-     486.5,
-     "多智能体系统中的 Genie 空间"
+     1004.3,
+     "小结：生命周期"
     ],
     [
-     590.4,
-     "多智能体系统中的 Genie 空间"
+     1045.1,
+     "Genie：向数据表提问"
     ],
     [
-     639.0,
-     "原型工具到受治理的 MCP 工具（5856 课程）"
+     1390.7,
+     "小测验：该交给哪个 worker"
     ],
     [
-     692.5,
-     "OpenAI Agents SDK 中的编排模式（Academy 课程）"
+     1448.5,
+     "小结：Genie"
     ],
     [
-     746.8,
-     "OpenAI Agents SDK 中的编排模式（Academy 课程）"
+     1489.9,
+     "把多个 agent 串起来"
     ],
     [
-     801.5,
-     "OpenAI Agents SDK 中的编排模式（Academy 课程）"
+     1692.7,
+     "小测验：最后谁在跟用户说话"
     ],
     [
-     815.4,
-     "LLM 驱动编排：handoffs 与 agents-as-tools（5856 课程）"
+     1747.6,
+     "工具与 MCP"
     ],
     [
-     862.8,
-     "工具：从原型到受治理的 MCP 工具（Academy 课程）"
+     2023.2,
+     "小测验：应用里用一个函数"
     ],
     [
-     913.0,
-     "工具：从原型到受治理的 MCP 工具（Academy 课程）"
+     2101.8,
+     "用讲故事的方式过一遍课程演示"
     ],
     [
-     945.7,
-     "工具：从原型到受治理的 MCP 工具（Academy 课程）"
+     2384.1,
+     "通往生产的两条路"
     ],
     [
-     973.4,
-     "工具：从原型到受治理的 MCP 工具（Academy 课程）"
+     2472.4,
+     "陷阱"
     ],
     [
-     1053.9,
-     "代码驱动编排：链式、并行、反馈循环（5856 课程）"
+     2539.3,
+     "小测验：循环与审批"
     ],
     [
-     1104.0,
-     "监督者与工作者，以及让 SDK 经由 Databricks 路由（Academy 课程）"
+     2630.7,
+     "如果只记住五件事"
     ],
     [
-     1148.3,
-     "监督者与工作者，以及让 SDK 经由 Databricks 路由（Academy 课程）"
-    ],
-    [
-     1162.2,
-     "监督者与工作者，以及让 SDK 经由 Databricks 路由（Academy 课程）"
-    ],
-    [
-     1201.6,
-     "监督者与工作者，以及让 SDK 经由 Databricks 路由（Academy 课程）"
-    ],
-    [
-     1219.8,
-     "多智能体运行的分布式追踪（5856 课程）"
-    ],
-    [
-     1283.1,
-     "Genie 作为工具与 Genie 作为子智能体（Academy 课程）"
-    ],
-    [
-     1339.1,
-     "Genie 作为工具与 Genie 作为子智能体（Academy 课程）"
-    ],
-    [
-     1361.0,
-     "Genie 作为工具与 Genie 作为子智能体（Academy 课程）"
-    ],
-    [
-     1384.9,
-     "在智能体系统中使用 Genie 的两种方式（5856 课程）"
-    ],
-    [
-     1435.7,
-     "选择哪个库？"
-    ],
-    [
-     1477.6,
-     "访问 Genie 空间的方式"
-    ],
-    [
-     1523.4,
-     "编排模式（Academy 5856）"
-    ],
-    [
-     1579.0,
-     "五种编排模式一览（5856 课程）"
-    ],
-    [
-     1650.9,
-     "使用 OpenAI Agents SDK 构建单智能体：从 @function_tool 到 MCP"
-    ],
-    [
-     1831.1,
-     "使用 OpenAI Agents SDK 构建单智能体：从 @function_tool 到 MCP"
-    ],
-    [
-     1837.1,
-     "带 handoffs 和统一追踪的多智能体监督者"
-    ],
-    [
-     2008.7,
-     "案例：同时处理文档和数字的统一助手"
-    ],
-    [
-     2081.1,
-     "考试陷阱"
-    ],
-    [
-     2129.3,
-     "要点回顾"
-    ],
-    [
-     2190.3,
-     "自我检测"
-    ],
-    [
-     2214.4,
-     "自我检测"
-    ],
-    [
-     2240.7,
-     "本课完成"
+     2707.1,
+     "下一课"
     ]
    ]
   },
@@ -3685,172 +2877,148 @@
  },
  "3.2": {
   "en": {
-   "seconds": 823.8,
+   "seconds": 1328.8,
    "chapters": [
     [
      0.0,
-     "Lesson 3.2: Prompt augmentation and response shaping"
+     "Lesson 3.2. Prompt augmentation and response shaping"
     ],
     [
-     46.5,
-     "Augmenting a prompt from the user's input"
+     52.0,
+     "Where this lesson fits on the exam"
     ],
     [
-     139.2,
-     "Augmenting a prompt from the user's input"
+     100.4,
+     "Why retrieval exists at all"
     ],
     [
-     175.0,
-     "Augmenting the prompt from the user's input"
+     181.4,
+     "Reading the user's message like a detective"
     ],
     [
-     232.1,
-     "Moving a response from baseline to desired output"
+     367.8,
+     "Assembling the augmented prompt"
     ],
     [
-     309.0,
-     "Moving a response from baseline to desired output"
+     460.6,
+     "Quiz: the wrong country"
     ],
     [
-     322.6,
-     "Moving a response from baseline to desired output"
+     510.0,
+     "Recap: augmenting from the input"
     ],
     [
-     358.2,
-     "Why retrieval: LLM limits and the RAG loop (course 5857)"
+     537.2,
+     "From baseline to desired"
     ],
     [
-     395.0,
-     "Choosing chunking from evaluation results"
+     701.5,
+     "The diagnostic loop"
     ],
     [
-     453.7,
-     "Choosing chunking from evaluation results"
+     834.5,
+     "Quiz: four hundred words"
     ],
     [
-     501.2,
-     "Choosing chunking from evaluation results"
+     878.1,
+     "Recap: shaping the response"
     ],
     [
-     524.1,
-     "Baseline → desired output loop"
+     908.9,
+     "Choosing chunking with data"
     ],
     [
-     548.4,
-     "Baseline problem to prompt fix"
+     1095.5,
+     "Quiz: three chunk sizes"
     ],
     [
-     583.8,
-     "Reading chunking experiment results"
+     1158.4,
+     "Traps"
     ],
     [
-     620.9,
-     "Case study: Shaping answers for a telecom help bot"
+     1203.8,
+     "Quiz: too many changes"
     ],
     [
-     680.4,
-     "Exam traps"
+     1247.3,
+     "If you remember only five things"
     ],
     [
-     717.6,
-     "Key points"
-    ],
-    [
-     766.4,
-     "Check yourself"
-    ],
-    [
-     789.6,
-     "Check yourself"
-    ],
-    [
-     813.5,
-     "Lesson complete"
+     1301.4,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 924.8,
+   "seconds": 1548.0,
    "chapters": [
     [
      0.0,
-     "第 3.2 课：提示词增强与回复塑造"
+     "第 3.2 课 提示词增强与回答塑形"
     ],
     [
-     52.4,
-     "根据用户输入增强提示词"
+     65.0,
+     "这一课在考试中的位置"
     ],
     [
-     151.8,
-     "根据用户输入增强提示词"
+     116.5,
+     "为什么要检索"
     ],
     [
-     188.9,
-     "根据用户输入增强提示词"
+     216.6,
+     "像侦探一样读用户的消息"
     ],
     [
-     254.3,
-     "把回复从基线调整为期望输出"
+     434.1,
+     "组装增强后的提示词"
     ],
     [
-     333.5,
-     "把回复从基线调整为期望输出"
+     543.8,
+     "小测验：国家搞错了"
     ],
     [
-     347.9,
-     "把回复从基线调整为期望输出"
+     600.9,
+     "小结：根据输入做增强"
     ],
     [
-     385.2,
-     "为什么需要检索：LLM 的局限与 RAG 循环（5857 课程）"
+     631.8,
+     "从基线到期望输出"
     ],
     [
-     430.4,
-     "根据评估结果选择分块方式"
+     816.6,
+     "诊断循环"
     ],
     [
-     493.7,
-     "根据评估结果选择分块方式"
+     975.2,
+     "小测验：四百词的回答"
     ],
     [
-     549.0,
-     "根据评估结果选择分块方式"
+     1024.7,
+     "小结：塑造回答"
     ],
     [
-     573.9,
-     "从基线到理想输出的迭代"
+     1060.6,
+     "用数据来选分块方式"
     ],
     [
-     601.5,
-     "基线问题与提示词修复"
+     1277.7,
+     "小测验：三种分块大小"
     ],
     [
-     646.0,
-     "解读分块实验结果"
+     1347.7,
+     "陷阱"
     ],
     [
-     690.1,
-     "案例：为电信帮助机器人塑造回答"
+     1401.9,
+     "小测验：一次改太多"
     ],
     [
-     757.3,
-     "考试陷阱"
+     1453.9,
+     "如果只记住五件事"
     ],
     [
-     803.2,
-     "要点回顾"
-    ],
-    [
-     856.5,
-     "自我检测"
-    ],
-    [
-     884.0,
-     "自我检测"
-    ],
-    [
-     913.1,
-     "本课完成"
+     1517.4,
+     "下一课"
     ]
    ]
   },
@@ -3942,172 +3110,156 @@
  },
  "3.3": {
   "en": {
-   "seconds": 907.3,
+   "seconds": 1393.7,
    "chapters": [
     [
      0.0,
-     "Lesson 3.3: Selecting LLMs and embedding models"
+     "Lesson 3.3. Selecting LLMs and embedding models"
     ],
     [
-     45.2,
-     "Matching an LLM to the application"
+     67.5,
+     "Where this lesson fits on the exam"
     ],
     [
-     130.3,
-     "Matching an LLM to the application"
+     111.0,
+     "There is no best model"
     ],
     [
-     186.4,
-     "Selecting a model: constraints, then metrics"
+     275.6,
+     "Where models live on Databricks"
     ],
     [
-     224.7,
-     "Choosing an embedding model and context length"
+     356.0,
+     "Reading a model card"
     ],
     [
-     291.5,
-     "Choosing an embedding model and context length"
+     419.6,
+     "Quiz: research use only"
     ],
     [
-     350.2,
-     "Choosing an embedding model and context length"
+     463.4,
+     "Recap: choosing a language model"
     ],
     [
-     367.7,
-     "Embeddings and similarity search, step by step (course 5857)"
+     495.9,
+     "How embeddings work"
     ],
     [
-     405.5,
+     660.6,
+     "Quiz: the new query model"
+    ],
+    [
+     716.5,
+     "Embedding context length"
+    ],
+    [
+     929.3,
+     "Quiz: eighteen hundred tokens"
+    ],
+    [
+     977.7,
+     "Recap: embedding models"
+    ],
+    [
+     1008.0,
      "Choosing from experiment metrics"
     ],
     [
-     471.4,
-     "Choosing from experiment metrics"
+     1192.1,
+     "Quiz: constraints first"
     ],
     [
-     520.0,
-     "Choosing an LLM: requirement filters"
+     1243.0,
+     "Quiz: the fine-tuned model"
     ],
     [
-     557.9,
-     "Embedding model choices from the RAG course"
+     1281.4,
+     "Traps"
     ],
     [
-     613.8,
-     "LLM hosting options on Databricks"
+     1319.0,
+     "If you remember only five things"
     ],
     [
-     656.1,
-     "Embedding model choice"
-    ],
-    [
-     688.9,
-     "Case study: Choosing models for a bilingual support agent"
-    ],
-    [
-     756.7,
-     "Exam traps"
-    ],
-    [
-     790.1,
-     "Key points"
-    ],
-    [
-     844.4,
-     "Check yourself"
-    ],
-    [
-     874.2,
-     "Check yourself"
-    ],
-    [
-     896.9,
-     "Lesson complete"
+     1367.6,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1014.1,
+   "seconds": 1588.1,
    "chapters": [
     [
      0.0,
-     "第 3.3 课：选择 LLM 与嵌入模型"
+     "第 3.3 课 选择语言模型和嵌入模型"
     ],
     [
-     51.5,
-     "让 LLM 与应用相匹配"
+     69.6,
+     "这一课在考试中的位置"
     ],
     [
-     149.7,
-     "让 LLM 与应用相匹配"
+     112.3,
+     "没有最好的模型"
     ],
     [
-     213.4,
-     "选择模型：先约束，后指标"
+     307.4,
+     "模型在 Databricks 上住在哪里"
     ],
     [
-     255.2,
-     "选择嵌入模型与上下文长度"
+     399.3,
+     "读懂模型卡片"
     ],
     [
-     331.8,
-     "选择嵌入模型与上下文长度"
+     474.0,
+     "小测验：仅限研究使用"
     ],
     [
-     398.1,
-     "选择嵌入模型与上下文长度"
+     525.1,
+     "小结：选择语言模型"
     ],
     [
-     415.6,
-     "嵌入与相似度搜索逐步讲解（5857 课程）"
+     560.2,
+     "嵌入是怎么工作的"
     ],
     [
-     457.3,
-     "根据实验指标做选择"
+     751.4,
+     "小测验：换了查询模型"
     ],
     [
-     530.0,
-     "根据实验指标做选择"
+     817.2,
+     "嵌入模型的上下文长度"
     ],
     [
-     586.7,
-     "选择 LLM：需求筛选"
+     1058.6,
+     "小测验：1800 个 token"
     ],
     [
-     631.1,
-     "RAG 课程中的嵌入模型选择"
+     1114.6,
+     "小结：嵌入模型"
     ],
     [
-     691.0,
-     "Databricks 上的 LLM 部署选项"
+     1151.3,
+     "用实验指标做选择"
     ],
     [
-     739.5,
-     "嵌入模型选择"
+     1363.8,
+     "小测验：先看约束"
     ],
     [
-     776.8,
-     "案例：为双语客服智能体选择模型"
+     1414.8,
+     "小测验：微调后的模型"
     ],
     [
-     850.6,
-     "考试陷阱"
+     1461.0,
+     "陷阱"
     ],
     [
-     889.3,
-     "要点回顾"
+     1503.7,
+     "如果只记住五件事"
     ],
     [
-     947.8,
-     "自我检测"
-    ],
-    [
-     975.6,
-     "自我检测"
-    ],
-    [
-     1002.3,
-     "本课完成"
+     1559.3,
+     "下一课"
     ]
    ]
   },
@@ -4199,188 +3351,124 @@
  },
  "3.4": {
   "en": {
-   "seconds": 953.6,
+   "seconds": 1246.2,
    "chapters": [
     [
      0.0,
-     "Lesson 3.4: Response quality, safety and guardrails"
+     "Lesson 3.4. Response quality, safety and guardrails"
     ],
     [
-     45.7,
-     "Reviewing responses for quality and safety"
+     59.2,
+     "Where this lesson fits on the exam"
     ],
     [
-     104.8,
-     "Reviewing responses for quality and safety"
+     91.9,
+     "Reading responses like an editor"
     ],
     [
-     144.4,
-     "Reviewing responses for quality and safety"
+     376.7,
+     "Quiz: the obedient bot"
     ],
     [
-     171.3,
-     "Guardrails around an agent and the eval-monitor loop"
+     418.8,
+     "Recap: naming the issue"
     ],
     [
-     229.1,
-     "Implementing guardrails"
+     450.7,
+     "Guardrails, layer by layer"
     ],
     [
-     331.8,
-     "Implementing guardrails"
+     670.5,
+     "Quiz: masking without code"
     ],
     [
-     363.0,
-     "Layered guardrails around an LLM app"
+     718.5,
+     "Quiz: the sunscreen problem"
     ],
     [
-     398.0,
+     759.9,
+     "Recap: guardrails"
+    ],
+    [
+     794.3,
      "Evaluation versus monitoring"
     ],
     [
-     451.9,
-     "Evaluation versus monitoring"
+     1061.7,
+     "Quiz: telling the phases apart"
     ],
     [
-     505.4,
-     "Evaluation versus monitoring"
+     1107.5,
+     "Traps"
     ],
     [
-     528.3,
-     "Name the issue from the example"
+     1149.7,
+     "If you remember only five things"
     ],
     [
-     566.9,
-     "Evaluation vs monitoring, as the Academy draws it"
-    ],
-    [
-     591.0,
-     "Evaluation vs monitoring, as the Academy draws it"
-    ],
-    [
-     645.3,
-     "Evaluation vs monitoring"
-    ],
-    [
-     692.5,
-     "Guardrail layers"
-    ],
-    [
-     740.1,
-     "Case study: Hardening a public pharmacy assistant"
-    ],
-    [
-     806.5,
-     "Exam traps"
-    ],
-    [
-     841.7,
-     "Key points"
-    ],
-    [
-     900.3,
-     "Check yourself"
-    ],
-    [
-     921.0,
-     "Check yourself"
-    ],
-    [
-     943.2,
-     "Lesson complete"
+     1214.7,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1060.6,
+   "seconds": 1434.7,
    "chapters": [
     [
      0.0,
-     "第 3.4 课：回复质量、安全与护栏"
+     "第 3.4 课 回答质量、安全与护栏"
     ],
     [
-     50.4,
-     "审查回复的质量与安全"
+     74.7,
+     "这一课在考试中的位置"
     ],
     [
-     113.2,
-     "审查回复的质量与安全"
+     105.1,
+     "像编辑一样审读回答"
     ],
     [
-     155.4,
-     "审查回复的质量与安全"
+     439.1,
+     "小测验：太听话的机器人"
     ],
     [
-     185.1,
-     "智能体周围的护栏与评估-监控闭环"
+     487.1,
+     "小结：说出问题的名字"
     ],
     [
-     249.8,
-     "实施护栏"
+     520.9,
+     "护栏，一层一层来"
     ],
     [
-     365.0,
-     "实施护栏"
+     767.0,
+     "小测验：不改代码做掩码"
     ],
     [
-     401.0,
-     "LLM 应用的分层防护"
+     823.7,
+     "小测验：防晒霜问题"
     ],
     [
-     439.4,
+     871.8,
+     "小结：护栏"
+    ],
+    [
+     910.8,
      "评估与监控"
     ],
     [
-     503.2,
-     "评估与监控"
+     1227.5,
+     "小测验：区分两个阶段"
     ],
     [
-     560.1,
-     "评估与监控"
+     1278.8,
+     "陷阱"
     ],
     [
-     585.4,
-     "从示例中识别问题"
+     1326.2,
+     "如果只记住五件事"
     ],
     [
-     625.7,
-     "Academy 课程对评估与监控的划分"
-    ],
-    [
-     651.6,
-     "Academy 课程对评估与监控的划分"
-    ],
-    [
-     715.3,
-     "评估与监控"
-    ],
-    [
-     762.4,
-     "护栏层级"
-    ],
-    [
-     815.7,
-     "案例：加固面向公众的药房助手"
-    ],
-    [
-     892.1,
-     "考试陷阱"
-    ],
-    [
-     932.5,
-     "要点回顾"
-    ],
-    [
-     997.9,
-     "自我检测"
-    ],
-    [
-     1021.1,
-     "自我检测"
-    ],
-    [
-     1048.8,
-     "本课完成"
+     1400.0,
+     "下一课"
     ]
    ]
   },
@@ -4480,196 +3568,148 @@
  },
  "4.1": {
   "en": {
-   "seconds": 1020.1,
+   "seconds": 1414.9,
    "chapters": [
     [
      0.0,
-     "Lesson 4.1: Chains, pyfunc models and Unity Catalog registration"
+     "Lesson 4.1. Chains, pyfunc models and Unity Catalog registration"
     ],
     [
-     50.0,
-     "Coding a simple chain"
+     52.9,
+     "Where this lesson fits on the exam"
     ],
     [
-     68.1,
-     "Coding a simple chain"
+     96.0,
+     "What a chain is"
     ],
     [
-     98.5,
-     "Coding a simple chain"
+     234.8,
+     "The pyfunc wrapper"
     ],
     [
-     127.7,
-     "From chain code to a registered, servable model"
+     392.2,
+     "Quiz: where does the logic live?"
     ],
     [
-     188.7,
-     "A pyfunc model with pre- and post-processing"
+     441.4,
+     "The six elements of a RAG application"
     ],
     [
-     214.3,
-     "A pyfunc model with pre- and post-processing"
+     621.8,
+     "Quiz: unrelated chunks"
     ],
     [
-     220.7,
-     "A pyfunc model with pre- and post-processing"
+     667.8,
+     "Recap: chains and elements"
     ],
     [
-     271.4,
-     "An agent as a model vs an agent as an application (course 5855)"
+     699.6,
+     "Logging with models from code"
     ],
     [
-     325.0,
-     "The basic elements of a RAG application"
+     768.3,
+     "Registering to Unity Catalog"
     ],
     [
-     422.0,
-     "From chain code to a governed UC model"
+     882.2,
+     "Quiz: the correct registration"
     ],
     [
-     454.1,
-     "Logging with MLflow and registering to Unity Catalog"
+     927.5,
+     "Quiz: the import error"
     ],
     [
-     470.5,
-     "Logging with MLflow and registering to Unity Catalog"
+     967.0,
+     "Any framework, one interface"
     ],
     [
-     538.4,
-     "From any framework to a deployable agent (Academy)"
+     1158.5,
+     "An agent as a model, or as an application"
     ],
     [
-     643.9,
-     "RAG elements and what breaks without them"
+     1283.6,
+     "Traps"
     ],
     [
-     702.8,
-     "Workspace registry vs Unity Catalog"
+     1329.3,
+     "If you remember only five things"
     ],
     [
-     745.6,
-     "Model Serving vs Databricks Apps for agents (course 5855)"
-    ],
-    [
-     807.2,
-     "Case study: Packaging a warranty-claims assistant"
-    ],
-    [
-     870.8,
-     "Exam traps"
-    ],
-    [
-     912.4,
-     "Key points"
-    ],
-    [
-     965.3,
-     "Check yourself"
-    ],
-    [
-     988.7,
-     "Check yourself"
-    ],
-    [
-     1010.1,
-     "Lesson complete"
+     1385.3,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1148.6,
+   "seconds": 1662.7,
    "chapters": [
     [
      0.0,
-     "第 4.1 课：链、pyfunc 模型与 Unity Catalog 注册"
+     "第 4.1 课 链、pyfunc 模型与 Unity Catalog 注册"
     ],
     [
-     56.9,
-     "编写简单的链"
+     68.3,
+     "这一课在考试中的位置"
     ],
     [
-     78.3,
-     "编写简单的链"
+     109.2,
+     "什么是链"
     ],
     [
-     113.2,
-     "编写简单的链"
+     272.7,
+     "pyfunc 外壳"
     ],
     [
-     145.4,
-     "从链代码到可部署的已注册模型"
+     459.0,
+     "小测验：逻辑放在哪"
     ],
     [
-     205.3,
-     "带前处理和后处理的 pyfunc 模型"
+     514.7,
+     "RAG 应用的六个要素"
     ],
     [
-     236.3,
-     "带前处理和后处理的 pyfunc 模型"
+     720.5,
+     "小测验：不相关的文本块"
     ],
     [
-     242.5,
-     "带前处理和后处理的 pyfunc 模型"
+     774.6,
+     "小结：链和要素"
     ],
     [
-     296.8,
-     "把智能体当作模型 vs 当作应用（5855 课程）"
+     811.0,
+     "用 models from code 记录模型"
     ],
     [
-     358.5,
-     "RAG 应用的基本要素"
+     893.9,
+     "注册到 Unity Catalog"
     ],
     [
-     467.3,
-     "从链代码到受治理的 UC 模型"
+     1032.8,
+     "小测验：正确的注册方式"
     ],
     [
-     504.9,
-     "用 MLflow 记录并注册到 Unity Catalog"
+     1089.0,
+     "小测验：导入错误"
     ],
     [
-     525.7,
-     "用 MLflow 记录并注册到 Unity Catalog"
+     1137.1,
+     "任何框架，同一个接口"
     ],
     [
-     603.4,
-     "从任意框架到可部署的智能体（Academy 课程）"
+     1366.2,
+     "agent 是模型，还是应用"
     ],
     [
-     720.7,
-     "RAG 要素及缺失后果"
+     1514.3,
+     "陷阱"
     ],
     [
-     785.2,
-     "工作区注册表与 Unity Catalog"
+     1566.5,
+     "如果只记住五件事"
     ],
     [
-     833.5,
-     "智能体部署：Model Serving 与 Databricks Apps（5855 课程）"
-    ],
-    [
-     902.7,
-     "案例：打包保修索赔助手"
-    ],
-    [
-     980.3,
-     "考试陷阱"
-    ],
-    [
-     1028.5,
-     "要点回顾"
-    ],
-    [
-     1085.0,
-     "自我检测"
-    ],
-    [
-     1112.7,
-     "自我检测"
-    ],
-    [
-     1136.9,
-     "本课完成"
+     1630.3,
+     "下一课"
     ]
    ]
   },
@@ -4773,244 +3813,140 @@
  },
  "4.3": {
   "en": {
-   "seconds": 1183.3,
+   "seconds": 1423.0,
    "chapters": [
     [
      0.0,
-     "Lesson 4.3: Model Serving, Foundation Model APIs and batch ai_query()"
+     "Lesson 4.3. Model Serving, Foundation Model APIs and batch ai query"
     ],
     [
-     53.4,
-     "Serving an LLM application with Foundation Model APIs"
+     59.1,
+     "Where this lesson fits on the exam"
     ],
     [
-     125.9,
-     "Serving an LLM application with Foundation Model APIs"
+     91.6,
+     "Model Serving and the Foundation Model APIs"
     ],
     [
-     170.5,
-     "How a served agent reaches its resources"
+     259.8,
+     "Quiz: a few dozen requests"
     ],
     [
-     220.6,
-     "Controlling access from serving endpoints"
+     307.3,
+     "How a serving endpoint gets permission"
     ],
     [
-     328.1,
-     "Controlling access from serving endpoints"
+     502.1,
+     "Quiz: only my rows"
     ],
     [
-     351.7,
-     "Resource injection in a Databricks App (course 5855)"
+     548.4,
+     "Quiz: enabling passthrough"
     ],
     [
-     401.9,
-     "Batch inference with ai_query()"
+     583.0,
+     "Recap: serving and access"
     ],
     [
-     431.4,
-     "Batch inference with ai_query()"
+     616.5,
+     "Batch inference with ai query"
     ],
     [
-     490.9,
-     "Batch inference with ai_query()"
+     782.6,
+     "Quiz: five million reviews"
     ],
     [
-     507.6,
-     "From workspace endpoints to UC model services (course 5856)"
+     826.2,
+     "Agent as a model, or agent as an app"
     ],
     [
-     549.8,
-     "Agent as a model versus agent as an app (Academy)"
+     1028.9,
+     "Wiring an app: three files"
     ],
     [
-     614.3,
-     "Agent as a model versus agent as an app (Academy)"
+     1226.8,
+     "Quiz: the missing grant"
     ],
     [
-     667.4,
-     "Anatomy of a Databricks App and what its service principal is granted (course 5855)"
+     1268.1,
+     "Traps"
     ],
     [
-     718.8,
-     "Controlling access: service principal and resource injection (Academy)"
+     1324.4,
+     "If you remember only five things"
     ],
     [
-     725.4,
-     "Controlling access: service principal and resource injection (Academy)"
-    ],
-    [
-     728.4,
-     "Controlling access: service principal and resource injection (Academy)"
-    ],
-    [
-     731.5,
-     "Controlling access: service principal and resource injection (Academy)"
-    ],
-    [
-     749.8,
-     "Controlling access: service principal and resource injection (Academy)"
-    ],
-    [
-     781.3,
-     "Unity Gateway between the app, its judges and the models (course 5855)"
-    ],
-    [
-     828.6,
-     "Serving options"
-    ],
-    [
-     881.3,
-     "Agent authentication methods"
-    ],
-    [
-     916.1,
-     "Model Serving vs Databricks Apps for agents (Academy 5855)"
-    ],
-    [
-     971.4,
-     "Case study: A claims agent and a backlog"
-    ],
-    [
-     1032.9,
-     "Exam traps"
-    ],
-    [
-     1076.4,
-     "Key points"
-    ],
-    [
-     1131.5,
-     "Check yourself"
-    ],
-    [
-     1153.2,
-     "Check yourself"
-    ],
-    [
-     1173.0,
-     "Lesson complete"
+     1384.4,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1368.6,
+   "seconds": 1726.2,
    "chapters": [
     [
      0.0,
-     "第 4.3 课：Model Serving、Foundation Model API 与批量 ai_query()"
+     "第 4.3 课 Model Serving、Foundation Model API 与批量 ai query"
     ],
     [
-     64.6,
-     "使用 Foundation Model API 部署 LLM 应用"
+     72.8,
+     "这一课在考试中的位置"
     ],
     [
-     146.3,
-     "使用 Foundation Model API 部署 LLM 应用"
+     106.1,
+     "Model Serving 与 Foundation Model API"
     ],
     [
-     196.8,
-     "已部署智能体如何访问资源"
+     312.8,
+     "小测验：每天几十个请求"
     ],
     [
-     248.5,
-     "控制服务端点的资源访问"
+     368.7,
+     "服务端点怎样获得权限"
     ],
     [
-     369.6,
-     "控制服务端点的资源访问"
+     605.6,
+     "小测验：只看我的行"
     ],
     [
-     397.1,
-     "Databricks App 中的资源注入（5855 课程）"
+     660.0,
+     "小测验：开启透传"
     ],
     [
-     453.0,
-     "使用 ai_query() 进行批量推理"
+     699.8,
+     "小结：服务与访问"
     ],
     [
-     487.0,
-     "使用 ai_query() 进行批量推理"
+     741.0,
+     "用 ai query 做批量推理"
     ],
     [
-     558.6,
-     "使用 ai_query() 进行批量推理"
+     940.9,
+     "小测验：500 万条评论"
     ],
     [
-     575.8,
-     "从工作区端点到 UC 模型服务（5856 课程）"
+     992.8,
+     "agent 当作模型，还是当作应用"
     ],
     [
-     626.6,
-     "智能体作为模型与智能体作为应用（Academy 课程）"
+     1244.7,
+     "给应用接线：三个文件"
     ],
     [
-     701.2,
-     "智能体作为模型与智能体作为应用（Academy 课程）"
+     1487.0,
+     "小测验：缺了哪项授权"
     ],
     [
-     767.7,
-     "Databricks App 的构成及其服务主体获得的权限（5855 课程）"
+     1539.0,
+     "常见陷阱"
     ],
     [
-     825.2,
-     "访问控制：服务主体与资源注入（Academy 课程）"
+     1609.7,
+     "如果只记住五件事"
     ],
     [
-     833.2,
-     "访问控制：服务主体与资源注入（Academy 课程）"
-    ],
-    [
-     836.2,
-     "访问控制：服务主体与资源注入（Academy 课程）"
-    ],
-    [
-     839.2,
-     "访问控制：服务主体与资源注入（Academy 课程）"
-    ],
-    [
-     858.1,
-     "访问控制：服务主体与资源注入（Academy 课程）"
-    ],
-    [
-     895.6,
-     "Unity Gateway 位于应用、评审器与模型之间（5855 课程）"
-    ],
-    [
-     951.7,
-     "服务方式"
-    ],
-    [
-     1013.5,
-     "智能体认证方式"
-    ],
-    [
-     1051.6,
-     "智能体部署：Model Serving 与 Databricks Apps（Academy 5855）"
-    ],
-    [
-     1114.0,
-     "案例：理赔智能体与积压工单"
-    ],
-    [
-     1188.9,
-     "考试陷阱"
-    ],
-    [
-     1242.6,
-     "要点回顾"
-    ],
-    [
-     1306.6,
-     "自我检测"
-    ],
-    [
-     1332.6,
-     "自我检测"
-    ],
-    [
-     1356.9,
-     "本课完成"
+     1681.1,
+     "下一课预告"
     ]
    ]
   },
@@ -5138,284 +4074,172 @@
  },
  "4.2": {
   "en": {
-   "seconds": 1764.0,
+   "seconds": 2067.2,
    "chapters": [
     [
      0.0,
-     "Lesson 4.2: Vector Search (AI Search): concepts, indexes and sizing"
+     "Lesson 4.2. Vector Search, now AI Search: concepts, indexes and sizing"
     ],
     [
-     51.2,
-     "The building blocks and the name change"
+     57.2,
+     "Where this lesson fits on the exam"
     ],
     [
-     131.0,
-     "The building blocks and the name change"
+     90.4,
+     "The name change and the four building blocks"
     ],
     [
-     165.2,
-     "Vector Search process map: from chunks to cited answers"
+     293.5,
+     "Two index types"
     ],
     [
-     208.2,
-     "Delta Sync index versus Direct Vector Access index"
+     460.8,
+     "Creating and querying an index"
     ],
     [
-     312.7,
-     "Governance across the retrieval pipeline (course 5857)"
+     668.9,
+     "Quiz: before you create"
     ],
     [
-     347.0,
-     "Creating and querying an index in code"
+     702.1,
+     "Recap: components and code"
     ],
     [
-     410.0,
-     "Creating and querying an index in code"
+     736.3,
+     "Sizing: standard versus storage-optimized"
     ],
     [
-     465.5,
-     "Creating and querying an index in code"
+     895.2,
+     "Quiz: seconds-fresh"
     ],
     [
-     486.2,
-     "Search modes: vector, keyword, hybrid (course 5857)"
+     949.5,
+     "Quiz: eight hundred million"
     ],
     [
-     521.9,
-     "Sizing: standard versus storage-optimized endpoints"
+     991.8,
+     "Hybrid search, full text, and the reranker"
     ],
     [
-     617.2,
-     "Sizing: standard versus storage-optimized endpoints"
+     1193.2,
+     "Quiz: the part number"
     ],
     [
-     643.9,
-     "Genie Agent retrieval: attach a volume, Lakebase does the search (course 5857)"
+     1236.9,
+     "Recap: sizing and search modes"
     ],
     [
-     711.3,
-     "Hybrid search, full-text search and the reranker"
+     1272.8,
+     "Governance and managed versus custom RAG"
     ],
     [
-     748.1,
-     "Hybrid search, full-text search and the reranker"
+     1424.1,
+     "Lakebase and Lakebase Search"
     ],
     [
-     798.2,
-     "Lakebase Search: two extensions, one hybrid ranking (course 5857)"
+     1823.8,
+     "Quiz: tickets in Postgres"
     ],
     [
-     835.4,
-     "AI Search under the hood: embeddings, HNSW and three index types (Academy)"
+     1868.4,
+     "Quiz: keywords only"
     ],
     [
-     927.5,
-     "AI Search under the hood: embeddings, HNSW and three index types (Academy)"
+     1920.7,
+     "Traps"
     ],
     [
-     974.6,
-     "What happens when you create an AI Search index (course 5857)"
+     1982.7,
+     "If you remember only five things"
     ],
     [
-     1036.4,
-     "AI Search versus Lakebase Search (Academy)"
-    ],
-    [
-     1091.5,
-     "AI Search versus Lakebase Search (Academy)"
-    ],
-    [
-     1133.9,
-     "AI Search versus Lakebase Search (Academy)"
-    ],
-    [
-     1208.6,
-     "Three ways to provide embeddings to an AI Search index (course 5857)"
-    ],
-    [
-     1270.4,
-     "Inside lakebase_ann: IVF partitions and the tuning knobs (course 5857 appendix)"
-    ],
-    [
-     1326.9,
-     "Endpoint types"
-    ],
-    [
-     1377.3,
-     "Index types"
-    ],
-    [
-     1416.0,
-     "Providing embeddings to AI Search (Academy 5857)"
-    ],
-    [
-     1455.7,
-     "AI Search vs Lakebase Search, full comparison (course 5857)"
-    ],
-    [
-     1529.8,
-     "Case study: Parts search for a national retailer"
-    ],
-    [
-     1601.1,
-     "Exam traps"
-    ],
-    [
-     1651.2,
-     "Key points"
-    ],
-    [
-     1709.0,
-     "Check yourself"
-    ],
-    [
-     1735.8,
-     "Check yourself"
-    ],
-    [
-     1753.9,
-     "Lesson complete"
+     2040.6,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 1987.1,
+   "seconds": 2414.8,
    "chapters": [
     [
      0.0,
-     "第 4.2 课：Vector Search（AI Search）：概念、索引与规格选择"
+     "第 4.2 课 Vector Search，也就是现在的 AI Search：概念、索引与选型"
     ],
     [
-     58.6,
-     "组成部分与名称变化"
+     67.9,
+     "这一课在考试中的位置"
     ],
     [
-     159.8,
-     "组成部分与名称变化"
+     99.9,
+     "改名，以及四个基本组件"
     ],
     [
-     200.6,
-     "Vector Search 流程图：从分块到带引用的回答"
+     346.6,
+     "两种索引类型"
     ],
     [
-     248.7,
-     "Delta Sync 索引与 Direct Vector Access 索引"
+     534.5,
+     "创建和查询索引"
     ],
     [
-     370.1,
-     "检索管道中的治理（5857 课程）"
+     774.4,
+     "小测验：创建之前"
     ],
     [
-     406.6,
-     "用代码创建和查询索引"
+     811.5,
+     "小结：组件和代码"
     ],
     [
-     477.1,
-     "用代码创建和查询索引"
+     852.3,
+     "选型：STANDARD 还是 storage optimized"
     ],
     [
-     541.5,
-     "用代码创建和查询索引"
+     1028.1,
+     "小测验：秒级新鲜"
     ],
     [
-     565.4,
-     "搜索模式：向量、关键词、混合（5857 课程）"
+     1089.7,
+     "小测验：8 亿个嵌入"
     ],
     [
-     607.9,
-     "规格选择：标准型与存储优化型端点"
+     1139.1,
+     "混合检索、全文检索和重排序"
     ],
     [
-     711.6,
-     "规格选择：标准型与存储优化型端点"
+     1384.4,
+     "小测验：零件号"
     ],
     [
-     740.0,
-     "Genie Agent 检索：挂载卷，由 Lakebase 完成搜索（5857 课程）"
+     1436.1,
+     "小结：选型和搜索模式"
     ],
     [
-     816.9,
-     "混合搜索、全文搜索与重排器"
+     1477.8,
+     "治理，以及托管 RAG 与自建 RAG"
     ],
     [
-     859.9,
-     "混合搜索、全文搜索与重排器"
+     1651.0,
+     "Lakebase 与 Lakebase Search"
     ],
     [
-     915.4,
-     "Lakebase Search：两个扩展，一个混合排序（5857 课程）"
+     2123.8,
+     "小测验：Postgres 里的工单"
     ],
     [
-     957.2,
-     "AI Search 原理：嵌入、HNSW 与三种索引类型（Academy 课程）"
+     2181.2,
+     "小测验：只要关键词"
     ],
     [
-     1056.1,
-     "AI Search 原理：嵌入、HNSW 与三种索引类型（Academy 课程）"
+     2245.5,
+     "陷阱"
     ],
     [
-     1105.8,
-     "创建 AI Search 索引时发生了什么（5857 课程）"
+     2315.1,
+     "如果只记住五件事"
     ],
     [
-     1181.2,
-     "AI Search 与 Lakebase Search 对比（Academy 课程）"
-    ],
-    [
-     1245.1,
-     "AI Search 与 Lakebase Search 对比（Academy 课程）"
-    ],
-    [
-     1290.6,
-     "AI Search 与 Lakebase Search 对比（Academy 课程）"
-    ],
-    [
-     1372.1,
-     "为 AI Search 索引提供向量的三种方式（5857 课程）"
-    ],
-    [
-     1440.2,
-     "lakebase_ann 内部：IVF 分区与调优参数（5857 课程附录）"
-    ],
-    [
-     1501.7,
-     "端点类型"
-    ],
-    [
-     1557.6,
-     "索引类型"
-    ],
-    [
-     1599.5,
-     "为 AI Search 提供嵌入（Academy 5857）"
-    ],
-    [
-     1644.6,
-     "AI Search 与 Lakebase Search 全面对比（5857 课程）"
-    ],
-    [
-     1726.0,
-     "案例：全国零售商的零件搜索"
-    ],
-    [
-     1805.9,
-     "考试陷阱"
-    ],
-    [
-     1862.5,
-     "要点回顾"
-    ],
-    [
-     1925.7,
-     "自我检测"
-    ],
-    [
-     1954.8,
-     "自我检测"
-    ],
-    [
-     1975.4,
-     "本课完成"
+     2383.5,
+     "下一课"
     ]
    ]
   },
@@ -5563,124 +4387,124 @@
  },
  "b01": {
   "en": {
-   "seconds": 535.2,
+   "seconds": 1270.1,
    "chapters": [
     [
      0.0,
-     "The big picture: how Databricks fits together"
+     "Databricks one-oh-one, lesson one. The big picture"
     ],
     [
-     28.4,
+     46.8,
      "One building, one basement"
     ],
     [
-     84.9,
-     "Three layers you will see everywhere"
+     170.2,
+     "Three containers: account, workspace, metastore"
     ],
     [
-     113.8,
-     "Account, workspace, metastore"
+     314.7,
+     "Quiz: the missing notebook"
     ],
     [
-     160.9,
-     "Who manages what"
-    ],
-    [
-     183.0,
+     360.0,
      "Control plane and compute plane"
     ],
     [
-     238.9,
-     "The app switcher: five front doors"
+     518.1,
+     "Five front doors"
     ],
     [
-     296.0,
-     "The sidebar in neighborhoods"
+     645.0,
+     "Reading the sidebar"
     ],
     [
-     338.2,
-     "Three questions that decode any feature"
+     757.4,
+     "Workspace objects and catalog objects"
     ],
     [
-     368.7,
-     "Workspace objects vs catalog objects"
+     852.4,
+     "Who uses what"
     ],
     [
-     412.5,
-     "The sidebar as one flow"
+     936.2,
+     "Why the names keep changing"
     ],
     [
-     446.8,
-     "Why names keep changing"
+     1070.2,
+     "Your first hour, click by click"
     ],
     [
-     482.4,
-     "Check yourself"
+     1147.0,
+     "Traps"
     ],
     [
-     502.9,
-     "Recap"
+     1196.2,
+     "If you remember only five things"
+    ],
+    [
+     1248.7,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 627.4,
+   "seconds": 1495.3,
    "chapters": [
     [
      0.0,
-     "全景图：Databricks 是如何组合在一起的"
+     "Databricks 101 第一课：全景图"
     ],
     [
-     36.8,
+     59.2,
      "一栋楼，一个地下室"
     ],
     [
-     100.7,
-     "处处可见的三层结构"
+     204.6,
+     "三个容器：账户、工作区、metastore"
     ],
     [
-     133.6,
-     "账户、工作区、元存储"
+     374.5,
+     "小测验：看不到的笔记本"
     ],
     [
-     184.6,
-     "谁管理什么"
+     426.6,
+     "控制平面和计算平面"
     ],
     [
-     211.0,
-     "控制平面与计算平面"
+     609.1,
+     "五扇前门"
     ],
     [
-     276.5,
-     "应用切换器：五扇前门"
+     758.8,
+     "读懂侧边栏"
     ],
     [
-     343.3,
-     "按街区读侧边栏"
+     899.7,
+     "工作区对象和 catalog 对象"
     ],
     [
-     391.5,
-     "三个问题，解码任何功能"
+     1000.4,
+     "谁用什么"
     ],
     [
-     430.2,
-     "工作区对象与目录对象"
+     1100.1,
+     "名字为什么总在变"
     ],
     [
-     479.8,
-     "把侧边栏看成一条流程"
+     1261.6,
+     "你的第一个小时，一步一步点"
     ],
     [
-     522.3,
-     "为什么名字总在变"
+     1356.1,
+     "陷阱"
     ],
     [
-     566.5,
-     "自我检测"
+     1414.5,
+     "如果只记住五件事"
     ],
     [
-     591.0,
-     "回顾"
+     1472.4,
+     "接下来"
     ]
    ]
   },
@@ -5748,92 +4572,92 @@
  },
  "b02": {
   "en": {
-   "seconds": 325.6,
+   "seconds": 875.1,
    "chapters": [
     [
      0.0,
-     "Finding things: Workspace, Recents, Discover, Marketplace"
+     "Databricks one-oh-one, lesson two. Finding things"
     ],
     [
-     22.0,
-     "Workspace: a file system for work"
+     43.7,
+     "The Workspace: a file system for work"
     ],
     [
-     70.4,
+     167.2,
      "Getting around fast"
     ],
     [
-     101.5,
-     "Git folders: from notebook to production"
+     248.4,
+     "Git folders: where real code lives"
     ],
     [
-     141.1,
-     "Discover: a curated shop window"
+     391.2,
+     "Discover: the shop window for data"
     ],
     [
-     183.6,
-     "Marketplace and OpenSharing"
+     488.3,
+     "Marketplace, OpenSharing and Clean Rooms"
     ],
     [
-     224.2,
-     "The Genie family"
+     638.0,
+     "Genie Code, and the Genie family"
     ],
     [
-     257.3,
-     "Common confusions"
+     759.7,
+     "Traps"
     ],
     [
-     284.8,
-     "Check yourself"
+     805.5,
+     "If you remember only five things"
     ],
     [
-     301.0,
-     "Recap"
+     854.4,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 386.2,
+   "seconds": 1056.7,
    "chapters": [
     [
      0.0,
-     "找东西：Workspace、Recents、Discover、Marketplace"
+     "Databricks 101 第二课：找东西"
     ],
     [
-     29.2,
-     "Workspace：存放工作的文件系统"
+     54.7,
+     "Workspace：工作的文件系统"
     ],
     [
-     86.7,
-     "快速导航"
+     206.4,
+     "快速穿梭"
     ],
     [
-     123.3,
-     "Git 文件夹：从 Notebook 到生产"
+     300.6,
+     "Git 文件夹：真正的代码住在这里"
     ],
     [
-     167.5,
-     "Discover：精选橱窗"
+     476.2,
+     "Discover：数据的橱窗"
     ],
     [
-     215.6,
-     "Marketplace 与 OpenSharing"
+     592.3,
+     "Marketplace、OpenSharing 和 Clean Rooms"
     ],
     [
-     262.7,
-     "Genie 家族"
+     773.6,
+     "Genie Code 和 Genie 家族"
     ],
     [
-     304.7,
-     "常见困惑"
+     919.9,
+     "陷阱"
     ],
     [
-     337.1,
-     "自我检测"
+     975.5,
+     "如果只记住五件事"
     ],
     [
-     357.0,
-     "回顾"
+     1033.8,
+     "接下来"
     ]
    ]
   },
@@ -5885,124 +4709,108 @@
  },
  "b03": {
   "en": {
-   "seconds": 442.8,
+   "seconds": 1055.2,
    "chapters": [
     [
      0.0,
-     "Unity Catalog: catalogs, schemas, tables, permissions"
+     "Databricks one-oh-one, lesson three. Unity Catalog"
     ],
     [
-     24.9,
-     "Before and after Unity Catalog"
+     40.7,
+     "Why Unity Catalog exists"
     ],
     [
-     60.2,
-     "The hierarchy"
+     146.0,
+     "The hierarchy: a library"
     ],
     [
-     104.3,
-     "Five kinds of table-like objects"
+     307.6,
+     "Managed or external: who owns the files?"
     ],
     [
-     139.6,
-     "Managed vs external"
+     421.5,
+     "How GRANT really works"
     ],
     [
-     170.7,
-     "Reaching external data safely"
+     577.1,
+     "Catalog Explorer, tab by tab"
     ],
     [
-     203.3,
-     "How a SELECT is authorized"
+     669.8,
+     "Designing catalogs and schemas"
     ],
     [
-     237.7,
-     "Grants in SQL"
-    ],
-    [
-     266.4,
-     "Catalog Explorer tabs"
-    ],
-    [
-     310.3,
-     "Designing with bronze, silver, gold"
-    ],
-    [
-     340.4,
+     761.3,
      "What a table really is"
     ],
     [
-     372.1,
-     "Common confusions"
+     863.6,
+     "Building the aviation home"
     ],
     [
-     396.0,
-     "Check yourself"
+     932.3,
+     "Traps"
     ],
     [
-     412.9,
-     "Recap"
+     979.4,
+     "If you remember only five things"
+    ],
+    [
+     1036.1,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 514.7,
+   "seconds": 1250.1,
    "chapters": [
     [
      0.0,
-     "Unity Catalog：目录、模式、表与权限"
+     "Databricks 101 第三课：Unity Catalog"
     ],
     [
-     30.3,
-     "Unity Catalog 前后对比"
+     49.8,
+     "为什么会有 Unity Catalog"
     ],
     [
-     70.2,
-     "层级结构"
+     167.1,
+     "层级：一座图书馆"
     ],
     [
-     119.1,
-     "五种类表对象"
+     350.3,
+     "托管还是外部：文件归谁管？"
     ],
     [
-     156.2,
-     "托管与外部"
+     491.5,
+     "GRANT 到底怎么运作"
     ],
     [
-     191.1,
-     "安全地访问外部数据"
+     687.3,
+     "Catalog Explorer，一个标签页一个标签页地看"
     ],
     [
-     229.2,
-     "一次 SELECT 如何被授权"
+     800.1,
+     "设计 catalog 和 schema"
     ],
     [
-     272.5,
-     "用 SQL 授权"
+     909.7,
+     "一张表到底是什么"
     ],
     [
-     307.2,
-     "Catalog Explorer 标签页"
+     1028.2,
+     "给航空数据安个家"
     ],
     [
-     360.0,
-     "用铜、银、金层设计"
+     1108.8,
+     "陷阱"
     ],
     [
-     395.2,
-     "表的本质"
+     1166.4,
+     "如果只记住五件事"
     ],
     [
-     432.3,
-     "常见困惑"
-    ],
-    [
-     460.0,
-     "自我检测"
-    ],
-    [
-     480.9,
-     "回顾"
+     1229.4,
+     "接下来"
     ]
    ]
   },
@@ -6070,108 +4878,108 @@
  },
  "b04": {
   "en": {
-   "seconds": 339.5,
+   "seconds": 963.5,
    "chapters": [
     [
      0.0,
-     "Compute and SQL warehouses: the engines"
+     "Databricks one-oh-one, lesson four. The engines"
     ],
     [
-     21.1,
-     "Every kind of compute"
+     41.7,
+     "Why there are so many kinds of compute"
     ],
     [
-     59.8,
+     163.0,
      "Inside a cluster"
     ],
     [
-     101.5,
-     "All-purpose vs job compute"
+     269.2,
+     "The costly mistake: all-purpose versus job compute"
     ],
     [
-     134.6,
+     389.2,
      "Access modes and their old names"
     ],
     [
-     168.1,
-     "SQL warehouse types"
+     456.1,
+     "SQL warehouses"
     ],
     [
-     197.7,
-     "Sizing a warehouse"
+     606.2,
+     "Pools, policies and the bill"
     ],
     [
-     225.6,
-     "Pools, policies and cost"
+     696.1,
+     "Choosing compute"
     ],
     [
-     253.6,
-     "Decision tree"
+     791.2,
+     "Cutting the hackathon bill"
     ],
     [
-     279.6,
-     "Many engines, one data layer"
+     850.2,
+     "Traps"
     ],
     [
-     299.1,
-     "Check yourself"
+     891.9,
+     "If you remember only five things"
     ],
     [
-     313.1,
-     "Recap"
+     941.6,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 399.6,
+   "seconds": 1121.3,
    "chapters": [
     [
      0.0,
-     "Compute 与 SQL 仓库：引擎"
+     "Databricks 101 第四课：引擎"
     ],
     [
-     25.3,
-     "每一种计算资源"
+     50.0,
+     "为什么计算有这么多种"
     ],
     [
-     69.6,
+     188.5,
      "集群内部"
     ],
     [
-     117.9,
-     "通用计算与作业计算"
+     307.8,
+     "代价最高的错误：通用计算和作业计算"
     ],
     [
-     156.6,
-     "访问模式及其旧名"
+     448.9,
+     "访问模式和它们的旧名字"
     ],
     [
-     191.4,
-     "SQL 仓库类型"
+     524.5,
+     "SQL warehouse"
     ],
     [
-     226.8,
-     "设置仓库规格"
+     699.1,
+     "资源池、策略和账单"
     ],
     [
-     261.6,
-     "池、策略与成本"
+     806.0,
+     "怎样挑选计算"
     ],
     [
-     294.7,
-     "决策树"
+     920.1,
+     "给黑客松的账单瘦身"
     ],
     [
-     324.7,
-     "多种引擎，一个数据层"
+     989.0,
+     "陷阱"
     ],
     [
-     349.8,
-     "自我检测"
+     1034.6,
+     "如果只记住五件事"
     ],
     [
-     369.2,
-     "回顾"
+     1095.2,
+     "接下来"
     ]
    ]
   },
@@ -6231,116 +5039,108 @@
  },
  "b05": {
   "en": {
-   "seconds": 352.1,
+   "seconds": 1038.1,
    "chapters": [
     [
      0.0,
-     "Data engineering with Lakeflow"
+     "Databricks one-oh-one, lesson five. Data engineering with Lakeflow"
     ],
     [
-     15.0,
-     "The Lakeflow family"
+     44.8,
+     "Lakeflow: four products, four sidebar items"
     ],
     [
-     53.8,
-     "Ingest, transform, orchestrate, observe"
+     136.6,
+     "Every way data gets in"
     ],
     [
-     79.8,
-     "Choosing an ingestion method"
+     269.1,
+     "Pipelines: declare the tables"
     ],
     [
-     114.6,
-     "A pipeline in SQL"
+     412.0,
+     "Jobs: orchestrating tasks"
     ],
     [
-     142.9,
-     "Streaming table vs materialized view"
-    ],
-    [
-     167.5,
-     "Anatomy of a job"
-    ],
-    [
-     202.5,
+     572.0,
      "Runs: the logbook"
     ],
     [
-     242.5,
-     "Visual Data Prep"
+     702.8,
+     "Visual Data Prep: pipelines without code"
     ],
     [
-     270.0,
-     "Bundles: everything as code"
+     788.3,
+     "From clicks to code: bundles"
     ],
     [
-     290.5,
-     "Common confusions"
+     853.3,
+     "Automating the aviation data"
     ],
     [
-     311.7,
-     "Check yourself"
+     919.0,
+     "Traps"
     ],
     [
-     325.2,
-     "Recap"
+     962.3,
+     "If you remember only five things"
+    ],
+    [
+     1018.4,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 407.8,
+   "seconds": 1194.5,
    "chapters": [
     [
      0.0,
-     "用 Lakeflow 做数据工程"
+     "Databricks 101 第五课：用 Lakeflow 做数据工程"
     ],
     [
-     18.8,
-     "Lakeflow 家族"
+     52.0,
+     "Lakeflow：四个产品，四个侧边栏入口"
     ],
     [
-     63.9,
-     "摄取、转换、编排、观察"
+     160.3,
+     "数据进来的各种方式"
     ],
     [
-     93.2,
-     "选择摄取方式"
+     308.1,
+     "管道：声明你要的表"
     ],
     [
-     132.8,
-     "用 SQL 写管道"
+     469.2,
+     "作业：编排任务"
     ],
     [
-     165.6,
-     "流式表与物化视图"
+     649.3,
+     "Runs：日志本"
     ],
     [
-     192.5,
-     "作业的结构"
+     798.2,
+     "Visual Data Prep：不写代码的管道"
     ],
     [
-     231.7,
-     "Runs：日志簿"
+     899.6,
+     "从点鼠标到写代码：bundle"
     ],
     [
-     278.7,
-     "可视化数据准备"
+     978.9,
+     "把航空数据自动化"
     ],
     [
-     310.6,
-     "Bundle：一切皆代码"
+     1055.7,
+     "陷阱"
     ],
     [
-     335.8,
-     "常见困惑"
+     1108.4,
+     "如果只记住五件事"
     ],
     [
-     360.2,
-     "自我检测"
-    ],
-    [
-     376.7,
-     "回顾"
+     1173.3,
+     "接下来"
     ]
    ]
   },
@@ -6404,116 +5204,108 @@
  },
  "b06": {
   "en": {
-   "seconds": 349.0,
+   "seconds": 1107.1,
    "chapters": [
     [
      0.0,
-     "SQL and analytics"
+     "Databricks one-oh-one, lesson six. SQL and analytics"
     ],
     [
-     16.2,
-     "Desk, filing cabinet, logbook"
+     47.4,
+     "The Lakehouse group: where analysts live"
     ],
     [
-     48.0,
-     "Reading Query History"
+     202.7,
+     "Query History: the flight recorder"
     ],
     [
-     85.2,
-     "From gold table to every answer"
+     347.7,
+     "Dashboards: the newspaper front page"
     ],
     [
-     110.7,
-     "Building an AI/BI dashboard"
+     501.6,
+     "Alerts: the smoke detector"
     ],
     [
-     147.5,
-     "An alert, step by step"
+     596.6,
+     "Genie Agents: the analyst who never sleeps"
     ],
     [
-     172.7,
-     "How a Genie Agent answers"
+     764.3,
+     "Metric views: one definition of the truth"
     ],
     [
-     212.5,
-     "Curating a good Genie Agent"
+     844.4,
+     "Outside tools"
     ],
     [
-     246.0,
-     "Metric views: one definition"
+     909.2,
+     "Scenario: on-time performance three ways"
     ],
     [
-     266.4,
-     "Dashboard, Genie Agent or alert?"
+     991.4,
+     "Traps"
     ],
     [
-     281.7,
-     "Common confusions"
+     1032.6,
+     "If you remember only five things"
     ],
     [
-     305.4,
-     "Check yourself"
-    ],
-    [
-     320.4,
-     "Recap"
+     1087.7,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 409.2,
+   "seconds": 1290.2,
    "chapters": [
     [
      0.0,
-     "SQL 与分析"
+     "Databricks 101 第六课：SQL 与分析"
     ],
     [
-     19.4,
-     "办公桌、文件柜、日志簿"
+     53.3,
+     "Lakehouse 分组：分析师的家"
     ],
     [
-     55.5,
-     "阅读 Query History"
+     238.3,
+     "Query History：飞行记录仪"
     ],
     [
-     98.8,
-     "从金层表到各种答案"
+     408.4,
+     "仪表板：报纸头版"
     ],
     [
-     130.7,
-     "构建 AI/BI 仪表板"
+     584.8,
+     "告警：烟雾报警器"
     ],
     [
-     173.4,
-     "逐步拆解一个告警"
+     693.6,
+     "Genie Agents：从不睡觉的分析师"
     ],
     [
-     202.4,
-     "Genie Agent 如何回答"
+     890.3,
+     "指标视图：唯一的真相定义"
     ],
     [
-     247.9,
-     "配置一个好的 Genie Agent"
+     985.0,
+     "外部工具"
     ],
     [
-     288.1,
-     "指标视图：唯一口径"
+     1059.1,
+     "场景：用三种方式交付准点表现"
     ],
     [
-     312.0,
-     "仪表板、Genie Agent 还是告警？"
+     1157.0,
+     "陷阱"
     ],
     [
-     330.1,
-     "常见困惑"
+     1208.2,
+     "如果只记住五件事"
     ],
     [
-     358.2,
-     "自我检测"
-    ],
-    [
-     376.9,
-     "回顾"
+     1268.9,
+     "下一课"
     ]
    ]
   },
@@ -6577,124 +5369,116 @@
  },
  "b07": {
   "en": {
-   "seconds": 438.3,
+   "seconds": 1201.0,
    "chapters": [
     [
      0.0,
-     "AI and ML"
+     "Databricks one-oh-one, lesson seven. A I and machine learning"
     ],
     [
-     20.9,
-     "The AI/ML assembly line"
+     49.1,
+     "One assembly line"
     ],
     [
-     54.2,
-     "Playground: try before you build"
+     156.3,
+     "Playground: the prototype shop"
     ],
     [
-     89.0,
-     "Three ways to build an agent"
+     232.1,
+     "Agents: two roads"
     ],
     [
-     124.9,
-     "AI Gateway's three names"
+     400.9,
+     "The gateway: the security office"
     ],
     [
-     159.0,
-     "Unity Gateway in the middle"
+     505.1,
+     "Experiments: the test track"
     ],
     [
-     197.1,
-     "Experiments: MLflow remembers everything"
+     626.4,
+     "Features: the prep kitchen"
     ],
     [
-     240.3,
-     "Features: reusable inputs"
+     723.5,
+     "Models: the showroom"
     ],
     [
-     271.4,
-     "Models in Unity Catalog"
+     839.4,
+     "Serving and A I Search"
     ],
     [
-     297.1,
-     "What a serving endpoint can host"
+     983.2,
+     "Scenario: the flight-delay helper"
     ],
     [
-     329.6,
-     "AI Search (formerly Vector Search)"
+     1058.7,
+     "Traps"
     ],
     [
-     361.1,
-     "Common confusions"
+     1115.3,
+     "If you remember only five things"
     ],
     [
-     387.9,
-     "Check yourself"
-    ],
-    [
-     403.9,
-     "Recap"
+     1182.4,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 510.9,
+   "seconds": 1429.7,
    "chapters": [
     [
      0.0,
-     "AI 与机器学习"
+     "Databricks 101 第七课：AI 与机器学习"
     ],
     [
-     23.2,
-     "AI/ML 装配线"
+     60.3,
+     "一条流水线"
     ],
     [
-     63.0,
-     "Playground：先试再建"
+     188.4,
+     "Playground：样车车间"
     ],
     [
-     103.4,
-     "构建智能体的三种方式"
+     282.8,
+     "Agents：两条路"
     ],
     [
-     145.9,
-     "AI Gateway 的三个名字"
+     493.3,
+     "网关：安保室"
     ],
     [
-     185.1,
-     "居中的 Unity Gateway"
+     617.6,
+     "Experiments：测试跑道"
     ],
     [
-     228.2,
-     "Experiments：MLflow 记住一切"
+     763.5,
+     "Features：备菜间"
     ],
     [
-     279.2,
-     "Features：可复用的输入"
+     873.3,
+     "Models：展厅"
     ],
     [
-     315.4,
-     "Unity Catalog 中的模型"
+     1010.7,
+     "Serving 与 AI Search"
     ],
     [
-     346.4,
-     "服务端点可以托管什么"
+     1179.1,
+     "场景：航班延误助手"
     ],
     [
-     383.5,
-     "AI Search（原 Vector Search）"
+     1266.1,
+     "陷阱"
     ],
     [
-     419.1,
-     "常见困惑"
+     1332.7,
+     "如果只记住五件事"
     ],
     [
-     451.0,
-     "自我检测"
-    ],
-    [
-     469.8,
-     "回顾"
+     1408.8,
+     "下一课"
     ]
    ]
   },
@@ -6762,108 +5546,100 @@
  },
  "b08": {
   "en": {
-   "seconds": 345.3,
+   "seconds": 989.6,
    "chapters": [
     [
      0.0,
-     "The app switcher"
+     "Databricks one-oh-one, lesson eight. The app switcher"
     ],
     [
-     16.9,
-     "Five apps, one catalog"
+     39.2,
+     "Five doors, one building"
     ],
     [
-     55.3,
-     "Genie One: the business front door"
+     142.8,
+     "Genie One: the reception desk"
     ],
     [
-     79.5,
-     "OLTP vs OLAP"
+     237.3,
+     "Lakebase: the shop counter"
     ],
     [
-     105.2,
-     "Lakebase in six facts"
+     445.2,
+     "Reading your Database Projects page"
     ],
     [
-     144.7,
-     "Project → branch → compute"
+     586.9,
+     "Databricks Apps: the shop window"
     ],
     [
-     183.4,
-     "Databricks Apps, end to end"
+     707.4,
+     "Lakewatch: the security guard"
     ],
     [
-     222.4,
-     "Lakewatch: agentic SIEM"
+     792.4,
+     "Scenario: the gate-agent app"
     ],
     [
-     257.6,
-     "One picture to remember"
+     863.1,
+     "Traps"
     ],
     [
-     278.8,
-     "Common confusions"
+     913.2,
+     "If you remember only five things"
     ],
     [
-     304.7,
-     "Check yourself"
-    ],
-    [
-     319.5,
-     "Recap"
+     973.6,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 401.9,
+   "seconds": 1188.6,
    "chapters": [
     [
      0.0,
-     "应用切换器"
+     "Databricks 101 第八课：应用切换器"
     ],
     [
-     19.7,
-     "五个应用，一个目录"
+     48.6,
+     "五扇门，一栋楼"
     ],
     [
-     65.7,
-     "Genie One：业务前门"
+     172.1,
+     "Genie One：酒店前台"
     ],
     [
-     95.9,
-     "OLTP 与 OLAP"
+     287.2,
+     "Lakebase：收银柜台"
     ],
     [
-     124.8,
-     "Lakebase 六个要点"
+     539.9,
+     "读懂你的 Database Projects 页面"
     ],
     [
-     168.5,
-     "项目 → 分支 → 计算"
+     707.2,
+     "Databricks Apps：橱窗"
     ],
     [
-     213.0,
-     "Databricks Apps 全流程"
+     852.3,
+     "Lakewatch：保安"
     ],
     [
-     260.3,
-     "Lakewatch：智能体化 SIEM"
+     954.2,
+     "场景：登机口应用"
     ],
     [
-     300.2,
-     "一幅图记住它们"
+     1035.7,
+     "陷阱"
     ],
     [
-     323.1,
-     "常见困惑"
+     1100.1,
+     "如果只记住五件事"
     ],
     [
-     354.2,
-     "自我检测"
-    ],
-    [
-     372.4,
-     "回顾"
+     1169.6,
+     "下一课"
     ]
    ]
   },
@@ -6923,100 +5699,116 @@
  },
  "b09": {
   "en": {
-   "seconds": 256.9,
+   "seconds": 1024.0,
    "chapters": [
     [
      0.0,
-     "End-to-end workflows"
+     "Databricks one-oh-one, lesson nine. End-to-end workflows"
     ],
     [
-     12.6,
-     "Land → govern → transform → use → operate"
+     33.4,
+     "One skeleton"
     ],
     [
-     35.3,
-     "Journey 1: CSV to dashboard and Genie"
+     116.7,
+     "Journey one: from an emailed file to a dashboard and Genie"
     ],
     [
-     69.7,
-     "Journey 2: classic ML"
+     255.1,
+     "Journey two: a classic model, from features to an endpoint"
     ],
     [
-     95.4,
-     "Journey 3: a RAG agent"
+     356.4,
+     "Journey three: an agent that reads the manuals"
     ],
     [
-     127.8,
-     "Journey 4: the gate-agent app"
+     496.6,
+     "Journey four: the gate-agent app"
     ],
     [
-     152.4,
-     "Four journeys reuse each other"
+     581.2,
+     "Operating it all"
     ],
     [
-     173.9,
-     "Where to look when something breaks"
+     707.7,
+     "When something breaks"
     ],
     [
-     196.2,
-     "I want to… → use…"
+     759.8,
+     "The decision guide"
     ],
     [
-     222.2,
-     "Check yourself"
+     851.8,
+     "Plan your first real project"
     ],
     [
-     234.5,
-     "Recap"
+     908.1,
+     "Traps"
+    ],
+    [
+     944.7,
+     "If you remember only five things"
+    ],
+    [
+     1005.9,
+     "What's next"
     ]
    ]
   },
   "zh": {
-   "seconds": 298.2,
+   "seconds": 1219.4,
    "chapters": [
     [
      0.0,
-     "端到端工作流"
+     "Databricks 101 第九课：端到端工作流"
     ],
     [
-     16.3,
-     "落地 → 治理 → 转换 → 使用 → 运维"
+     44.5,
+     "一副骨架"
     ],
     [
-     41.6,
-     "旅程 1：CSV 到仪表板和 Genie"
+     140.4,
+     "旅程一：从邮件里的文件到仪表板和 Genie"
     ],
     [
-     81.5,
-     "旅程 2：经典机器学习"
+     306.1,
+     "旅程二：经典模型，从特征到端点"
     ],
     [
-     110.6,
-     "旅程 3：RAG 智能体"
+     423.6,
+     "旅程三：会读手册的智能体"
     ],
     [
-     149.1,
-     "旅程 4：登机口人员应用"
+     595.8,
+     "旅程四：登机口应用"
     ],
     [
-     177.6,
-     "四条旅程相互复用"
+     696.2,
+     "把一切运营好"
     ],
     [
-     201.6,
-     "出问题时去哪里看"
+     844.5,
+     "出了问题怎么办"
     ],
     [
-     227.4,
-     "我想要…… → 用……"
+     903.1,
+     "决策指南"
     ],
     [
-     257.6,
-     "自我检测"
+     1016.2,
+     "规划你的第一个真实项目"
     ],
     [
-     272.9,
-     "回顾"
+     1087.8,
+     "陷阱"
+    ],
+    [
+     1130.0,
+     "如果只记住五件事"
+    ],
+    [
+     1198.3,
+     "下一课"
     ]
    ]
   },
@@ -7072,84 +5864,108 @@
  },
  "b10": {
   "en": {
-   "seconds": 257.0,
+   "seconds": 958.6,
    "chapters": [
     [
      0.0,
-     "History and the rename decoder"
+     "Databricks one-oh-one, lesson ten. History and the rename decoder"
     ],
     [
-     13.6,
-     "Thirteen years of layers"
+     50.4,
+     "Five eras in thirteen years"
     ],
     [
-     66.0,
-     "Decoder: data and pipelines"
+     193.1,
+     "The decoder: SQL and Genie names"
     ],
     [
-     98.1,
-     "Decoder: analytics and AI"
+     290.6,
+     "The decoder: pipelines, A I and the rest"
     ],
     [
-     132.9,
-     "Name families"
+     408.4,
+     "Twenty twenty-six, month by month"
     ],
     [
-     164.3,
-     "Legacy you will still meet"
+     473.8,
+     "Name families: read the prefix"
     ],
     [
-     194.7,
-     "Staying current"
+     599.8,
+     "Legacy things you'll still meet"
     ],
     [
-     219.5,
-     "Check yourself"
+     696.6,
+     "How to stay current"
     ],
     [
-     231.7,
-     "The whole course in one slide"
+     755.7,
+     "Scenario: decode the old runbook"
+    ],
+    [
+     809.8,
+     "Traps"
+    ],
+    [
+     851.7,
+     "If you remember only five things"
+    ],
+    [
+     924.3,
+     "The end of the series"
     ]
    ]
   },
   "zh": {
-   "seconds": 297.1,
+   "seconds": 1135.7,
    "chapters": [
     [
      0.0,
-     "历史与改名解码器"
+     "Databricks 101 第十课：历史与改名对照"
     ],
     [
-     15.5,
-     "十三年的层层叠加"
+     62.3,
+     "十三年，五个时代"
     ],
     [
-     71.2,
-     "解码器：数据与管道"
+     230.7,
+     "对照表：SQL 和 Genie 的名字"
     ],
     [
-     108.0,
-     "解码器：分析与 AI"
+     350.6,
+     "对照表：管道、AI 和其他"
     ],
     [
-     149.7,
-     "名称家族"
+     489.0,
+     "2026 年，逐月回顾"
     ],
     [
-     184.9,
-     "你仍会遇到的旧版"
+     564.6,
+     "名字家族：看前缀"
     ],
     [
-     220.7,
-     "跟上变化"
+     714.7,
+     "你仍会遇到的旧版功能"
     ],
     [
-     251.9,
-     "自我检测"
+     831.3,
+     "怎样跟上变化"
     ],
     [
-     267.8,
-     "一页讲完整个课程"
+     903.8,
+     "场景：破译那份旧运维手册"
+    ],
+    [
+     967.1,
+     "陷阱"
+    ],
+    [
+     1017.2,
+     "如果只记住五件事"
+    ],
+    [
+     1094.7,
+     "系列结束"
     ]
    ]
   },

@@ -1,0 +1,203 @@
+== ch00 | 第 4.3 课 Model Serving、Foundation Model API 与批量 ai query
+
+[p001]
+第 4.3 课，Model Serving、Foundation Model API，以及用 ai query 做批量推理。
+
+[p002]
+有一家保险公司，我们叫它 Atlas 保险。它正在上线一个理赔 agent。这个 agent 会调用大语言模型，检索保单索引，还会运行一个读取理赔记录的 Unity Catalog 函数。有一条规则没得商量：每位理赔员只能看到自己所在地区的理赔。与此同时，分析团队提了一个听起来差不多、其实完全不同的需求：给 300 万份历史理赔，每份写一句话摘要。
+
+[p003]
+这两个需求要用的是完全不同的机器。第一个是在线服务，身份规则必须严谨，权限设错一步，得州的理赔员就能看到缅因州的理赔。第二个是一个巨大的夜间任务，没有人在等结果，可方法选错了，可能要跑好几个星期，还花一大笔钱。这一课要教你分清这两类工作，并把每一类都做对。
+
+== ch01 | 这一课在考试中的位置
+
+[p004]
+这一课属于组装与部署领域，覆盖三个考点。考点 4.3.1：控制访问，也就是控制模型服务端点对各类资源的访问。考点 4.3.2：识别如何利用 Foundation Model API 来服务一个大语言模型应用。考点 4.3.3：识别批量推理类的工作负载，并恰当地使用 ai query。
+
+== ch02 | Model Serving 与 Foundation Model API
+
+[p005]
+Model Serving，以前叫 Mosaic AI Model Serving，是一个无服务器层，把模型和 agent 暴露成 REST 端点，也就是可以通过网络调用的地址。一个典型的 RAG agent 会涉及好几个端点。agent 端点，就是你记录下来的 chain 或 agent 本身。它调用的大语言模型端点。还有 Vector Search 背后的嵌入端点。想象一家餐厅：负责点单的服务员，负责炒菜的大厨，负责切菜的帮厨。每个人都是一个独立的岗位。
+
+[p006]
+大语言模型这一块，你很少需要自己托管权重。Foundation Model API 提供由 Databricks 托管的模型：开源模型，比如 Llama、GPT-OSS 和 Qwen；嵌入模型，比如 GTE 和 BGE；还有合作伙伴的模型。它主要有两种模式。第一种是按 token 付费。这些端点是预先配置好的，在每个支持的工作区里本来就存在。不用任何设置，没有闲置成本，按 token 计费。它最适合开发、原型和流量起伏不定的场景，就像按量计费的手机套餐。另外还有一个优先级档位，给对延迟敏感的请求用。
+
+[p007]
+第二种模式是预配置吞吐量。你需要自己创建一个端点，拥有专属容量和性能保证，可以按需使用，也可以按期限预留。微调过的模型或者自定义权重必须用它；流量大而且稳定的生产环境，或者有合规要求时，也推荐用它。这就是合约套餐：不管用不用，容量的钱都得付，但它保证一直在那儿。
+
+[p008]
+还有两个邻居把版图补全。外部模型通过一个 Databricks 端点，把请求转给第三方提供商，比如 OpenAI 或 Anthropic，这样凭证和治理都集中管理。自定义模型端点则可以服务任何 MLflow 模型，包括你自己写的 pyfunc chain 或 agent。
+
+[p009]
+大多数 Foundation Model API 端点都兼容 OpenAI。也就是说，agent 可以用标准的 OpenAI 客户端，把地址指向你的工作区，调用 chat completions create，并传入模型名；也可以用 MLflow 的 Deployments 客户端；或者用框架封装，比如 ChatDatabricks，它直接连接 Databricks 的服务端点。就连 Knowledge Assistant 的服务端点，也可以用 OpenAI 客户端以编程方式调用。
+
+[p010]
+要把 agent 部署到 Model Serving 上，先用 MLflow 记录它，再注册到 Unity Catalog，然后调用 agents 点 deploy。这会创建 agent 端点，并自动接好推理表、追踪和 Review App。整个过程只是一次函数调用，所以 Model Serving 很适合快速做原型，也适合已有的部署。
+
+== ch03 | 小测验：每天几十个请求
+
+[p011]
+小测验。一个原型聊天机器人每天只有几十个请求。哪种大语言模型服务方式最划算？选项 A：预配置吞吐量，按期限预留。选项 B：按 token 付费的 Foundation Model API。选项 C：一个 GPU 自定义模型端点。选项 D：在夜间任务里跑 ai query。
+
+[pause 5]
+
+[p012]
+答案是 B，按 token 付费。它没有闲置成本，也不用设置，最适合流量低而且不稳定的情况。为每天几十个请求预留容量，就像为了每周去一趟超市而包下一整辆大巴。
+
+== ch04 | 服务端点怎样获得权限
+
+[p013]
+考点 4.3.1。agent 端点要调用别的东西：大语言模型端点、Vector Search 索引、Unity Catalog 函数、Genie 空间、SQL 仓库、数据表、Lakebase。这个端点凭什么去碰它们？Databricks 提供三种方法，而且可以按资源混合使用。
+
+[p014]
+第一种，也是默认的一种，叫自动认证透传。记录 agent 的时候，你在 log model 的 resources 参数里列出它的依赖。每种资源都有对应的类：DatabricksServingEndpoint、DatabricksVectorSearchIndex、DatabricksFunction，通常 agent 用到的每个工具对应一个，还有 DatabricksGenieSpace、DatabricksSQLWarehouse、DatabricksTable、DatabricksUCConnection 和 DatabricksLakebase。
+
+[p015]
+部署时，Databricks 会为这个模型版本创建一个服务主体，它恰好能访问这些资源，多一个都不行，并注入短期有效、定期轮换的 OAuth 令牌。可以想象酒店的房卡：只开你的房间、健身房和泳池，退房就失效。有一个前提：部署者自己必须已经有这些资源的访问权限。你自己进不去的房间，不可能给别人发钥匙。
+
+[p016]
+第二种方法叫代表用户，英文缩写 OBO。agent 以发出请求的那个人的身份行事，权限限定在你在授权策略里声明的 API scope 之内。有一个关键细节：用户客户端要在 predict 里面、每次请求时创建，而不是在类的 init 方法里创建，因为每个请求都可能来自不同的人。如果答案必须遵守每个用户自己的 Unity Catalog 权限、行过滤和列掩码，这些都由仓库底层的 Unity Catalog 来强制执行；或者操作必须可追溯到具体用户，就选 OBO。在应用里，中间件会为当前请求设置登录用户的邮箱，代码就知道是谁在提问。
+
+[p017]
+第三种方法是手动认证。你把服务主体的 OAuth 凭证，或者个人访问令牌，存进 Databricks secrets，再在 agents 点 deploy 里作为环境变量传进去。它适用于不支持透传的资源、外部 API，或者 agent 需要一个和部署者不同的身份的情况。
+
+[p018]
+决策顺序很简单。需要按用户控制访问，就用 OBO。否则，如果所有资源都支持透传，就用透传。再不行，就退回到手动 secrets。另外，谁能调用这个端点本身，要用端点权限 CAN QUERY 和 CAN MANAGE 来控制。还有，永远不要把长期有效的令牌发到浏览器里。Databricks App 的后端应该用应用自己的凭证，或者登录用户的令牌，去调用端点。
+
+[p019]
+回到 Atlas。大语言模型端点和保单索引对所有人都一样，所以把它们声明为资源，交给透传处理。但读取理赔记录的那个 Unity Catalog 函数用的是代表用户，这样每位理赔员按地区的行过滤就会自动生效。理赔员通过应用后端访问 agent，后端在端点上拥有 CAN QUERY 权限。令牌从来不会出现在浏览器里。
+
+== ch05 | 小测验：只看我的行
+
+[p020]
+小测验。一个 agent 必须只返回每个用户在 Unity Catalog 行过滤下有权看到的行。该用哪种认证方法？选项 A：自动透传。选项 B：存在 secrets 里的共享个人访问令牌。选项 C：代表用户。选项 D：端点上的 CAN MANAGE。
+
+[pause 5]
+
+[p021]
+答案是 C。代表用户以发出请求的用户身份运行，所以他自己的行过滤和掩码都会生效。透传和共享令牌都是所有人共用一个身份，而 CAN MANAGE 管的是端点的管理，和数据访问无关。
+
+== ch06 | 小测验：开启透传
+
+[p022]
+小测验。MLflow 点 pyfunc 点 log model 的哪个参数，能为 Vector Search 索引开启自动透传？选项 A：signature。选项 B：input example。选项 C：resources。选项 D：pip requirements。
+
+[pause 5]
+
+[p023]
+答案是 C，resources。像 DatabricksVectorSearchIndex 这样的依赖，就是在这里声明的。
+
+== ch07 | 小结：服务与访问
+
+[p024]
+小结一下。按 token 付费用于开发和流量不稳定的场景，没有闲置成本。预配置吞吐量用于微调模型，以及稳定、有保证的生产流量。外部模型用来在集中治理之下接入第三方提供商。访问控制方面：默认通过声明的资源走自动认证透传；需要每个用户自己的权限生效时用代表用户；其余情况用手动 secrets。谁能调用端点，由 CAN QUERY 决定。
+
+== ch08 | 用 ai query 做批量推理
+
+[p025]
+考点 4.3.3。并不是每个大语言模型任务都是聊天。把去年所有客服工单做摘要。给 100 万条商品评论分类。从合同里抽取字段。翻译整个商品目录。这些都是批量工作负载：数据行是确定的，没有人在等，吞吐量和成本比延迟更重要。这就是出租车和货运火车的区别。
+
+[p026]
+怎么识别一道批量推理题？留意这些词：每天夜里、回填、整张表、几百万条记录，或者没有实时要求。
+
+[p027]
+对于这类任务，Databricks 推荐 AI Functions，特别是 ai query。它可以从 SQL 或 PySpark 里，对表的每一行调用一次模型。想象一条 SQL 语句。选出工单 ID，再加上 ai query，它有三个参数：模型端点名，比如 Llama 3.3 70B instruct 模型；一个提示词，把“用一句话总结这张工单”和工单正文拼接起来；还有 modelParameters，把 max tokens 设为 100，temperature 设为 0。把结果命名为 summary，从工单表里查询。就这么简单：一条语句，覆盖每一行。
+
+[p028]
+还有几个实用细节。端点可以是 Foundation Model API 的模型，Databricks 推荐用批量优化的托管模型；也可以是服务微调模型的预配置吞吐量端点、外部模型端点，或者自定义模型端点。returnType 和 responseFormat 这两个选项能让你得到有类型的结果，比如 BOOLEAN 或者一个 JSON schema，而不是自由文本。大任务里要把 failOnError 设为 false，这样几行坏数据不会让整个任务失败，失败的行会单独报告出来。
+
+[p029]
+把整个数据集放在一个查询里提交，Databricks 会自动并行处理。手动拆成很多小批次，反而会降低吞吐量。把它安排成一个 Lakeflow Job，结果写进 Delta 表。考试里的错误选项通常是：逐行循环去调用实时端点，或者为一次性任务专门新建一个预配置吞吐量端点。
+
+[p030]
+对于常见任务，还有针对具体任务的 AI Functions，相当于快捷方式：ai summarize、ai classify、ai extract、ai translate、ai mask，以及 ai parse document。最后这个有一个 version 选项，用来指定输出 schema 的版本。
+
+[p031]
+Atlas 那 300 万份历史理赔怎么办？答案是一条 ai query 的 SQL 语句，failOnError 设为 false，放在定时任务里运行，把摘要写进 Delta。不用循环调用端点，也不用新建任何基础设施。
+
+== ch09 | 小测验：500 万条评论
+
+[p032]
+小测验。你需要给 500 万条评论做情感分类，只做一次，没有延迟要求。最好的方法是什么？选项 A：用 Python 循环调用 agent 端点。选项 B：对评论表使用 ai query 或 ai classify。选项 C：新建一个预配置吞吐量端点，再加一个 Databricks App。选项 D：用 Vector Search 做相似度搜索。
+
+[pause 5]
+
+[p033]
+答案是 B。一次性的离线整表任务就是批量推理，AI Functions 能便宜地把它并行跑完。
+
+== ch10 | agent 当作模型，还是当作应用
+
+[p034]
+部署课程对比了两种托管方式。Model Serving 是把 agent 当作模型。你把代码打包成一个 MLflow 模型，比如 Responses Agent，记录并注册到 Unity Catalog，再由 Databricks 把它托管在一个 REST 端点后面。服务器归 Databricks 管，你去适配它的 predict 接口。交互方式是一问一答，版本保存在模型注册表里，每次改动都要重新打包。前端是分开的，比如 Review App。身份方面，用的是端点所有者的凭证走透传，或者代表用户。
+
+[p035]
+Databricks Apps 则是把 agent 当作应用。你的 Python 代码放在 Git 里，作为 Web 服务运行在托管计算上，比如用一个叫 server 点 py 的 FastAPI 文件包住 agent 点 py，再加一个可选的 chat 点 html 页面。每个应用都有自己的服务主体，以及一个唯一的、工作区范围内的网址，以 databricksapps 点 com 结尾，用户或下游服务都可以直接调用。路由和中间件由你自己掌控，所以应用可以长时间运行、异步或者流式输出，还可以自带聊天界面。改了代码，几秒钟就能重新部署。
+
+[p036]
+Databricks 现在推荐用 Apps 来做新的自定义 agent，以及需要基于 Git 的 CI CD、本地开发和对服务基础设施完全掌控的新生产部署。在 Databricks 无服务器基础设施上托管 agent 已经正式发布。把一个现有的 agents 点 deploy agent 迁到 Apps，需要重新组织代码和配置。为什么会有这个转变？因为 agent 的行为更像软件：有循环、工具调用、状态，提示词和工具也经常改。不变的是：MLflow 的追踪和评估在两边用法完全一样。而且 Model Serving 依然负责托管 agent 所调用的大语言模型和传统模型。Apps 托管 agent，服务端点托管它背后的模型。
+
+[p037]
+无论走哪条路，agent 都是通过 model service 去访问大语言模型的。model service 是一个 Unity Catalog 安全对象，通过 Unity Gateway 路由到某个基础模型。在代码里，你创建一个 Databricks OpenAI 客户端，把 use ai gateway 设为 true，模型名写成 catalog 点 schema 点 agent 横杠 model。之后网关会负责护栏、限流、用量追踪、流量拆分、回退和推理表，agent 代码一行都不用改。Unity Gateway 就是已部署 agent 的治理层。
+
+[p038]
+为什么要用 model service，而不是普通端点？以前那种工作区范围的端点，每个工作区都得复制一份，各自管各自的权限，就像每个分公司都得单独配一把家门钥匙。model service 只定义一次，在整个 metastore 里共享，可以在 Catalog Explorer 里找到，并用 Unity Catalog 权限集中治理。服务端点并没有过时，不是所有工作负载都该换掉，但对于受治理的大语言模型访问，Databricks 现在推荐用 model service。在课程里，应用的 agent 和生产环境里负责评审的 judge，各自调用自己的 model service，一个是 agent 模型，一个是 judge 模型，背后都是 system 点 ai 里的基础模型；课堂环境的初始化脚本还会检查你在 system 点 ai 上有没有 EXECUTE 权限。
+
+== ch11 | 给应用接线：三个文件
+
+[p039]
+应用只能访问它的服务主体被授权的东西，而让这件事成立的，是三个文件的配合。可以把它想成一场舞台剧。databricks 点 yml 是和剧院签的合同：也就是 bundle 声明，写着应用的名字、它需要的资源，比如 model service 和 MLflow 实验，以及每个资源上的权限。app 点 yaml 是舞台监督的提示单：也就是运行时清单，写着启动命令 uv run start-server，以及一个顶层的 env 段，用来注入环境变量。agent 点 py 就是演员，它只需要读 os 点 getenv，就能知道 model service 的名字。
+
+[p040]
+把这几个文件连起来的，是资源键。在 app 点 yaml 里，一个使用 valueFrom 的环境变量条目，会指向应用资源里定义的某个资源键，真正的名字在部署时才填进去。而使用 value 的条目只是一个字面值，比如一个实验路径。注意嵌套方式的不同：在 databricks 点 yml 里，环境变量放在 config 点 env 下面；在 app 点 yaml 里，它们放在顶层的 env 下面。DATABRICKS HOST 在每个应用里都会自动提供，服务器监听 DATABRICKS APP PORT 里的端口。静态值仍然可以通过 bundle 级别的变量来参数化。
+
+[p041]
+通常给应用服务主体的授权有四项。model service，安全对象类型是 MODEL SERVICE，权限是 EXECUTE。MLflow 实验，权限是 CAN EDIT，这样才能写入追踪。数据表，权限是 SELECT。SQL 仓库，权限是 CAN USE。如果你通过 bundles 界面部署，它会检测到 databricks 点 yml 里新增的资源，并自动授权。如果改用 Apps 界面来配置应用，就要添加一个 model service 资源，权限选 Can execute，资源键设为 model 横杠 service。
+
+[p042]
+因为代码只读环境变量，同一份代码可以在开发、预发布和生产环境里运行，只是资源声明不同。在应用里，工具可以以应用的服务主体身份运行，也可以以用户身份运行，或者两者都用。托管 MCP 和 Agent Bricks CLI 默认都是代表发出请求的用户。
+
+[p043]
+课程里那个可观测 agent 的演示，把这一切都走了一遍。它从一个简单的聊天机器人应用开始：agent 点 py 定义了 agent，以及一个异步函数，传入消息列表运行 agent，返回最终回复；一个服务器负责对外提供服务；还有一个聊天页面可以和它对话。你打开应用的网址，问一句：请给我介绍一下 Apache Spark。然后在应用的资源里打开 MLflow 实验，进入它的 Traces 标签页，你的对话就在那里，每一次聊天、每一次工具调用都被记录成一条追踪。实验就是可观测性和评估数据汇聚的中心。
+
+[p044]
+接下来，演示把这个实验加为 bundle 管理的资源，授权应用写入它，并用 valueFrom 注入 MLFLOW EXPERIMENT ID。然后再加一个 LISTINGS TABLE 变量，值是完整的表名。重新部署会原地更新现有的应用；不过应用名一旦创建就不能改。用完之后，bundle destroy 会把应用和实验一起删掉。
+
+== ch12 | 小测验：缺了哪项授权
+
+[p045]
+小测验。一个已部署的应用在写入追踪时报 PERMISSION DENIED，但 agent 回答一切正常。最可能缺的是哪项授权？选项 A：model service 上的 EXECUTE。选项 B：应用服务主体在 MLflow 实验上的 CAN EDIT。选项 C：system billing 上的 SELECT。选项 D：Review App 上的 CAN QUERY。
+
+[pause 5]
+
+[p046]
+答案是 B。agent 能调用模型，说明 EXECUTE 没问题。它只是写不了追踪，所以缺的是实验上的授权。
+
+== ch13 | 常见陷阱
+
+[p047]
+常见陷阱。为一个偶尔才有流量的原型创建预配置吞吐量端点。想用按 token 付费的方式来服务微调模型。把个人访问令牌写死在 agent 代码里，而不是声明资源走透传。答案必须遵守每个用户自己的行过滤时，却用了透传。把代表用户的客户端放在 init 里创建，而不是每次请求时在 predict 里创建。
+
+[p048]
+还有五个。对 100 万行数据逐行循环调用实时端点，而不是用 ai query。为了在 Web 应用里调用端点，把令牌暴露在浏览器的 JavaScript 里。把模型端点名写死在代码里，也就是写进 agent 点 py，而不是用 valueFrom 注入。以为 Apps 不能用 MLflow 追踪或评估，其实两边一样。忘了给应用服务主体在 MLflow 实验上授予 CAN EDIT，导致追踪写不进去。
+
+== ch14 | 如果只记住五件事
+
+[p049]
+第一，按 token 付费用于原型和流量不稳定的场景，没有闲置成本；预配置吞吐量用于微调模型和有保证的生产流量。
+
+[p050]
+第二，默认通过声明的资源走透传；需要每个人自己的权限生效时用代表用户，客户端在 predict 里创建；其余情况用 secrets。
+
+[p051]
+第三，每天夜里、回填、整张表、几百万行：这就是批量。用一条 ai query 语句，failOnError 设为 false，不要写循环。
+
+[p052]
+第四，新的自定义 agent 用 Apps，它背后的模型用 Model Serving，受治理的访问通过 Unity Gateway 走 model service。
+
+[p053]
+第五，databricks 点 yml 负责授权，app 点 yaml 用 valueFrom 注入，agent 点 py 读取环境变量。给 model service 授予 EXECUTE，给实验授予 CAN EDIT。
+
+== ch15 | 下一课预告
+
+[p054]
+Atlas 的理赔员现在只能看到自己地区的理赔，300 万份摘要也在一夜之间用一条语句生成完毕。可是理赔助手每次对话一结束就什么都忘了，而且它只能使用 Databricks 内部的工具。下一课，第 4.4 课，我们要给 agent 加上记忆和触角：用持久化数据存储保存中间记忆和结构化信息；接入托管的、外部的和自定义的 MCP 服务器；以及大家真正会用到的用户入口，比如 Databricks Apps、Slack 和 Teams。

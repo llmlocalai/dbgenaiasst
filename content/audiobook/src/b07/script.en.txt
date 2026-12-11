@@ -1,0 +1,187 @@
+== ch00 | Databricks one-oh-one, lesson seven. A I and machine learning
+
+[p001 K01]
+Databricks one-oh-one, lesson seven. A I and machine learning: Playground, Agents, A I Gateway, Experiments, Features, Models and Serving. Seven items near the end of your sidebar that look unrelated, until you see them as one assembly line.
+
+[p002 K20]
+Our scene. The operations team from lesson six loves its dashboards and its Genie Agent. Now they want two new things. First, a prediction: for each flight tomorrow, how likely is it to be late? Second, a helper that answers questions from the airline operations manuals, the thick PDFs nobody reads. In your own hackathon workspace you've already met a piece of this, the aircarrier experiment. By the end of this lesson you'll know where every step of both projects lives.
+
+== ch01 | One assembly line
+
+[p003 K01]
+Picture a car factory. First a prototype shop, where engineers try ideas quickly. Then the build line. Then a test track where every car is measured. Then a showroom for the approved model, and a loading dock that ships it out. And at the gate, a security office that checks every truck going in and out. The A I and machine learning group is that factory.
+
+[p004 K01]
+Playground is the prototype shop: try a model, a prompt or a tool in a chat box. Agents is where you build generative A I agents. Features prepares reusable inputs for classic models. Experiments is the test track: it records every attempt, its numbers, its traces and its evaluations. Models is the showroom, where the winner is registered. Serving is the loading dock, deploying it as an endpoint. And the A I Gateway, now called Unity Gateway, is the security office in front of every call to every model. Two more pieces hide elsewhere: A I Search indexes appear in Catalog, and A I Functions live in SQL.
+
+[p005 K01]
+Every one of these things is governed by Unity Catalog. Models, functions used as tools, feature tables, A I Search indexes, even gateway services are catalog objects with grants and lineage, exactly like tables.
+
+[p006 K02]
+Two kinds of work share this line. Classic machine learning, such as predicting customer churn or flight delays, goes Features, then Experiments, then Models, then Serving. Generative A I, such as answering questions over documents, goes Playground, then Agents, then Experiments for traces and evaluation, then Models, then Serving, with the gateway in front of every language model call.
+
+== ch02 | Playground: the prototype shop
+
+[p007 K03]
+Playground is a chat box for any model the workspace can reach. That includes the Foundation Model A P Is, which are models such as Claude, G P T, Gemini, Llama and Qwen hosted by Databricks; external models routed through the gateway; and your own serving endpoints and agents.
+
+[p008 K03]
+You can chat with one model, or compare two or three side by side with the same prompt, and see their answers, tokens and speed together. You can set the system prompt, the temperature, which controls how adventurous the wording is, and max tokens, the length limit. You can add tools, such as a Unity Catalog function, an A I Search index, a Genie Agent or an M C P server, and watch the model call them, each call recorded as a trace. And when an idea works, you export it, as code or as an agent you can deploy.
+
+[p009 K03]
+One rule. Playground is for exploring. Work there is not versioned, not evaluated, and not kept as a release. A great answer in Playground proves an idea is possible, not that it is good. Like a test drive around the block: it tells you the car starts, not that it passes inspection.
+
+== ch03 | Agents: two roads
+
+[p010 K04]
+An agent is a language model that can reason about a task, call tools, such as functions, retrievers, A P Is or other agents, and keep memory, so it can finish a job in several steps instead of answering in one shot. The Agents page is where you build and manage them.
+
+[p011 K05]
+The first road is Agent Bricks: declarative, low code. You describe the task and point at the data, and Databricks builds, evaluates and tunes the agent. Templates include Information Extraction, which turns documents into structured fields, and Custom L L M, for summaries and classification. Two earlier bricks were Knowledge Assistant, question answering over documents, and Supervisor Agent, which orchestrates other agents and was called Multi-Agent Supervisor until February twenty twenty-six.
+
+[p012 K05]
+In October twenty twenty-six, Knowledge Assistant and Supervisor Agent were marked legacy. For most of those cases Databricks now recommends Genie Agents, which can read documents and call subagents, and for code-first builds, the Agent Bricks C L I. The exam may still use the old names, so learn both.
+
+[p013 K06]
+The second road is the code agent, built with the Agent Framework. You write the agent in Python with any library you like: LangGraph, the OpenAI Agents S D K, D S P Y, or plain Python, wrapped in MLflow's responses agent interface. Its tools come from Unity Catalog functions and M C P servers: managed ones for functions, A I Search and Genie, external ones, or your own. Its memory can live in Lakebase. You log it with MLflow, evaluate it, register it, and deploy it, either to a Model Serving endpoint with agents dot deploy, or as a Databricks App on the Agent Runtime, with its durable agent server, added in October twenty twenty-six for long-running agents that can pause and resume.
+
+[p014 K06 K11]
+Either road, the same law applies: an agent is only as good as its evaluation. Every agent run produces an MLflow trace, and you judge its quality in Experiments.
+
+[p015 K22 K05 K06]
+Quiz. A team needs an agent with custom logic, six tools and full control over each step. Which road fits best? Option A: Agent Bricks Information Extraction. Option B: a code agent written in Python with the Agent Framework. Option C: Playground. Option D: a dashboard.
+
+[pause 5]
+
+[p016 K22 K06]
+B. Agent Bricks suits quick, declarative builds such as extraction; custom logic with many tools and full control is what a code agent is for. Playground only explores.
+
+== ch04 | The gateway: the security office
+
+[p017 K07]
+Every language model call should pass through a gateway, the way every table read passes through Unity Catalog. Its name has changed three times. In twenty twenty-four it was Mosaic A I Gateway, a set of settings on serving endpoints. In June twenty twenty-five, when the Mosaic A I brand was dropped, it became A I Gateway, with its own sidebar page. Then it was announced as Unity A I Gateway, and finally Unity Gateway, becoming part of Unity Catalog, generally available on August fourth, twenty twenty-six. Your sidebar may still say A I Gateway.
+
+[p018 K08]
+What does it govern? Model services: one governed name in front of Databricks-hosted and external models, from OpenAI, Anthropic, Google, Bedrock or Azure, with Smart Routing, fallback to another model if one fails, and load balancing. M C P services, so agents reach tool servers through one checkpoint. Coding agents, such as Claude Code, Cursor and Codex, pointed at the gateway so their usage is tracked and paid centrally. And skills that agents can load, shared through the catalog.
+
+[p019 K08]
+And the controls on all of it. Permissions, as catalog grants such as execute. Rate limits and budgets per user, group or endpoint. Guardrails that detect personal data, filter unsafe content and check for prompt injection. Usage tables recording who used how many tokens at what cost, and inference tables recording the actual requests and responses, for audit and evaluation. The one-line summary: Unity Catalog governs data; Unity Gateway governs A I traffic.
+
+== ch05 | Experiments: the test track
+
+[p020 K09]
+Experiments is managed MLflow. An experiment is a folder of attempts. For classic machine learning, each attempt is a run: it logs parameters, such as learning rate; metrics, such as accuracy or error; artifacts, such as plots; and the model itself. You compare runs in a table or chart and pick the best, like comparing lap times.
+
+[p021 K10]
+For generative A I, MLflow three adds traces. Every agent or model call records a tree of spans: the prompt, what retrieval returned, each tool call, the tokens, the latency and the cost. It's a black box recorder for one conversation. Traces come from development, from Playground, and from production endpoints.
+
+[p022 K11]
+Then evaluation. An evaluation dataset, questions with expected facts, is run through the agent, and judges, also called scorers, grade every answer: correctness, groundedness in the retrieved text, relevance, safety, your own guidelines, or custom judges you write. Results are compared across versions. Labeling sessions and the Review App let domain experts read traces and give feedback that becomes new evaluation data. The Prompt Registry versions prompts like code. And logged models link each agent version to its code, parameters, traces and evaluation results.
+
+[p023 K11]
+Production monitoring runs the same scorers continuously on a sample of live traffic, so a drop in quality shows up as a line on a chart, instead of as a customer complaint.
+
+[p024 K12]
+Two boundaries. Experiments live in the workspace, as objects in folders; they are not a Unity Catalog securable, but the models they produce are registered in the catalog. And an MLflow run is a training attempt. It has nothing to do with the sidebar Runs item, which lists job runs and pipeline updates. Same word, different thing.
+
+== ch06 | Features: the prep kitchen
+
+[p025 K13]
+A feature is a model input, such as the number of flights a route had delayed in the last thirty days. The Features page is Feature Engineering in Unity Catalog, a prep kitchen where ingredients are chopped once and shared by every cook. A feature table is simply a catalog Delta table with a primary key, plus a timestamp key for time series. Any team can find and reuse it.
+
+[p026 K13]
+Feature Views, generally available since October twenty twenty-six, define features declaratively: source, aggregation and time window, and keep them fresh automatically. And a training set joins features to your labels with point-in-time correctness, so the model never sees the future. Training on tomorrow's weather to predict today's delay would look brilliant in testing and fail in real life.
+
+[p027 K14]
+For real-time predictions, features are published to an online store, now Lakebase, which replaced the older third-party online tables. Feature serving endpoints serve features to apps that aren't models. And because a model remembers which features it used, at serving time Databricks looks up the features automatically: the caller sends only an id, such as the customer id or flight id.
+
+[p028 K14]
+History: the old Workspace Feature Store, from before Unity Catalog, is legacy. And note that generative A I agents rarely need Features; they use A I Search and catalog functions instead. Features matter most for classic problems: fraud, churn, demand, delays.
+
+== ch07 | Models: the showroom
+
+[p029 K15]
+The Models page lists registered models in Unity Catalog; the old Workspace Model Registry is legacy. A model has a three-level name, just like a table, for example prod dot aviation dot delay predictor. Each registration creates a new version, one, two, three, linked to the run that produced it, its code, its training data through lineage, and its evaluation.
+
+[p030 K16]
+Aliases replaced the old stages, which were Staging and Production. You point an alias called champion at version seven and one called challenger at version eight. Serving endpoints and batch jobs load the model by its champion alias, so promoting a new model is just moving the alias, like moving the champion's belt from one boxer to the next, without reprinting the posters.
+
+[p031 K16]
+Permissions are catalog grants, such as execute to use the model, apply tag, and manage. Models can be shared across workspaces and even with other companies through OpenSharing. Agents are registered the same way, as models, so they get versions and aliases too. And deployment jobs automate the evaluate, approve and deploy steps whenever a new version is registered. Rule of thumb: Experiments hold the attempts; Models hold the winners.
+
+[p032 K22 K16]
+Quiz. Version eight of the delay model passed evaluation and should replace version seven in production. What's the Unity Catalog way to promote it? Option A: move it to the Production stage. Option B: point the champion alias at version eight. Option C: delete version seven. Option D: rename the model.
+
+[pause 5]
+
+[p033 K22 K16]
+B. In Unity Catalog, stages are gone; endpoints load the champion alias, so moving the alias promotes the model.
+
+== ch08 | Serving and A I Search
+
+[p034 K17]
+Serving lists Model Serving endpoints: managed, serverless web A P Is that scale with traffic and can even scale to zero, and are billed per use. One endpoint can serve your own custom models and agents, on C P U or G P U. It can serve Foundation Model A P Is, either pay-per-token, shared and quick to start, or provisioned throughput, dedicated capacity billed by the hour for production volume and fine-tuned models. Think of a taxi versus a leased car. And it can serve external models, from OpenAI, Anthropic, Google and others, called through Databricks so keys and usage are governed, now managed as Unity Gateway model services.
+
+[p035 K18]
+Endpoints support traffic splitting, such as ninety percent to the champion and ten percent to the challenger, for A B tests. They write inference tables and support route optimization. Apps, notebooks, dashboards, other agents and even SQL, with the a i query function, all call them. One distinction: an endpoint is an A P I for machines, not a user interface. A Databricks App gives people a web page, and often calls an endpoint behind it.
+
+[p036 K19]
+A I Search, called Vector Search until June first, twenty twenty-six, is the retrieval engine for question answering over documents. You create an A I Search endpoint, the compute, and indexes, which appear in Catalog next to tables. A Delta Sync index stays in sync with a source Delta table automatically, and Databricks can compute the embeddings for you, called managed embeddings. A Direct Access index is one you write vectors into yourself through the A P I. It supports hybrid search, keyword plus vector, with filters and reranking, and agents call it as a tool.
+
+[p037 K22 K19]
+Quiz. Your manuals are parsed into a chunks table that changes weekly, and you want the index to follow it without writing vectors yourself. Which index? Option A: Direct Access. Option B: Delta Sync with managed embeddings. Option C: a metric view. Option D: a Genie benchmark.
+
+[pause 5]
+
+[p038 K22 K19]
+B. A Delta Sync index stays in sync with its source table and can compute the embeddings for you.
+
+== ch09 | Scenario: the flight-delay helper
+
+[p039 K20 K13]
+Back to ops, and the prediction first. Build a feature table, prod dot aviation dot flight features, keyed by flight id, and train in a notebook. MLflow logs each run to an experiment, much like your aircarrier experiment.
+
+[p040 K20 K16 K17]
+Register the best run as prod dot aviation dot delay predictor, version three, and point the champion alias at it. Deploy a serving endpoint, which looks up the features automatically, so callers send only a flight id.
+
+[p041 K20 K19 K03]
+Now the manuals helper. Parse the manuals into a chunks table and create an A I Search Delta Sync index on it. Prototype in Playground with a model and the A I Search tool, then export it to a code agent.
+
+[p042 K20 K11]
+Build an evaluation dataset of fifty questions with expected facts, run the judges, and iterate until groundedness passes. Register the agent and deploy it.
+
+[p043 K20 K08]
+Finally, route every model call through Unity Gateway, with a monthly budget, guardrails that catch personal data, and inference tables switched on. Turn on production monitoring. Now both projects run on one line, under one set of rules.
+
+== ch10 | Traps
+
+[p044 K21 K12]
+The traps. Experiments runs are the same as the sidebar Runs. No: MLflow runs are training attempts; sidebar Runs are jobs and pipelines. A I Gateway and Unity Gateway are competing products. No: same product, renamed and moved into Unity Catalog, generally available August twenty twenty-six.
+
+[p045 K21 K19 K16]
+Vector Search was removed. No: it was renamed A I Search on June first, twenty twenty-six. Promote a model by moving it to the Production stage. No: in Unity Catalog you move the champion alias.
+
+[p046 K21 K03 K18]
+Playground results prove the agent is good. No: only an evaluation dataset with judges, in an experiment, does that. And a serving endpoint gives people a user interface. No: it's an A P I; a Databricks App gives the interface.
+
+== ch11 | If you remember only five things
+
+[p047 K01]
+One. The seven items are one line: try in Playground, build in Agents or prepare in Features, record in Experiments, register in Models, deploy in Serving, all governed by the gateway.
+
+[p048 K05 K06]
+Two. Agent Bricks is the declarative road; code agents use the Agent Framework and MLflow; Knowledge Assistant and Supervisor Agent are legacy since October twenty twenty-six.
+
+[p049 K07 K08]
+Three. Mosaic A I Gateway, then A I Gateway, then Unity Gateway: it governs model services, M C P, coding agents, budgets, guardrails and usage.
+
+[p050 K10 K11 K16]
+Four. Experiments hold runs, traces and judged evaluations; Models hold winners, with versions and a champion alias instead of stages.
+
+[p051 K17 K19 K13]
+Five. Serving hosts custom models, agents, foundation models and external models; A I Search does retrieval; feature tables are catalog tables with a primary key.
+
+== ch12 | What's next
+
+[p052 K01]
+Next, in lesson eight: the app switcher, the grid icon at the top right. Analytics and AI, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch: the other worlds that live in the same workspace.

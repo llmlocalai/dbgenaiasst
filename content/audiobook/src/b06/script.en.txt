@@ -1,0 +1,173 @@
+== ch00 | Databricks one-oh-one, lesson six. SQL and analytics
+
+[p001 K01]
+Databricks one-oh-one, lesson six. SQL and analytics: the SQL Editor, Queries, Query History, dashboards, alerts, Genie Agents and metric views. If lesson five was the plumbing, this is the tap: the place where people finally drink the water.
+
+[p002 K18]
+Our scene. The gold tables from lesson five are fresh every hour: flights, delays, carriers. Now the operations team wants answers. The director wants a weekly picture. The duty manager wants to be woken up if on-time performance collapses. And the analysts are tired of answering the same question, which carrier was late yesterday, forty times a week. By the end of this lesson, you'll serve all three groups from one definition of the truth.
+
+== ch01 | The Lakehouse group: where analysts live
+
+[p003 K01]
+In the sidebar, these tools sit together in a group called Lakehouse. Until May twenty twenty-six that group was simply called SQL, which is what older tutorials will tell you to look for. In it you'll find the SQL Editor, Queries, Query History, SQL Warehouses, Dashboards, Genie Agents and Alerts. And in the app switcher, the same world is called Analytics and AI.
+
+[p004 K02]
+Think of the SQL Editor as your desk. You open as many tabs as you like, one query per tab. Down the side runs the schema browser, so you can find a table and drop its name into your query without typing it. Above the query, a warehouse picker chooses which SQL warehouse, the engine from lesson four, will run it; the workspace's default warehouse is pre-selected. You can add a parameter, for example a start date written as a colon followed by the name start date, and the editor shows a box where anyone can type a value. And Genie Code, the built-in assistant, writes, explains and fixes SQL for you.
+
+[p005 K03]
+If the editor is your desk, Queries is the filing cabinet. When you save a query, it becomes a workspace object with a name, an owner and permissions. And a saved query is not a dead end: dashboards reuse it, alerts run it on a schedule, a Genie Agent can hold it as trusted example SQL, and a job can run it as a SQL task. Write once, file it, and four other tools can pick it up.
+
+[p006 K04]
+What can you write there? Standard ANSI SQL, plus Databricks extras. MERGE, to update and insert in one statement. Time travel, with VERSION AS OF, to query a table as it was yesterday. read files, to query a raw CSV or JSON file directly. And a family of A I Functions that put a model inside a SQL statement: a i query calls any served model; a i extract pulls fields out of text; a i classify sorts text into labels; a i parse document reads PDFs and images; a i forecast projects a time series forward; and a i search runs a vector search from SQL.
+
+[p007 K04]
+There's more. SQL scripting adds variables, loops and conditions, so a whole procedure fits in one script. Multi-statement transactions, written as BEGIN ATOMIC, then the statements, then END, either commit everything or nothing, like a bank transfer that never leaves money half-moved. And MEASURE, a function you'll meet again later in this lesson, reads a metric from a metric view.
+
+== ch02 | Query History: the flight recorder
+
+[p008 K05]
+Query History is the flight recorder of SQL. Every SQL statement, from every source, lands here: the editor, dashboards, alerts, Genie Agents, serverless notebooks, outside tools connecting over J D B C or O D B C, even the Excel add-in. For each one you see the status, the duration, the user, the warehouse, the number of rows, and the source it came from. Since September twenty twenty-six, query tags, little labels you attach to a session, are generally available, so you can filter for, say, everything the finance dashboard ran.
+
+[p009 K06]
+Click a query and open its query profile. It's an operator graph: each step the engine took, how many rows went in and out, and how long each took. It's how you explain a slow query. A full scan when a filter should have skipped files. A skewed join, where one key, say one giant airline, lands on one worker while the others sit idle. Or spill, where memory ran out and data overflowed onto disk. Like a medical scan, it shows you where it hurts.
+
+[p010 K07]
+For analysis at scale, the same history lives in a system table, system dot query dot history, generally available since September twenty twenty-six. One privacy detail: since August twenty twenty-six, the query text in that table is masked by default, because queries can contain personal data typed into a filter. Account admins and members of the databricks p i i access group can still read it. And keep the boundary clear: Query History is SQL statements. It is not Runs. Job runs and pipeline updates live in Runs, from lesson five.
+
+[p011 K20 K05 K07]
+Quiz. A nightly job failed, and a colleague searches Query History for it and finds nothing. Why? Option A: Query History keeps only one day. Option B: Query History lists SQL statements; job runs live in Runs. Option C: the job ran on a different warehouse. Option D: query text is masked.
+
+[pause 5]
+
+[p012 K20 K07]
+B. Query History records SQL statements from every source, while job runs and pipeline updates live in Runs. Masking hides query text, not whole entries.
+
+== ch03 | Dashboards: the newspaper front page
+
+[p013 K08]
+A dashboard is a newspaper front page: someone decided in advance which stories matter, laid them out, and printed them on a schedule. Databricks dashboards are called A I B I dashboards. They began in twenty twenty-three under the name Lakeview, were renamed in twenty twenty-four, and the older legacy dashboards have since been retired. So if a guide mentions Lakeview, it means these.
+
+[p014 K09]
+A dashboard has three parts. The Data tab holds datasets: each one is a query, a table, or a metric view, with optional parameters, and a dataset can be materialized, stored ready-made, so the page opens fast. The Canvas is where you place widgets: charts, counters, tables, filters, text. You can ask Genie Code to draft a chart from a sentence, such as average delay by carrier, last thirty days. And Publish freezes a version for viewers, with schedules that refresh the data and send a snapshot by email or to Slack.
+
+[p015 K10]
+Now the most important switch on the publish screen: embed credentials. By default, credentials are embedded. That means every viewer sees exactly what the publisher sees, queried with the publisher's access, and viewers need no grants on the tables. Convenient, like handing out photocopies of your own newspaper. If you turn embedding off, each viewer's queries run with their own permissions, so row filters and column masks from lesson three apply per person. The east-coast manager sees east-coast flights, and nobody else's.
+
+[p016 K10 K15]
+Sharing goes wide. You can share a dashboard with account users who aren't even in this workspace, embed it in an internal website, and link a Genie Agent so a Genie button appears on the dashboard for follow-up questions.
+
+[p017 K20 K10]
+Quiz. The director wants a regional dashboard where each manager sees only their own region's flights, enforced by the row filter on the table. How should it be published? Option A: with embedded credentials, the default. Option B: without embedding credentials, so each viewer's own permissions apply. Option C: as a PDF. Option D: by giving every manager the publisher's password.
+
+[pause 5]
+
+[p018 K20 K10]
+B. With embedded credentials, everyone sees the publisher's view and the row filter is applied only once, for the publisher. Turning embedding off makes each viewer query with their own permissions.
+
+== ch04 | Alerts: the smoke detector
+
+[p019 K11]
+An alert is a smoke detector. It's made of three things: a scheduled query, a condition, and notifications. The query runs on its schedule, the condition checks the result, for example a value greater than zero, and if it's true, notifications go out by email, Slack, Microsoft Teams, Pager Duty or a webhook, through destinations an admin has set up. You can write a custom message template, and choose to be told again when things go back to O K.
+
+[p020 K12]
+In your own hackathon workspace there's a real example: the Air Carrier M C P probe alert. A query counts probe failures against the aviation M C P server, and the condition is failures greater than zero. One failed probe, and someone gets a message before users notice.
+
+[p021 K11]
+Alerts were rebuilt and became generally available in May twenty twenty-six. An alert can also run as a SQL alert task inside a job, so it fires right after the pipeline that feeds it, instead of on its own clock. And its history, every evaluation and every trigger, is queryable in the system dot alert tables.
+
+[p022 K12]
+Don't confuse three neighbors. An alert watches the result of a query you wrote. Data quality monitoring watches tables automatically for freshness and completeness, without you writing the check. And job notifications tell you when a job run succeeds or fails, not what the data says. Smoke detector, building inspector, and the doorbell.
+
+== ch05 | Genie Agents: the analyst who never sleeps
+
+[p023 K13]
+Now the star. A Genie Agent lets a business user ask a question in plain language, such as which carriers were late most often last week, and get back a table, a chart and the SQL behind it. Until July twenty twenty-six they were called Genie spaces; same thing, new name.
+
+[p024 K13]
+Think of a Genie Agent as a new analyst you're onboarding. You wouldn't hand a new hire the whole data lake on day one. You give them a curated set of data, ideally fewer than about twenty-five tables or metric views. You give them instructions, the house rules: on-time means an arrival delay under fifteen minutes; our fiscal year starts in October. You give them trusted assets: example SQL for common questions, and certified functions whose answers are marked as verified. And you give them benchmarks, a test of questions with known correct answers, so you can measure whether they're getting better.
+
+[p025 K14]
+Since late twenty twenty-six, Genie Agents do more. They can read documents and files alongside tables, do multi-step reasoning, call subagents, and take actions that write to other systems. And the Genie Ontology is a context layer that learns your business vocabulary from dashboards, queries and lineage.
+
+[p026 K14]
+Two facts keep Genie safe. It runs its SQL on a SQL warehouse as the user who asked, so it can never show someone data they couldn't query themselves. And it shows its SQL, so an analyst can check the work.
+
+[p027 K15]
+Where do people meet a Genie Agent? In the workspace, on the Genie Agents page. From a dashboard's Genie button. In Genie One, the business-user app from lesson eight. In Slack and Microsoft Teams. Through the Genie A P I or its M C P server, so other agents can ask it questions. And on mobile.
+
+[p028 K15]
+Dashboard or Genie? A dashboard answers the questions you predicted. Genie answers the follow-up nobody predicted. The front page tells you delays went up; the analyst tells you why, when you ask.
+
+[p029 K20 K13]
+Quiz. A team builds a Genie Agent, adds two hundred tables so it can answer anything, and the answers get worse. What's the best fix? Option A: add more tables. Option B: curate it down to a focused set of fewer than about twenty-five tables or metric views, with instructions and trusted SQL. Option C: switch to a bigger warehouse. Option D: turn off benchmarks.
+
+[pause 5]
+
+[p030 K20 K13]
+B. A Genie Agent works best on a small, curated set of data with instructions, trusted assets and benchmarks. More tables means more ways to guess wrong.
+
+== ch06 | Metric views: one definition of the truth
+
+[p031 K16]
+Here's an old problem. Finance says on-time rate is eighty-two percent. Operations says seventy-nine. Both are right, because they wrote the formula differently. A metric view fixes this. It's a Unity Catalog object, written in YAML, that defines measures, such as on-time rate and average delay, and dimensions, such as carrier, airport and month, exactly once. Think of it as the official dictionary: everyone looks the word up in the same place.
+
+[p032 K16]
+You query it with MEASURE. In words: select carrier, and MEASURE of on time rate, from prod dot aviation dot flight metrics, grouped by carrier. The metric view knows how to compute the rate correctly at any level, by carrier, by month, or overall.
+
+[p033 K16]
+And that single definition travels. Dashboards, Genie Agents and the SQL Editor all use it. So does Power B I, whose semantic models built from metric views became generally available in December twenty twenty-six, along with Tableau and Excel. You can list metric views in Marketplace and share them through OpenSharing. They can be materialized for speed, take parameters, and declare relationships between tables.
+
+== ch07 | Outside tools
+
+[p034 K17]
+Many people will never open Databricks; they live in Power B I, Tableau or Excel. Every SQL warehouse has a Connection details tab with the host and path that J D B C and O D B C tools need. Power B I has used the faster A D B C driver by default since February twenty twenty-six, with Entra I D single sign-on. Tableau, Looker, Qlik, ThoughtSpot and Sigma connect through Partner Connect in a few clicks. And in February twenty twenty-six, the Simba Spark O D B C driver was renamed the Databricks O D B C Driver.
+
+[p035 K17]
+Spreadsheet users get two options. The Excel add-in, generally available since September twenty twenty-six, pulls governed data into a sheet, refreshes it on a schedule, and supports write-back to tables. And a Google Sheets connector does scheduled refreshes too. Whatever the tool, it runs with the connecting user's permissions, and every query it sends shows up in Query History.
+
+== ch08 | Scenario: on-time performance three ways
+
+[p036 K18 K16]
+Back to the ops team. Step one: create the metric view prod dot aviation dot flight metrics, with two measures, on time rate and average delay, and dimensions for carrier, airport and day. One definition of the truth.
+
+[p037 K18 K10]
+Step two, for the director: a dashboard built on that metric view, published without embedding credentials so each manager sees only their region, and scheduled to email a snapshot every Monday morning.
+
+[p038 K18 K13 K15]
+Step three, for everyone's follow-up questions: a Genie Agent on the same metric view, with instructions such as on-time means under fifteen minutes late, five trusted queries, and twenty benchmarks. Then connect it to Slack, where the ops team already talks.
+
+[p039 K18 K11]
+Step four, for the duty manager: an alert on on time rate below zero point seven in the last hour, notifying the ops Slack channel. And add the same alert as a task in the job, right after the pipeline, so it checks the moment new data lands.
+
+[p040 K18 K05]
+Step five, the next morning: open Query History, filter by source, and see the dashboard refresh, the Genie questions and the alert checks, all running against the same metric view, with durations and users. Three audiences, one definition.
+
+== ch09 | Traps
+
+[p041 K19 K07 K10]
+The traps. Query History shows my job runs. No: it shows SQL statements; job runs are in Runs. Embedded credentials still apply each viewer's row filter. No: with embedded credentials, everyone sees the publisher's view.
+
+[p042 K19 K14 K13]
+Genie can bypass permissions to answer a question. No: it runs as the asking user. Add every table to a Genie Agent so it knows everything. No: curate fewer than about twenty-five. And Genie spaces and Genie Agents are different products. No: same thing, renamed in July twenty twenty-six.
+
+== ch10 | If you remember only five things
+
+[p043 K02 K03]
+One. The SQL Editor is the desk, Queries is the filing cabinet, and saved queries feed dashboards, alerts, Genie and SQL tasks.
+
+[p044 K05 K07]
+Two. Query History is the flight recorder for every SQL statement, from every source; the query profile explains the slow ones; and it is not Runs.
+
+[p045 K10]
+Three. Dashboards publish with embedded credentials by default; turn that off when each viewer must see only their own rows.
+
+[p046 K11 K13]
+Four. Alerts are a scheduled query, a condition and notifications; Genie Agents answer follow-ups on curated data, as the asking user.
+
+[p047 K16]
+Five. A metric view defines each measure once, and dashboards, Genie, Power B I and Excel all read it with MEASURE.
+
+== ch11 | What's next
+
+[p048 K01]
+Next, in lesson seven: A I and machine learning. The Playground, Agents, the A I Gateway, Experiments, Features, Models and Serving: the tools that turn the same governed data into models and agents.

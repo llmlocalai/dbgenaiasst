@@ -1,0 +1,165 @@
+== ch00 | Databricks one-oh-one, lesson eight. The app switcher
+
+[p001 K01]
+Databricks one-oh-one, lesson eight. The app switcher: Analytics and A I, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch. Five doors into the same building, each built for a different kind of visitor.
+
+[p002 K20]
+Our scene. Gate agents at the airport, the people at the desk by the boarding door, want an app on their phones. It should show their flights, the predicted delay for each, and a place to log crew notes, and it should answer questions in plain language. It has to respond in milliseconds, work only for the right people, and never leak data. Everything you need lives behind one small icon.
+
+== ch01 | Five doors, one building
+
+[p003 K01]
+At the top right of the workspace sits a grid icon: the app switcher. Each entry is a different experience on top of the same account, the same Unity Catalog and the same identity. Think of a hotel: the kitchen, the front desk, the bar, the shop and the security room look nothing alike, but they share one building, one staff list and one set of keys.
+
+[p004 K01]
+Analytics and A I is for engineers, analysts and data scientists: the full workspace you've been learning, sidebar and all. Genie One is for business users: a simple home to ask questions, read dashboards and open apps. Lakebase Postgres is for app developers who need a managed, serverless Postgres database for transactions. Databricks Apps hosts web apps and agents with Databricks identity built in. And Lakewatch is for security teams: an agentic SIEM, which means security information and event management, with detections and investigations over security logs.
+
+[p005 K02]
+The names have moved. Analytics and A I was called Lakehouse in the switcher until May twenty-first, twenty twenty-six; the same release renamed the sidebar's SQL group to Lakehouse, which is why the two are easy to confuse. Genie One started as Databricks One in June twenty twenty-five, became simply Genie in April twenty twenty-six, and then Genie One on June sixteenth, twenty twenty-six.
+
+[p006 K03]
+The key idea: switching apps does not switch the data. A table governed in Catalog is the same table whether a business user sees it in Genie One, an app reads it through a SQL warehouse, or it's synced into Lakebase. Different doors, same table.
+
+== ch02 | Genie One: the reception desk
+
+[p007 K04]
+Genie One is Databricks for people who never open a notebook. No sidebar with twenty-five items, no clusters, no code. Just a chat box that talks to Genie Agents, and since late twenty twenty-six, routes each question to the right agent for you. Dashboards and apps shared with you, organized by domain, such as finance or operations. The Genie Ontology, a business-context layer learned from dashboards, metric views, queries and lineage, so answers use your company's words. Plus mobile apps, and Slack and Teams integrations.
+
+[p008 K05]
+Admins decide who gets what. Users with the consumer access entitlement see only Genie One; everyone else can switch between Genie One and the full workspace. The mental model: analysts build in Analytics and A I; business users consume in Genie One. A dashboard or Genie Agent you publish in the workspace is exactly what appears there.
+
+[p009 K22 K05]
+Quiz. A sales vice president should only read dashboards and ask questions, nothing else. What do you give them? Option A: workspace admin. Option B: consumer access, so they land in Genie One. Option C: their own cluster. Option D: Lakebase access.
+
+[pause 5]
+
+[p010 K22 K05]
+B. Users with consumer access see only Genie One: dashboards, apps and Genie, with no clusters or notebooks.
+
+== ch03 | Lakebase: the shop counter
+
+[p011 K06]
+Everything so far in this series has been analytical, called O L A P: big scans and totals over Delta tables, answered in seconds. Apps need something different, called O L T P, operational work: thousands of tiny reads and writes per second, one row at a time, in milliseconds, with real transactions. Think of a library's annual report versus the checkout desk. The report reads every record once a year; the checkout desk updates one record, right now, while the borrower waits. The classic answer was a separate Postgres or MySQL database, plus E T L pipelines in both directions. Lakebase puts that Postgres inside Databricks.
+
+[p012 K07]
+Some history. Databricks acquired Neon, a serverless Postgres company, in twenty twenty-five, and Lakebase entered public preview in June twenty twenty-five. It is real Postgres, Postgres seventeen for new projects, so any Postgres driver, object mapper or tool works, along with extensions such as post g i s for maps and locations, and p g vector for embeddings.
+
+[p013 K08]
+It's serverless, with storage and compute separated. Compute can autoscale with load and scale to zero when idle, then wake on the next connection. It supports branching: copy a whole database instantly, using copy-on-write, so the copy costs almost nothing until you change it. Use a branch for development, for tests, or for a risky migration, then throw it away. And you sign in with Databricks o auth tokens; grants map to Databricks users, groups and service principals.
+
+[p014 K09]
+And it's wired into the lakehouse. A synced table copies a Unity Catalog Delta table into Postgres for fast lookups; that's reverse E T L with no pipeline to maintain. A Lakebase database can be registered as a Unity Catalog catalog, so you can query it from SQL and see its lineage. And changes can flow back to Delta for analytics.
+
+[p015 K10]
+One twenty twenty-six change explains your screen. The first version used fixed-size database instances, called Provisioned. Between March and July twenty twenty-six, Databricks moved to Autoscaling projects, in the Neon style: projects, branches and computes, sized in capacity units, where one capacity unit is roughly two gigabytes of memory, with scale to zero. Existing instances were migrated. That's why your Lakebase page is titled Database Projects.
+
+[p016 K11]
+You already use it. Agent memory and state, such as in your agent orchestrator projects. Application data. Online feature stores, which now run on Lakebase. And geospatial lookups, with post g i s.
+
+[p017 K22 K06 K09]
+Quiz. An app needs five thousand single-row lookups per second at millisecond speed, on data that starts life as a Delta table. Where should the app read it? Option A: a Delta table through a SQL warehouse. Option B: a Lakebase synced table. Option C: a dashboard dataset. Option D: a Genie Agent.
+
+[pause 5]
+
+[p018 K22 K06 K09]
+B. Lakebase serves fast transactional lookups, and a synced table brings the Delta data into it. A SQL warehouse is built for big scans in seconds, not tiny lookups in milliseconds.
+
+== ch04 | Reading your Database Projects page
+
+[p019 K12]
+Your own Lakebase page lists projects such as n f s aviation post g i s, ofac, agent orchestrator dev lakebase, agent orchestrator lakebase, m h t orchestrator y v a ten oh six, and one marked Managed by Content Search. Let's read them like a map.
+
+[p020 K13]
+The top level is the project, like one Postgres server: it has a region, a Postgres version, an owner, permissions and a billing tag. Inside it are branches, each an independent copy of the data. Every project has a default branch, usually called production or main, and you add others, such as dev or test migration. A branch can be reset from its parent, or restored to a point in time.
+
+[p021 K13]
+Each branch has a compute, also called an endpoint: the Postgres engine itself, with a minimum and maximum size in capacity units and an idle timeout. There's one read-write compute, plus optional read replicas that spread out read traffic. And inside the branch are ordinary Postgres databases, schemas and tables.
+
+[p022 K14]
+Now read the names. Agent orchestrator dev lakebase next to agent orchestrator lakebase is the classic development and production split done with two projects. The newer pattern is one project with a dev branch, which is cheaper and instant. And Managed by Content Search means another Databricks feature created and runs that project for you: look, don't change.
+
+[p023 K14]
+Cost hygiene. Idle computes scale to zero, but the default timeout is generous, so shorten it for dev. And old branches still hold storage, so delete the ones you no longer need.
+
+[p024 K22 K08 K14]
+Quiz. You want to test a risky schema migration on production-sized data, cheaply. What do you do? Option A: create a new project and copy all the data. Option B: create a branch of production, run the migration there, then delete it. Option C: run it on production at night. Option D: use a SQL warehouse.
+
+[pause 5]
+
+[p025 K22 K08 K14]
+B. A branch is an instant copy-on-write copy, so it costs almost nothing until you change it, and you can throw it away.
+
+== ch05 | Databricks Apps: the shop window
+
+[p026 K15]
+Databricks Apps hosts web applications inside your Databricks account, on serverless compute. You bring the code; Databricks brings hosting, single sign-on, networking and governance. Python frameworks such as Streamlit, Dash, Gradio, Flask and Fast A P I are supported, and so is Node, with React, Next and others. Templates get you started, and a file called app dot yaml sets the start command and environment.
+
+[p027 K16]
+You attach resources: a SQL warehouse, a serving endpoint, a Genie Agent, a Lakebase database, secrets, jobs or catalog volumes. The app receives their connection details as environment variables, so no keys are ever pasted into code.
+
+[p028 K17]
+Now the decision that matters most: whose identity does the app use? With app authorization, the app queries as its own service principal, so everyone sees what the app is allowed to see. With on behalf of user authorization, the app acts as the signed-in person, so catalog grants and row filters apply to each user. It's the same choice as embedded credentials on a dashboard. Shared reference data, or background work: app authorization. Personal or sensitive data: on behalf of the user.
+
+[p029 K17]
+Only people in your account who are granted can use permission can open an app, and it sits behind Databricks sign-in. You deploy from the user interface, from Git, from the command line, or as part of a Declarative Automation Bundle. You're billed by compute size while it runs, so stop apps you aren't using. And since October twenty twenty-six, the Agent Runtime, with its durable agent server, lets long-running, resumable agents run as apps, with their state in Lakebase.
+
+[p030 K17]
+The typical shape: an app for the interface, calling a serving endpoint or Genie for the intelligence, a SQL warehouse for analytics, and Lakebase for transactions.
+
+== ch06 | Lakewatch: the security guard
+
+[p031 K18]
+Lakewatch, launched on March twenty-fourth, twenty twenty-six, and still in Beta, is Databricks' agentic SIEM. Traditional security tools charge by the amount of data ingested, so teams throw logs away to save money, and then can't investigate. Lakewatch keeps security logs as Delta tables in your own lakehouse, governed by Unity Catalog, at storage prices.
+
+[p032 K19]
+Its pages. Data sources and parsers bring in cloud audit logs, identity provider logs, endpoint security, firewall and SaaS logs, and parse them into a common shape. Detections are rules, in SQL or Python, many prebuilt, that run continuously and are mapped to the mitre attack framework of attacker techniques, with a page showing your coverage. Detections that fire become alerts to triage. And investigations use A I agents to gather context, query related logs, summarize what happened and suggest next steps, while an analyst confirms.
+
+[p033 K19]
+Why is it in a Databricks one-oh-one? Because it repeats the platform's pattern: ingest with Lakeflow, govern with Unity Catalog, analyze with SQL, act with agents, just aimed at security instead of sales. Your own Databricks audit log, the table system dot access dot audit, is a natural first data source.
+
+== ch07 | Scenario: the gate-agent app
+
+[p034 K20 K10 K13]
+Back to the gate agents. Step one: create a Lakebase project called gate ops, on Postgres seventeen, with a production branch and a dev branch, autoscaling from half a c u to four.
+
+[p035 K20 K09]
+Step two: create a synced table from prod dot aviation dot delay predictions into the production branch, refreshing continuously. Step three: create a crew notes table directly in Postgres for the app's writes, and register the database as a catalog so managers can report on it.
+
+[p036 K20 K16 K17]
+Step four: build a Databricks App in React, with two resources, the Lakebase database and the ops Genie Agent, using on behalf of user authorization for Genie. Step five: deploy it with a bundle and grant can use to the gate agents group.
+
+[p037 K20 K05 K19]
+Managers keep reading the dashboard in Genie One, and Lakewatch picks up the app's audit logs. In the hotel picture: Analytics and A I is the kitchen, Lakebase is the counter where transactions happen, the app is the shop window, Genie One is the reception desk, and Lakewatch is the security guard.
+
+== ch08 | Traps
+
+[p038 K21 K03 K06]
+The traps. Genie One has its own copy of the data. No: it shows the same governed dashboards and Genie Agents. Use Lakebase for big analytics. No: Lakebase is for transactions; scans and aggregations belong on a SQL warehouse over Delta.
+
+[p039 K21 K14 K17]
+A dev environment needs a second Lakebase project. Usually a dev branch in the same project is cheaper and instant. Apps with app authorization respect each user's row filters. No: only on behalf of user authorization does that.
+
+[p040 K21 K02]
+And Lakehouse in the switcher and Lakehouse in the sidebar are the same. No: the switcher's Lakehouse became Analytics and A I, while the sidebar's SQL group became Lakehouse, both in May twenty twenty-six.
+
+== ch09 | If you remember only five things
+
+[p041 K01 K03]
+One. The app switcher has five entries, Analytics and A I, Genie One, Lakebase Postgres, Databricks Apps and Lakewatch, all sharing one catalog and one identity.
+
+[p042 K02 K05]
+Two. Genie One, formerly Databricks One and then Genie, is the business-user home; consumer access users see only it.
+
+[p043 K07 K08 K09]
+Three. Lakebase is serverless Postgres from Neon for transactions, with branching, scale to zero, synced tables and catalog registration.
+
+[p044 K10 K13]
+Four. Lakebase moved from Provisioned instances to Autoscaling projects in twenty twenty-six: project, then branch, then compute, and one capacity unit is about two gigabytes.
+
+[p045 K17 K19]
+Five. Apps use app authorization or on behalf of user authorization; and Lakewatch is an agentic SIEM on Delta tables, with detections mapped to mitre attack.
+
+== ch10 | What's next
+
+[p046 K01]
+Next, in lesson nine: end-to-end workflows. We'll stitch everything from lessons one to eight into complete journeys, from raw file to dashboard, model, agent and app.

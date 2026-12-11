@@ -1,0 +1,780 @@
+{
+ "id": "4.2",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 4.2. Vector Search, now AI Search: concepts, indexes and sizing",
+    "zh": "第 4.2 课 Vector Search，也就是现在的 AI Search：概念、索引与选型"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02",
+      "K03"
+     ],
+     "en": "Lesson four point two. Vector Search, now called A I Search: concepts, indexes, and sizing.",
+     "zh": "第 4.2 课，Vector Search，现在叫 AI Search：概念、索引与选型。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K41"
+     ],
+     "en": "A national parts retailer, call it Ridgeline Parts, sells one hundred million items. Shoppers type things like brake pads for a twenty-eighteen pickup, or a part number copied off a box, and they run up to eighty searches per second at peak. Results have to feel instant. The catalogue is refreshed every night into a Delta table. And the business has an up-front budget it's happy to spend on better accuracy, as long as nobody waits.",
+     "zh": "有一家全国性的汽配零售商，我们叫它 Ridgeline 汽配。它卖 1 亿种商品。顾客会输入“2018 款皮卡的刹车片”，或者直接把包装盒上的零件号抄进来，高峰时每秒有 80 次搜索。结果必须瞬间出现。商品目录每天晚上刷新到一张 Delta 表里。另外，公司有一笔预算，乐意花在提升准确率上，前提是不能让任何人等。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K41"
+     ],
+     "en": "The engineering team argues for a week. One person wants the cheapest endpoint because the catalogue is huge. Another wants every quality feature switched on. A third wants the index to update within seconds, just in case. All three are wrong, and by the end of this episode you'll know exactly why, and which settings Ridgeline should actually choose.",
+     "zh": "工程团队吵了一个星期。一个人主张用最便宜的端点，因为目录太大了。另一个人主张把所有提升质量的功能全打开。第三个人主张索引要在几秒内更新，以防万一。三个人都错了。听完这一集，你会清楚地知道错在哪里，以及 Ridgeline 真正应该怎么配置。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02",
+      "K03"
+     ],
+     "en": "This lesson is in the Assembling and Deploying domain and covers three objectives. Objective four point two point one: create and query a Vector Search index. Objective four point two point two: explain the key concepts and components of Mosaic A I Vector Search. Objective four point two point three: configure vector search for a particular solution based on the number of embeddings, update frequency, latency, and cost requirements.",
+     "zh": "这一课属于组装与部署领域，覆盖三个考点。考点 4.2.1：创建和查询向量检索索引。考点 4.2.2：解释 Mosaic AI Vector Search 的核心概念和组件。考点 4.2.3：根据嵌入数量、更新频率、延迟和成本要求，为特定方案配置向量检索。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "The name change and the four building blocks",
+    "zh": "改名，以及四个基本组件"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K04"
+     ],
+     "en": "First, the name. The exam guide, written in March twenty twenty-six, calls the product Mosaic A I Vector Search. Databricks has since renamed it Databricks A I Search, and the newest courses and documentation use that name. It's the same service. When you read Vector Search on the exam, think of everything in this lesson. It's the retrieval engine behind RAG systems, recommender systems, and image or video search, and because it's built into the platform, it's integrated with Unity Catalog governance.",
+     "zh": "先说名字。2026 年 3 月的考试大纲把这个产品叫作 Mosaic AI Vector Search。后来 Databricks 把它改名为 Databricks AI Search，最新的课程和文档用的都是新名字。它们是同一个服务。考试里看到 Vector Search，就想到这一课讲的全部内容。它是 RAG 系统、推荐系统以及图片和视频搜索背后的检索引擎，而且因为内置在平台里，它和 Unity Catalog 的治理是打通的。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K05"
+     ],
+     "en": "There are four building blocks. Think of a public library. The first block is the endpoint: the building and its staff. It's the serverless compute that hosts one or more indexes and answers queries. You create it once and choose its type, STANDARD or STORAGE OPTIMIZED. Who may use the endpoint is controlled with A C Ls, access control lists.",
+     "zh": "它有四个基本组件。想象一座公共图书馆。第一个组件是端点，也就是图书馆的楼和工作人员。它是无服务器计算，托管一个或多个索引，并负责回答查询。端点只需创建一次，创建时选定类型：STANDARD 或 STORAGE OPTIMIZED。谁能使用端点，由 ACL，也就是访问控制列表来管理。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K06"
+     ],
+     "en": "The second block is the index: the card catalogue. It's a Unity Catalog object with a three-part name, catalog, schema, index. It stores the vectors plus the synced columns you choose to copy, which you can return in results or use as filters. Because it lives in Unity Catalog, it inherits governance and lineage.",
+     "zh": "第二个组件是索引，相当于图书目录卡片柜。它是一个 Unity Catalog 对象，名称是三段式名称：catalog、schema、索引名。它存放向量，以及你选择同步过来的列，这些同步的列可以在结果中返回，也可以用来过滤。因为它在 Unity Catalog 里，所以自然继承了治理和血缘。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K07"
+     ],
+     "en": "The third block is the embedding model, the librarian who reads every book and decides where it goes. With managed embeddings, you name a model serving endpoint, for example a G T E or B G E model from the Foundation Model A P Is, and Databricks embeds both the rows and the incoming queries. With self-managed embeddings, you compute the vectors yourself and pass them in.",
+     "zh": "第三个组件是嵌入模型，就像一位读完每本书、决定它该放在哪个书架上的图书管理员。用托管嵌入时，你指定一个模型服务端点，比如 Foundation Model API 里的 GTE 或 BGE 模型，Databricks 会同时为数据行和传进来的查询计算嵌入。用自管理嵌入时，向量由你自己算好再传进来。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K08"
+     ],
+     "en": "The fourth block is the source data: for the most common index type, a Delta table in Unity Catalog with Change Data Feed enabled. Change Data Feed answers the one question every RAG pipeline keeps asking: which chunks changed since the last run? Without change tracking, you'd either re-embed the whole corpus every time, or accept a stale nightly batch. With it, the index reads the Change Data Feed, either on demand or as a continuous stream, and processes only the changed rows.",
+     "zh": "第四个组件是源数据：对最常用的索引类型来说，就是 Unity Catalog 里一张开启了 Change Data Feed 的 Delta 表。Change Data Feed 回答的是每条 RAG 管道都要反复问的那个问题：自上次运行以来，哪些文本块变了？没有变更追踪，你要么每次都把整个语料重新嵌入一遍，要么只能接受过时的夜间批处理。有了它，索引就会读取 Change Data Feed，可以按需读，也可以作为持续的流来读，并且只处理变化的行。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K09"
+     ],
+     "en": "Under the hood, every text becomes a fixed-length vector, and similar meanings land close together. A query is embedded, compared against the index, and the top chunks come back with similarity scores. Comparing against every vector would be slow, so at scale the search uses approximate nearest neighbor search, trading a little precision for a big gain in speed. A I Search uses an algorithm called H N S W, short for Hierarchical Navigable Small World. Picture a map with motorways, main roads and side streets: you zoom in level by level instead of walking every street, so lookups stay quick even across hundreds of millions of vectors. Optionally, that vector search is combined with keyword search, which is called hybrid, and with a reranker.",
+     "zh": "在底层，每段文字都变成一个固定长度的向量，含义相近的落在一起。查询被嵌入之后和索引做比较，最相关的文本块连同相似度分数一起返回。和每一个向量都比一遍太慢了，所以规模大了之后，搜索用的是近似最近邻，牺牲一点点精度，换来速度的大幅提升。AI Search 用的算法叫 HNSW，全称是分层可导航小世界。想象一张地图，有高速公路、主干道和小街：你是一层一层放大去找，而不是把每条街都走一遍，所以即使有几亿个向量，查找依然很快。这种向量搜索还可以选择和关键词搜索结合，叫作混合检索，也可以再加一个重排序器。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K10"
+     ],
+     "en": "The Python SDK moved with the rename. Older notebooks import Vector Search Client from the package databricks dash vectorsearch. Current docs use A I Search Client from databricks dash ai dash search. Don't let that throw you: the same method names, create endpoint, create delta sync index, similarity search, and sync, appear in both.",
+     "zh": "Python SDK 也随着改名而变化。老的 notebook 从 databricks 横杠 vectorsearch 这个包里导入 VectorSearchClient；现在的文档则用 databricks 横杠 ai 横杠 search 里的 AISearchClient。别被这个绕晕：两者的方法名一样，都是 create endpoint、create delta sync index、similarity search 和 sync。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Two index types",
+    "zh": "两种索引类型"
+   },
+   "items": [
+    {
+     "id": "p012",
+     "kp": [
+      "K11"
+     ],
+     "en": "There are two index types, and the exam loves to ask which one fits. A Delta Sync index keeps itself in step with a source Delta table, like a mirror. You point it at the table and give it a primary key. Then, for managed embeddings, you give an embedding source column, the text to embed, plus an embedding model endpoint name. Or, for self-managed embeddings, you give an embedding vector column plus the embedding dimension. When rows change, the sync pipeline reads the Change Data Feed and updates only those rows. This is the default choice for RAG over documents that already land in Delta, because it needs no extra write code and stays governed by Unity Catalog.",
+     "zh": "索引有两种类型，考试特别爱问哪一种更合适。Delta Sync 索引会和一张源 Delta 表保持同步，就像一面镜子。你把它指向这个源表，给它一个主键。然后，如果用托管嵌入，就给出 embedding source column，也就是要嵌入的文本列，再加上 embedding model endpoint name；如果用自管理嵌入，就给出 embedding vector column 和 embedding dimension。数据行一变，同步管道就读取 Change Data Feed，只更新变化的那些行。对于已经落进 Delta 的文档做 RAG，这是默认选择，因为不用额外写入代码，而且始终受 Unity Catalog 治理。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K12"
+     ],
+     "en": "A Direct Vector Access index has no source table and no automatic sync. Your own code writes vectors and metadata with upsert, and removes them with delete, by primary key. You must create it with the SDK or the REST A P I, not the U I, and you always supply the vectors yourself. Choose it when vectors are produced outside Databricks, by an external embedding pipeline, or by a streaming application that must write each record directly, for real-time upserts. The price is that you own the write path, and keeping it fresh is your job.",
+     "zh": "Direct Vector Access 索引没有源表，也没有自动同步。你的代码用 upsert 写入向量和元数据，按主键删除。它只能用 SDK 或 REST API 创建，不能用界面创建，而且向量永远由你自己提供。当向量是在 Databricks 之外、由外部嵌入管道生成的，或者由一个必须逐条直接写入的流式应用生成，需要实时 upsert 时，就选它。代价是写入路径归你负责，保持数据新鲜也是你的事。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K14"
+     ],
+     "en": "The course frames this as three ways to provide embeddings. First, Databricks-managed embeddings on a Delta Sync index: pick a text column and an embedding model, and Databricks computes the embeddings and keeps them synced. This is the simplest, and the same model automatically embeds queries at search time. Second, self-managed embeddings on a Delta Sync index: you precompute a vector column in the source table, there's no embedding model on the create side, and the index still auto-syncs. But you cannot convert it to managed later; you'd have to recreate it. Third, Direct Access, where you push vectors and own freshness. And there's a fourth, special case: a full-text index, in Beta, with no embedding column at all, which does keyword matching only. It runs only on storage-optimized endpoints, with triggered sync.",
+     "zh": "课程把这总结为提供嵌入的三种方式。第一，Delta Sync 索引配 Databricks 托管嵌入：选一个文本列和一个嵌入模型，Databricks 计算嵌入并保持同步。这种方式最简单，而且搜索时会自动用同一个模型来嵌入查询。第二，Delta Sync 索引配自管理嵌入：你在源表里预先算好一个向量列，创建时不需要嵌入模型，索引依然自动同步。但它以后不能转换成托管嵌入，只能重建。第三，Direct Access，你自己推送向量，自己负责新鲜度。此外还有一个特例：全文索引，目前是 Beta，完全没有嵌入列，只做关键词匹配。它只能运行在 storage optimized 端点上，使用触发式同步。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K13"
+     ],
+     "en": "A few details complete the picture. Columns to sync limits which columns are copied into the index. Only synced columns can be returned or used in filters; the primary key and the embedding columns are always included. A schema change on the source table needs a new index: build the new one, switch traffic, then drop the old one, so there's no downtime. The column name underscore id is reserved, and index names must be three-part names. And with managed embeddings, you can save the computed vectors to a write-back table, named after the index, which you must not edit.",
+     "zh": "还有几个细节。columns to sync 限定哪些列被复制进索引。只有同步过来的列才能被返回或用于过滤，主键和嵌入列总是包含在内。源表一旦发生 schema 变更，就需要建一个新索引：先建新的，再切换流量，最后删掉旧的，这样就不会停机。下划线 id 这个列名是保留字，索引名必须是三段式名称。用托管嵌入时，还可以把算出来的向量保存到一张以索引命名的回写表里，这个回写表你不能改。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Creating and querying an index",
+    "zh": "创建和查询索引"
+   },
+   "items": [
+    {
+     "id": "p016",
+     "kp": [
+      "K01",
+      "K15"
+     ],
+     "en": "Objective four point two point one. The sequence the exam expects has six steps, like setting up a new store. Step one: prepare a chunked Delta table with a primary key. In the course lab, a chunk id column is generated with the u u i d function. Step two: enable Change Data Feed with ALTER TABLE, SET TBLPROPERTIES, delta dot enable change data feed equals true. Step three: create, or reuse, an endpoint, for example create endpoint with the name rag e p and the type STANDARD.",
+     "zh": "考点 4.2.1。考试期望的流程有六步，就像开一家新店。第一步，准备一张已经分块、带主键的 Delta 表。在课程实验里，chunk id 列是用 uuid 函数生成的。第二步，开启 Change Data Feed：ALTER TABLE，SET TBLPROPERTIES，把 delta 点 enableChangeDataFeed 设为 true。第三步，创建或复用一个端点，比如调用 create endpoint，名字叫 rag ep，类型是 STANDARD。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K15"
+     ],
+     "en": "Step four: create the index with create delta sync index. You pass the endpoint name, the source table name, a three-part index name, the pipeline type, here TRIGGERED, the primary key, chunk id, the embedding source column, text, and the embedding model endpoint name, such as databricks dash gte dash large dash en. In the lab, the code tries to create the index, and if it already exists, it simply calls index dot sync to pick up the latest data.",
+     "zh": "第四步，用 create delta sync index 创建索引。传入端点名、源表名、三段式的索引名、pipeline type，这里是 TRIGGERED，主键 chunk id，embedding source column 设为 text，embedding model endpoint name 设为 databricks 横杠 gte 横杠 large 横杠 en。在实验里，代码先尝试创建索引，如果索引已经存在，就直接调用 index 点 sync，拉取最新数据。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K15"
+     ],
+     "en": "Step five: wait for it to be ready. The lab checks the index's detailed state through describe, and if the index is still syncing, you wait a few minutes and re-run the cell. Behind the scenes, creation does four things: read the source table, compute embeddings for the source column, build the approximate nearest neighbor index, and store the synced columns alongside the vectors. Later syncs process changed rows only.",
+     "zh": "第五步，等它准备就绪。实验通过 describe 查看索引的 detailed state，如果还在同步，就等几分钟再重新运行这个单元格。在幕后，创建过程做了四件事：读取源表，为源列计算嵌入，构建近似最近邻索引，再把同步的列和向量存在一起。之后的每次同步只处理变化的行。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K16"
+     ],
+     "en": "Step six: query. You call similarity search on the index. Pass query text if the index has managed embeddings, so Databricks embeds it for you, or a query vector if you manage embeddings yourself. Pass columns, the synced columns to return, for example the chunk text and the source U R L for citations. And pass num results. Keep it roughly in the ten to one hundred range; asking for ten times more results can roughly double latency. The lab's first query asks, what are the house rules about pets?, returning chunk id and chunk text, three results.",
+     "zh": "第六步，查询。在索引上调用 similarity search。如果索引用的是托管嵌入，就传 query text，由 Databricks 替你嵌入；如果是自管理嵌入，就传 query vector。columns 指定要返回哪些同步过的列，比如文本块正文和用于引用的来源 URL。还有 num results，大致保持在 10 到 100 之间；结果数量多十倍，延迟大约会翻倍，也就是延迟翻倍。实验里的第一个查询问的是关于宠物的房屋守则，返回 chunk id 和 chunk text，取三条结果。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K17"
+     ],
+     "en": "Filters narrow the search to the right shelf, and the syntax depends on the endpoint type. Standard endpoints take a Python dictionary with operators in the key. For example, doc type mapped to a list of policy and faq, and a key that reads year, greater than or equal, mapped to twenty twenty-four. Storage-optimized endpoints take a SQL-like string instead, such as doc type IN policy or faq AND year at least twenty twenty-four. One subtle difference: storage-optimized endpoints apply filters after fetching candidates, so a very selective filter can miss matches.",
+     "zh": "过滤条件能把搜索缩小到正确的那排书架，语法取决于端点类型。STANDARD 端点接收一个 Python 字典，运算符写在键里。比如，doc type 对应一个包含 policy 和 faq 的列表，另一个键写成“year 大于等于”，对应 2024。storage optimized 端点则接收一个类似 SQL 的字符串，比如“doc type IN policy 或 faq，并且 year 至少是 2024”。还有一个细微的区别：storage optimized 端点是在取回候选之后才应用过滤，所以选择性很强的过滤条件可能会漏掉匹配项。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K18"
+     ],
+     "en": "The query type setting chooses the search mode. ann is the default, pure vector similarity. hybrid adds keyword matching. And FULL TEXT, in beta, is keyword-only. The lab runs the same pets question three ways, labelled F one, F two and F three, so you can hear the difference in what comes back.",
+     "zh": "query type 这个设置决定搜索模式。ann 是默认值，纯向量相似度；hybrid 加上关键词匹配；FULL TEXT 目前是 beta，只做关键词。实验用同一个宠物问题跑了三遍，分别标为 F1、F2 和 F3，你可以对比返回结果有什么不同。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K19"
+     ],
+     "en": "You can also query from SQL with the vector search table-valued function, which is handy for batch jobs or for Genie. And inside an agent, Databricks provides retriever tools, for example the Vector Search Retriever Tool in databricks dash langchain or databricks dash openai, which wrap the same call and log retrieval spans to MLflow Tracing.",
+     "zh": "你也可以在 SQL 里用 vector search 这个表值函数来查询，批处理任务或者 Genie 用起来很方便。在 agent 里，Databricks 提供了检索工具，比如 databricks 横杠 langchain 或 databricks 横杠 openai 里的 VectorSearchRetrieverTool，它们封装了同样的调用，还会把检索 span 记录到 MLflow Tracing 里。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Quiz: before you create",
+    "zh": "小测验：创建之前"
+   },
+   "items": [
+    {
+     "id": "p023",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. What must be enabled on a source Delta table before creating a Delta Sync index? Option A: liquid clustering. Option B: Change Data Feed. Option C: deletion vectors. Option D: column masks.",
+     "zh": "小测验。在创建 Delta Sync 索引之前，源 Delta 表上必须开启什么？选项 A：liquid clustering。选项 B：Change Data Feed。选项 C：删除向量。选项 D：列掩码。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K43"
+     ],
+     "en": "B, Change Data Feed. The sync pipeline reads it to process only the changed rows.",
+     "zh": "答案是 B，Change Data Feed。同步管道靠读取它来只处理变化的行。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Recap: components and code",
+    "zh": "小结：组件和代码"
+   },
+   "items": [
+    {
+     "id": "p025",
+     "kp": [
+      "K05",
+      "K06",
+      "K07",
+      "K08",
+      "K11",
+      "K12",
+      "K15",
+      "K16"
+     ],
+     "en": "Recap. Four blocks: endpoint, index, embedding model, source Delta table with Change Data Feed. Delta Sync follows a table; Direct Vector Access is written by your code with upsert and delete, through the SDK or REST only. To build: primary key, enable Change Data Feed, endpoint, create the index, wait, then similarity search with query text, columns, num results and filters.",
+     "zh": "小结。四个组件：端点、索引、嵌入模型，以及开启了 Change Data Feed 的源 Delta 表。Delta Sync 跟随一张表；Direct Vector Access 由你的代码用 upsert 和删除来写入，只能通过 SDK 或 REST API。搭建步骤：主键，开启 Change Data Feed，端点，创建索引，等待，然后用 similarity search 加上 query text、columns、num results 和过滤条件来查询。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Sizing: standard versus storage-optimized",
+    "zh": "选型：STANDARD 还是 storage optimized"
+   },
+   "items": [
+    {
+     "id": "p026",
+     "kp": [
+      "K03",
+      "K20"
+     ],
+     "en": "Objective four point two point three gives you four levers to read from a scenario: number of embeddings, update frequency, latency, and cost. Start with the endpoint type. Standard endpoints are the sports car: built for low latency. Databricks documents roughly twenty to fifty milliseconds per query, and thirty to two hundred or more queries per second. Capacity runs up to about three hundred twenty million vectors per endpoint, at about two million per unit. Standard endpoints support continuous sync, and an optional target Q P S setting for high-traffic apps, which is billed whether or not the traffic arrives.",
+     "zh": "考点 4.2.3 给了你四个要从场景里读出来的杠杆：嵌入数量、更新频率、延迟和成本。先看端点类型。STANDARD 端点是跑车，为低延迟而生。Databricks 公布的数据大约是每次查询 20 到 50 毫秒，每秒 30 到 200 次以上的查询。每个端点容量大约 3.2 亿个向量，每个单元 200 万个。STANDARD 端点支持持续同步，还有一个可选的 target QPS 设置，用于高流量应用，不管有没有流量都要计费。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K21"
+     ],
+     "en": "Storage-optimized endpoints are the freight train: built for scale and cost. They hold up to about one billion vectors, and are documented as up to seven times cheaper per vector. The trade-off is roughly three hundred to five hundred milliseconds of latency and thirty to fifty queries per second. They support triggered sync only. On each sync they partially rebuild, reusing unchanged embeddings. And, as we said, they apply filters after fetching candidates.",
+     "zh": "storage optimized 端点是货运列车，为规模和成本而生。它最多能装大约 10 亿个向量，官方说每个向量最多便宜 7 倍。代价是大约 300 到 500 毫秒的延迟，每秒 30 到 50 次查询。它只支持触发式同步。每次同步时会部分重建，复用没有变化的嵌入。而且前面说过，它是在取回候选之后才做过滤。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K22"
+     ],
+     "en": "Here's how to read a scenario. Latency is the most critical metric and traffic is high, for example eighty searches per second: choose standard, and keep hybrid search and reranking off, because both add latency. Hundreds of millions to a billion vectors, cost matters more than latency, and data refreshed daily: choose storage-optimized with triggered sync.",
+     "zh": "读场景的方法是这样的。延迟是最关键的指标，流量又高，比如每秒 80 次搜索：选 STANDARD，并且关掉混合检索和重排序，因为两者都会增加延迟。几亿到十亿个向量，成本比延迟更重要，数据每天刷新一次：选 storage optimized，配触发式同步。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K22"
+     ],
+     "en": "Update frequency is its own lever. If the index must reflect changes within seconds, you need continuous sync, which requires a standard endpoint and costs more, because a streaming pipeline keeps running all the time. If a nightly refresh is fine, use triggered sync and call index dot sync from a scheduled job. The course quiz pairs these neatly: a compliance archive refreshed nightly for cost control is TRIGGERED, while a trading desk that needs seconds-fresh data is CONTINUOUS, at a higher compute cost.",
+     "zh": "更新频率是一个单独的杠杆。如果索引必须在几秒内反映变化，就需要 continuous 持续同步，它要求 STANDARD 端点，而且更贵，因为有一条流式管道一直在运行。如果夜间刷新就够了，就用触发式同步，在一个定时任务里调用 index 点 sync。课程测验把两者配成了一对：为了控制成本、每晚刷新的合规档案用 TRIGGERED；需要秒级新鲜数据的交易台用 CONTINUOUS，计算成本更高。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K23"
+     ],
+     "en": "A few more levers. Smaller embedding dimensions, three eighty-four instead of seven sixty-eight, give roughly one point five times the queries per second and about twenty percent lower latency, if quality stays acceptable. Self-managed embeddings remove the query-time call to an embedding endpoint. Never put a scale-to-zero embedding endpoint in production, because cold starts can take minutes. And query with a service principal using OAuth rather than personal access tokens, which add latency.",
+     "zh": "还有几个杠杆。更小的嵌入维度，用 384 代替 768，每秒查询数大约提升到 1.5 倍，延迟大约降低百分之二十，前提是质量还能接受。自管理嵌入可以省掉查询时对嵌入端点的调用。生产环境里绝不要用会缩容到零的嵌入端点，因为冷启动可能要好几分钟。查询时用服务主体加 OAuth，而不是个人访问令牌，后者会增加延迟。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Quiz: seconds-fresh",
+    "zh": "小测验：秒级新鲜"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. A RAG app needs an index that reflects new support tickets within seconds and answers in under one hundred milliseconds. Which configuration fits? Option A: standard endpoint, Delta Sync index, continuous sync. Option B: storage-optimized endpoint, Delta Sync index, continuous sync. Option C: storage-optimized endpoint, triggered sync every hour. Option D: standard endpoint, triggered sync once a day.",
+     "zh": "小测验。一个 RAG 应用需要索引在几秒内反映新的支持工单，并且在 100 毫秒以内给出回答。哪种配置合适？选项 A：STANDARD 端点，Delta Sync 索引，持续同步。选项 B：storage optimized 端点，Delta Sync 索引，持续同步。选项 C：storage optimized 端点，每小时触发一次同步。选项 D：STANDARD 端点，每天触发一次同步。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K43"
+     ],
+     "en": "A. Seconds-level freshness needs continuous sync, which only standard endpoints support, and standard meets the latency target. Option B is the classic trap: storage-optimized can't do continuous.",
+     "zh": "答案是 A。秒级新鲜度需要持续同步，而只有 STANDARD 端点支持持续同步，STANDARD 也满足延迟目标。选项 B 是典型陷阱：storage optimized 做不了持续同步。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Quiz: eight hundred million",
+    "zh": "小测验：8 亿个嵌入"
+   },
+   "items": [
+    {
+     "id": "p033",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. A team has eight hundred million embeddings, refreshes daily, and cost matters more than latency. Which endpoint type? Option A: standard with target Q P S. Option B: standard split across three endpoints. Option C: storage-optimized. Option D: a Direct Vector Access index on a standard endpoint.",
+     "zh": "小测验。一个团队有 8 亿个嵌入，每天刷新一次，成本比延迟更重要。选哪种端点？选项 A：带 target QPS 的 STANDARD。选项 B：拆到三个 STANDARD 端点上。选项 C：storage optimized。选项 D：STANDARD 端点上的 Direct Vector Access 索引。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K43"
+     ],
+     "en": "C. Eight hundred million exceeds a standard endpoint's capacity, and storage-optimized is cheaper per vector with a triggered daily sync.",
+     "zh": "答案是 C。8 亿超出了单个 STANDARD 端点的容量，而 storage optimized 每个向量更便宜，配上每天一次的触发式同步正合适。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Hybrid search, full text, and the reranker",
+    "zh": "混合检索、全文检索和重排序"
+   },
+   "items": [
+    {
+     "id": "p035",
+     "kp": [
+      "K24"
+     ],
+     "en": "Pure vector search matches meaning, so it can miss exact tokens: part numbers, error codes, product SKUs, names. A vector model may decide that one part number is roughly similar to another, which is exactly wrong. Hybrid search fixes that. With query type set to hybrid, it runs vector retrieval and B M twenty-five keyword retrieval, then fuses the two ranked lists with Reciprocal Rank Fusion. It improves recall on domain keywords. But it uses about four times the resources of plain approximate search and can significantly reduce throughput.",
+     "zh": "纯向量搜索按含义匹配，所以可能漏掉精确的字符：零件号、错误码、商品 SKU、人名。向量模型可能觉得一个零件号和另一个“差不多”，这恰恰是错的。混合检索解决了这个问题。把 query type 设为 hybrid，它会同时做向量检索和 BM25 关键词检索，然后用倒数排名融合把两个排序列表合并起来。它能提升领域关键词的召回。但它消耗的资源大约是普通近似检索的 4 倍的资源，还可能明显降低吞吐量。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K28"
+     ],
+     "en": "How does Reciprocal Rank Fusion work? Each list votes. Rows ranked well by either list rise, and rows ranked well by both rise to the top. The course uses a lovely example. The query is, laptop won't power on. Vector search finds machine is dead, no lights, and notebook stopped booting, with no shared words at all, because the meaning matches. Keyword search finds laptop has no power, and power supply for laptop, because the exact terms match. A row like screen is blank shares no term and isn't found by keywords. Fused together, you get one ranked list with both kinds of hit.",
+     "zh": "倒数排名融合是怎么工作的？每个列表各投一票。在任何一个列表里排得靠前的行都会上升，在两个列表里都靠前的行会排到最前面。课程里有个很妙的例子。查询是“笔记本开不了机”。向量搜索找到了“机器没反应，灯也不亮”和“电脑启动不了”，它们和查询没有一个相同的词，但含义对得上。关键词搜索找到了“笔记本没电”和“笔记本电源适配器”，因为字面词对得上。像“屏幕一片黑”这样一个词都不沾的行，关键词搜索就找不到。合并之后，你得到一个同时包含两类命中的排序列表。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K25"
+     ],
+     "en": "Full-text search, query type FULL TEXT, in beta, is keyword-only, using Okapi B M twenty-five relevance across text columns. It's useful when you need exact keyword matches without semantic interpretation. It needs a storage-optimized endpoint, triggered sync, and no embedding settings.",
+     "zh": "全文检索，也就是 query type 设为 FULL TEXT，目前是 beta，只做关键词，在文本列上用 Okapi BM25 计算相关性。当你需要精确的关键词匹配、不做语义理解时，它很有用。它需要 storage optimized 端点、触发式同步，并且不需要任何嵌入设置。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K26"
+     ],
+     "en": "The reranker is an optional second pass, like a second interview for the shortlisted candidates. A cross-encoder reads each retrieved candidate together with the query and scores how well they match, then reorders them. Databricks reports it typically improves retrieval quality by about ten percent, at the price of extra latency, usually under one second. You enable it by passing reranker equals Databricks Reranker, with columns to rerank. Only the first two thousand characters of each listed column are used. And if the reranker is temporarily unavailable, results come back unreranked, with a warning. Only A I Search offers hybrid plus reranker.",
+     "zh": "重排序器是一个可选的第二轮筛选，就像给入围的候选人再安排一次面试。一个交叉编码器把每个检索到的候选和查询放在一起读，给它们的匹配程度打分，然后重新排序。Databricks 公布的数据是，它通常能把检索质量提升大约百分之十，代价是额外的延迟，通常在一秒以内。启用方法是传入 reranker 等于 DatabricksReranker，并指定 columns to rerank。每个列只取前 2000 个字符。如果重排序器暂时不可用，结果会以未重排的形式返回，并附带一条警告。只有 AI Search 同时提供混合检索加重排序。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K27"
+     ],
+     "en": "The exam heuristic: if the question says accuracy matters and a few hundred milliseconds are acceptable, turn on hybrid plus reranking. If it says latency is the most critical metric, keep both off and improve quality elsewhere, for example with a better or fine-tuned embedding model.",
+     "zh": "考试的经验法则是：如果题目说准确率很重要，几百毫秒的延迟可以接受，就打开混合检索加重排序。如果题目说延迟是最关键的指标，就把两者都关掉，从别的地方提升质量，比如换一个更好的、或者微调过的嵌入模型。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K41"
+     ],
+     "en": "Now Ridgeline's answer. One hundred million vectors fits a standard endpoint, and standard gives tens of milliseconds, so choose standard and set a target Q P S above eighty. Keep hybrid and reranking off, because latency is the top metric. Spend the up-front budget on accuracy another way: fine-tune or choose a stronger embedding model, and self-manage embeddings so queries skip the embedding call. Use a Delta Sync index on the inventory table with Change Data Feed and triggered sync from the nightly job, because nightly freshness is all they need. Sync the category and region columns so shoppers' filters run inside the index, and query with a service principal OAuth token.",
+     "zh": "现在来看 Ridgeline 的答案。1 亿个向量装得进 STANDARD 端点，STANDARD 能给出几十毫秒的延迟，所以选 STANDARD，并把 target QPS 设在 80 以上。延迟是最重要的指标，所以混合检索和重排序都关掉。那笔用于提升准确率的预算，换个方式花：微调或者选一个更强的嵌入模型，并用自管理嵌入，让查询省掉嵌入调用。在商品表上建 Delta Sync 索引，开启 Change Data Feed，由夜间任务触发同步，因为他们只需要每晚更新。把类别和地区这两列同步进索引，让顾客的过滤在索引内部完成，查询时用服务主体的 OAuth 令牌。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Quiz: the part number",
+    "zh": "小测验：零件号"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. Queries for exact part numbers like P X forty-four seventy-one return loosely related parts. What's the most direct fix? Option A: increase num results to five hundred. Option B: use hybrid search. Option C: switch to a storage-optimized endpoint. Option D: lower the embedding dimension.",
+     "zh": "小测验。查询 PX 4471 这样的精确零件号时，返回的却是一些只是沾点边的零件。最直接的修法是什么？选项 A：把 num results 调到 500。选项 B：用混合检索。选项 C：换成 storage optimized 端点。选项 D：降低嵌入维度。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K43"
+     ],
+     "en": "B, hybrid search. It adds keyword matching, which catches exact tokens that pure vector similarity misses. More results just means more loosely related parts.",
+     "zh": "答案是 B，混合检索。它加上了关键词匹配，能抓住纯向量相似度漏掉的精确字符。返回更多结果，只会得到更多沾点边的零件。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Recap: sizing and search modes",
+    "zh": "小结：选型和搜索模式"
+   },
+   "items": [
+    {
+     "id": "p043",
+     "kp": [
+      "K20",
+      "K21",
+      "K22",
+      "K24",
+      "K26"
+     ],
+     "en": "Recap. Standard: about twenty to fifty milliseconds, up to about three hundred twenty million vectors, triggered or continuous sync. Storage-optimized: about three hundred to five hundred milliseconds, up to a billion vectors, up to seven times cheaper, triggered only. Continuous sync for seconds-fresh at higher cost. Hybrid for exact terms at four times the resources. Reranker for about ten percent better quality at under a second of latency.",
+     "zh": "小结。STANDARD：大约 20 到 50 毫秒，最多大约 3.2 亿个向量，支持触发式和持续同步。storage optimized：大约 300 到 500 毫秒，最多 10 亿个向量，最多便宜 7 倍，只支持触发式同步。需要秒级新鲜就用持续同步，成本更高。精确字符靠混合检索，代价是 4 倍资源。重排序器能把质量提升大约百分之十，代价是一秒以内的延迟。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Governance and managed versus custom RAG",
+    "zh": "治理，以及托管 RAG 与自建 RAG"
+   },
+   "items": [
+    {
+     "id": "p044",
+     "kp": [
+      "K29"
+     ],
+     "en": "Governance covers every stage of the pipeline. U C privileges, meaning Unity Catalog privileges, apply to the volume with the source files, the chunk table, and the index. Endpoint A C Ls control the A I Search endpoint. System tables provide the audit trail, and lineage is captured from source to index.",
+     "zh": "治理覆盖管道的每一个环节。UC 权限，也就是 Unity Catalog 权限，作用于存放源文件的 volume、文本块表和索引。端点 ACL 管理 AI Search 端点。系统表提供审计记录，从源头到索引的血缘也会被记录下来。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K30"
+     ],
+     "en": "There are two ways to build retrieval on Databricks. Managed RAG, through Genie Agents, which earlier material called Knowledge Assistants: you attach a volume or an index, and the platform parses, chunks, embeds, indexes and serves. It optimizes itself through feedback, setup takes minutes, and it's best for standard RAG. Or custom: an agent you write plus A I Search, where you own every component. That suits unique requirements and multi-step reasoning, and takes hours to days. Either way, agents can draw from multiple governed Unity Catalog knowledge sources.",
+     "zh": "在 Databricks 上构建检索有两条路。一条是托管 RAG，通过 Genie Agent，早期资料里叫 Knowledge Assistant：你挂上一个 volume 或一个索引，平台负责解析、分块、嵌入、建索引和提供服务。它会通过反馈自动优化，几分钟就能搭好，最适合标准的 RAG。另一条是自建：你自己写 agent，加上 AI Search，每个组件都归你管。这适合有特殊需求和需要多步推理的场景，要花几小时到几天。不管哪条路，agent 都可以从多个受治理的 Unity Catalog 知识源中取数据。"
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K31"
+     ],
+     "en": "The Genie Agent route is the simplest managed path. Attach a Unity Catalog volume and Databricks parses, chunks, indexes and searches it, using a hybrid of vector and B M twenty-five search inside Lakebase. Structured data, tables and metric views, works in both Chat and Agent mode. Unstructured files, PDFs, Word documents, PowerPoint files and images in volumes, work in Agent mode only. Describe each volume with a description, such as, use this document to answer questions about property descriptions, neighbourhoods and nightly pricing.",
+     "zh": "Genie Agent 这条路是最简单的托管方式。挂上一个 Unity Catalog volume，Databricks 就会解析、分块、建索引并搜索它，用的是 Lakebase 里向量和 BM25 的混合检索。结构化数据，比如表和指标视图，在 Chat 和 Agent 两种模式下都能用。非结构化文件，比如 volume 里的 PDF、Word、PowerPoint 和图片，只能在 Agent 模式下使用。要给每个 volume 写一段描述，比如“用这份文档回答关于房源介绍、街区和每晚价格的问题”。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K31"
+     ],
+     "en": "Behind the scenes, Genie builds a Lakebase index table. It holds document metadata, such as the filename, modification time, document U R I and document type. It holds the parsing config: parser, splitter, chunk size and chunk overlap. It holds the chunks themselves: chunk id, position, text, metadata, and a parsed doc summary. And it holds generated search columns, a one thousand twenty-four dimension vector and a tsvector for keywords, indexed with LAKEBASE ANN, LAKEBASE BM25, and a B tree on the chunk id. Viewing those tables needs permission, which learners without admin rights don't have. And one practical gotcha: when you add a new document to the volume, the parse and index pipeline is not automatic; you sync, then the agent can find and cite it.",
+     "zh": "在幕后，Genie 会建一张 Lakebase 索引表。里面有文档元数据，比如文件名、修改时间、文档 URI 和文档类型；有解析配置：解析器、切分器、块大小和块重叠；有文本块本身：chunk id、位置、正文、元数据，以及解析出的文档摘要；还有生成的搜索列：一个 1024 维的向量和一个用于关键词的 tsvector，分别建了 LAKEBASE ANN、LAKEBASE BM25 索引，chunk id 上还有一个 B 树索引。查看这些表需要权限，没有管理员权限的学员是看不到的。还有一个实际的坑：往 volume 里新加一份文档时，解析和建索引的管道不会自动运行，你要手动同步，之后 agent 才能找到并引用它。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Lakebase and Lakebase Search",
+    "zh": "Lakebase 与 Lakebase Search"
+   },
+   "items": [
+    {
+     "id": "p048",
+     "kp": [
+      "K32"
+     ],
+     "en": "Lakebase is Databricks' serverless Postgres. It separates compute from storage and supports autoscaling, scale-to-zero, instant branching, and fast failover. Its use cases are transactional workloads for apps, syncing Unity Catalog Delta tables in for sub-millisecond reads, online features, and agent state and memory.",
+     "zh": "Lakebase 是 Databricks 的无服务器 Postgres。它把计算和存储分开，支持自动扩缩容、缩容到零、即时分支和快速故障切换。它的用途包括：给应用做事务处理，把 Unity Catalog 的 Delta 表同步进来实现亚毫秒级读取，在线特征，以及 agent 的状态和记忆。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K33"
+     ],
+     "en": "Lakebase Search, now generally available, adds search inside Postgres through two extensions. The lakebase vector extension provides the lakebase ann index type. It's pgvector-compatible and uses I V F plus RaBitQ quantization. It handles one billion plus vectors per index, builds fifty to one hundred times faster than H N S W, and the index survives scale-to-zero. The lakebase text extension provides the lakebase bm25 index type, compatible with Postgres tsvector, with Block-Max WAND top-K pushdown, which returns the K best rows without scoring every match. Hybrid search fuses both with Reciprocal Rank Fusion. Vector search matches meaning; keyword search is best for names, codes, and exact-term lookups where wording matters.",
+     "zh": "Lakebase Search 现在已经正式发布，它通过两个扩展把搜索放进了 Postgres 内部。lakebase vector 扩展提供 lakebase ann 索引类型，兼容 pgvector，使用 IVF 加 RaBitQ 量化。每个索引能处理 10 亿以上的向量，构建速度比 HNSW 快 50 到 100 倍，而且索引在缩容到零之后依然保留。lakebase text 扩展提供 lakebase bm25 索引类型，兼容 Postgres 的 tsvector，带有 Block-Max WAND 的 top K 下推，只返回最好的 K 行，而不用给每个匹配项都打分。混合检索用倒数排名融合把两者合并。向量搜索按含义匹配；关键词搜索最适合人名、编码，以及措辞很关键的精确词查找。"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K34"
+     ],
+     "en": "In Lakebase you pick an operator class when you create the vector index, which decides how similarity is measured. Cosine, written with the less-than, equals, greater-than operator and the vector cosine ops class, is the most common and the default for text: it measures the angle between vectors and ignores magnitude. It returns a cosine distance, so lower distance means more similar. L two, or Euclidean distance, with vector l two ops, is straight-line distance; use it when vectors are not normalized and absolute distance matters. Inner product, with vector i p ops, suits vectors already normalized to unit length: it gives the same ranking as cosine, but faster.",
+     "zh": "在 Lakebase 里创建向量索引时，你要选一个运算符类，它决定相似度怎么衡量。余弦，用“小于、等于、大于”组成的那个运算符，配 vector cosine ops 类，是最常用的，也是文本的默认选择：它衡量向量之间的夹角，忽略长度。它返回的是余弦距离，所以距离越小越相似。L2，也就是欧氏距离，配 vector l2 ops，是直线距离；当向量没有归一化、而绝对距离又很重要时用它。内积，配 vector ip ops，适合已经归一化到单位长度的向量：排序结果和余弦一样，但更快。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K35"
+     ],
+     "en": "Inside lakebase ann is an Inverted File structure. Picture sorting a warehouse into aisles around signposts, called centroids. You partition once, at build time. At query time, you check which signposts are nearest to the query and only walk those aisles. That costs a little recall but searches millions of vectors in milliseconds. Three session settings tune the trade-off. Probes, default auto, is how many aisles to walk; more probes means higher recall and higher latency. Epsilon controls how many candidates get a full-precision rerank; more means higher recall and slower queries. And prefilter, default off, applies non-vector filters before the full-precision rerank; turn it on when the filter is cheap and removes most rows. Raise these for benchmarks; lower them for latency.",
+     "zh": "lakebase ann 的内部是一个倒排文件结构。想象把仓库按路标分成一条条通道，这些路标叫质心。分区只在构建时做一次。查询时，先看哪些路标离查询最近，只走那几条通道。这会损失一点点召回率，却能在几毫秒内搜索几百万个向量。有三个会话级设置用来调节这个取舍。probes，默认 auto，表示走几条通道；probes 越多，召回越高，延迟也越高。epsilon 控制有多少候选会用全精度重新排序；越多召回越高，查询越慢。prefilter，默认关闭，在全精度重排之前先应用非向量的过滤条件；当过滤条件计算便宜、又能筛掉大部分行时，就把它打开。做基准测试时调高，追求延迟时调低。"
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K36"
+     ],
+     "en": "Keyword search in Lakebase works in four steps. One: to tsvector with english tokenizes the text, with stemming and stop-word removal. Two: CREATE INDEX USING lakebase bm25, and build it after loading the data, because B M twenty-five computes corpus statistics at build time. Three: query with the B M twenty-five operator against to bm25query; it returns a negative score, so order ascending to get the best matches first. Four: Block-Max WAND returns only the top K. Why B M twenty-five? It combines term frequency, inverse document frequency, and length normalization, so long documents don't win just for being long. And it's more stable than Postgres's built-in ts rank, which lacks corpus-wide statistics. In the course example, the query vector database ranks building a scalable vector database for semantic search first, with nine point four, then two weaker matches at five point eight and two point six.",
+     "zh": "Lakebase 里的关键词搜索分四步。第一步，用 to tsvector 加 english 对文本分词，同时做词干提取和停用词去除。第二步，CREATE INDEX USING lakebase bm25，而且要在数据加载之后再建，因为 BM25 在构建时计算整个语料的统计信息。第三步，用 BM25 运算符配合 to bm25query 查询；它返回的是负数分数，所以要按升序排列，最好的结果才会排在前面。第四步，Block-Max WAND 只返回前 K 个。为什么用 BM25？它综合了词频、逆文档频率和长度归一化，所以长文档不会仅仅因为长就占便宜。而且它比 Postgres 自带的 ts rank 更稳定，因为 ts rank 缺少全语料的统计信息。在课程的例子里，查询“向量数据库”时，“构建可扩展的向量数据库用于语义搜索”排第一，得分 9.4，后面两个弱一些的匹配分别是 5.8 和 2.6。"
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K37"
+     ],
+     "en": "The Lakebase lab puts this together on a doc chunks table that already holds one thousand twenty-four dimension embeddings. You embed a natural-language query with ai query and the qwen three embedding model, for example, I want a Victorian house in Hayes Valley for a month-long stay. The embedding model must match the dimensions of the table, or the comparison can't run. Then you run a vector query ordered by cosine distance, a keyword query, first with ts rank on tsvector columns and then with the lakebase bm25 index, and finally a hybrid query that ranks each list and fuses them into an rrf score. The lab also shows three ways to set up a searchable table: start from scratch, index an existing Lakebase table, or sync one from Unity Catalog.",
+     "zh": "Lakebase 实验把这些串了起来，用的是一张 doc chunks 表，里面已经存好了 1024 维的嵌入。你用 ai query 加 qwen3 嵌入模型，把一句自然语言查询变成向量，比如“我想在 Hayes Valley 找一栋维多利亚式的房子住一个月”。嵌入模型的维度必须一致，和表里的维度对不上，就没法比较。然后依次运行：按余弦距离排序的向量查询；关键词查询，先用 tsvector 列上的 ts rank，再用 lakebase bm25 索引；最后是混合查询，对两个列表分别排名，再融合成一个 rrf score。实验还展示了让一张表可搜索的三种搭法：从零开始建，给已有的 Lakebase 表加索引，或者从 Unity Catalog 同步一张表过来。"
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K38"
+     ],
+     "en": "So when do you choose A I Search, and when Lakebase Search? A I Search is a fully managed search service over Unity Catalog tables and volumes; Lakebase Search is a set of Postgres extensions inside a Lakebase project. A I Search uses H N S W; Lakebase uses I V F plus RaBitQ. A I Search offers vector, B M twenty-five, hybrid, and hybrid plus reranker; Lakebase offers vector, B M twenty-five and hybrid, with no built-in reranker. A I Search can't JOIN with operational data; it's a separate retrieval call. Lakebase can search, JOIN and filter in one SQL transaction.",
+     "zh": "那么，什么时候选 AI Search，什么时候选 Lakebase Search？AI Search 是建在 Unity Catalog 表和 volume 之上的全托管搜索服务；Lakebase Search 是 Lakebase 项目里的一组 Postgres 扩展。AI Search 用 HNSW；Lakebase 用 IVF 加 RaBitQ。AI Search 提供向量、BM25、混合，以及混合加重排序；Lakebase 提供向量、BM25 和混合，没有内置的重排序器。AI Search 不能和业务数据做 JOIN，它是一次单独的检索调用；Lakebase 可以在一个 SQL 事务里完成搜索、JOIN 和过滤。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K38"
+     ],
+     "en": "Permissions differ too: Unity Catalog A C Ls and endpoint A C Ls for A I Search; Postgres GRANTs and row-level security for Lakebase. A I Search manages its indexes through Delta Sync from Unity Catalog, natively; with Lakebase you run CREATE INDEX yourself, and lakehouse data arrives through synced tables with type mapping. A I Search serves search bars, recommenders, Genie Agents and custom RAG agents; Lakebase Search serves Lakebase-backed apps, internal tools and agent memory. The rule of thumb: choose A I Search for document RAG and search bars that need managed hybrid retrieval, reranking and quality evaluation out of the box. Choose Lakebase Search when the data already lives in Postgres and you need low-latency search co-located with operational rows, such as customer reviews, product catalogues or support tickets.",
+     "zh": "权限也不同：AI Search 用 Unity Catalog ACL 和端点 ACL；Lakebase 用 Postgres 的 GRANT 和行级安全。AI Search 通过 Delta Sync 从 Unity Catalog 原生地管理索引；Lakebase 需要你自己运行 CREATE INDEX，湖仓数据则通过带类型映射的同步表进来。AI Search 服务于搜索框、推荐系统、Genie Agent 和自建的 RAG agent；Lakebase Search 服务于基于 Lakebase 的应用、内部工具和 agent 记忆。经验法则：做文档 RAG 和搜索框，需要开箱即用的托管混合检索、重排序和质量评估，选 AI Search。数据本来就在 Postgres 里，需要和业务数据放在一起做低延迟搜索，比如顾客评论、商品目录或支持工单，选 Lakebase Search。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K39"
+     ],
+     "en": "The two can also feed each other. Lakebase Change Data Feed streams operational Postgres changes, customer records, order history, live catalogs, into Delta in about fifteen seconds, which can then feed a Delta Sync index.",
+     "zh": "两者也可以互相供给。Lakebase 的 Change Data Feed 可以把 Postgres 里的业务变更，比如客户记录、订单历史、实时商品目录，在大约 15 秒内流进 Delta，再去喂一个 Delta Sync 索引。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K40"
+     ],
+     "en": "Two helpers from the course round this out. ai prep search is a Databricks A I Function that chunks text for A I Search. And variant explode is a table-valued function that turns a VARIANT array or object into rows, handy when parsed output arrives as nested data.",
+     "zh": "课程里还有两个辅助工具。ai prep search 是一个 Databricks AI 函数，专门为 AI Search 切分文本。variant explode 是一个表值函数，把 VARIANT 类型的数组或对象展开成多行，当解析结果是嵌套数据时很好用。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "Quiz: tickets in Postgres",
+    "zh": "小测验：Postgres 里的工单"
+   },
+   "items": [
+    {
+     "id": "p058",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. Support tickets live in Lakebase Postgres. An app must search them by meaning and JOIN to the customer table, respecting row-level GRANTs, in one query. Best choice? Option A: an A I Search Delta Sync index with a reranker. Option B: Lakebase Search with a lakebase ann index. Option C: a full-text A I Search index. Option D: a Direct Vector Access index.",
+     "zh": "小测验。支持工单存放在 Lakebase Postgres 里。一个应用需要按含义搜索这些工单，并和客户表做 JOIN，同时遵守行级的 GRANT 权限，全部在一个查询里完成。最佳选择是什么？选项 A：带重排序器的 AI Search Delta Sync 索引。选项 B：使用 lakebase ann 索引的 Lakebase Search。选项 C：AI Search 全文索引。选项 D：Direct Vector Access 索引。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K43"
+     ],
+     "en": "B. Only Lakebase Search runs search, JOIN and Postgres permissions in one SQL transaction.",
+     "zh": "答案是 B。只有 Lakebase Search 能在一个 SQL 事务里同时完成搜索、JOIN 和 Postgres 权限控制。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "Quiz: keywords only",
+    "zh": "小测验：只要关键词"
+   },
+   "items": [
+    {
+     "id": "p060",
+     "kp": [
+      "K43"
+     ],
+     "en": "Quiz. A team wants keyword-only B M twenty-five search with no embedding column. What do they need? Option A: a full-text index on a storage-optimized endpoint. Option B: a managed-embedding index on a standard endpoint. Option C: Direct Vector Access with zero vectors. Option D: any index with query type ann.",
+     "zh": "小测验。一个团队想要只做关键词的 BM25 搜索，不要任何嵌入列。需要什么？选项 A：storage optimized 端点上的全文索引。选项 B：STANDARD 端点上的托管嵌入索引。选项 C：零个向量的 Direct Vector Access。选项 D：任何 query type 为 ann 的索引。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p061",
+     "kp": [
+      "K43"
+     ],
+     "en": "A. The Beta full-text index needs no embeddings and runs only on storage-optimized endpoints. In the course quiz on retrieval tuning, watch for distractors like simply raising num results, switching to FULL TEXT when meaning matters, or moving documents to a volume; none of them fixes the underlying configuration.",
+     "zh": "答案是 A。Beta 阶段的全文索引不需要嵌入，而且只能运行在 storage optimized 端点上。课程关于检索调优的测验里，还要留意这些干扰项：单纯调高 num results，在需要理解含义时改用 FULL TEXT，或者把文档挪到 volume 里。这些都解决不了根本的配置问题。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p062",
+     "kp": [
+      "K42"
+     ],
+     "en": "The traps. Choosing storage-optimized for a latency-critical app because the corpus is large; if latency is the top metric and the vector count fits, standard wins. Turning on hybrid and reranking when latency is the most critical metric. Forgetting to enable Change Data Feed before creating a Delta Sync index. Picking a Direct Vector Access index for documents that already land in Delta. Assuming continuous sync works on storage-optimized endpoints.",
+     "zh": "陷阱如下。因为语料很大，就给延迟敏感的应用选 storage optimized；如果延迟是首要指标、向量数量又装得下，STANDARD 才是正解。延迟最关键时，却打开了混合检索和重排序。创建 Delta Sync 索引之前，忘了开启 Change Data Feed。文档本来就落在 Delta 里，却选了 Direct Vector Access。以为 storage optimized 端点也能持续同步。"
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K42"
+     ],
+     "en": "And five more. Filtering on a column that was left out of columns to sync. Altering the source table schema and expecting the index to adapt. Trying to switch a self-managed embedding index to managed in place; you must recreate it. Using inner product on vectors that are not normalized; use cosine or L two instead. And creating the lakebase bm25 index before loading rows, when B M twenty-five needs the corpus statistics at build time.",
+     "zh": "还有五个。用一个没放进 columns to sync 的列做过滤。修改了源表的 schema，却指望索引自己适应。想把自管理嵌入的索引原地改成托管嵌入，实际上必须重建。在没有归一化的向量上用内积，应该改用余弦或 L2。以及在数据加载之前就创建 lakebase bm25 索引，而 BM25 需要在构建时拿到语料统计信息。"
+    }
+   ]
+  },
+  {
+   "id": "ch18",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p064",
+     "kp": [
+      "K04",
+      "K05",
+      "K06",
+      "K08"
+     ],
+     "en": "One. Vector Search and A I Search are the same service. Four blocks: endpoint, index, embedding model, and a source Delta table with Change Data Feed.",
+     "zh": "第一，Vector Search 和 AI Search 是同一个服务。四个组件：端点、索引、嵌入模型，以及开启了 Change Data Feed 的源 Delta 表。"
+    },
+    {
+     "id": "p065",
+     "kp": [
+      "K11",
+      "K12"
+     ],
+     "en": "Two. Delta Sync follows a Delta table automatically; Direct Vector Access is written by your code, with upsert and delete, via SDK or REST only.",
+     "zh": "第二，Delta Sync 自动跟随一张 Delta 表；Direct Vector Access 由你的代码用 upsert 和删除来写入，只能通过 SDK 或 REST API。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K20",
+      "K21",
+      "K22"
+     ],
+     "en": "Three. Standard for low latency and continuous sync; storage-optimized for a billion vectors at lower cost, triggered only.",
+     "zh": "第三，低延迟和持续同步选 STANDARD；十亿级向量、更低成本选 storage optimized，只支持触发式同步。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K24",
+      "K26",
+      "K27"
+     ],
+     "en": "Four. Hybrid for exact terms, reranker for about ten percent better quality; both cost latency, so leave them off when latency is critical.",
+     "zh": "第四，精确字符靠混合检索，质量提升大约百分之十靠重排序器；两者都有延迟代价，所以延迟最关键时把它们关掉。"
+    },
+    {
+     "id": "p068",
+     "kp": [
+      "K38"
+     ],
+     "en": "Five. A I Search for managed document RAG with reranking; Lakebase Search when you need to search and JOIN operational Postgres rows in one transaction.",
+     "zh": "第五，托管的文档 RAG 加重排序，用 AI Search；需要在一个事务里搜索并 JOIN Postgres 业务数据，用 Lakebase Search。"
+    }
+   ]
+  },
+  {
+   "id": "ch19",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p069",
+     "kp": [
+      "K41"
+     ],
+     "en": "Ridgeline's search is now instant, accurate on part numbers through a stronger embedding model, and refreshed every night for a fraction of the cost of streaming. Next, in lesson four point three, we turn to serving: controlling what an endpoint is allowed to access, serving applications on Foundation Model A P Is, and running batch inference with ai query.",
+     "zh": "现在，Ridgeline 的搜索又快又准，零件号靠更强的嵌入模型找得准，每晚刷新一次，成本只是流式同步的一个零头。下一课，第 4.3 课，我们来讲模型服务：怎样控制端点能访问哪些资源，怎样基于 Foundation Model API 提供应用服务，以及怎样用 ai query 做批量推理。"
+    }
+   ]
+  }
+ ]
+}

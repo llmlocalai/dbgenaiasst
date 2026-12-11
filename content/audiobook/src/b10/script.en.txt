@@ -1,0 +1,147 @@
+== ch00 | Databricks one-oh-one, lesson ten. History and the rename decoder
+
+[p001 K05]
+Databricks one-oh-one, lesson ten, the last one. History and the rename decoder. If you've ever followed a tutorial and found that the menu it mentions doesn't exist, this lesson is for you. Databricks grew in layers, and each layer brought new names, while the old pieces kept working. Once you know the layers, the names stop being confusing.
+
+[p002 K16]
+Our scene. You inherit a runbook from twenty twenty-three, written by someone who has since left. It says: create a D L T pipeline, mount the bucket to slash m n t slash raw, register the model to the Production stage, use Vector Search, share via Delta Sharing, and ask the Assistant. Every one of those six instructions uses an old name or an old method. By the end of this lesson you'll translate all six in your head.
+
+== ch01 | Five eras in thirteen years
+
+[p003 K01]
+Era one, Spark in the cloud, from twenty thirteen to twenty seventeen. Databricks was founded by the creators of Apache Spark, and the product was simply notebooks plus clusters. The Workspace and Compute items in your sidebar come from here; they're the oldest rooms in the house.
+
+[p004 K02]
+Era two, the lakehouse, from twenty seventeen to twenty twenty-one. Delta Lake, open-sourced in twenty nineteen, added transactions to plain files in cloud storage. MLflow arrived in twenty eighteen to track machine learning. SQL Analytics, launched in twenty twenty and later called Databricks SQL, brought business intelligence, running on SQL warehouses, which were first called SQL endpoints. And the word lakehouse itself appeared in twenty twenty.
+
+[p005 K03]
+Era three, governance and pipelines, from twenty twenty-one to twenty twenty-three. Unity Catalog, generally available in twenty twenty-two, replaced the per-workspace Hive metastore. Delta Live Tables, Delta Sharing, Databricks Workflows and serverless compute arrived. The acquisition of Mosaic m l in twenty twenty-three created the Mosaic A I brand. And Lakeview dashboards appeared.
+
+[p006 K04]
+Era four, data intelligence, twenty twenty-four and twenty twenty-five. A I B I arrived, meaning dashboards plus Genie. Databricks acquired Tabular, the company behind the Iceberg table format, and in twenty twenty-five acquired Neon, which became Lakebase. June twenty twenty-five brought Lakeflow, with Connect, declarative pipelines and Jobs; Agent Bricks; Databricks One; and Lakeflow Designer. And the Mosaic A I prefix was dropped from product names.
+
+[p007 K05]
+Era five, the agentic platform, twenty twenty-six. Genie became the umbrella for A I aimed at people: Genie Code, Genie Agents, Genie One, Genie Ontology and Genie Migrate. Unity became the umbrella for governance, adding Unity Gateway. Renames landed everywhere, and Lakewatch joined. Through all five eras, each new layer keeps the old one running, which is why an older workspace can still show you a hive metastore, shared clusters or legacy dashboards. Like an old city: new towers, but the medieval lanes are still there.
+
+== ch02 | The decoder: SQL and Genie names
+
+[p008 K06]
+Now the decoder, family by family. Start with SQL. SQL endpoints became SQL warehouses in twenty twenty-two. SQL Analytics became Databricks SQL, then the sidebar group called SQL, and on May twenty-first, twenty twenty-six, that group became Lakehouse. On the same day, the app switcher's entry that was called Lakehouse became Analytics and A I. And Lakeview dashboards became A I B I dashboards in twenty twenty-four.
+
+[p009 K07]
+The Genie family. Genie spaces became Genie Agents in July twenty twenty-six. Databricks One became Genie in April twenty twenty-six, then Genie One on June sixteenth. The Databricks Assistant, the little helper in notebooks and editors, became Genie Code on March eleventh, twenty twenty-six. And the agentic code converter, part of the Lakebridge migration tools, became Genie Migrate in October twenty twenty-six.
+
+[p010 K18 K07]
+Quiz. A twenty twenty-five tutorial says: open your Genie space and add instructions. Where is that today? Option A: it was removed. Option B: in Genie Agents; Genie spaces were renamed in July twenty twenty-six. Option C: in Genie Code. Option D: in Lakewatch.
+
+[pause 5]
+
+[p011 K18 K07]
+B. Genie spaces and Genie Agents are the same feature; only the name changed. Genie Code is the coding assistant, a different member of the family.
+
+== ch03 | The decoder: pipelines, A I and the rest
+
+[p012 K08]
+The Lakeflow family. Delta Live Tables, or D L T, became Lakeflow Declarative Pipelines in June twenty twenty-five, and is now Lakeflow Spark Declarative Pipelines. Databricks Jobs, long shown as Workflows, became Lakeflow Jobs, and the Workflows menu became Jobs and Pipelines, also in June twenty twenty-five. Databricks Asset Bundles, or dabs, became Declarative Automation Bundles on March sixteenth, twenty twenty-six.
+
+[p013 K09]
+The A I family. Mosaic A I Gateway became A I Gateway in June twenty twenty-five, then Unity Gateway, generally available on August fourth, twenty twenty-six. Mosaic A I Vector Search became Vector Search, then A I Search on June first, twenty twenty-six. Delta Sharing became OpenSharing on June tenth, twenty twenty-six. And Multi-Agent Supervisor became Supervisor Agent in February twenty twenty-six, then went legacy in October.
+
+[p014 K10]
+And the platform pieces. Lakebase database instances became Lakebase Autoscaling projects between March and July twenty twenty-six. The Shared and Single user cluster access modes became Standard and Dedicated during twenty twenty-four and twenty twenty-five. The Simba Spark O D B C driver became the Databricks O D B C Driver in February twenty twenty-six. The Workspace Feature Store gave way to Feature Engineering in Unity Catalog, plus Feature Views. The Workspace Model Registry and its stages gave way to models in Unity Catalog with aliases. And the Hive metastore gave way to Unity Catalog.
+
+[p015 K10]
+A tip worth gold: the documentation usually says formerly, followed by the old name, the first time a renamed product appears. When a name puzzles you, search the docs for the word formerly.
+
+== ch04 | Twenty twenty-six, month by month
+
+[p016 K15]
+If you want twenty twenty-six as a timeline, here it is in one breath. February: the Simba driver became the Databricks O D B C Driver, and Multi-Agent Supervisor became Supervisor Agent. March: the Assistant became Genie Code, Asset Bundles became Declarative Automation Bundles, and Lakewatch launched. April: Databricks One became Genie, and Unity A I Gateway was announced.
+
+[p017 K15]
+May: the sidebar's SQL group became Lakehouse, and the switcher's Lakehouse became Analytics and A I. June: Vector Search became A I Search, Delta Sharing became OpenSharing, and Genie became Genie One. July: Genie spaces became Genie Agents, and the Lakebase Autoscaling migration finished. August: Unity Gateway reached general availability. October: the code converter became Genie Migrate, Knowledge Assistant and Supervisor Agent became legacy, and the agent server moved to the Agent Runtime.
+
+== ch05 | Name families: read the prefix
+
+[p018 K11]
+The twenty twenty-five and twenty twenty-six renames weren't random. Databricks sorted its products into a few families, so the first word of a name tells you its job, the way a surname tells you which family someone belongs to.
+
+[p019 K11]
+Lake means the data platform itself: Lakehouse for the SQL area, Lakeflow for ingestion, pipelines, jobs and Designer, Lakebase for Postgres, Lakewatch for security, and Lakebridge for migration tooling. Unity means governance: Unity Catalog for data and A I assets, Unity Gateway for A I traffic, catalog metrics, meaning metric views, and a b a c policies, attribute-based access control.
+
+[p020 K11]
+Genie means A I for people: Genie Agents to ask questions of data, Genie One as the business home, Genie Code as the coding assistant, Genie Ontology for business context, and Genie Migrate for code conversion. Agent means building A I: Agent Bricks, the Agent Framework, the Agent Runtime and the Agent Bricks C L I. And Open means interoperability: OpenSharing, plus the open formats Delta and Iceberg.
+
+[p021 K11]
+So when a brand-new name appears, ask one question: is it a Lake thing, a Unity thing, a Genie thing or an Agent thing? Platform, governance, A I for people, or building A I. That usually tells you which part of the sidebar it lives in.
+
+[p022 K18 K11]
+Quiz. A press release announces a new product called Unity Lineage Insights. Without reading further, what's your best guess about its job? Option A: a new Postgres database. Option B: something in governance, because Unity is the governance family. Option C: a chat assistant for business users. Option D: a security log tool.
+
+[pause 5]
+
+[p023 K18 K11]
+B. The Unity prefix marks governance. Lake would suggest the platform, and Genie, A I for people.
+
+== ch06 | Legacy things you'll still meet
+
+[p024 K12]
+Old pieces keep working for a while after their replacement ships. Recognize them so you don't build anything new on them. The hive metastore catalog, the pre-Unity, per-workspace metastore, is still visible in Catalog; migrate its tables to Unity Catalog with SYNC, with create table as select, or with the u c x migration tool. The d b f s root and mounts, paths that begin with slash m n t, are replaced by Unity Catalog volumes and external locations. And no isolation shared clusters, along with init scripts stored on d b f s, don't work with Unity Catalog.
+
+[p025 K13]
+More legacy. Legacy dashboards built from saved queries, and legacy alerts, replaced by A I B I dashboards and the new alerts. The Workspace Model Registry, model stages and the Workspace Feature Store, replaced by catalog models, aliases and catalog feature tables. The Knowledge Assistant and Supervisor Agent bricks, legacy since October twelfth, twenty twenty-six. Lakebase Provisioned instances, migrated to Autoscaling projects. And the MLflow agent server, mapped to the durable agent server on the Agent Runtime.
+
+[p026 K13]
+And in old blog posts: Repos, the old name of Git folders, and d b x, an older deployment tool, alongside the dabs name. The rule: when a page or post shows one of these, check the date. Anything written before twenty twenty-five probably uses at least one old name.
+
+== ch07 | How to stay current
+
+[p027 K14]
+Databricks ships every week. Four habits keep you oriented. First, the release notes, monthly pages in the docs under Platform: skim the headings once a month, because renames are usually announced with the words is now, or formerly.
+
+[p028 K14]
+Second, the Previews page, in your user menu: switch on Beta and Preview features in your workspace and see what's coming; Lakewatch and many Lakeflow features started there. Third, the docs' formerly notes and the glossary: search an old name, and the docs point you to the new one. Fourth, the Data and A I Summit every June, along with other big events: most renames land around them, as they did in June twenty twenty-five and June twenty twenty-six.
+
+[p029 K14]
+And when in doubt, the feature finder on this track's home page maps every sidebar and app switcher item to the lesson that explains it, with all its former names.
+
+== ch08 | Scenario: decode the old runbook
+
+[p030 K16 K08]
+Back to the twenty twenty-three runbook. Create a D L T pipeline: today that's a Lakeflow Spark Declarative Pipeline, under Jobs and Pipelines. Mount the bucket to slash m n t slash raw: don't mount at all; create a Unity Catalog external location and a volume instead.
+
+[p031 K16 K10]
+Register the model to the Production stage: register it in Unity Catalog and set the champion alias. Use Vector Search: that's A I Search, the same family of A P Is with a new name.
+
+[p032 K16 K07 K09]
+Share via Delta Sharing: that's OpenSharing, under Catalog, then Sharing. And ask the Assistant: that's Genie Code, the sparkle icon in notebooks and editors. Six instructions, six translations, and not one of them needed new knowledge, only the decoder.
+
+== ch09 | Traps
+
+[p033 K17 K09]
+The traps. A renamed product is a new product. Almost never: A I Search, OpenSharing and Genie Agents are the same features with new names. Lakehouse means the same thing everywhere. No: it's the architecture, the sidebar SQL group since May twenty twenty-six, and the old app switcher name until May twenty twenty-six.
+
+[p034 K17 K11 K13]
+Genie is one product. No: Genie is a family, with Agents, One, Code, Ontology and Migrate. And an old blog post's steps still apply. Check the date first; the names and the defaults have probably changed.
+
+== ch10 | If you remember only five things
+
+[p035 K01 K05]
+One. Five eras: Spark in the cloud, the lakehouse, governance and pipelines, data intelligence, and in twenty twenty-six, the agentic platform.
+
+[p036 K07 K09]
+Two. The big twenty twenty-six renames: Genie Code, Declarative Automation Bundles, Analytics and A I, the Lakehouse group, A I Search, OpenSharing, Genie One, Genie Agents, Unity Gateway and Genie Migrate.
+
+[p037 K08]
+Three. June twenty twenty-five: Delta Live Tables became Lakeflow Declarative Pipelines, Jobs became Lakeflow Jobs, Workflows became Jobs and Pipelines, and the Mosaic A I prefix was dropped.
+
+[p038 K11]
+Four. Read the prefix: Lake is the platform, Unity is governance, Genie is A I for people, Agent is building A I, and Open is interoperability.
+
+[p039 K12 K14]
+Five. Legacy is still visible, such as the hive metastore, d b f s mounts, legacy dashboards and model stages; stay current with release notes, the Previews page, formerly notes and the June summit.
+
+== ch11 | The end of the series
+
+[p040 K05]
+That's the end of Databricks one-oh-one. Ten lessons: the big picture, finding things, the catalog, compute, data engineering, SQL and analytics, A I and machine learning, the app switcher, end-to-end journeys, and the names that tie them together. You now know where every item in the sidebar lives and why it's there. When you're ready, go back to the exam lessons, starting with lesson one point one, and you'll find every term in them already has a home in your head. Thanks for listening.

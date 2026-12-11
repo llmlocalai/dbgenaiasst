@@ -1,0 +1,257 @@
+== ch00 | Lesson 4.5. CI CD, index updates and prompt version control
+
+[p001 K01 K02]
+Lesson four point five. Shipping agents safely: C I C D, keeping the index fresh, testing each component, and putting prompts under version control.
+
+[p002 K53]
+Northwind Insurance runs a claims assistant for its adjusters. On Monday morning, the compliance team flags a problem: when the assistant summarises a claim, it often leaves out the policy number, and regulators require it in every customer-facing summary. Compliance wants three things. The fix live this week. The right to approve the exact wording before it goes live. And if anything goes wrong, a one-click way back.
+
+[p003 K53 K36]
+Priya, the M L engineer who owns the assistant, opens the code and finds the system prompt pasted into agent dot py as one long string. Changing a single sentence means a code change, a review, a full redeploy, and no record of which wording produced last Tuesday's complaints. This lesson is about building the machinery that turns Monday's request into a calm, auditable, reversible change, not a weekend of nerves.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02]
+This lesson closes the Assembling and Deploying domain with two objectives. Objective four point five point one: apply C I C D best practices, such as updating a Vector Search index, promoting prompts across environments, and testing individual components of an agent. Objective four point five point two: apply prompt version control and manage the prompt lifecycle.
+
+== ch02 | An agent is a convoy, not a single file
+
+[p005 K03]
+Start with a mental shift. A production generative A I application isn't one file you deploy. It's a convoy of resources that must move together. The ingestion and chunking jobs. The Delta table that holds the chunks. The A I Search index, formerly Vector Search, and its endpoint. The agent code, logged as an MLflow model and registered as a version in Unity Catalog. The serving endpoint or app that hosts it. The prompts. The evaluation dataset. And the monitoring configuration. Change one carelessly and the others fall out of step, like changing the gauge of one rail on a railway line.
+
+[p006 K04 K05]
+That's why Databricks recommends defining all of these resources as code. The tool for that is Declarative Automation Bundles, the new name for Databricks Asset Bundles, still widely called DABs. Older notebooks say Asset; newer lectures say Declarative Automation. They're the same thing.
+
+[p007 K06 K07]
+A bundle centres on one file, databricks dot yml. It describes jobs, pipelines, registered models, serving endpoints, apps and experiments, and it defines targets, typically dev, staging and prod. Think of it as a recipe card. The same recipe is cooked in three kitchens, and only the variables change from kitchen to kitchen: which catalog to use, which endpoint names, which workspace.
+
+[p008 K08]
+Three C L I commands drive it. databricks bundle validate checks the definition without changing anything. databricks bundle deploy, with dash t and a target name, creates or updates the resources in that target. And databricks bundle run starts a job or pipeline defined in the bundle.
+
+== ch03 | The pipeline from pull request to production
+
+[p009 K09]
+Now put a C I system around it, such as GitHub Actions, Azure DevOps or GitLab. When someone opens a pull request, the pipeline runs unit tests, runs bundle validate, deploys to a dev or staging target, runs an evaluation job, and only if the quality gate passes, promotes to prod. A human may still approve the final step, but no human copies files by hand.
+
+[p010 K10]
+The pipeline needs an identity, and it must never be a developer's personal access token. Use a service principal, authenticated with OAuth, ideally through workload identity federation, so the C I system proves who it is without storing a long-lived secret. When the developer leaves the company, the pipeline keeps working.
+
+[p011 K11]
+Environments map naturally to Unity Catalog catalogs: dev dot rag, staging dot rag, prod dot rag. The three-level names stay identical apart from the catalog, so the same code points at different data, indexes, models and prompts just by switching one variable. Each environment is isolated from the others.
+
+[p012 K12]
+The golden rule is promote, don't rebuild. In the deploy code pattern, the same reviewed code is deployed to each environment, and each environment produces its own artifacts from it. Alternatively, an approved model version is copied, or given an alias, from staging to prod. Either way, nobody hand-edits production. It's like a theatre production moving from dress rehearsal to opening night: same script, same cues, no improvised rewrites in the wings.
+
+[p013 K38]
+It helps to know what changes and how each piece is promoted. Agent code lives in Git and becomes an MLflow logged model; it's promoted with bundle deploy per target and a model alias in Unity Catalog. Prompts live in the Prompt Registry; they're promoted by moving the production alias. Chunks and the index live in a Delta table and a Delta Sync index; a job writes the table, then syncs the index. And serving endpoint configuration lives in the bundle's YAML; it's promoted with bundle deploy, with a traffic split for the rollout.
+
+== ch04 | Deploying an agent app: two independent steps
+
+[p014 K39 K61]
+Course fifty-eight fifty-five walks through a concrete deployment of an agent as a Databricks App. You write the source files. agent dot py holds the agent logic, built with the OpenAI Agents SDK and pointed at a model service through Unity Gateway. server dot py is a FastAPI wrapper. chat dot html is an optional chat page. And pyproject dot toml lists dependencies; its project scripts entry creates the start-server command. The basic agent needs six files in all.
+
+[p015 K40 K61]
+Then the configuration files. databricks dot yml declares the app's name, its resources and the permissions on each. app dot yaml holds the startup command, uv run start-server, and the environment variables to inject. And requirements dot txt installs uv; Databricks Apps automatically runs pip install on that file during deployment. Each app runs under its own service principal, and that identity decides which resources it may touch.
+
+[p016 K41]
+Deployment happens in two independent steps. First, databricks bundle deploy creates or updates the app resource and its configuration. Second, databricks apps deploy, with the app's name and a source code path, pushes your source code to the running infrastructure. In one line: bundle deploy manages resource declarations; apps deploy pushes the code.
+
+[p017 K42]
+Because the steps are independent, you can redeploy code without touching resources, or the other way round. A code-only change needs only apps deploy. And because the code reads its configuration from environment variables instead of hardcoding workspace-specific values, you promote across environments by changing only the resource declarations. Resource injection decouples the agent's logic from the infrastructure.
+
+[p018 K45 K46 K47]
+In the demo, agent dot py builds an Agent and runs it with Runner, after setting the default OpenAI client to an async databricks openai client, and reads the model from an environment variable called serving endpoint name. server dot py serves the chat page on GET at the root, and answers POST requests at invocations. app dot yaml declares serving endpoint name with value from, pointing at the resource key serving-endpoint, and the app needs can query on that endpoint. A plain value entry is a literal; value from points at a resource key. In databricks dot yml, environment variables nest under config dot env, while in app dot yaml they sit under a top-level env. And DATABRICKS HOST is automatically available in every app.
+
+[p019 K60 K46]
+The app's name uses bundle substitutions, the workspace's current user id and the bundle target, so every learner gets a unique app. The demo bundle deploys to dev only, and the dev target prefixes resource names with dev and your user name, so you can always tell a dev experiment from a production one.
+
+[p020 K61]
+Notice what does not carry configuration. Values aren't hardcoded in pyproject, and they aren't read from a dot env file committed beside the code. A dot env file is for local development only, loaded before the agent is imported. In the deployed app, configuration arrives as environment variables declared in databricks dot yml and surfaced through the env section of app dot yaml.
+
+[p021 K48]
+There are two ways to deploy in the workspace. From a Git folder, open databricks dot yml, click the rocket icon, choose Deploy, and pick the dev target. Without a Git folder, use New, then App, create a custom app, add a serving endpoint resource with Can query and the key serving-endpoint, then Deploy and select the source folder. The bundle user interface even detects new resources in databricks dot yml, such as an experiment, and creates them for you. One warning from the demo: an app's name cannot be changed after creation.
+
+[p022 K49]
+After deployment, the app's overview shows its address ending in databricksapps dot com, its compute size, Medium, up to two v C P Us, and a deployment history: source code downloaded, packages installed, app started. The logs show the pip installs and finally the line Application startup complete.
+
+[p023 K63 K44]
+For code-first agents outside bundles, the Agent Bricks C L I offers a parallel path with three verbs: init, dev and deploy. Its declarative source of truth is agent dot toml, which declares every Databricks-managed resource the agent depends on. Compare the two: with Apps and bundles, resource wiring is declared in databricks dot yml; with the C L I, it's declared in agent dot toml, and the C L I provisions model access so you don't manage credentials or endpoints. In both cases, the file, not hand-written setup code, is what deploys.
+
+== ch05 | Quiz: the change that isn't live
+
+[p024 K60 K41]
+Quiz. A team ran databricks bundle deploy for their agent app. The app resource and its configuration were created, but the latest code changes don't show up. What's missing? Option A: databricks bundle validate. Option B: databricks apps deploy with the source code path. Option C: restarting the S Q L warehouse. Option D: a new model service.
+
+[pause 5]
+
+[p025 K60 K41]
+B. Bundle deploy manages resources; apps deploy pushes the code. Until the second step runs, the source changes are not live.
+
+== ch06 | Keeping the index in step with the data
+
+[p026 K13 K14]
+Now the index. A Delta Sync index follows its source table, and Change Data Feed must be enabled on that table so the index knows which rows changed. A triggered index is refreshed only when you call index dot sync. In a pipeline, that call is a task that runs right after the write, typically in the same Lakeflow Job: step one writes new chunks to the table, step two syncs the index.
+
+[p027 K15 K16]
+A continuous index updates on its own, within seconds, but at a higher cost, because compute keeps running. And storage-optimized endpoints support only triggered sync. So the choice is a trade-off between freshness and cost, like a newspaper delivered every morning versus a live news ticker.
+
+[p028 K18]
+The classic trap: a team adds new documents to the table, never calls sync on a triggered index, and wonders why the agent can't find them. A triggered index forgets nothing, but it also learns nothing until you tell it to.
+
+[p029 K17]
+Bigger changes need a bigger move. If you change the chunking strategy or the embedding model, the old vectors become incompatible with the new ones, so you need a new index, usually built on a new table. Build it alongside the old one, evaluate the agent against it, and then switch the agent's configuration to point at the new index. Never edit the production index in place. It's like building a new bridge next to the old one, and only redirecting traffic once the new one has passed inspection.
+
+== ch07 | Quiz: the missing documents
+
+[p030 K18 K14]
+Quiz. A nightly job appends new policy documents to a chunk table feeding a triggered Delta Sync index. A week later, the agent still can't answer questions about the new policies. What's the most likely fix? Option A: switch to a larger language model. Option B: add an index dot sync task after the write in the same job. Option C: rebuild the agent's serving endpoint. Option D: increase the retriever's top k.
+
+[pause 5]
+
+[p031 K18 K14]
+B. A triggered index only refreshes when sync is called. Without that task, the new rows never reach the index, whatever the model or top k.
+
+== ch08 | Testing the pieces, not just the whole
+
+[p032 K20]
+An agent can fail in many places. The retriever returns the wrong chunks. A tool throws an error or returns a bad format. The prompt loses an instruction. The language model picks the wrong tool. If you test only the final answer, you know something is wrong but not where, which makes diagnosis slow. A car mechanic doesn't just test-drive; they check the brakes, the battery and the engine separately. So test each component, then the whole.
+
+[p033 K21]
+Unit tests for tools and functions come first. Call the Unity Catalog function or Python tool with known inputs and assert on the output schema and values. They're fast, deterministic, and need no language model at all.
+
+[p034 K22]
+Retriever tests use a fixed set of queries, each with the document ids it should find in the top k results. They measure recall at k, precision at k, and M R R, mean reciprocal rank. Changes to chunking or the embedding model are judged here first, before anything else.
+
+[p035 K23 K59]
+Prompt tests render the template with sample variables and check that the required instructions and variables are present, then run a small evaluation set to confirm the output format, for example valid JSON. Keep the agent's configuration, the system prompts, names and routing instructions, in a YAML config outside the code; the course's multi-agent lab edits the supervisor's YAML, reloads it, rebuilds the supervisor, and re-runs the routing tests. And keep tool documentation current: out-of-date documentation is worse than none, because the agent follows it confidently.
+
+[p036 K24]
+Before deploying, a local model check catches packaging problems. mlflow dot models dot predict, or loading the logged model and calling predict, validates the logged agent and its dependencies in a clean environment. Missing packages surface here, not in production.
+
+[p037 K26]
+When something fails anyway, traces tell you where. MLflow Tracing records each span: the retrieval, the tool call, the language model call. Expanding a trace shows the span hierarchy, the language model call, then the tool calls, then the tool responses. So a failing evaluation row leads straight to the broken component.
+
+== ch09 | The quality gate and a careful rollout
+
+[p038 K25]
+End-to-end testing is the quality gate. Run mlflow dot genai dot evaluate on an evaluation dataset, with judges and scorers. Compare the candidate with the current production version, and promote only if it's no worse on correctness, groundedness, safety and latency.
+
+[p039 K27]
+After deployment, run a smoke test against the staging endpoint, a handful of quick requests that prove it's alive and sane. Then roll out gradually, with a traffic split between versions or an alias swap, which limits the blast radius if something slipped through. Rollback is simply repointing the traffic or the alias. That only works if versions are immutable: version seven must always mean exactly the same thing.
+
+[p040 K58 K33]
+Agents registered in Unity Catalog are loaded by name and alias, for example the agent at champion. In the evaluation course, after a prompt change, you register a new version of the agent with the alias challenger, then compare challenger against champion. The course's feedback app has no agent code of its own at all: it simply loads the champion version from Unity Catalog.
+
+[p041 K19]
+Put it all together as a map. A pull request triggers C I tests and bundle validate. The bundle deploys to staging. In parallel, the ingest job writes chunks and calls index dot sync, and a new prompt version is registered with the staging alias. Then mlflow dot genai dot evaluate runs as the quality gate. If there's no regression, promote with bundle deploy to prod and move the production alias. If there is a regression, fix it and retry.
+
+== ch10 | Observability is part of the pipeline
+
+[p042 K43 K62]
+Course fifty-eight fifty-five frames the lifecycle as four stages. Deploy, with Apps and bundles. Observe, with MLflow Tracing on every request. Evaluate, with scorers attached to the experiment. And Monitor, by backfilling and running SQL over traces stored in Unity Catalog, and even rescore history with new judges. The stages are incremental and not strictly sequential: you can add tracing before deployment, attach scorers to an already-live agent, or backfill evaluation onto old traces. But the first step of any monitoring setup is making traces flow to an MLflow experiment.
+
+[p043 K50]
+In the demo, agent dot py gains a few lines. mlflow dot set tracking u r i to databricks, so traces go to the workspace. set experiment, with the experiment id read from an environment variable. An mlflow dot trace decorator on the function that runs the agent. And start run with nested set to true, logging parameters and artifacts for each invocation, which appear as nested runs on the experiment's Evaluation runs tab. In app dot yaml, MLFLOW EXPERIMENT ID uses value from to resolve the id from the app-experiment resource, granted Can edit.
+
+[p044 K51 K62]
+Where traces are stored matters. With Unity Catalog storage, the recommended option, traces are unlimited, governed, and have lineage, and the experiment unlocks p fifty, p ninety and p ninety-nine latency, token usage and cost charts. Plain experiment storage caps at one hundred thousand traces. With Unity Catalog storage, MLflow writes traces into four tables, and the app needs SELECT and MODIFY on them. This replaces the older trace archival job that copied traces out of the experiment. The experiment's tabs include Traces, Sessions, Judges, Datasets and Labeling sessions.
+
+[p045 K52]
+When the demo adds a tool, it creates an Mcp Server from u c function, with the catalog, the schema agent deployment, a workspace client, and a timeout of sixty seconds, and passes it to the Agent. The run function gets an mlflow dot trace decorator with a name and span type AGENT, the server is opened with async with inside each request, and the service principal needs EXECUTE on the function and SELECT on the tables it reads.
+
+== ch11 | Quiz: scores dropped
+
+[p046 K57 K56]
+Quiz. After a release, the agent's evaluation scores dropped. What should the team do first? Option A: re-run the end-to-end evaluation until scores recover. Option B: switch to a larger model. Option C: test retriever recall at k, the tools and the prompt separately, and inspect the traces. Option D: raise max tokens.
+
+[pause 5]
+
+[p047 K57 K56]
+C. Testing only the final answer can't tell you whether retrieval, a tool or the prompt broke. Component tests and traces locate the regression; a bigger model or more tokens just hides it, if it helps at all.
+
+== ch12 | Why prompts need a registry
+
+[p048 K28]
+Now objective four point five point two. Prompts change behaviour as much as code does, yet they're often edited by people who don't deploy code: product owners, compliance officers, domain experts. The MLflow Prompt Registry stores prompts as Unity Catalog objects, versioned, governed, and changeable without redeploying the agent.
+
+[p049 K36]
+The wrong answers on the exam look familiar. Hard-coding the prompt string in the agent, which means a redeploy for every change and no history. Keeping prompts in a notebook cell or a wiki. Overwriting the prompt in place. Or loading a fixed version number in production code, which brings back the redeploy problem.
+
+[p050 K37]
+Compare the two worlds side by side. To change the wording: a hard-coded prompt needs a code change and a redeploy; the registry needs a new version. To roll back: a hard-coded prompt means a revert and a redeploy; the registry means moving the alias back. Who may edit: with hard-coding, anyone with repo access; with the registry, whoever holds Unity Catalog permissions. And which prompt produced a given answer: with hard-coding, often unknown; with the registry, linked in the traces and evaluation runs.
+
+== ch13 | Registering a prompt
+
+[p051 K29]
+A registered prompt has a three-level name, like any Unity Catalog object, for example prod dot claims dot answer underscore prompt. Unity Catalog schema permissions, create, execute and manage, control who may register new versions and who may read them. The catalog separates environments, just as it does for tables.
+
+[p052 K30]
+You create it with register underscore prompt, passing a name, a template and a commit message. The first call creates version one, and each later call creates the next number. Versions are immutable. You never edit one; you register a new one. It's like a published edition of a book: you don't scribble on the printed copies, you print a second edition.
+
+[p053 K31]
+Templates use variables written in double curly braces, such as question, filled in at runtime by calling format with question equals the user's text. Chat-style templates are a list of messages, each with a role and content. And because LangChain and LlamaIndex expect single brace variables, a helper called to single brace format converts the template for them.
+
+== ch14 | Aliases: the movable label
+
+[p054 K32]
+The key idea is the alias. An alias is a movable pointer to a version. You call set underscore prompt underscore alias, with the prompt's name, the alias production, and version three. The agent never asks for a version number; it loads prompts colon, slash slash, the prompt name, at production, at runtime. Promoting a new wording, or rolling back, is just moving the alias. No code change, no redeploy. Think of the sign on a hotel's main ballroom: the event behind the door changes, but the guests just follow the sign.
+
+[p055 K33]
+Common alias names are staging and production, and champion and challenger for A B tests, where the challenger gets a slice of traffic to prove itself against the champion.
+
+[p056 K34]
+Registry prompts also give you lineage. When a traced agent loads a registered prompt, the prompt version is linked to its traces, to the logged models, and to the evaluation runs; a trace even has a Linked prompts tab. So the question which prompt produced this answer finally has an answer.
+
+[p057 K35]
+The lifecycle is a loop. Draft a new version. Evaluate the agent with the candidate prompt. Compare it with the version behind production. Then move the alias. Two more functions are worth knowing: search underscore prompts finds prompts, and delete underscore prompt underscore alias removes an alias without deleting any versions.
+
+== ch15 | Northwind's Monday, done right
+
+[p058 K53]
+Back to Northwind. Priya moves the prompt into the registry once, and from then on the agent loads it by alias. For compliance's request, she registers a new version of prod dot claims dot answer underscore prompt, with a commit message explaining that summaries must include the policy number. She points the staging alias at it. The staging agent already loads the prompt at staging, so it picks up the change with no redeploy.
+
+[p059 K53 K25]
+Then she evaluates. A guideline judge checks one rule, the summary includes the policy number, and the usual scorers check correctness and groundedness, comparing the candidate with the version currently behind production. The new version passes, and compliance reads and approves the exact wording.
+
+[p060 K53 K32]
+On Thursday, she moves the production alias to the new version. Nothing is redeployed. And if a regression appears on Friday, moving the alias back is an instant rollback, the one-click way back compliance asked for. Monday's request has become a calm, auditable, reversible change.
+
+== ch16 | Quiz: the quick rollback
+
+[p061 K32 K55]
+Quiz. A new prompt version went live through the production alias, and answers got worse. What's the fastest safe rollback? Option A: edit the current version's text back to the old wording. Option B: redeploy the agent with the old prompt hard-coded. Option C: move the production alias back to the previous version. Option D: delete the new version and its traces.
+
+[pause 5]
+
+[p062 K32 K55]
+C. Moving the alias back is instant and keeps the full history. Versions are immutable, so you never overwrite one, and a redeploy is slow and throws away the registry's benefits.
+
+== ch17 | Traps
+
+[p063 K54 K55 K56]
+The traps. Editing a production prompt or index by hand instead of promoting through the pipeline. Overwriting a prompt version instead of registering a new one and moving the alias. Testing only the final answer, so you can't tell whether retrieval, a tool or the prompt broke.
+
+[p064 K18 K36 K10]
+And four more. Expecting a triggered index to pick up new rows without calling sync. Loading a fixed prompt version number in production code. Running C I with a developer's personal access token instead of a service principal. And believing bundle deploy alone pushes your latest source code.
+
+== ch18 | If you remember only five things
+
+[p065 K04 K12]
+One. Define everything as code with Declarative Automation Bundles, deploy the same code to dev, staging and prod, and promote, don't rebuild.
+
+[p066 K14 K17]
+Two. A triggered index needs index dot sync after each write; a new chunking strategy or embedding model needs a new index, built alongside.
+
+[p067 K20 K25]
+Three. Test each component, then gate the whole with mlflow dot genai dot evaluate against production.
+
+[p068 K30 K32]
+Four. Prompts are immutable versions in the Prompt Registry; the agent loads them by alias, at production, so promotion and rollback are alias moves.
+
+[p069 K41 K42]
+Five. For apps, bundle deploy manages resources and apps deploy pushes code, and configuration arrives as environment variables.
+
+== ch19 | What's next
+
+[p070 K53]
+Northwind's pipeline now ships changes safely. But a safe pipeline can still ship an unsafe agent: one that leaks a customer's personal data into a summary, obeys a malicious instruction hidden in a claim note, or learns from documents it had no licence to use. Next, in lesson five point one, governance: masking as a guardrail that still meets a performance goal, guardrails against malicious user input, legal and licensing requirements for data sources, and what to do when a source contains problematic text.

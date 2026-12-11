@@ -1,0 +1,751 @@
+{
+ "id": "1.3",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 1.3. Agent tools and Agent Bricks",
+    "zh": "第 1.3 课：Agent 工具与 Agent Bricks"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "Lesson one point three. Agent tools and Agent Bricks.",
+     "zh": "第 1.3 课：Agent 工具与 Agent Bricks。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K37",
+      "K08"
+     ],
+     "en": "Harbor Outfitters sells outdoor gear online. Last spring they launched a returns assistant, and in its first week it did something nobody expected. A customer wrote, my tent arrived torn, I want my money back. The assistant was friendly, fast, and confident. It issued a full refund within seconds. The tent had been bought fourteen months earlier, well outside the return window. The policy was right there in the documents. The assistant simply never looked at it before it acted.",
+     "zh": "Harbor Outfitters 是一家在网上卖户外装备的公司。去年春天，他们上线了一个退货助手，结果第一周就出了一件谁也没想到的事。一位顾客写信说：“我的帐篷到货就是破的，我要退款。”助手很友好、很快、也很自信，几秒钟就全额退了款。可那顶帐篷是十四个月前买的，早就过了退货期。退货政策明明就在文档里，助手只是在动手之前，根本没去看。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K03",
+      "K07"
+     ],
+     "en": "Nothing was wrong with the model. It was smart enough. What was wrong was the tools: what they were called, how they were described, and the order in which the assistant was allowed to use them. That is what this lesson is about. How you describe tools so a language model picks the right one, how you order them so an agent looks before it leaps, and when you can skip most of the code entirely and use a ready-made agent from Agent Bricks.",
+     "zh": "模型本身没有问题，它足够聪明。出问题的是工具：工具叫什么名字、怎么描述，以及助手被允许按什么顺序使用它们。这正是本课要讲的：怎样描述工具，让语言模型挑对；怎样安排工具的顺序，让 agent 先看清再动手；以及什么时候可以几乎不写代码，直接用 Agent Bricks 里现成的 agent。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits, and what makes something an agent",
+    "zh": "本课在考试中的位置，以及什么才算 agent"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "This lesson covers two objectives in the Design domain. Objective one point three point one asks you to define and order tools that gather knowledge or take actions, for multi-stage reasoning. Objective one point three point two asks you to determine how and when to use Agent Bricks. The exam guide names three of them: Knowledge Assistant, the Multi-Agent Supervisor, and Information Extraction.",
+     "zh": "本课覆盖设计领域的两个考试目标。目标 1.3.1：定义并排列用于收集知识或采取行动的工具，以支持多阶段推理。目标 1.3.2：判断如何以及何时使用 Agent Bricks。考试指南点名了三个：Knowledge Assistant、Multi-Agent Supervisor，以及 Information Extraction。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K13"
+     ],
+     "en": "First, a definition, because the word agent gets stretched to cover almost anything. An AI agent is a software system that perceives its situation, makes decisions, and takes actions toward a goal. A plain call to a language model maps one prompt to one response, and that's it. An agent wraps the model in a loop.",
+     "zh": "先给个定义，因为 agent 这个词已经被用得太泛了。AI agent 是一种软件系统：它感知所处的情况、做出决定、并为了一个目标采取行动。普通的一次语言模型调用，是一个提示换来一个回答，仅此而已。而 agent 是把模型包在一个循环里。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K13"
+     ],
+     "en": "Think of the difference between a reference librarian who answers from memory and a research assistant you send off with a task. The research assistant can reason and plan, breaking the goal into steps instead of answering in one shot. They use tools: they search the catalog, query a database, phone a supplier. They observe and adapt: they read what came back, decide the next step, and keep going until the goal is met. And a good one stays grounded, working from the actual records rather than guesses.",
+     "zh": "想想凭记忆回答问题的图书馆咨询员，和一个你派出去办事的研究助理有什么不同。研究助理会推理和规划，把目标拆成几步，而不是一口气给出答案。他会用工具：查目录、查数据库、给供应商打电话。他会观察和调整：看看拿回来的结果，决定下一步，一直做到目标完成。一个靠谱的助理还会保持有据，依据真实记录办事，而不是靠猜。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K13"
+     ],
+     "en": "The courses test this with a simple pattern. If a system takes a goal, makes a plan, uses tools, and adapts to what it finds, it's an agent. Not an E T L pipeline, which follows a fixed script. Not a chatbot, which only talks. And not a fine-tuned model, which is still one prompt in and one response out.",
+     "zh": "课程用一个简单的模式来考这个概念：如果一个系统接收目标、制定计划、使用工具、并根据发现进行调整，那它就是 agent。它不是 ETL 流水线，ETL 只按固定脚本走；不是聊天机器人，聊天机器人只会说话；也不是微调过的模型，微调模型依然是一个提示进、一个回答出。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "How a language model sees a tool",
+    "zh": "语言模型眼中的工具"
+   },
+   "items": [
+    {
+     "id": "p008",
+     "kp": [
+      "K03"
+     ],
+     "en": "Here's the single most important fact in this lesson. The language model never sees your tool's code. It sees exactly three things: the tool's name, its description, and its parameter schema. When a request comes in, the model reads those descriptions and matches the request against them, a bit like a new hire choosing which colleague to email based only on their job titles in the company directory. So writing a tool definition is not plumbing. It's prompt engineering.",
+     "zh": "本课最重要的一个事实是：语言模型永远看不到你的工具代码。它只看到三样东西：工具的名称、描述和参数结构。请求进来时，模型读这些描述，把请求和描述对上号，有点像新员工只凭公司通讯录里的职位名称，决定该给哪位同事发邮件。所以写工具定义不是接水管的杂活，它就是提示工程。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K04"
+     ],
+     "en": "That leads to a handful of rules. Name tools clearly and specifically. Get order status, not tool two, and not query. Describe what the tool does, when to use it, when not to use it, and what it returns. For example: returns shipping status for one order id; use after you have an order id; does not return refunds. That last sentence prevents a whole class of mistakes.",
+     "zh": "由此引出几条规则。名称要清楚、具体：叫 get order status，而不是 tool two，也不是 query。描述要写清楚它做什么、什么时候用、什么时候不该用、返回什么。比如：“返回单个订单号的物流状态；拿到订单号之后再用；不返回退款信息。”最后这半句话，就能挡住一整类错误。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K04"
+     ],
+     "en": "Type the parameters with a JSON schema and describe each one, including formats and allowed values. Order id is a string of ten digits. Room type is one of three values. Make it explicit which parameters are required and which are optional. Then return compact, structured results, a small JSON object with exactly the fields the next step needs, rather than a raw page of text that burns the context window.",
+     "zh": "参数要用 JSON schema 标明类型，并逐个描述，包括格式和允许的取值。订单号是十位数字的字符串，房型只能是三个值之一。哪些参数必填、哪些可选，都要写明。返回结果要紧凑、结构化，一个小小的 JSON 对象，只放下一步需要的字段，而不是一整页原始文本，白白占用上下文窗口。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K04",
+      "K15"
+     ],
+     "en": "Finally, keep the toolset small and non-overlapping. Two tools with similar descriptions cause wrong choices, just as two colleagues with the same job title get each other's emails. And dozens of tools dilute the model's attention. If you need many tools, group related ones behind a sub-agent, so each agent only sees a few.",
+     "zh": "最后，工具集要小，而且彼此不要重叠。两个描述相近的工具会让模型选错，就像两位职位名称一样的同事，总是收到对方的邮件。几十个工具还会分散模型的注意力。真需要很多工具时，把相关的工具归到一个子 agent 后面，让每个 agent 只看到少数几个，各自专精。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K28"
+     ],
+     "en": "One more habit from the course demos: when a tool fails, it should say so clearly rather than crash. A pricing tool that receives a negative number should return a small structured error message, something like an error field saying price must be a positive value. The agent can read that, recover, and ask the user for a correct number. A stack trace teaches it nothing.",
+     "zh": "课程演示里还有一个好习惯：工具出错时，应该清楚地说出来，而不是直接崩溃。一个定价工具如果收到负数，应该返回一条简短的结构化错误信息，比如一个 error 字段写着“价格必须是正数”。agent 读到它，就能恢复过来，请用户给一个正确的数字。一大段报错堆栈，对它毫无帮助。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K20"
+     ],
+     "en": "The courses make this vivid with a lab. You're handed a tool that estimates the yearly revenue of a rental listing. Its parameters are named p one, p two, and p three. Its description is two words long. And its docstring is out of date: it says p one is the price, but the code actually uses p one as the number of bedrooms. Here's the twist. The function's logic is correct. The problem is entirely in the documentation. And when documentation is wrong, the agent doesn't hesitate. It confidently follows it, passing the price where the bedrooms should go.",
+     "zh": "课程用一个实验把这一点讲得很生动。你拿到一个工具，用来估算一套出租房源的年收入。它的参数叫 p1、p2、p3，描述只有两个词，docstring 还过时了：它说 p1 是价格，可代码实际把 p1 当成卧室数量。关键在于：函数的逻辑是对的，问题全出在文档上。而文档一旦写错，agent 毫不犹豫，会非常自信地照着错的文档做，把价格填进本该放卧室数的位置。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K20"
+     ],
+     "en": "The fix is to rewrite the signature and the docstring, not the logic. Descriptive names: nightly price U S D, number of bedrooms, room type. Type hints on every parameter and on the return value. A structured docstring that says what the function is for, when to use it, and which room type values are allowed. And output formatted as text an agent can easily read. Then you re-register the function in Unity Catalog with replace set to true, and check it through the M C P server. The next time the model is asked the same question, it passes the nightly price, the bedrooms, and a room type from the allowed list, all taken correctly from the question. The lab's summary is worth memorizing: good documentation means clear names, detailed descriptions with examples, and business context.",
+     "zh": "修复方法是重写函数签名和 docstring，而不是改逻辑。用有意义的名字：nightly price USD、number of bedrooms、room type。每个参数和返回值都加类型提示。docstring 要有结构，写明函数用途、什么时候用、room type 允许哪些值，输出也要格式化成 agent 好读的文本。然后用 replace 等于 true 重新注册到 Unity Catalog，再通过 MCP 服务器检查一遍。下次问同样的问题，模型就会传入夜间价格、卧室数，以及允许列表里的房型，全都正确地取自问题本身。实验的总结值得记住：好的文档等于清楚的名称、带示例的详细描述，再加上业务背景。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K03",
+      "K04"
+     ],
+     "en": "Let's check that it stuck. An agent keeps calling a search orders tool when users ask about refunds, though a separate refund status tool exists. Both tools are described as, looks up order information. What is the best first fix? Option A: switch to a larger model. Option B: rewrite both descriptions to say what each returns, when to use it, and when not to. Option C: add more examples to the system prompt. Option D: merge both tools into one.",
+     "zh": "我们来检验一下。用户问退款时，agent 总是调用一个查订单的工具，尽管另有一个查退款状态的工具。两个工具的描述都是“查询订单信息”。最好的第一步修复是什么？选项 A：换一个更大的模型。选项 B：重写两个工具的描述，写明各自返回什么、何时用、何时不用。选项 C：在系统提示里多加几个示例。选项 D：把两个工具合并成一个。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K03",
+      "K04"
+     ],
+     "en": "The answer is B. The model chooses tools only from their names, descriptions, and parameter schemas. When two descriptions are identical, no model can tell them apart. A bigger model is guessing between the same two job titles. Fix the descriptions first.",
+     "zh": "答案是 B。模型只根据名称、描述和参数结构来选工具。两个描述一模一样，再强的模型也分不出来，换个大模型也只是在两个相同的职位名称之间瞎猜。先把描述改好。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Two families of tools, and four common patterns",
+    "zh": "两类工具，四种常见模式"
+   },
+   "items": [
+    {
+     "id": "p017",
+     "kp": [
+      "K05"
+     ],
+     "en": "For the exam, tools come in two families. Knowledge-gathering tools read. A retriever over documents, a Genie space or a SQL warehouse over tables, a feature lookup, a web search. They have no side effects, so they're safe to retry, and they belong early in a plan, when you're collecting facts.",
+     "zh": "在考试里，工具分两类。知识类工具负责读取：文档检索器、表格上的 Genie space 或 SQL warehouse、特征查询、网页搜索。它们没有副作用，可以放心重试，应该放在计划的前面，用来收集事实。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K05"
+     ],
+     "en": "Action tools change the world. Create a ticket, issue a refund, send an email, update a record. Think of the difference between reading a bank statement and wiring money. Reading can happen a hundred times with no harm. Wiring needs a confirmation, a permission check, and a record of who did it. So action tools need confirmation from the user or a human reviewer for anything costly or irreversible, they need execute grants, they should be idempotent so a retry doesn't refund twice, and they should leave an audit log. They belong late in the plan, after the decision.",
+     "zh": "行动类工具会改变世界：建工单、退款、发邮件、更新记录。想想看银行对账单和电汇的区别。对账单看一百遍也无妨；电汇却需要确认、需要权限检查、还要记下是谁操作的。所以行动类工具对任何代价高或不可撤销的操作，都需要用户或人工审核者确认；需要 EXECUTE 授权；应当幂等，这样重试不会退两次款；还要留下审计日志。它们应该放在计划的后面，在做出决定之后。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K17"
+     ],
+     "en": "The Databricks agent course groups tools into four common patterns. One: structured data retrieval, querying SQL tables, using a Genie space, a Unity Catalog SQL function, or the Databricks SQL M C P server. Two: unstructured data retrieval, searching documents for RAG, typically an AI Search index, formerly Vector Search, reached through M C P. Three: a code interpreter, which runs Python for calculations; the built-in one is system dot A I dot python underscore exec. Four: external connections to services and APIs, such as a Unity Catalog connection to Slack or an external M C P server.",
+     "zh": "Databricks 的 agent 课程把工具归纳成四种常见模式。第一，结构化数据检索：查询 SQL 表，用 Genie space、Unity Catalog 的 SQL 函数，或 Databricks SQL 的 MCP 服务器。第二，非结构化数据检索：为 RAG 搜索文档，通常通过 MCP 访问一个 AI Search 索引，也就是以前的 Vector Search。第三，代码解释器：运行 Python 做计算，内置的那个叫 system 点 ai 点 python 下划线 exec。第四，外部连接：调用外部服务和 API，比如通往 Slack 的 Unity Catalog connection，或一个外部 MCP 服务器。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Building tools on Databricks",
+    "zh": "在 Databricks 上构建工具"
+   },
+   "items": [
+    {
+     "id": "p020",
+     "kp": [
+      "K06"
+     ],
+     "en": "On Databricks, the governed way to register a tool is a Unity Catalog function. You write a SQL or Python function inside a catalog and schema. Its comment becomes the description the model reads. Access is controlled with the execute permission. And the same function can then be used from the Agent Framework, from the managed M C P servers, and from the AI Playground. Governed, discoverable, permission-checked, and auditable, all in one place.",
+     "zh": "在 Databricks 上，注册工具最规范、受治理的方式是 Unity Catalog 函数。你在某个 catalog 和 schema 里写一个 SQL 或 Python 函数，它的 COMMENT 就成为模型读到的描述；访问权限用 EXECUTE 控制。同一个函数还能被 Agent Framework、托管 MCP 服务器和 AI Playground 直接使用。受治理、可发现、有权限检查、可审计，一处搞定。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K18"
+     ],
+     "en": "The course demo walks through this. You install the unitycatalog A I package, with the databricks extra. Then you create a SQL function that calculates the average listing price for a neighborhood. Notice where the documentation goes: a comment clause on the function itself, and a comment on each parameter. Those comments are what the model will read. Called for the Mission neighborhood, it returns one hundred eighty-eight point six two five.",
+     "zh": "课程演示是这样走的。先安装 unitycatalog AI 这个包，带上 databricks 扩展。然后创建一个 SQL 函数，计算某个街区的平均房源价格。注意文档写在哪里：函数本身有一个 COMMENT 子句，每个参数也各有一个 COMMENT。模型读的就是这些。用 Mission 街区调用它，返回 188.625。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K18"
+     ],
+     "en": "The Python tool follows five rules so that Unity Catalog can infer its interface. Explicit type hints. Types that Spark understands. A Google style docstring. Imports placed inside the function body, because the function runs in isolation. And an explicit return type. You register it with the Databricks function client, using create python function with replace set to true, and test it with execute function. For listing nine five eight, it returns the description, five hundred thirty-four reviews, and a rating of four point eight nine stars.",
+     "zh": "Python 工具要遵守五条规则，Unity Catalog 才能推断出它的接口：明确的类型提示；Spark 能识别的类型；Google 风格的 docstring；把导入语句放在函数体内部，因为函数是在隔离环境里运行的；以及明确的返回类型。用 Databricks function client 的 create python function 注册，replace 设为 true，再用 execute function 测试。房源 958 返回了描述、534 条评论，以及 4.89 星的评分。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K18"
+     ],
+     "en": "Next, the agent discovers these tools through the managed M C P server for that schema, instead of hard-coding names. Listing the tools shows every function in the schema, each named catalog, double underscore, schema, double underscore, function. In a notebook you first call nest asyncio dot apply, because the M C P client runs asynchronously underneath. And pick the tool by name, never by its position in the list, because the order is not guaranteed. The course's rule of thumb: SQL functions for data analysis, Python functions for external integrations and complex logic.",
+     "zh": "接下来，agent 不是把函数名写死，而是通过该 schema 的托管 MCP 服务器来发现工具。列出工具时，schema 里的每个函数都会出现，名字的形式是 catalog、双下划线、schema、双下划线、函数名。在 notebook 里要先调用 nest asyncio 的 apply，因为 MCP 客户端底层是异步的。挑选工具时要按名称，而不是按它在列表里的位置，因为顺序没有保证。课程的经验法则是：SQL 函数做数据分析，Python 函数做外部集成和复杂逻辑。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K19"
+     ],
+     "en": "Then comes the satisfying part, in the AI Playground. You choose a tools-enabled model, which matters, because not every model can call tools. You add tools, up to twenty, by browsing the M C P servers and Unity Catalog functions. The prompt: compare the average price in the Mission with the details of listing nine five eight. Without tools, the model can only ask you for the data. With tools, it calls the Python tool for the listing, calls the SQL tool for the neighborhood average, and combines both into one answer. Same model. The tools made it useful.",
+     "zh": "然后是最有成就感的部分：AI Playground。你先选一个支持工具调用的模型，这一点很重要，因为不是每个模型都会调用工具。然后从 MCP 服务器和 Unity Catalog 函数里添加工具，最多 20 个。提示是：把 Mission 的平均价格和房源 958 的详细信息比较一下。没有工具时，模型只能反过来向你要数据。有了工具，它先调 Python 工具查房源，再调 SQL 工具查街区均价，最后把两者合并成一个答案。同一个模型，是工具让它变得有用。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Ordering tools for multi-stage reasoning",
+    "zh": "为多阶段推理排列工具顺序"
+   },
+   "items": [
+    {
+     "id": "p025",
+     "kp": [
+      "K07"
+     ],
+     "en": "Back to Harbor Outfitters and the torn tent. Most real requests need several tools in sequence, where each step's output is the next step's input. The exam gives you a scenario and asks for the right order. The general rule fits in four words: gather, decide, act, confirm. Expanded, it's five steps.",
+     "zh": "回到 Harbor Outfitters 和那顶破帐篷。大多数真实请求都需要按顺序调用几个工具，前一步的输出就是下一步的输入。考试会给一个场景，问你正确的顺序。总原则可以浓缩成四个词：收集、决定、行动、确认。展开来是五步。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K07"
+     ],
+     "en": "Step one, identify the entity. Work out who or what the request is about: look up the customer id from the email address, or the order id from the description. Step two, gather knowledge. Read the return policy, query the order history, check inventory. Independent lookups can run in parallel if the framework allows. Step three, reason and decide. The model compares the facts with the policy and plans the action, and if something is missing, it asks the user. Step four, act, with validated parameters, ideally after the user or a human reviewer confirms anything irreversible or costly. Step five, verify and respond. Read back the result, the refund id or the ticket number, and tell the user, citing your sources.",
+     "zh": "第一步，识别对象。弄清请求说的是谁、是什么：从邮箱地址查出客户 ID，或从描述里找出订单号。第二步，收集知识。读退货政策、查订单历史、查库存。互不依赖的查询，如果框架支持，可以并行。第三步，推理和决定。模型把事实和政策对照，规划要做的动作；缺信息就去问用户。第四步，行动。用验证过的参数调用行动类工具，凡是不可撤销或代价高的操作，最好先经过用户或人工审核者确认。第五步，核实并回复。读回结果，比如退款编号或工单号，告诉用户，并注明出处。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K07",
+      "K05"
+     ],
+     "en": "It's how a careful pharmacist works. Who is this patient? What does the prescription say, and what else are they taking? Is it safe? Only then, hand over the medicine, and confirm the instructions. Nobody wants a pharmacist who hands over pills first and checks the chart afterwards.",
+     "zh": "这就像一位细心的药剂师。这位病人是谁？处方上写的是什么，他还在吃别的什么药？这样安全吗？确认之后才把药交出去，并再叮嘱一遍用法。没有人想遇到一个先把药递过来、事后才翻病历的药剂师。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K08"
+     ],
+     "en": "The wrong answers on the exam break this order in predictable ways. Acting before checking eligibility, like issuing the refund before reading the policy, exactly what Harbor Outfitters' first version did. Calling a tool that needs an id before the id has been looked up. Sending a notification before the record is actually updated. Or retrieving documents after the answer has already been generated, which is decoration, not grounding.",
+     "zh": "考试里的错误选项，会用几种固定的方式打乱这个顺序。还没检查资格就动手，比如先退款再读政策，这正是 Harbor Outfitters 第一版犯的错。某个工具需要 ID，却在查出 ID 之前就调用它。记录还没真正更新，就先发了通知。或者在答案生成之后才去检索文档，那只是装饰，不是依据。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K09"
+     ],
+     "en": "How does the agent move through the steps? Three styles. The ReAct pattern, reason, act, observe, repeat, lets the model choose the next tool after seeing each result. It suits open-ended tasks. A fixed chain, always retrieve, then generate, is cheaper and more predictable when the steps never change. And a planner agent writes the whole plan first, then executes it. That helps with long tasks, but it must re-plan when a step fails. Whatever the style, cap the number of iterations and add a stop condition, so a confused agent can't loop forever, spending money on every lap.",
+     "zh": "agent 怎样一步步往前走？有三种风格。ReAct 模式，也就是推理、行动、观察、再重复，让模型每看到一个结果再决定下一个工具，适合开放式任务。固定链，比如永远先检索再生成，在步骤从不变化时更便宜、更可预测。规划型 agent 会先写出整个计划再执行，适合长任务，但某一步失败时必须重新规划。不管哪种风格，都要限制迭代次数并设置停止条件，免得一个糊涂的 agent 无限打转，每转一圈都在花钱。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K39",
+      "K07"
+     ],
+     "en": "Let's check that it stuck. An agent must refund a customer who emails about a damaged item. Which tool order is correct? Option A: create refund, then lookup customer, then read policy. Option B: lookup customer, then read policy, then create refund after confirmation. Option C: read policy, then create refund, then lookup customer. Option D: send email, then create refund, then lookup customer.",
+     "zh": "我们来检验一下。一位顾客发邮件说商品损坏，agent 需要给他退款。哪个工具顺序是正确的？选项 A：create refund，然后 lookup customer，然后 read policy。选项 B：lookup customer，然后 read policy，确认之后再 create refund。选项 C：read policy，然后 create refund，然后 lookup customer。选项 D：send email，然后 create refund，然后 lookup customer。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K39",
+      "K08"
+     ],
+     "en": "The answer is B. Identify the customer, check eligibility against the policy, then act once confirmed. Every other option acts before it knows who the customer is or whether the refund is allowed.",
+     "zh": "答案是 B。先识别客户，再按政策检查资格，确认之后才行动。其他每个选项，都是在还不知道客户是谁、也不知道能不能退款的时候就先动了手。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K07",
+      "K09"
+     ],
+     "en": "Chapter recap. Identify, gather, decide, act, verify. Knowledge tools early, action tools late and confirmed. ReAct for open-ended work, a fixed chain when the steps never change, a planner for long tasks, and always a cap on iterations.",
+     "zh": "本章小结。识别、收集、决定、行动、核实。知识类工具放前面，行动类工具放后面并且要确认。开放式任务用 ReAct，步骤固定用固定链，长任务用规划型，而且永远要限制迭代次数。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "One agent or many",
+    "zh": "一个 agent 还是多个"
+   },
+   "items": [
+    {
+     "id": "p033",
+     "kp": [
+      "K14"
+     ],
+     "en": "As Harbor Outfitters added features, someone proposed giving the assistant every tool in the company. That raises a design question the courses answer clearly: start with a single agent. A single agent works well while the tool count stays modest, about eight to ten tools as a rule of thumb, while the domain is focused, the prompt is coherent, and one team owns it. It also has the lowest latency, because there are fewer model calls.",
+     "zh": "随着 Harbor Outfitters 不断加功能，有人提议把公司所有工具都塞给这个助手。这就引出一个设计问题，课程给出的答案很明确：先从单个 agent 开始。只要工具数量适中，经验上大约八到十个，领域集中，提示前后一致，并且由一个团队负责，单个 agent 就能干得很好。它的延迟也最低，因为模型调用次数少。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K14"
+     ],
+     "en": "Split into several agents when you see the warning signs. The agent picks the wrong tools. The instructions grow long or start contradicting each other. The work spans several domains. You need to isolate failures so one broken capability doesn't take down the rest. Or different teams own different capabilities and need to change them independently.",
+     "zh": "出现这些警示信号时，就该拆分成多个 agent：agent 总选错工具；指令越来越长，甚至互相矛盾；工作横跨好几个领域；你需要隔离故障，不让一个坏掉的能力拖垮其他部分；或者不同团队负责不同能力，需要各自独立演进。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K14",
+      "K15"
+     ],
+     "en": "The usual design is called supervisor and worker, also known as router and delegate. The supervisor reads the intent of each request and delegates it to the right worker, or handles a simple request itself. The worker runs its specialized tools. Then the supervisor synthesizes the reply. Think of a hospital front desk that routes you to cardiology or orthopedics. Each worker gets a focused role, its own instructions, and just one or two tools, and specialized agents like that choose tools more accurately. The price is extra routing calls, which add latency and token cost.",
+     "zh": "常见的设计叫 supervisor 和 worker，也叫路由者和委派者。supervisor 读懂每个请求的意图，把它委派给合适的 worker，简单的请求自己就处理了。worker 运行自己专用的工具，最后由 supervisor 汇总出回复。就像医院的分诊台，把你分到心内科或骨科。每个 worker 有专精的角色、自己的指令，只配一两个工具，这样的专精 agent 选工具更准。代价是多出来的路由调用，会增加延迟和 token 成本。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K27"
+     ],
+     "en": "Databricks' ebook on operationalizing agent fleets frames where this is heading. Teams often split work across a document analysis agent, a data retrieval agent, and a synthesis agent, all under shared guardrails and shared metrics. Claims, service, and support organizations are natural fits, because their rule-driven processes already span CRMs, policy systems, and knowledge bases. The leadership lesson: avoid architectures where every new agent needs a new stack. One governed platform makes each new agent easier to understand, control, and improve.",
+     "zh": "Databricks 关于规模化运营 agent 舰队的电子书，描绘了这条路的走向。团队常把工作拆给一个文档分析 agent、一个数据检索 agent 和一个汇总 agent，它们都在共享的防护和共享的指标之下运行。理赔、客服和支持部门特别适合，因为它们规则驱动的流程本来就横跨 CRM、保单系统和知识库。给管理层的启示是：避免那种每加一个 agent 就要搭一套新的技术栈的架构。一个受治理的统一平台，能让每个新 agent 都更容易理解、控制和改进。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K14"
+     ],
+     "en": "Let's check that it stuck. One agent has about twenty tools across finance, H R, and I T. It keeps picking the wrong tool, its prompt has conflicting instructions, and three teams own the tools. What should you do? Option A: fine-tune the model on tool calls. Option B: write a longer, more detailed prompt. Option C: decompose into a supervisor with domain worker agents. Option D: switch to a model with a larger context window.",
+     "zh": "我们来检验一下。一个 agent 有大约二十个工具，横跨财务、人力和 IT。它总是选错工具，提示里有互相冲突的指令，而且这些工具归三个团队负责。该怎么办？选项 A：用工具调用数据微调模型。选项 B：写一个更长、更详细的提示。选项 C：拆成一个 supervisor 加若干领域 worker agent。选项 D：换一个上下文窗口更大的模型。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K14"
+     ],
+     "en": "The answer is C. Tool-selection errors, conflicting instructions, and separate team ownership are exactly the three signals for splitting into a supervisor with workers. A longer prompt makes the conflicts worse, and a bigger window doesn't fix overlapping tools.",
+     "zh": "答案是 C。选错工具、指令冲突、团队分开负责，正是拆分成 supervisor 加 worker 的三个信号。更长的提示只会让冲突更严重，更大的窗口也解决不了工具重叠的问题。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Agent Bricks: agents you describe instead of code",
+    "zh": "Agent Bricks：描述出来、而不是写出来的 agent"
+   },
+   "items": [
+    {
+     "id": "p039",
+     "kp": [
+      "K02",
+      "K31"
+     ],
+     "en": "Now the second objective. Agent Bricks builds task-specific agents from a declarative description. You describe the task and point at your data, and Databricks builds the agent, evaluates it, optimizes it, and creates a serving endpoint. It's like ordering a kitchen from a fitter rather than building the cabinets yourself. The exam names three bricks.",
+     "zh": "现在讲第二个目标。Agent Bricks 根据声明式的描述来构建面向特定任务的 agent。你描述任务、指向你的数据，Databricks 就负责构建 agent、评估它、优化它，并创建一个 serving endpoint。这就像找装修师傅定做整体厨房，而不是自己动手打柜子。考试点名了三块积木。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K31"
+     ],
+     "en": "The first is the Knowledge Assistant, a question-answering chatbot over documents that answers with citations. Its sources can be files in a Unity Catalog volume, such as PDF, Word, PowerPoint, text and Markdown, a Unity Catalog table of files, or an existing AI Search index. You can attach up to ten sources, each with its own description. You add instructions for tone and format. And subject-matter experts improve it in the Examples tab, by labeling questions with natural-language guidelines, like, always mention the return window in days.",
+     "zh": "第一块是 Knowledge Assistant：一个基于文档、带引用回答问题的聊天机器人。它的数据源可以是 Unity Catalog volume 里的文件，比如 PDF、Word、PowerPoint、纯文本和 Markdown；也可以是一张存放文件的 Unity Catalog 表，或一个现成的 AI Search 索引。最多可以挂 10 个数据源，每个都有自己的描述。你可以加上关于语气和格式的指令。领域专家还能在 Examples 标签页里给问题打标签、写自然语言的指导原则，来持续改进它，比如“提到退货期时一定要说明是多少天”。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K32",
+      "K26"
+     ],
+     "en": "The second is Information Extraction. It turns unstructured documents, or a text column, into JSON that matches a schema you define, or that it generates from your description. It can add citations and confidence scores. You evaluate it against a labeled ground-truth table, field by field, with precision, recall, and F one. And you run it at scale with the A I extract SQL function inside a Lakeflow job. Use it for invoices, contracts, claims, or emails, anywhere you need fields, not a chat. A quiz detail: when A I extract is given the content and a list of field names, the result is a structure, and you read the vendor as the result, colon, response dot vendor.",
+     "zh": "第二块是 Information Extraction。它把非结构化文档或一列文本，转换成符合你所定义 schema 的 JSON，schema 也可以根据你的描述自动生成。它能附上引用和置信度分数。评估时，用一张带标注的标准答案表，逐个字段计算精确率、召回率和 F1。要大规模运行，就在 Lakeflow job 里使用 A I extract 这个 SQL 函数。发票、合同、理赔单、邮件，凡是你要的是字段、而不是聊天的场景，都用它。还有一个考点：给 A I extract 传入内容和一组字段名，得到的是一个结构体，读取供应商要写成结果、冒号、response 点 vendor。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K33"
+     ],
+     "en": "The third is the Supervisor Agent, which the exam calls the Multi-Agent Supervisor. It coordinates up to fifty subagents and tools: Genie spaces, Knowledge Assistant endpoints, other agent endpoints, Unity Catalog functions, and M C P servers. It routes each request using the descriptions you write, so those descriptions matter as much as tool descriptions do. And access control is built in: each user can only reach the subagents and data they're allowed to use. Use it when one entry point must answer across documents and structured data.",
+     "zh": "第三块是 Supervisor Agent，考试里叫 Multi-Agent Supervisor。它最多协调 50 个子 agent 和工具：Genie space、Knowledge Assistant 端点、其他 agent 端点、Unity Catalog 函数和 MCP 服务器。它根据你写的描述来路由每个请求，所以这些描述和工具描述一样重要。访问控制是内置的：每个用户只能用到自己有权访问的子 agent 和数据。当一个入口需要同时回答文档和结构化数据的问题时，就用它。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K36",
+      "K23"
+     ],
+     "en": "The current Agent Bricks family also includes a Classification brick, which labels documents into categories. The course gives a simple picking rule. Questions and answers over documents: Knowledge Assistant. Orchestrating many sources: Supervisor Agent. Labeling documents: Classification. Pulling fields out of documents: Information Extraction.",
+     "zh": "现在的 Agent Bricks 家族里还有一块 Classification 积木，用来给文档打分类标签。课程给了一个简单的挑选法则：对文档做问答，用 Knowledge Assistant；协调多个数据源，用 Supervisor Agent；给文档打标签，用 Classification；从文档里抽字段，用 Information Extraction。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K23"
+     ],
+     "en": "Every brick follows the same lifecycle. Specify: pick the brick, define the task and users, prepare the Unity Catalog resources, and set success metrics. Configure and evaluate: set up sources or subagents, test in the Playground with MLflow Tracing, and score with judges. Improve continuously: deploy the endpoint, monitor production traces, collect S M E feedback, align the judges with expert opinion, update sources, instructions, and routing, and re-run the evaluations.",
+     "zh": "每块积木都遵循同样的生命周期。定义：选好积木，明确任务和用户，准备 Unity Catalog 资源，设定成功指标。配置和评估：设置数据源或子 agent，在 Playground 里结合 MLflow Tracing 测试，再用评审模型打分。持续改进：部署端点，监控生产环境的 trace，收集 SME 的反馈，让评审模型和专家意见对齐，更新数据源、指令和路由，然后重新运行评估。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K39",
+      "K32"
+     ],
+     "en": "Let's check that it stuck. Finance needs the vendor name, total, and due date from thirty thousand PDF invoices loaded into a table every week, with minimal code. What fits? Option A: Knowledge Assistant. Option B: Supervisor Agent. Option C: Information Extraction, run with A I extract in a scheduled job. Option D: a custom ReAct agent.",
+     "zh": "我们来检验一下。财务部门需要每周把三万张 PDF 发票里的供应商名称、总金额和到期日加载到一张表里，而且代码要尽量少。哪个合适？选项 A：Knowledge Assistant。选项 B：Supervisor Agent。选项 C：Information Extraction，在定时 job 里用 A I extract 运行。选项 D：一个自定义的 ReAct agent。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K32",
+      "K38"
+     ],
+     "en": "The answer is C. Information Extraction produces schema-conforming fields and scales in batch. A Knowledge Assistant answers questions in chat, it doesn't fill tables. A supervisor routes conversations. And a custom agent is far more code than the requirement allows.",
+     "zh": "答案是 C。Information Extraction 产出符合 schema 的字段，而且能批量扩展。Knowledge Assistant 是在聊天里回答问题，不会往表里填数据；supervisor 负责路由对话；自定义 agent 的代码量远远超出了要求。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Inside a Knowledge Assistant",
+    "zh": "走进 Knowledge Assistant"
+   },
+   "items": [
+    {
+     "id": "p047",
+     "kp": [
+      "K22"
+     ],
+     "en": "Let's open a Knowledge Assistant, the way the R A G course does. First, sources. Files in a volume suit document collections that change over time, like policies, manuals, and specs, though files over fifty megabytes are skipped automatically. The app's lesson page quotes a slightly different limit, about a hundred megabytes or five hundred pages, so expect the product to move. An AI Search index suits teams that already own the parsing, chunking, and indexing pipeline. And a Unity Catalog table of files works if it's a streaming table, or has Change Data Feed enabled, with a content column holding the file and a metadata structure with its path. In short, it can ingest Unity Catalog volumes and tables directly.",
+     "zh": "我们像 RAG 课程那样，打开一个 Knowledge Assistant 看看。先说数据源。volume 里的文件，适合会随时间变化的文档集合，比如政策、手册和规格说明，不过超过 50 MB 的文件会被自动跳过。应用里的课程页面写的限制略有不同，大约是 100 MB 或 500 页，可见产品还在变化。AI Search 索引适合那些已经自己掌握解析、切块和建索引流程的团队。存放文件的 Unity Catalog 表也可以，但它必须是流式表，或者开启了 Change Data Feed，并且有一个保存文件内容的 content 列，以及一个记录文件路径的元数据结构。简单说，它可以直接读取 Unity Catalog 的 volume 和表。"
+    },
+    {
+     "id": "p048",
+     "kp": [
+      "K24"
+     ],
+     "en": "In the workspace, you find it on the Agents page, which has two tabs, Agents and M C Ps. Its Build tab holds the sources, up to ten, and the settings: optional instructions about format and tone, and a description of what the agent can do. Its Examples tab is where experts add labeled questions and guidelines, a process Databricks calls Agent Learning from Human Feedback. Along the top sit Permissions, Endpoint, Experiment, and Open in Playground.",
+     "zh": "在工作区里，它位于 Agents 页面，这个页面有两个标签页：Agents 和 MCPs。它的 Build 标签页放着数据源，最多十个，还有设置项：可选的格式和语气指令，以及一段说明这个 agent 能做什么的描述。Examples 标签页是专家添加带标签问题和指导原则的地方，Databricks 把这个过程叫作基于人类反馈的 Agent 学习。页面顶部有 Permissions、Endpoint、Experiment，以及 Open in Playground。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K24",
+      "K25"
+     ],
+     "en": "Ask it which listings are near Golden Gate Park, and a Thoughts panel shows its reasoning, like filtering to the highest-value documents. The answer comes with inline citations and a View Sources link back to each PDF. One warning from the demo: a Knowledge Assistant does retrieval over chunks of text, so if you ask which neighborhood has the most listings, the answer is only approximate. Counting questions belong to Genie or SQL, which can count every row.",
+     "zh": "问它金门公园附近有哪些房源，Thoughts 面板会展示它的推理过程，比如“正在筛选最有价值的文档”。回答带有行内引用，还有 View Sources 链接，可以回到每份 PDF。演示里有一个提醒：Knowledge Assistant 是在文本块上做检索，所以如果你问哪个街区的房源最多，答案只是近似的。计数类的问题，应该交给 Genie 或 SQL，它们能把每一行都数到。"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K24"
+     ],
+     "en": "To call it from code, the demo lists assistants with the workspace client, which returns each one's display name, its internal name, and its endpoint name. The endpoint is listed under the model type Agent Brick. Then it uses the standard OpenAI client, with the base URL set to your workspace host plus slash serving-endpoints, said in full, host, then serving endpoints. And it calls responses dot create, the Responses API, not chat completions. Turn on mlflow dot openai dot autolog first, and each call produces a trace showing the retriever step and the cited answer.",
+     "zh": "用代码调用时，演示先用 workspace client 列出所有助手，返回每个助手的显示名称、内部名称和端点名称。在模型类型里筛选 Agent Brick，就能找到这个端点。然后使用标准的 OpenAI 客户端，把 base URL 设为工作区地址后面接 serving endpoints，再调用 responses 点 create，也就是 Responses API，而不是 chat completions。先打开 mlflow 点 openai 点 autolog，每次调用都会生成一条 trace，能看到检索这一步和带引用的答案。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K21"
+     ],
+     "en": "The course frames the bigger choice like this. The declarative path means you declare what you want, and the system optimizes how. Customization is driven by configuration and feedback, and optimization happens automatically through feedback loops and platform upgrades. The code-first path is essentially unlimited, but every improvement is manual tuning. A quiz scenario: production Q and A over standard operating procedure PDFs, needed in days, points to the managed option. A novel, tool-heavy agent points to code.",
+     "zh": "课程这样描述更大的取舍。声明式路线，是你声明要什么，由系统去优化怎么做；定制靠配置和反馈驱动，优化通过反馈循环和平台升级自动完成。代码优先路线几乎没有限制，但每一次改进都要手工调优。一道测验题的场景是：几天之内就要上线、基于标准作业程序 PDF 的生产问答，应该选托管方案；而一个全新的、重度依赖工具的 agent，就该写代码。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "The agent spectrum today, and what changed in 2026",
+    "zh": "当下的 agent 光谱，以及 2026 年的变化"
+   },
+   "items": [
+    {
+     "id": "p052",
+     "kp": [
+      "K35"
+     ],
+     "en": "Now an important update, because the product moved after the exam guide was written. As of December twenty twenty-six, Databricks marks the Knowledge Assistant and the Supervisor Agent as legacy. For new low-code agents it recommends Genie Agents, and for code-based agents, the Agent Bricks CLI. But the exam guide, dated March twenty twenty-six, still tests the three original bricks. So learn both: the exam names and the current names.",
+     "zh": "接下来是一个重要的更新，因为考试指南写完之后，产品又变了。截至 2026 年 12 月，Databricks 已把 Knowledge Assistant 和 Supervisor Agent 标记为 legacy，也就是旧版。新的低代码 agent 推荐用 Genie Agents，基于代码的 agent 推荐用 Agent Bricks CLI。但考试指南的日期是 2026 年 3 月，考的仍然是最初那三块积木。所以两套名字都要记：考试用的名字，和现在的名字。"
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K16",
+      "K10"
+     ],
+     "en": "Where does a Genie Agent fit? The course calls it a managed single agent with tool calling. Its main tool is text to SQL: it turns a natural-language question into a SQL query and runs it on a SQL warehouse, optionally augmented with trusted Unity Catalog functions you've registered. You don't write its orchestration loop, its prompt, or its retrieval code. Databricks does. The difference from a code-first agent is ownership. There, you wire the tools. Here, your job is to configure it well.",
+     "zh": "Genie Agent 放在哪里？课程把它称为一个托管的、带工具调用的单个 agent。它的主要工具是文本转 SQL，也就是 text to SQL：把自然语言问题变成 SQL 查询，在 SQL warehouse 上执行，还可以加上你注册的可信 Unity Catalog 函数。它的编排循环、提示和检索代码都不用你写，由 Databricks 负责。它和代码优先的 agent 的区别在于归属：那边是你自己接工具；这边，你的任务是把它配置好。"
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K29",
+      "K30"
+     ],
+     "en": "Genie Agents can also search documents. In the demo, you point one at a Unity Catalog volume of PDFs, give the volume a clear description so Genie knows when to search it, and enable content search so the files get indexed. Then you ask questions in Agent mode and expand the citations to confirm each answer is grounded. One lesson from the demo: when a new invoice was dropped into the volume, the agent couldn't see it until the volume was synced, and triggering that sync needs CAN MANAGE permission on the volume.",
+     "zh": "Genie Agent 也能搜索文档。演示里，你把它指向一个存放 PDF 的 Unity Catalog volume，给这个 volume 写一段清楚的描述，让 Genie 知道什么时候该去搜它，再开启 content search，让文件被建立索引。然后在 Agent 模式下提问，展开引用，确认每个答案都有依据。演示里还有一个教训：往 volume 里放了一张新发票后，agent 一直看不到它，直到 volume 完成同步才行，而触发同步需要对这个 volume 有 CAN MANAGE 权限。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K10",
+      "K34"
+     ],
+     "en": "So the full spectrum, from managed to code-first, looks like this. The Knowledge Assistant, now legacy, where you bring your own index, choose the chunking, and attach up to ten sources. The Genie Agent, the recommended declarative option for data-aware agents. And custom agents, written in code with the OpenAI Agents SDK, LangGraph, or any Python, and hosted on Databricks Apps, the recommended host. Write code when you need custom control flow, unusual tools, strict latency or cost tuning, or integration logic the declarative options can't express.",
+     "zh": "所以，从托管到代码优先，完整的光谱是这样的。Knowledge Assistant，现在是旧版，你自带索引、自选切块方式，最多挂十个数据源。Genie Agent，是面向数据的 agent 的推荐声明式方案。还有自定义 agent，用 OpenAI Agents SDK、LangGraph 或任何 Python 编写，托管在推荐的宿主 Databricks Apps 上。当你需要自定义控制流、特殊工具、严格的延迟或成本调优，或者声明式方案表达不了的集成逻辑时，就写代码。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K10"
+     ],
+     "en": "New Beta platform features make the code-first end faster. An agent developer command line can produce a hello world custom agent in under ten minutes. There's managed memory and sessions, sandboxes for running code safely, and out-of-the-box tools and M C P servers for things like web search and code execution.",
+     "zh": "一些新的 Beta 平台功能，让代码优先这一端更快了。一个 agent 开发者命令行工具，十分钟之内就能做出一个 hello world 的自定义 agent。还有托管的记忆和会话、可以安全运行代码的沙箱，以及开箱即用的工具和 MCP 服务器，用来做网页搜索、执行代码等。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K11"
+     ],
+     "en": "That command line is the Agent Bricks CLI, a package called databricks dash agentbricks, currently in Beta. Three commands carry you from nothing to deployed. Agentbricks init scaffolds a project from a template, either LangGraph or OpenAI. Agentbricks dev runs it locally, on localhost, port eight thousand. And agentbricks deploy ships it to the Databricks agent runtime, as an app named agent dash bricks dash, followed by your agent's name.",
+     "zh": "这个命令行工具就是 Agent Bricks CLI，包名叫 databricks 横杠 agentbricks，目前处于 Beta。三条命令就能从零走到部署。agentbricks init 根据模板搭出项目骨架，模板可选 LangGraph 或 OpenAI。agentbricks dev 在本地运行，地址是 localhost 的 8000 端口。agentbricks deploy 把它发布到 Databricks 的 agent 运行时，应用名是 agent 横杠 bricks 横杠，再加上你的 agent 名字。"
+    },
+    {
+     "id": "p058",
+     "kp": [
+      "K11"
+     ],
+     "en": "The heart of it is a file called agent dot toml. It declares the resources the agent needs: a memory store, a session store, tracing, and tools. You add these with commands like tools add, for example adding the built-in web search M C P server, memory bind, sessions bind, and tracing bind, at any time, not only at init. When you deploy, the CLI reads agent dot toml, creates the stores, and grants the app's service principal access to them. By default, the agent acts on behalf of the signed-in user; a flag switches it to act as the app's own service principal.",
+     "zh": "它的核心是一个叫 agent 点 toml 的文件，声明 agent 需要的资源：记忆存储、会话存储、追踪，以及工具。你可以随时用 tools add 添加工具，比如加上内置的网页搜索 MCP 服务器，也可以用 memory bind、sessions bind 和 tracing bind 绑定资源，不只限于 init 的时候。部署时，CLI 读取 agent 点 toml，创建这些存储，并授权应用的服务主体访问它们。默认情况下，agent 代表当前登录的用户行事；加一个参数，就可以改为以应用自己的服务主体身份运行。"
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K12"
+     ],
+     "en": "Already have an agent in LangGraph or the OpenAI Agents SDK? Running init with the existing flag prepares a migration. It writes an agent bricks migrate folder with instructions, a prompt, and a reference project, without touching your code or your workspace.",
+     "zh": "已经用 LangGraph 或 OpenAI Agents SDK 写好了 agent？用 existing 参数运行 init，就能为迁移做准备。它会写出一个 agent bricks migrate 文件夹，里面有说明、一段提示和一个参考项目，既不改你的代码，也不动你的工作区。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Harbor Outfitters, done right",
+    "zh": "把 Harbor Outfitters 做对"
+   },
+   "items": [
+    {
+     "id": "p060",
+     "kp": [
+      "K37"
+     ],
+     "en": "Let's rebuild Harbor Outfitters' assistant properly. The requirements: answer questions about a forty-page return policy, check a customer's order history in Delta tables, open a return label, and, a separate request from finance, turn every incoming supplier invoice into rows in a payables table. The team has two weeks and little Python experience.",
+     "zh": "我们把 Harbor Outfitters 的助手正确地重建一遍。需求是：回答关于四十页退货政策的问题；在 Delta 表里查客户的订单历史；开出退货标签；另外财务部门还单独提了一个需求，把每张收到的供应商发票变成应付账款表里的行。团队只有两周时间，Python 经验也不多。"
+    },
+    {
+     "id": "p061",
+     "kp": [
+      "K37",
+      "K31"
+     ],
+     "en": "For the policy, a Knowledge Assistant over the policy PDFs in a Unity Catalog volume, so every answer comes with a citation. For order history, a Genie space over the orders tables. For the action, create return label is registered as a Unity Catalog function, with a clear description and execute granted to the agent's identity.",
+     "zh": "政策部分，用一个 Knowledge Assistant，数据源是 Unity Catalog volume 里的政策 PDF，这样每个回答都带引用。订单历史，用一个建在订单表上的 Genie space。行动部分，把 create return label 注册成 Unity Catalog 函数，写清楚描述，并把 EXECUTE 权限授予 agent 的身份。"
+    },
+    {
+     "id": "p062",
+     "kp": [
+      "K37",
+      "K33",
+      "K07"
+     ],
+     "en": "In front of everything sits a Supervisor Agent with precise descriptions for each subagent. Its routing follows the five-step order: look up the order, check the policy, and only then offer the label, after the customer confirms. The torn tent from fourteen months ago now gets a polite explanation of the return window, with a link to the policy page, instead of a refund.",
+     "zh": "所有这些的前面，放一个 Supervisor Agent，为每个子 agent 写好精确的描述。它的路由遵循五步顺序：先查订单，再查政策，只有在顾客确认之后，才提供退货标签。那顶十四个月前买的破帐篷，现在得到的是一段关于退货期的礼貌说明，附上政策页面的链接，而不是一笔退款。"
+    },
+    {
+     "id": "p063",
+     "kp": [
+      "K37",
+      "K32"
+     ],
+     "en": "For finance, Information Extraction with an invoice schema, then A I extract running in a scheduled Lakeflow job to fill the payables table. All of it fits in two weeks, with very little Python. And if they started today, they'd likely use a Genie Agent in place of the legacy pieces, but on the exam, this is the answer.",
+     "zh": "财务那边，用 Information Extraction 配一个发票 schema，再在定时运行的 Lakeflow job 里用 A I extract 填充应付账款表。这一切两周内就能完成，几乎不用写 Python。如果他们今天才开始，很可能会用 Genie Agent 替代那些旧版组件；但在考试里，这就是标准答案。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p064",
+     "kp": [
+      "K38"
+     ],
+     "en": "Now the traps. Each one is a wrong answer that looks right. Trap one: vague tool names or missing descriptions, so the model can't tell tools apart. The fix is always better descriptions, not a bigger model.",
+     "zh": "现在讲陷阱。每一个都是看起来对、其实错的选项。陷阱一：工具名称含糊或缺少描述，模型分不清工具。解决办法永远是写好描述，而不是换更大的模型。"
+    },
+    {
+     "id": "p065",
+     "kp": [
+      "K08",
+      "K38"
+     ],
+     "en": "Trap two: calling the action tool before the knowledge tool that checks eligibility or policy. Trap three: calling a tool that needs an id before a lookup tool has produced the id.",
+     "zh": "陷阱二：在检查资格或政策的知识类工具之前，就调用行动类工具。陷阱三：某个工具需要 ID，却在查询工具产生这个 ID 之前就调用它。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K38"
+     ],
+     "en": "Trap four: choosing a Knowledge Assistant when the requirement is structured fields for a table. That's Information Extraction. Trap five: writing a custom LangGraph agent when a Knowledge Assistant meets a requirement for the fastest option with the least code. Trap six: expecting a supervisor to route well when subagent descriptions are blank or overlapping.",
+     "zh": "陷阱四：需求是给表格产出结构化字段，却选了 Knowledge Assistant；正确答案是 Information Extraction。陷阱五：需求是最快、最少代码，Knowledge Assistant 就能满足，却去写一个自定义的 LangGraph agent。陷阱六：子 agent 的描述是空白的或互相重叠，却指望 supervisor 能路由得好。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K25",
+      "K35"
+     ],
+     "en": "And two bonus traps from the 2026 courses. Asking a Knowledge Assistant to count things, which it can only approximate. And forgetting that the exam still uses the old names even though the product now calls those bricks legacy.",
+     "zh": "再加两个来自 2026 年课程的额外陷阱：让 Knowledge Assistant 去计数，它只能给出近似结果；以及忘了考试仍然使用旧名字，尽管产品已经把这些积木标为旧版。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p068",
+     "kp": [
+      "K03",
+      "K04"
+     ],
+     "en": "If you remember only five things from this lesson, make it these. One. The model chooses tools only from their name, description, and parameter schema. Write them like prompts, keep tools few and non-overlapping, and return compact, structured results.",
+     "zh": "如果本课你只记住五件事，那就是这些。第一，模型只根据名称、描述和参数结构来选工具。像写提示一样写它们，工具要少、不要重叠，返回紧凑的结构化结果。"
+    },
+    {
+     "id": "p069",
+     "kp": [
+      "K05",
+      "K06"
+     ],
+     "en": "Two. Knowledge tools read and are safe to retry. Action tools change things and need confirmation, execute grants, idempotency, and an audit trail. On Databricks, register tools as Unity Catalog functions, where the comment becomes the description.",
+     "zh": "第二，知识类工具只读，可以放心重试；行动类工具会改变东西，需要确认、EXECUTE 授权、幂等和审计记录。在 Databricks 上，把工具注册成 Unity Catalog 函数，它的 COMMENT 就是描述。"
+    },
+    {
+     "id": "p070",
+     "kp": [
+      "K07",
+      "K09"
+     ],
+     "en": "Three. Order matters: identify, gather, decide, act, verify. ReAct for open-ended tasks, a fixed chain when the steps never change, and always a cap on iterations.",
+     "zh": "第三，顺序很重要：识别、收集、决定、行动、核实。开放式任务用 ReAct，步骤不变用固定链，而且永远要限制迭代次数，设好停止条件。"
+    },
+    {
+     "id": "p071",
+     "kp": [
+      "K31",
+      "K32",
+      "K33"
+     ],
+     "en": "Four. The three exam bricks. Knowledge Assistant for cited answers over documents. Information Extraction for schema fields at scale, with A I extract in a job. Supervisor Agent, the Multi-Agent Supervisor, for routing across up to fifty subagents by their descriptions.",
+     "zh": "第四，考试的三块积木。Knowledge Assistant，基于文档给出带引用的回答。Information Extraction，大规模抽取符合 schema 的字段，在 job 里配合 A I extract。Supervisor Agent，也就是 Multi-Agent Supervisor，根据描述在最多 50 个子 agent 之间路由。"
+    },
+    {
+     "id": "p072",
+     "kp": [
+      "K14",
+      "K35"
+     ],
+     "en": "Five. Start with one agent, and split into a supervisor and workers on wrong tool choices, conflicting instructions, or separate team ownership. And remember: today Databricks recommends Genie Agents and the Agent Bricks CLI, while the exam still asks about the original three.",
+     "zh": "第五，先从一个 agent 开始；当工具选错、指令冲突，或团队分开负责时，再拆成 supervisor 加 worker。还要记住：如今 Databricks 推荐 Genie Agents 和 Agent Bricks CLI，而考试问的仍然是最初那三块积木。"
+    },
+    {
+     "id": "p073",
+     "kp": [
+      "K01"
+     ],
+     "en": "In the next lesson, two point one, we move from agents to the data that feeds them: choosing source documents, extracting their content, and cleaning out the noise that quietly ruins retrieval.",
+     "zh": "下一课是 2.1，我们从 agent 转向喂给它们的数据：怎样挑选源文档、提取内容，以及清除那些悄悄毁掉检索效果的噪声。"
+    }
+   ]
+  }
+ ]
+}

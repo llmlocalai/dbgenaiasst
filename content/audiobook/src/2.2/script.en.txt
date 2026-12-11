@@ -1,0 +1,189 @@
+== ch00 | Lesson 2.2. Chunking strategies and writing chunks to Delta
+
+[p001 K01 K02 K03]
+Lesson two point two. Chunking strategies, and writing chunks to Delta in Unity Catalog.
+
+[p002 K33 K10]
+A hospital network, let's call it Lakeside Health, puts its three-hundred-page employee benefits handbook behind an assistant. A nurse asks: am I eligible for the fertility benefit if I work part time? The assistant finds the right page and answers yes. It's wrong. The eligibility conditions, at least thirty hours a week, sit in the very next paragraph, and that paragraph was cut off, in two different ways. It landed in the next chunk, and even within its own chunk, everything past a certain length was silently thrown away before it was ever searchable.
+
+[p003 K04]
+Nobody touched the model. The failure was in chunking, the step that decides what a retriever can find and what the language model gets to read. This lesson covers how to choose a chunk strategy and size, the exact order of operations for writing chunks into a governed Delta table that an AI Search index can sync from, and the advanced patterns that let you stop trading precision for context.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02 K03]
+This lesson covers three objectives in the Data Preparation domain. Objective two point two point one asks you to apply a chunking strategy for a given document structure and model constraints. Objective two point two point two asks you to define the operations and their sequence for writing chunked text into Delta Lake tables in Unity Catalog. And objective two point two point three asks you to design retrieval systems using advanced chunking strategies.
+
+== ch02 | What a chunk is, and the central trade-off
+
+[p005 K04]
+A chunk is the unit that gets embedded into a vector, retrieved by search, and pasted into the prompt. Every chunking decision is a tug of war between two forces. Small chunks give precise embeddings and precise matches, but they can lose the context needed to answer. Large chunks carry more context, but they blur the embedding, because one vector now has to represent many topics at once, and they eat the language model's context window.
+
+[p006 K04 K12]
+Picture an index at the back of a cookbook. If each entry points to a single line, you find the exact ingredient but lose the method. If each entry points to a whole chapter, you'll certainly find the recipe, somewhere in forty pages. The courses add a second reason to prefer focused chunks, called lost in the middle. Language models tend to overlook details buried deep inside long contexts. A key sentence in the middle of a giant chunk is easy for the model to skim past.
+
+== ch03 | Strategies, from simple to structure-aware
+
+[p007 K05]
+The simplest strategy is fixed-size chunking, by characters or by tokens, with overlap. Overlap, often ten to twenty percent, means neighboring chunks share a little text, so a sentence cut at a boundary still appears whole in one of them. Think of overlapping roof tiles: each covers the seam of the one below. Fixed-size is simple and predictable, but it ignores structure, and happily cuts a section in half.
+
+[p008 K06]
+Recursive character splitting, LangChain's recursive character text splitter, is smarter. It first tries to split on paragraphs. If a piece is still too big, it tries lines, then sentences, then words, until every chunk fits the size. For ordinary prose, it's a strong default.
+
+[p009 K07]
+Sentence or paragraph based chunking keeps natural units together. It's good for FAQ pages and short articles, where each question and its answer is already a neat unit.
+
+[p010 K08]
+Structure-aware chunking splits on Markdown or HTML headers, on document sections, or on the elements produced by A I parse document, and it keeps the section title with each chunk. It's the best choice for manuals, policies, and contracts with clear headings. Tables and code blocks are kept whole, never split down the middle. Its weakness is that it needs reliable parsing.
+
+[p011 K09]
+Semantic chunking embeds each sentence and starts a new chunk where the meaning shifts, like a reader who notices the topic has changed. It finds better boundaries in unstructured text, at the cost of more compute.
+
+[p012 K13]
+Databricks offers a managed version of that idea, A I prep search. You pass it parsed text and it uses AI models to split at semantic boundaries, so you don't pick a character count at all. For each chunk it returns four things: chunk to embed, chunk to retrieve, a chunk id, and a chunk position. One detail from the course quiz and lab: run it on the full parsed VARIANT for each document, straight from A I parse document, not on a table you've already flattened into single blocks, which makes it misbehave. Then explode the prepped document contents to get one row per chunk.
+
+[p013 K14]
+Those two text columns are the clever part. Chunk to embed is context-enriched. For example: title, house rules; section, pets; the fee is fifty dollars per pet per night. It answers the question, what is this chunk about, so its vector lands in the right region of meaning. A bare line saying the fee is fifty dollars is meaningless on its own. Chunk to retrieve is the raw original text, the fee is fifty dollars per pet per night, maximum two pets. That's what the model actually reads. Adding headers there would only waste context tokens and add formatting noise. The course's rule: optimize for findability when embedding, and for readability when retrieving. Like a library card catalog: the card carries the subject headings so you can find the book, but what you read is the book itself.
+
+== ch04 | Sizing rules the exam checks
+
+[p014 K10]
+Now the numbers. Rule one: a chunk must fit the embedding model's maximum input. If it doesn't, the overflow is silently truncated and never becomes searchable. No error, no warning. Databricks' B G E large E N model accepts five hundred twelve tokens. The G T E large E N model accepts eight thousand one hundred ninety-two. Measure in tokens, with the model's own tokenizer, not in characters, because the ratio varies with the language and the text.
+
+[p015 K11]
+Rule two: top k times chunk size must fit in the language model's context window, alongside the instructions, the conversation history, and room for the answer. Ten chunks of two thousand tokens is twenty thousand tokens before you've said a word. Rule three: match chunk size to the question type. Short factual questions favor smaller chunks. Questions that need a whole procedure favor larger, section-level chunks.
+
+[p016 K11]
+And rule four: choose by evaluation, not intuition. Build two or three variants, measure retrieval recall at k and answer quality on your evaluation set, and keep the winner. Lesson three point two returns to this.
+
+[p017 K35 K10]
+Let's check that it stuck. Chunks average fifteen hundred tokens and the index uses B G E large E N. Users report that content late in each section is never found. Why? Option A: top k is too low. Option B: text beyond the five hundred twelve token embedding limit is truncated. Option C: Change Data Feed is off. Option D: the language model is too small.
+
+[pause 5]
+
+[p018 K35 K10 K31]
+The answer is B. Everything past the first five hundred twelve tokens of each chunk never made it into the vector. Make chunks smaller, or switch to a longer-context embedding model. Raising top k just retrieves more truncated chunks.
+
+== ch05 | Writing chunks to Delta, step by step
+
+[p019 K02 K15]
+The exam asks for the correct sequence of operations to go from files to a table that a Delta Sync index can use. Think of it like an assembly line where the order is fixed: you can't paint a car before you weld it. Step one: read the raw files from a Unity Catalog volume as binary, with read files and the binary file format, or spark dot read with the binary file format, often incrementally with Auto Loader or a Lakeflow pipeline, so only new files get processed.
+
+[p020 K15]
+Step two: parse to text, with A I parse document or a Python parser in a U D F, and write the parsed documents to a Delta table keyed by document id, with metadata such as path, title, version, date, and access group. Step three: chunk each document with a U D F, often a pandas U D F that returns an array of chunks, and explode it into one row per chunk.
+
+[p021 K16]
+Step four: add a unique primary key to every chunk, for example a hash of the document id plus the chunk index. The course lab simply generates a uuid. Carry along the metadata columns you'll need for filtering and citations: document id, source url, section title, and page.
+
+[p022 K17]
+Step five: write to a managed Delta table in Unity Catalog, with a three-level name, catalog dot schema dot table, such as docs chunks. Use save as table for the first load, or MERGE for incremental updates, so a changed document replaces its old chunks instead of piling new ones on top. The lab writes in overwrite mode, with overwrite schema or merge schema enabled so the columns can change.
+
+[p023 K18]
+Step six: enable Change Data Feed on the table. The command is alter table, set tblproperties, delta dot enable change data feed equals true. Or set it when you create the table; the lab passes it as a writer option. Delta Sync indexes on standard endpoints require it. Change Data Feed records only the difference since the last version, with columns for the change type, the commit version, and the commit timestamp, so the index can process inserts, updates, and deletes incrementally. Storage-optimized endpoints behave differently, partially rebuilding on each sync.
+
+[p024 K19]
+Step seven: create the index, a Delta Sync index on an AI Search endpoint, and then sync. The parameters to know: the endpoint name; the source table name; the index name, itself a three-level Unity Catalog name; the primary key; the embedding source column, which is chunk to embed, often renamed chunk text; and the embedding model endpoint, for example G T E large E N, for managed embeddings. If you computed vectors yourself, you point at a precomputed embedding column instead, which is called self-managed. Finally, columns to sync, which should include the retrieval text and the metadata you want to return and filter on. Behind the scenes, creation reads the source table, computes an embedding for each row, builds an approximate nearest neighbor index, A N N for short, and stores the synced columns.
+
+[p025 K20]
+How does the index stay fresh? Two pipeline types. TRIGGERED syncs only when you call index dot sync, or click sync in the user interface, which suits batch workflows and is what the lab uses. CONTINUOUS syncs automatically, for near real time freshness, at the cost of more compute.
+
+[p026 K21]
+The details that separate right answers from wrong ones. The primary key must be unique and stable. The source must be a Delta table in Unity Catalog, not a CSV file and not a Hive metastore table. Change Data Feed must be enabled before the index can sync. For a triggered index, the pipeline must call sync after each write. Store the raw text column you'll display and cite, not only the vectors. And grant read access on the table and the index to the agent's identity.
+
+[p027 K22]
+Why does Change Data Feed matter so much? Two reasons. First, cost. Embedding is the expensive step. With change tracking, only changed documents are re-parsed, re-chunked, and re-embedded, so cost follows the change volume, not the size of the whole corpus. Second, and more important, correctness. An insert-only pipeline is the hidden failure mode. When a policy is retracted in the source but its chunk lingers in the index, the agent keeps retrieving it and citing it as fact. With Change Data Feed, the delete event, or the update postimage for an edited row, removes or replaces the chunk. Operational data can join the same flow: Lakebase, Databricks' managed Postgres, streams its changes into Delta in about fifteen seconds.
+
+[p028 K35 K18]
+Let's check that it stuck. Index sync fails right after a team writes chunks to a new table. What's the most likely missing step? Option A: enable Change Data Feed on the table. Option B: increase chunk overlap. Option C: add a re-ranker. Option D: lower the temperature.
+
+[pause 5]
+
+[p029 K35 K18]
+The answer is A. Delta Sync indexes read changes through Change Data Feed, so it must be enabled on the source table. The other three options don't touch syncing at all.
+
+[p030 K35 K17 K22]
+One more. When documents are re-parsed after an update, stale duplicate chunks appear in results. What should the write step use? Option A: append mode. Option B: MERGE keyed on document id and chunk id, deleting removed chunks. Option C: a new catalog each time. Option D: overwrite the index manually.
+
+[pause 5]
+
+[p031 K35 K17 K34]
+The answer is B. MERGE keeps the table consistent, so Change Data Feed carries updates and deletes through to the index. Appending is exactly how the stale duplicates got there. And a deleted policy that's still being cited a week later points to the same root cause: no Change Data Feed, so the delete never propagated.
+
+[p032 K32]
+Two related facts from the R A G course quiz. A Knowledge Assistant can use a Unity Catalog table of files as a source only if it's a streaming table, or has Change Data Feed enabled, with a content column, binary or string, and a metadata struct. And if you attach an existing AI Search index to a Knowledge Assistant, it must use a supported Databricks embedding model, such as G T E large E N, not a third-party embedding.
+
+== ch06 | Advanced chunking: search small, return big
+
+[p033 K03 K23]
+Basic chunking forces a trade-off between precise matching and enough context. Advanced strategies break the trade-off by separating what you search from what you return. The most important one is parent-document retrieval, also called small-to-big. You index small child chunks, say two hundred tokens, for precise matching, but you return the larger parent section they belong to, say fifteen hundred tokens. Each child stores a parent id, and after retrieval you look up the parent text. It's like a search engine that matches one sentence, then hands you the whole page.
+
+[p034 K24 K25]
+Sentence-window retrieval is a close cousin: embed single sentences, then return each hit together with N sentences before and after it. Hierarchical chunking works at several levels, a document summary, sections, and paragraphs. You search the levels in order, or route broad questions to the summaries and specific ones to paragraphs.
+
+[p035 K26]
+Multi-vector, or summary indexing: for each chunk, index an LLM-written summary, or a few hypothetical questions the chunk answers, and return the original chunk. This helps when users' wording differs from the documents' wording, for example when staff ask about time off and the handbook says leave of absence.
+
+[p036 K27]
+Contextual chunk headers prepend the document title and section path to each chunk before embedding. Employee Handbook, then Leave, then Parental leave. Now a chunk that only says, eligible employees may take sixteen weeks, still matches a question about parental leave. Contextual retrieval goes one step further: an LLM writes a one-sentence context for each chunk.
+
+[p037 K28 K29]
+Metadata enrichment and filters: attach columns for product, region, version, date, and access group, and filter at query time, so retrieval searches only the relevant subset. Table and code-aware chunking: keep each table or code block in one chunk, with its caption, and optionally index a natural-language description of the table, so questions in plain words can still find it.
+
+[p038 K30]
+Finally, chunking has two teammates, covered in lesson two point three. Hybrid search adds keyword matching, which catches exact identifiers like part numbers that vectors blur. And a re-ranker reorders the candidates before they reach the model.
+
+[p039 K31]
+The exam pattern, as symptoms and fixes. The right passage is found, but the answer lacks the surrounding steps: return parents or windows. Chunks come back for the wrong product or version: add metadata and filters. A chunk says it, or this plan, with no subject: add contextual headers. Text after token five hundred twelve is never retrieved: smaller chunks, or a longer-context embedding model. And always confirm the fix with retrieval metrics.
+
+[p040 K35 K23]
+Let's check that it stuck. Retrieval finds the right paragraph, but answers omit conditions stated in the following paragraphs. What's the best fix? Option A: smaller chunks. Option B: parent-document retrieval returning the full section. Option C: higher temperature. Option D: remove metadata.
+
+[pause 5]
+
+[p041 K35 K23]
+The answer is B. Keep the precise matching on small children and return the parent for full context. Smaller chunks would make the problem worse.
+
+== ch07 | Lakeside Health, fixed
+
+[p042 K33]
+Back to Lakeside Health. The handbook has three hundred pages, clear headings, many tables of plan costs, and short Q and A boxes. The first version used two thousand characters per fixed chunk, with B G E large E N. Step one: check the sizes. Two thousand characters can easily exceed five hundred twelve tokens, so the tails were being truncated. That's half the mystery solved.
+
+[p043 K33 K08 K29]
+Step two: switch to header-aware chunking built from the A I parse document elements, keeping each table whole with its caption, so plan costs never lose their column headings. Step three: index child chunks of about two hundred fifty tokens, each with a parent id, and return the parent section to the model.
+
+[p044 K33 K27 K28]
+Step four: prepend a header path, handbook, section, subsection, to each chunk, and add plan and year metadata for filtering. Step five: MERGE into a Delta table with Change Data Feed enabled, sync the index, and compare recall at five against the old version. The nurse's fertility question now returns the full eligibility section, thirty-hour rule included.
+
+== ch08 | Traps
+
+[p045 K34 K10]
+Now the traps. Each one is a wrong answer that looks right. Trap one: chunks longer than the embedding model's limit, so the tail is silently truncated. Trap two: creating a Delta Sync index on a table without Change Data Feed enabled, so syncing fails and deletes never propagate.
+
+[p046 K34 K16]
+Trap three: using a non-unique or unstable primary key, such as the chunk text, or a row number that changes on every run. Trap four: appending updated documents without removing their old chunks. Use MERGE.
+
+[p047 K34 K11]
+Trap five: choosing a chunk size by intuition instead of evaluation. Trap six: splitting tables row by row, so each chunk lacks the header. Trap seven: setting top k and chunk size so high that the prompt overflows the context window.
+
+[p048 K34 K14]
+And trap eight, straight from the course: embedding the raw chunk to retrieve and sending the header-prefixed chunk to embed to the model. It's the other way round. Headers help the vector; raw text helps the reader.
+
+== ch09 | If you remember only five things
+
+[p049 K04 K10]
+If you remember only five things from this lesson, make it these. One. Small chunks match precisely but lose context; large chunks keep context but blur the embedding. And every chunk must fit the embedding model's limit, five hundred twelve tokens for B G E large E N, or the tail is silently truncated.
+
+[p050 K06 K08 K05]
+Two. Recursive character splitting with ten to twenty percent overlap is a strong default for prose. Structure-aware chunking suits manuals, policies, and contracts, with tables kept whole.
+
+[p051 K15 K18 K19]
+Three. The write sequence: read binary from a volume, parse, chunk and explode, add a unique key and metadata, write a Delta table in Unity Catalog, enable Change Data Feed, create the Delta Sync index, and sync.
+
+[p052 K22 K17]
+Four. Change Data Feed is required for Delta Sync on standard endpoints, makes cost follow change volume, and stops deleted documents from being cited. Use MERGE so updates replace old chunks.
+
+[p053 K14 K23 K27]
+Five. Separate finding from reading. Chunk to embed carries headers for findability; chunk to retrieve is raw text for readability. Parent-document retrieval searches small and returns big, and contextual headers keep chunks meaningful.
+
+[p054 K30]
+In the next lesson, two point three, we measure all of this: how to evaluate retrieval with the right metrics, and how a re-ranker rescues the right chunk from position nine.

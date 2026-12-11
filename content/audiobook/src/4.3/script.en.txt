@@ -1,0 +1,203 @@
+== ch00 | Lesson 4.3. Model Serving, Foundation Model APIs and batch ai query
+
+[p001 K01 K02 K03]
+Lesson four point three. Model Serving, Foundation Model A P Is, and batch inference with ai query.
+
+[p002 K22]
+An insurer, call it Atlas Insurance, is deploying a claims agent. It calls a language model, searches a policy index, and runs a Unity Catalog function that reads claim records. One rule is non-negotiable: each claims adjuster may only see claims from their own region. At the same time, the analytics team asks for something that sounds similar but isn't: a one-line summary for each of three million historic claims.
+
+[p003 K22]
+Those two requests need completely different machinery. The first is a live service with careful identity rules, where a wrong permission setting means an adjuster in Texas reads claims from Maine. The second is a giant overnight job where nobody is waiting, and the wrong approach could take weeks and cost a fortune. This lesson is about telling them apart and building each one correctly.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02 K03]
+This lesson sits in the Assembling and Deploying domain and covers three objectives. Objective four point three point one: control access to resources from model serving endpoints. Objective four point three point two: identify how to serve an L L M application that leverages Foundation Model A P Is. Objective four point three point three: identify batch inference workloads and apply ai query appropriately.
+
+== ch02 | Model Serving and the Foundation Model APIs
+
+[p005 K04]
+Model Serving, formerly Mosaic A I Model Serving, is the serverless layer that exposes models and agents as REST endpoints, addresses you can call over the web. A typical RAG agent involves several of them. The agent endpoint, which is your logged chain or agent. The language model endpoint it calls. And the embedding endpoint behind Vector Search. Think of a restaurant: the waiter who takes your order, the chef who cooks, and the prep cook who chops the vegetables. Each is a separate station.
+
+[p006 K02 K05]
+For the language model, you rarely host the weights yourself. The Foundation Model A P Is give you Databricks-hosted models: open models such as Llama, G P T O S S and Qwen, embedding models such as G T E and B G E, and partner models. They come in two main modes. The first is pay-per-token. These endpoints are preconfigured and already exist in every supported workspace. There's no setup, no idle cost, and you're billed per token. It's ideal for development, prototypes, and variable traffic, like a pay-as-you-go phone plan. There's also a priority tier for latency-sensitive requests.
+
+[p007 K06]
+The second mode is provisioned throughput. Here you create an endpoint with dedicated capacity and performance guarantees, either on demand or reserved for a term. It's required for fine-tuned variants or custom weights, and recommended for high, steady production traffic or compliance needs. That's the contract plan: you pay for the capacity whether you use it or not, but it's guaranteed to be there.
+
+[p008 K07]
+Two neighbours complete the picture. External models route requests to third-party providers, such as OpenAI or Anthropic, through a Databricks endpoint, so credentials and governance stay central. And custom model endpoints serve any MLflow model, including your own pyfunc chain or agent.
+
+[p009 K08]
+Most Foundation Model A P I endpoints are OpenAI-compatible. That means an agent can call them with the standard OpenAI client pointed at your workspace, calling chat completions create with a model name, or with the MLflow Deployments client, or with framework wrappers such as Chat Databricks, which connects to a Databricks serving endpoint. Even a Knowledge Assistant's serving endpoint can be called programmatically with the OpenAI client.
+
+[p010 K09]
+To deploy an agent on Model Serving, you log it with MLflow, register it in Unity Catalog, and call agents dot deploy. That creates the agent endpoint and wires up inference tables, tracing and the Review App. It's a single function call, which makes Model Serving a good fit for quick prototyping and for existing deployments.
+
+== ch03 | Quiz: a few dozen requests
+
+[p011 K24]
+Quiz. A prototype chatbot gets a few dozen requests a day. Which language model serving option is most cost-effective? Option A: provisioned throughput, reserved for a term. Option B: the pay-per-token Foundation Model A P I. Option C: a G P U custom model endpoint. Option D: ai query in a nightly job.
+
+[pause 5]
+
+[p012 K24]
+B, pay-per-token. It has no idle cost and needs no setup, which is ideal for low and variable traffic. Reserving capacity for a few dozen requests is like leasing a bus for a weekly trip to the shops.
+
+== ch04 | How a serving endpoint gets permission
+
+[p013 K01 K10]
+Objective four point three point one. An agent endpoint calls other things: a language model endpoint, a Vector Search index, Unity Catalog functions, a Genie space, a SQL warehouse, tables, Lakebase. How does that endpoint get permission to touch them? Databricks offers three methods, and you can mix them per resource.
+
+[p014 K10]
+The first, and the default, is automatic authentication passthrough. When you log the agent, you list its dependencies in the resources parameter of log model. There's a class for each kind of resource: Databricks Serving Endpoint, Databricks Vector Search Index, Databricks Function, typically one per tool the agent uses, Databricks Genie Space, Databricks SQL Warehouse, Databricks Table, Databricks U C Connection, and Databricks Lakebase.
+
+[p015 K10]
+At deployment, Databricks creates a service principal for that model version, with access to exactly those resources and nothing more, and injects short-lived, rotated OAuth tokens. Think of a hotel key card programmed for your room, the gym and the pool, which expires at checkout. One condition: the deployer must already have access to those resources. You can't hand out a key to a room you can't enter yourself.
+
+[p016 K11]
+The second method is on-behalf-of-user, often shortened to O B O. The agent acts as the person sending the request, limited to the A P I scopes you declare in an auth policy. A crucial detail: you create the user client inside predict, per request, not in the class's init method, because each request comes from a different person. Choose O B O when answers must respect each user's Unity Catalog permissions, row filters and column masks, which Unity Catalog enforces beneath the warehouse, or when actions must be attributable to the user. In an app, middleware sets the signed-in user's email for the current request, so the code knows who is asking.
+
+[p017 K12]
+The third method is manual authentication. You store a service principal's OAuth credentials, or a personal access token, in Databricks secrets, and pass them as environment variables in agents dot deploy. Use it for resources that don't support passthrough, for external A P Is, or when the agent needs a different identity than the deployer.
+
+[p018 K13]
+The decision order is simple. If you need per-user access, use O B O. Otherwise, use passthrough if every resource supports it. Otherwise, fall back to manual secrets. Separately, control who can call the endpoint itself, with endpoint permissions CAN QUERY and CAN MANAGE. And never ship long-lived tokens to a browser. A Databricks App backend should call the endpoint with the app's own credentials, or the signed-in user's token.
+
+[p019 K10 K11 K22]
+For Atlas, the language model endpoint and the policy index are the same for everyone, so they're declared as resources and handled by passthrough. But the Unity Catalog function that reads claims uses on-behalf-of-user, so each adjuster's row filter by region applies automatically. Adjusters reach the agent through the app's backend, which holds CAN QUERY on the endpoint. No token ever touches a browser.
+
+== ch05 | Quiz: only my rows
+
+[p020 K24]
+Quiz. An agent must return only the rows each user is allowed to see under Unity Catalog row filters. Which auth method? Option A: automatic passthrough. Option B: a shared personal access token in secrets. Option C: on-behalf-of-user. Option D: CAN MANAGE on the endpoint.
+
+[pause 5]
+
+[p021 K24]
+C. On-behalf-of-user runs as the requesting user, so their row filters and masks apply. Passthrough and a shared token both use one identity for everybody, and CAN MANAGE is about administering the endpoint, not data access.
+
+== ch06 | Quiz: enabling passthrough
+
+[p022 K24]
+Quiz. Which parameter of M L flow dot pyfunc dot log model enables automatic passthrough to a Vector Search index? Option A: signature. Option B: input example. Option C: resources. Option D: pip requirements.
+
+[pause 5]
+
+[p023 K24]
+C, resources. Dependencies such as a Databricks Vector Search Index are declared there.
+
+== ch07 | Recap: serving and access
+
+[p024 K05 K06 K10 K11 K12 K13]
+Recap. Pay-per-token for development and variable traffic, with no idle cost. Provisioned throughput for fine-tuned models and steady, guaranteed production. External models for third-party providers behind central governance. For access: passthrough through declared resources by default, on-behalf-of-user when each user's permissions must apply, and manual secrets for everything else. CAN QUERY decides who may call the endpoint.
+
+== ch08 | Batch inference with ai query
+
+[p025 K03 K14]
+Objective four point three point three. Not every language model workload is a chat. Summarising every support ticket from last year. Classifying a million product reviews. Extracting fields from contracts. Translating a catalogue. These are batch workloads: a known set of rows, nobody waiting, and throughput and cost matter more than latency. It's the difference between a taxi and a freight train.
+
+[p026 K14]
+How do you spot a batch question? Listen for words like nightly, backfill, entire table, millions of records, or no real-time requirement.
+
+[p027 K15]
+For these, Databricks recommends A I Functions, especially ai query, which calls a model for every row of a table, from SQL or from PySpark. Picture a single SQL statement. Select the ticket id, and ai query with three arguments: the model endpoint name, such as the Llama three point three seventy B instruct model, a prompt built by concatenating summarise this ticket in one sentence with the ticket body, and model parameters setting max tokens to one hundred and temperature to zero. Name the result summary, and select from the tickets table. That's it: one statement, every row.
+
+[p028 K15]
+Some useful details. The endpoint can be a Foundation Model A P I model, and Databricks recommends batch-optimized hosted models; a provisioned throughput endpoint for a fine-tuned model; an external model endpoint; or a custom model endpoint. The return type and response format options give you typed results, such as a BOOLEAN or a JSON schema, instead of free text. On large jobs, set fail on error to false, so a few bad rows don't fail the whole run; failed rows are reported instead.
+
+[p029 K15]
+Submit the whole dataset in one query, and Databricks parallelises it. Splitting it into tiny manual batches lowers throughput. Schedule it as a Lakeflow Job and write the results to a Delta table. The wrong exam answers usually loop over rows calling a real-time endpoint one by one, or deploy a new provisioned throughput endpoint just for a one-off job.
+
+[p030 K16]
+For common tasks, there are task-specific A I Functions that act as shortcuts: ai summarize, ai classify, ai extract, ai translate, ai mask, and ai parse document. The last one takes a version option that tells it which output schema version to use.
+
+[p031 K15 K22]
+For Atlas's three million historic claims, the answer is one ai query SQL statement, with fail on error set to false, run in a scheduled job, writing the summaries to Delta. No endpoint loop, no new infrastructure.
+
+== ch09 | Quiz: five million reviews
+
+[p032 K24]
+Quiz. You need to classify sentiment for five million reviews, once, with no latency requirement. What's the best approach? Option A: a Python loop calling the agent endpoint. Option B: ai query, or ai classify, over the reviews table. Option C: a new provisioned throughput endpoint plus a Databricks App. Option D: Vector Search similarity search.
+
+[pause 5]
+
+[p033 K24]
+B. A one-off offline table workload is batch inference, and A I Functions parallelise it cheaply.
+
+== ch10 | Agent as a model, or agent as an app
+
+[p034 K17]
+The deployment course contrasts two hosting models. Model Serving treats the agent as a model. You package the code as an MLflow model, for example a Responses Agent, log and register it in Unity Catalog, and Databricks hosts it behind a REST endpoint. Databricks owns the server and you fit its predict interface. Interactions are request and response, versions live in the model registry, and every change means repackaging. The front end is separate, such as the Review App. Identity is the endpoint owner's credentials through passthrough, or on-behalf-of the user.
+
+[p035 K17]
+Databricks Apps treats the agent as an application. Your Python lives in Git and runs as a web service on managed compute, for example a FastAPI file called server dot py wrapping agent dot py, plus an optional chat dot html page. Each app gets its own service principal and a unique, workspace-scoped U R L ending in databricksapps dot com, which users or downstream services can call directly. You own the routes and middleware, so the app can be long-running, async or streaming, and can ship its own chat U I. Changes redeploy in seconds.
+
+[p036 K17]
+Databricks now recommends Apps for new custom agents, and for new production deployments that need Git-based C I C D, local development and full control over the serving infrastructure. Agent hosting on Databricks serverless infrastructure is generally available. Moving an existing agents dot deploy agent to Apps means restructuring the code and configuration. Why the shift? Agents behave like software, with loops, tool calls, state, and frequent prompt and tool changes. What stays the same: MLflow tracing and evaluation work identically on both. And Model Serving still hosts the language models and classic models that the agent calls. Apps host the agent; serving endpoints host the models behind it.
+
+[p037 K18]
+On either path, the agent reaches language models through a model service. A model service is a Unity Catalog securable that routes to a foundation model through Unity Gateway. In code, you create a Databricks OpenAI client with use ai gateway set to true, and use the model name catalog dot schema dot agent dash model. The gateway then applies guardrails, rate limits, usage tracking, traffic splitting, fallbacks, and inference tables, with no agent code change. Unity Gateway is the governance layer for deployed agents.
+
+[p038 K18]
+Why model services rather than plain endpoints? The older, workspace-scoped endpoints had to be duplicated in every workspace, each with its own permissions, like keeping a separate copy of the house key in every branch office. A model service is defined once, shared across the metastore, discoverable in Catalog Explorer, and governed centrally with Unity Catalog privileges. Serving endpoints are not legacy for every workload, but for governed language model access Databricks now recommends model services. In the course, the app's agent and its production judges each call their own model service, an agent model and a judge model, each backed by a foundation model in system dot ai, and the classroom setup checks that you have EXECUTE on system dot ai.
+
+== ch11 | Wiring an app: three files
+
+[p039 K19]
+An app reaches only what its service principal is granted, and three files work together to make that happen. Think of a stage play. Databricks dot yml is the contract with the theatre: the bundle declaration with the app's name, the resources it needs, such as model services and MLflow experiments, and the permissions on each. App dot yaml is the stage manager's cue sheet: the runtime manifest, with the startup command, uv run start-server, and a top-level env section that injects environment variables. And agent dot py is the actor, who simply reads os dot getenv to learn the model service name.
+
+[p040 K19]
+The link between the files is the resource key. In app dot yaml, an environment entry that uses value from points to a resource key defined in the app's resources, so the actual name is filled in at deploy time. An entry that uses value is just a literal, such as an experiment path. Note the nesting difference: in databricks dot yml, environment variables nest under config dot env, while in app dot yaml they sit under a top-level env. DATABRICKS HOST is automatically available in every app, and the server listens on the port in DATABRICKS APP PORT. Static values can still be parameterised through bundle-level variables.
+
+[p041 K20]
+Typical grants to the app's service principal are four. The model service, with securable type MODEL SERVICE and permission EXECUTE. The MLflow experiment, with CAN EDIT, so traces can be written. Tables, with SELECT. And the SQL warehouse, with CAN USE. When you deploy through the bundles U I, it detects new resources in databricks dot yml and grants them automatically. If you configure the app through the Apps U I instead, you add a model service resource with Can execute, and set its resource key to model-service.
+
+[p042 K20]
+Because the code only reads environment variables, the same code runs in dev, staging and prod, with different resource declarations. And in an app, tools can run as the app's service principal, as the user, or both. Managed M C P and the Agent Bricks C L I default to on-behalf-of the requesting user.
+
+[p043 K21]
+The course's observable agent demo walks through all of this. It starts with a simple chatbot app: agent dot py defines the agent and an async function that runs it with a list of messages and returns the final reply, a server serves it, and a chat page lets you talk to it. You open the app's U R L and ask, please tell me about Apache Spark. Then, in the app's resources, you open the MLflow experiment and its Traces tab, and there's your conversation, every chat and every tool call recorded as a trace. The experiment is the central hub where observability and evaluation data come together.
+
+[p044 K21]
+Next, the demo adds the experiment as a bundle-managed resource, grants the app permission to write to it, and injects MLFLOW EXPERIMENT ID with value from. Then it adds a LISTINGS TABLE variable with the full table name. Redeploying updates the existing app in place; the app name itself cannot be changed once created. And when you're done, bundle destroy removes the app and the experiment together.
+
+== ch12 | Quiz: the missing grant
+
+[p045 K24]
+Quiz. A deployed app logs PERMISSION DENIED writing trace, even though the agent answers fine. What's the most likely missing grant? Option A: EXECUTE on the model service. Option B: CAN EDIT on the MLflow experiment for the app's service principal. Option C: SELECT on system billing. Option D: CAN QUERY on the Review App.
+
+[pause 5]
+
+[p046 K24]
+B. The agent can call the model, so EXECUTE works. It just can't write traces, so the experiment grant is missing.
+
+== ch13 | Traps
+
+[p047 K23]
+The traps. Creating a provisioned throughput endpoint for a prototype with occasional traffic. Trying to serve a fine-tuned model on pay-per-token. Keeping a hard-coded personal access token in agent code instead of declaring resources for passthrough. Using passthrough when answers must respect each user's row filters. Creating the on-behalf-of-user client in init instead of per request in predict.
+
+[p048 K23]
+And five more. Looping over a million rows calling a real-time endpoint instead of using ai query. Exposing a token in browser JavaScript to call an endpoint from a web app. Hard-coding the model endpoint name in agent dot py instead of injecting it with value from. Assuming Apps can't use MLflow tracing or evaluation; they work the same. And forgetting CAN EDIT on the MLflow experiment for the app's service principal, so traces fail to log.
+
+== ch14 | If you remember only five things
+
+[p049 K05 K06]
+One. Pay-per-token for prototypes and variable traffic, with no idle cost; provisioned throughput for fine-tuned models and guaranteed production.
+
+[p050 K10 K11 K12]
+Two. Passthrough via declared resources is the default; on-behalf-of-user when each person's permissions must apply, with the client created in predict; secrets for everything else.
+
+[p051 K14 K15]
+Three. Nightly, backfill, entire table, millions of rows: that's batch. Use one ai query statement with fail on error false, not a loop.
+
+[p052 K17 K18]
+Four. Apps for new custom agents, Model Serving for the models behind them, and model services through Unity Gateway for governed access.
+
+[p053 K19 K20]
+Five. Databricks dot yml grants, app dot yaml injects with value from, agent dot py reads the environment. Grant EXECUTE on the model service and CAN EDIT on the experiment.
+
+== ch15 | What's next
+
+[p054 K22]
+Atlas's adjusters now see only their own region's claims, and three million summaries landed overnight in one statement. But the claims assistant still forgets everything the moment a conversation ends, and it can only reach tools that live inside Databricks. Next, in lesson four point four, we give agents memory and reach: a persistent datastore for intermediate memory and structured facts, managed, external and custom M C P servers, and the user-facing doors people actually walk through, such as Databricks Apps, Slack and Teams.

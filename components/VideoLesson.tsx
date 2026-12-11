@@ -57,6 +57,8 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
   const ch = rawCh ? { ...rawCh, chapters: rawCh.chapters.filter(([, title], i, all) => i === 0 || title !== all[i - 1][1]) } : undefined;
   const jump = (t: number) => { const a = audio.current; if (!a) return; a.currentTime = t; void a.play(); };
   const seekVideo = (t: number) => player.current?.seek(t);
+  // The video's own length; the deep-dive audio is a separate, longer audiobook with its own chapters.
+  const vSec = media.chapters?.video?.seconds;
   const words = video.scenes.reduce((n, s) => n + s.lines.reduce((m, l) => m + l.en.split(' ').length, 0), 0);
   return (
     <div className="stack">
@@ -68,7 +70,7 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
             <button className={`btn ${L === 'zh' ? 'primary' : ''}`} onClick={() => setL('zh')}>中文</button>
           </div>
         </div>
-        <div className="muted small"><T v={{ en: `${video.scenes.length} chapters · about ${ch ? Math.round(ch.seconds / 60) : Math.round(words / 150)} minutes · slides, animated course maps and code walk-throughs`, zh: `${video.scenes.length} 个章节 · 约 ${ch ? Math.round(ch.seconds / 60) : Math.round(words / 150)} 分钟 · 幻灯片、动态课程流程图与代码讲解` }} /></div>
+        <div className="muted small"><T v={{ en: `${video.scenes.length} chapters · about ${vSec ? Math.round(vSec / 60) : Math.round(words / 150)} minutes · slides, animated course maps and code walk-throughs`, zh: `${video.scenes.length} 个章节 · 约 ${vSec ? Math.round(vSec / 60) : Math.round(words / 150)} 分钟 · 幻灯片、动态课程流程图与代码讲解` }} /></div>
         {r2 && (
           <R2VideoPlayer ref={player} base={MEDIA_BASE} id={video.id} lang={L} title={L === 'zh' ? video.title.zh : video.title.en}
             onFail={() => setR2Failed((f) => ({ ...f, [L]: true }))} />
@@ -83,14 +85,14 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
           <div className="muted small"><T v={{ en: 'One video, two voices: in the player open ⚙ Settings → Audio track to switch English / 中文, and CC for subtitles in either language.', zh: '一个视频，两种配音：在播放器中打开 ⚙ 设置 → 音轨，可切换 English / 中文；点 CC 可选择任一语言字幕。' }} /></div>
         )}
         {!r2 && !yt && (
-          <div className="muted small card" style={{ background: 'var(--surface-2)' }}><T v={{ en: 'The video for this language has not been uploaded yet. The same narration plays below as audio, and the full transcript follows.', zh: '该语言的视频尚未上传。下方可播放相同讲解的音频，并附完整讲稿。' }} /></div>
+          <div className="muted small card" style={{ background: 'var(--surface-2)' }}><T v={{ en: 'The video for this language has not been uploaded yet. The deep-dive audio below covers the same lesson in more depth, and the full transcript follows.', zh: '该语言的视频尚未上传。下方的深度讲解音频更深入地讲解同一课，并附完整讲稿。' }} /></div>
         )}
       </div>
 
       <div className="card pad-lg col" style={{ gap: 10 }}>
         <h3 style={{ margin: 0 }}>🎧 <T v={{ en: 'Deep-dive audio', zh: '深度讲解音频' }} /></h3>
         {audioOk ? <audio ref={audio} controls preload="metadata" src={deepAudioUrl(video.id, L)} onError={() => setAudioOk(false)} style={{ width: '100%' }} />
-          : <div className="muted small"><T v={{ en: 'Audio not rendered yet (run scripts/build_video.py).', zh: '音频尚未生成（运行 scripts/build_video.py）。' }} /></div>}
+          : <div className="muted small"><T v={{ en: 'Audio not rendered yet (run scripts/build_audiobook.py).', zh: '音频尚未生成（运行 scripts/build_audiobook.py）。' }} /></div>}
         {ch && audioOk && <div className="row">{ch.chapters.map(([t, title], i) => <button key={i} className="chip" onClick={() => jump(t)}>{fmt(t)} {title}</button>)}</div>}
         {audioOk && <a className="chip" href={deepAudioUrl(video.id, L)} download={`DB GenAI ${video.id} deep dive (${L}).mp3`}>⬇ MP3</a>}
       </div>
@@ -99,8 +101,8 @@ export default function VideoLesson({ video, media }: { video: VL; media: VideoM
         <h3 style={{ margin: 0 }}>📜 <T v={{ en: 'Full transcript', zh: '完整讲稿' }} /></h3>
         {video.scenes.map((sc, i) => (
           <section key={sc.id} className="col" style={{ gap: 8, borderTop: i ? '1px solid var(--border)' : 0, paddingTop: i ? 14 : 0 }}>
-            <h4 style={{ margin: 0 }}>{i + 1}. <T v={sc.title} />{r2 && vCh[i] ? <button className="chip" style={{ marginLeft: 8 }} onClick={() => seekVideo(vCh[i][0])}>▶ {fmt(vCh[i][0])}</button>
-              : rawCh?.chapters[i] && <button className="chip" style={{ marginLeft: 8 }} onClick={() => jump(rawCh.chapters[i][0])}>▶ {fmt(rawCh.chapters[i][0])}</button>}</h4>
+            {/* Scene i starts at video chapter i; the deep-dive audio has its own chapters, so there is no jump without the R2 player. */}
+            <h4 style={{ margin: 0 }}>{i + 1}. <T v={sc.title} />{r2 && vCh[i] && <button className="chip" style={{ marginLeft: 8 }} onClick={() => seekVideo(vCh[i][0])}>▶ {fmt(vCh[i][0])}</button>}</h4>
             <SceneVisual sc={sc} />
             {sc.lines.map((l, j) => <p key={j} style={{ margin: 0 }}><T v={{ en: l.en, zh: l.zh }} /></p>)}
           </section>

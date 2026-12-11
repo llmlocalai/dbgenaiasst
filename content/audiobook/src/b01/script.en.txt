@@ -1,0 +1,186 @@
+== ch00 | Databricks one-oh-one, lesson one. The big picture
+
+[p001 K10]
+Databricks one-oh-one, lesson one. The big picture: how Databricks fits together. If Databricks has ever felt like a maze of menus, this series is for you. In this first lesson we build one mental picture that every later lesson hangs on.
+
+[p002 K22]
+Here's our scene. You've just joined a hackathon team, and you log in to the team's workspace for the first time. The sidebar has more than twenty items. Your home folder holds folders, a Git folder, notebooks, an alert, and two MLflow experiments. A grid icon in the corner hides five more products. You want to understand what you're looking at before you click anything that costs money or breaks something. By the end of this lesson, you'll be able to explain every one of those things in a sentence.
+
+== ch01 | One building, one basement
+
+[p003 K01]
+Picture Databricks as one big building with many rooms, all sharing the same basement. The basement is your data. It's stored as open files, usually in the Delta Lake or Iceberg format, in cloud object storage such as Amazon S three. The rooms upstairs are the experiences: notebooks, SQL, dashboards, pipelines, machine learning, agents and apps. Every room reads and writes that same basement. And there's one security desk for the whole building, called Unity Catalog, which keeps a list of every table, file, model and agent, and decides who can open which door.
+
+[p004 K01]
+That's what the word lakehouse means: the cheap, open storage of a data lake, plus the tables, transactions and governance of a data warehouse, in one place. Before lakehouses, companies copied data from a lake into a separate warehouse for reporting, and into yet another system for machine learning. Three copies, three sets of permissions, three versions of the truth. Databricks' whole idea is one copy of the data, many ways to use it.
+
+[p005 K02]
+Databricks now calls itself the Data Intelligence Platform: the lakehouse, plus A I that understands your data, such as Genie, Genie Code and agents. Under that name you'll see three layers everywhere. At the bottom, storage: open files in your own cloud account, never locked in a proprietary format. In the middle, governance: Unity Catalog, the single list of every data and A I asset, with permissions, lineage and audit. On top, compute and experiences: engines such as Spark, the Photon engine, SQL warehouses and serverless compute, and every screen you click in the sidebar.
+
+[p006 K02]
+Keep this picture, because almost every confusing menu item is just one more experience on top of the same governed data. A new item in the sidebar doesn't mean a new place where data lives. It means a new room upstairs.
+
+== ch02 | Three containers: account, workspace, metastore
+
+[p007 K03]
+Before any menu makes sense, you need the three containers that hold everything. The biggest is the account: your company's Databricks subscription. It holds the users, groups and service principals, which are identities for programs rather than people. It holds billing and budgets, and it holds all the workspaces. Account admins manage it in the account console. Identities are defined once, at the account level, and then assigned to workspaces.
+
+[p008 K04]
+Inside the account are workspaces. A workspace is one web environment with its own web address, its own folders, notebooks, jobs and compute. A company often runs dev, test and prod workspaces side by side. Workspace admins manage each one's settings. In your own workspace, the workspace switcher at the top right shows the name, gsa-mcp-hackathon, and lists the other workspaces your account can reach.
+
+[p009 K05]
+Now the key point. Data doesn't live in a workspace. It lives in the metastore, Unity Catalog's top container for data and A I objects, one per cloud region. Several workspaces in the same region attach to the same metastore, and therefore see the same catalogs. Inside it are catalogs, schemas, tables, volumes, models and functions, and their files sit in cloud storage. So, the one sentence to remember: workspaces hold work; the metastore holds data.
+
+[p010 K05]
+That explains a puzzle that confuses many newcomers. A table you create in the dev workspace can show up in the prod workspace, as long as both are bound to that catalog. But a notebook you write in dev cannot. The table belongs to the shared metastore. The notebook belongs to one workspace. Think of a shared library and private offices: every office can borrow from the library, but nobody can see into your office.
+
+[p011 K06]
+Permissions follow the same split. Permissions on data are Unity Catalog grants, such as SELECT, MODIFY and EXECUTE. Permissions on workspace things, a folder, a job, a dashboard, are workspace access control lists, with levels such as can view, can run, can edit and can manage. Compute has its own levels, such as can attach to, can restart and can manage.
+
+== ch03 | Quiz: the missing notebook
+
+[p012 K24 K05]
+Quiz. A teammate in the prod workspace can query your table, but can't see your notebook. Why? Option A: notebooks are private forever by default. Option B: tables live in the shared metastore, while notebooks live in one workspace. Option C: the prod workspace copies tables every night. Option D: notebooks are stored only in S three.
+
+[pause 5]
+
+[p013 K24 K05]
+B. Both workspaces attach to the same Unity Catalog metastore, so they share tables. A notebook is a workspace object, and it lives in only one workspace.
+
+== ch04 | Control plane and compute plane
+
+[p014 K07]
+When you click Run, two halves of Databricks cooperate. The control plane is run by Databricks: the web interface, the notebook and job services, the REST A P Is, Unity Catalog's metadata service, and the schedulers. It stores instructions and metadata, not your table data. Even MLflow, by default, keeps its traces in a control plane service, until you choose to store them as tables in Unity Catalog. The compute plane is the machines that actually touch your data.
+
+[p015 K08]
+The compute plane comes in two flavours. Classic compute runs virtual machines inside your own cloud account, on your own network and your own cloud bill. You choose instance types and sizes, and you wait a few minutes for startup. Serverless compute runs in a pool of machines that Databricks manages. It starts in seconds, scales by itself, and you never pick an instance type or configure a cluster. It's the difference between owning a car, which you choose, maintain and warm up, and calling a ride, which simply arrives.
+
+[p016 K08]
+Since twenty twenty-five, the default direction is serverless everything: serverless notebooks, jobs, SQL warehouses, pipelines and model serving. Fully serverless workspaces, which need no cloud setup at all, became generally available in January twenty twenty-six.
+
+[p017 K09]
+One more principle. Storage and compute are separate, and billed separately. Your data lives in cloud object storage, your own bucket, or Databricks-managed default storage in serverless workspaces, and it costs storage fees. Compute reads it, processes it, writes results back, and can then shut down. Compute is billed in D B Us, Databricks Units, a normalised unit of processing per hour, priced differently per product, such as jobs, SQL, serverless or model serving. That's why the same work costs differently on an all-purpose cluster, a job cluster or serverless. And stopping a cluster never deletes data. It just stops the meter.
+
+[p018 K24 K09]
+Quiz. You stop every cluster over the weekend. What still costs money? Option A: cloud storage for your data files. Option B: D B Us for idle notebooks. Option C: the workspace web address. Option D: nothing at all.
+
+[pause 5]
+
+[p019 K24 K09]
+A. Stopped compute bills no D B Us, but the files in object storage still incur storage fees.
+
+== ch05 | Five front doors
+
+[p020 K10]
+Now find the grid icon at the top right. That's the app switcher, and each entry is a different front door to the same account and the same Unity Catalog. There are five front doors.
+
+[p021 K11]
+The first is Analytics and A I, the full workspace with the long sidebar, for engineers, analysts and data scientists. Until May twenty twenty-six, this entry was simply called Lakehouse.
+
+[p022 K12]
+The second is Genie One, the data-smart A I coworker for business users. It's chat first: people ask questions of governed data in plain language, create documents, run scheduled tasks, and use it in Slack, Teams, on mobile and on the desktop. It grew out of Databricks One in twenty twenty-five, was renamed Genie in April twenty twenty-six, and became Genie One in June.
+
+[p023 K13]
+The third is Lakebase Postgres: fully managed PostgreSQL for applications that need fast reads and writes, row by row, the kind of work database people call O L T P. It's organised as projects, each with branches, like branches in Git, and autoscaling compute. Your own projects page lists several, such as an aviation PostGIS project and an agent orchestrator.
+
+[p024 K14 K15]
+The fourth is Databricks Apps: hosting for web apps built with Streamlit, Dash, Gradio, React or Node, running inside Databricks with single sign-on and governed access to data. And the fifth is Lakewatch, an agentic security information and event management tool, launched in March twenty twenty-six, in beta. It brings security logs into Unity Catalog tables, runs detection rules on them, and manages alerts and investigations.
+
+[p025 K15 K16]
+Why split them? Each audience gets a focused home instead of a twenty-five item sidebar. A sales manager opens Genie One and never sees Compute. A security analyst opens Lakewatch. Underneath, they share identities, Unity Catalog permissions and the same data. Same building, different entrances.
+
+== ch06 | Reading the sidebar
+
+[p026 K17]
+Back in the workspace, the sidebar isn't random. It's grouped into neighborhoods, top to bottom. The everyday group has no heading: New, Workspace for your files and folders, Recents, Catalog for your data, Jobs and Pipelines for automation, Compute for engines, Discover for curated data browsing, and Marketplace for data and apps from outside.
+
+[p027 K17]
+Analytics holds Dashboards, Genie Agents, formerly Genie spaces, Alerts, and Visual Data Prep, the no-code tool also called Lakeflow Designer. Lakehouse, which was called SQL until May twenty twenty-six, holds the SQL Editor, Queries, Query History and SQL Warehouses. Data Engineering holds Runs, one list of every job and pipeline run, and Data Ingestion, with connectors and uploads. And A I and machine learning holds Playground, Agents, A I Gateway, Experiments, Features, Models and Serving. Every one of these gets its own section in later lessons.
+
+[p028 K18]
+Here's the trick for the whole sidebar. Ask three questions about anything you do. Where does my code or report live? That's the Workspace. Where does my data live, and who can see it? That's the Catalog. What machine runs it, and when? Compute, or a SQL warehouse for SQL, for the machine; Jobs and Pipelines for the when, on a schedule or a trigger; with Runs and Query History as the logbooks.
+
+[p029 K18]
+Every other item is a specialised experience that still answers those three questions under the hood. A dashboard lives in the Workspace, reads tables from the Catalog, and runs on a SQL warehouse. A model lives in the Catalog, was trained in an Experiment on Compute, and runs on Serving. You'll hear this pattern in every lesson.
+
+== ch07 | Workspace objects and catalog objects
+
+[p030 K19]
+The single most common confusion is mixing up things in the Workspace browser with things in the Catalog. Your Workspace folder shows folders, a Git folder, notebooks, an alert and experiments. None of those is data.
+
+[p031 K19]
+Workspace objects are logic, code and reports: notebooks, Python and SQL files, folders, Git folders, queries, dashboards, alerts, Genie Agents, MLflow experiments, Visual Data Prep files, and job and pipeline definitions. Each belongs to one workspace and is protected by workspace permissions. Catalog objects are data and reusable A I assets: catalogs and schemas; tables, views, materialised views, streaming tables and metric views; volumes, which are governed folders of files; registered models, functions and skills; and connections, external locations, storage credentials and shares. Each is a securable in Unity Catalog, with a three-part name such as main dot sales dot orders, and is protected by grants.
+
+[p032 K19]
+And workspace objects point at catalog objects. A dashboard's dataset says select from main dot sales dot orders. Delete the dashboard, and the table is fine. Drop the table, and the dashboard breaks. Like a playlist and the songs: delete the playlist and the songs remain; delete a song and the playlist has a gap.
+
+== ch08 | Who uses what
+
+[p033 K20]
+Another way to tame the sidebar is to ask who each item is for. A data engineer goes from Data Ingestion to Jobs and Pipelines to Runs to the Catalog, building the bronze, silver and gold tables everyone else reads. An analyst works in the SQL Editor, Queries, Dashboards and Alerts, all on SQL warehouses, with Visual Data Prep for no-code shaping and Genie Agents to let business users ask questions.
+
+[p034 K20]
+A data scientist or machine learning engineer runs notebooks on Compute, then Experiments, Features, Models and Serving. A generative A I or agent developer goes from Playground to Agents, through the gateway, to Serving and Databricks Apps, with Lakebase as memory. And a business user lives in Genie One, dashboards, Slack and Teams, and may never see the workspace at all. Two cross-cutting roles sit alongside: admins, with the account console, workspace settings, the Previews page and budgets; and security teams, with Lakewatch and audit logs in system tables.
+
+[p035 K20 K01]
+The point isn't to memorise the list. It's to notice that every path flows through the same catalog. The engineer's gold table is the analyst's dashboard source, the scientist's training set, the agent's tool, and Genie's answer. One basement, many rooms.
+
+== ch09 | Why the names keep changing
+
+[p036 K21]
+A word on names, because they cause half the confusion. Databricks renames things often, and the interface, the docs, the courses and the blog posts rarely change on the same day. In twenty twenty-six alone: Databricks Assistant became Genie Code in March, and Asset Bundles became Declarative Automation Bundles. Databricks One became Genie in April and Genie One in June. In May, the sidebar's SQL section became Lakehouse, and the app switcher's Lakehouse became Analytics and A I.
+
+[p037 K21]
+In June, Vector Search became A I Search, and Delta Sharing became OpenSharing. In July, Genie spaces became Genie Agents. In August, the A I Gateway became generally available as Unity Gateway, even though your sidebar still says A I Gateway. And in October, the agentic code converter became Genie Migrate.
+
+[p038 K21]
+Three coping rules. First, trust the function, not the label: if a page talks about vector indexes, it's A I Search, whatever the title says. Second, look for the formerly note: Databricks docs usually keep a line such as Genie Agents, formerly Genie spaces, for about a year. Third, code names lag the most. A P Is, packages and billing codes keep old names for compatibility: pipelines still bill under D L T codes, the Python package is still called databricks vector search, and the bundle files still say bundle. Don't panic when the code and the screen disagree. Lesson ten is a full rename decoder with dates.
+
+[p039 K24 K21]
+Quiz. Your sidebar says A I Gateway, but a blog post says Unity Gateway. What's true? Option A: they're different products. Option B: Unity Gateway is the new name for A I Gateway. Option C: A I Gateway was deprecated with no replacement. Option D: Unity Gateway is only for catalog admins.
+
+[pause 5]
+
+[p040 K24 K21]
+B. It's the same product, renamed when it became generally available in August twenty twenty-six. The sidebar label simply lags behind the docs.
+
+== ch10 | Your first hour, click by click
+
+[p041 K22 K04]
+Let's put it all to work in your own workspace. First, check the workspace switcher at the top right to confirm you're in gsa-mcp-hackathon, then open Catalog to see which catalogs this workspace can reach. Second, open the Git folder, the one with the main branch badge: that's the team's code, versioned in GitHub.
+
+[p042 K22 K07]
+Third, open the experiment called aircarrier llm traces. It isn't a data table; it's an MLflow experiment holding traces from a language model app. Fourth, open the alert called Air Carrier M C P probe, failing or silent. It's a scheduled SQL check that runs on a SQL warehouse and notifies someone when a condition is met.
+
+[p043 K22 K13]
+Fifth, open Jobs and Pipelines, then Runs, to see what's automated and whether it succeeded recently. Sixth, open the app switcher, then Lakebase Postgres, to see the team's Postgres projects. And finally, the account menu under your initial leads to Settings, and, for admins, the Previews page, where beta features are switched on. Everything you just saw is either work, in the Workspace; data, in the Catalog; or an engine, in Compute.
+
+== ch11 | Traps
+
+[p044 K23 K19]
+The traps. My table is in my Workspace folder. No: tables live in Unity Catalog; the Workspace only holds code and reports that point at them. Each workspace has its own copy of the data. No: workspaces attached to the same metastore read the same tables, subject to catalog bindings.
+
+[p045 K23 K09]
+Databricks stores my data in its own database. No: table files sit in cloud object storage that you own, or in managed default storage; Databricks keeps the metadata. Stopping a notebook deletes my data. No: compute is disposable; data persists in storage. And A I Gateway and Unity Gateway are two products. No: same product, renamed.
+
+== ch12 | If you remember only five things
+
+[p046 K01]
+One. A lakehouse is one copy of open data, in your cloud storage, used by every experience.
+
+[p047 K05]
+Two. The account holds identities and billing; workspaces hold work; the metastore holds data, one per region, shared by many workspaces.
+
+[p048 K07 K09]
+Three. The control plane is Databricks' services and metadata; the compute plane runs your work, classic or serverless, billed in D B Us only while it runs.
+
+[p049 K10 K18]
+Four. The app switcher has five front doors, and the sidebar decodes with three questions: where's my code, where's my data, what runs it and when.
+
+[p050 K21]
+Five. Labels change often; functions don't. Trust the function and look for the formerly note.
+
+== ch13 | What's next
+
+[p051 K17]
+Next, in lesson two: the places where you find things. The Workspace browser and its Git folders, Recents, Discover for curated data, the Marketplace for data and apps from outside, and Genie Code, the assistant that sits beside every editor.

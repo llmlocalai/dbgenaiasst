@@ -1,0 +1,187 @@
+== ch00 | Databricks 101 第七课：AI 与机器学习
+
+[p001]
+Databricks 101 第七课。AI 与机器学习：Playground、Agents、AI Gateway、Experiments、Features、Models 和 Serving。侧边栏最下面这七个入口，看上去互不相干，直到你把它们看成一条流水线。
+
+[p002]
+场景是这样的。第六课里的运营团队爱上了他们的仪表板和 Genie Agent。现在他们又想要两样新东西。第一，预测：明天的每个航班，晚点的可能性有多大？第二，一个助手，能根据航空公司的运营手册回答问题，就是那些厚厚的、谁也不看的 PDF。在你自己的黑客松工作区里，你其实已经见过其中一块，那就是 aircarrier 实验。学完这一课，你会知道这两个项目的每一步分别在哪里完成。
+
+== ch01 | 一条流水线
+
+[p003]
+想象一家汽车工厂。先有一个样车车间，工程师在那里快速试验想法。然后是总装线。接着是测试跑道，每辆车都要在上面测量。再然后是展厅，摆放通过验收的车型，以及一个把车发出去的装卸码头。工厂大门口还有一个安保室，检查每一辆进出的卡车。AI 与机器学习这一组，就是这家工厂。
+
+[p004]
+Playground 是样车车间：在对话框里试一个模型、一段提示词或一个工具。Agents 是搭建生成式 AI 智能体的地方。Features 为经典模型准备可复用的输入。Experiments 是测试跑道：记录每一次尝试，它的数字、trace 和评估。Models 是展厅，赢家在这里注册。Serving 是装卸码头，把它部署成一个端点。而 AI Gateway，现在叫 Unity Gateway，就是挡在每一次模型调用前面的安保室。还有两块藏在别处：AI Search 的索引出现在 Catalog 里，AI 函数则在 SQL 里。
+
+[p005]
+所有这些东西都由 Unity Catalog 治理。模型、被当作工具的函数、特征表、AI Search 索引，甚至网关服务，都是目录里的对象，和表一样有授权、有血缘。
+
+[p006]
+两类工作共用这条流水线。经典机器学习，比如预测客户流失或航班延误，走的是 Features、Experiments、Models、Serving。生成式 AI，比如根据文档回答问题，走的是 Playground、Agents、在 Experiments 里看 trace 和做评估、Models、Serving，而且每一次大语言模型调用前面都有网关把关。
+
+== ch02 | Playground：样车车间
+
+[p007]
+Playground 是一个对话框，能连上工作区可以访问的任何模型。包括 Foundation Model API，也就是由 Databricks 托管的 Claude、GPT、Gemini、Llama、Qwen 等模型；经网关转发的外部模型；还有你自己的服务端点和智能体。
+
+[p008]
+你可以和一个模型对话，也可以用同一段提示词把两三个模型并排对比，答案、token 数和速度一目了然。你可以设置系统提示词；设置 temperature，它决定措辞有多大胆；设置最大 token 数，也就是长度上限。你可以添加工具，比如一个 Unity Catalog 函数、一个 AI Search 索引、一个 Genie Agent 或一个 MCP 服务器，看着模型去调用它们，每次调用都记成一条 trace。一个想法跑通之后，你可以把它导出，导成代码，或者导成一个可以部署的智能体。
+
+[p009]
+有一条规矩。Playground 只用来探索。在那里做的东西不做版本管理、不做评估，也不算正式发布。在 Playground 里得到一个漂亮的回答，只能证明这个想法可行，不能证明它好。就像绕街区试驾一圈：它告诉你车能发动，不代表能通过年检。
+
+== ch03 | Agents：两条路
+
+[p010]
+智能体是一个大语言模型，它能对任务进行推理，能调用工具，比如函数、检索器、API 或其他智能体，还能保留记忆，所以它可以分几步把一件事做完，而不是一问一答就结束。Agents 页面就是搭建和管理智能体的地方。
+
+[p011]
+第一条路是 Agent Bricks：声明式、低代码。你描述任务、指向数据，Databricks 负责构建、评估和调优智能体。模板包括 Information Extraction，把文档变成结构化字段；还有 Custom LLM，用于摘要和分类。另外两块早期的积木是 Knowledge Assistant，基于文档的问答；以及 Supervisor Agent，负责编排其他智能体，2026 年 2 月之前叫 Multi-Agent Supervisor。
+
+[p012]
+2026 年 10 月，Knowledge Assistant 和 Supervisor Agent 被标记为旧版。对于这些场景中的大多数，Databricks 现在推荐 Genie Agents，它能读文档、能调用子智能体；如果想用代码优先的方式构建，则推荐 Agent Bricks CLI。考试里可能仍然用旧名字，所以新旧两套都要记住。
+
+[p013]
+第二条路是代码智能体，用 Agent Framework 来写。你用 Python 和任何喜欢的库编写智能体：LangGraph、OpenAI Agents SDK、DSPy，或者纯 Python，外面包上 MLflow 的 ResponsesAgent 接口。它的工具来自 Unity Catalog 函数和 MCP 服务器：有托管的，用于函数、AI Search 和 Genie；有外部的；也有你自己的。它的记忆可以放在 Lakebase 里。你用 MLflow 记录它、评估它、注册它，然后部署：要么用 agents.deploy 部署到 Model Serving 端点，要么作为 Databricks App 跑在 Agent Runtime 上，借助它的 DurableAgentServer。这是 2026 年 10 月新增的，适合那些可以暂停、再继续的长时间运行的智能体。
+
+[p014]
+不管走哪条路，规律都一样：智能体的好坏取决于评估。每次运行智能体都会产生一条 MLflow trace，你在 Experiments 里评判它的质量。
+
+[p015]
+小测验。一个团队需要一个智能体，有自定义逻辑、六个工具，并且要完全掌控每一步。哪条路最合适？选项 A：Agent Bricks 的 Information Extraction。选项 B：用 Agent Framework 以 Python 编写的代码智能体。选项 C：Playground。选项 D：一个仪表板。
+
+[pause 5]
+
+[p016]
+答案是 B。Agent Bricks 适合快速、声明式的构建，比如信息抽取；自定义逻辑、多工具、完全掌控，正是代码智能体的用武之地。Playground 只用来探索。
+
+== ch04 | 网关：安保室
+
+[p017]
+每一次大语言模型调用都应该经过网关，就像每一次读表都要经过 Unity Catalog 一样。它的名字换过三次。2024 年叫 Mosaic AI Gateway，是服务端点上的一组设置。2025 年 6 月，Mosaic AI 这个品牌被弃用，它改叫 AI Gateway，有了自己的侧边栏页面。后来先以 Unity AI Gateway 的名字发布，最终定名 Unity Gateway，成为 Unity Catalog 的一部分，2026 年 8 月 4 日正式可用。你的侧边栏可能仍然写着 AI Gateway。
+
+[p018]
+它治理些什么？模型服务：在 Databricks 托管模型和外部模型前面放一个受治理的名字，外部模型来自 OpenAI、Anthropic、Google、Bedrock 或 Azure，并支持 Smart Routing、某个模型失败时回退到另一个模型，以及负载均衡。MCP 服务，让智能体通过同一个关口访问工具服务器。编程智能体，比如 Claude Code、Cursor 和 Codex，把它们指向网关，用量就能集中统计、集中付费。还有智能体可以加载的技能，通过目录共享。
+
+[p019]
+以及作用于这一切的管控手段。权限，就是目录授权，比如 EXECUTE。按用户、组或端点设置的速率限制和预算。护栏，用来检测个人数据、过滤不安全内容、检查提示注入。用量表记录谁用了多少 token、花了多少钱；推理表记录真实的请求和回复，用于审计和评估。一句话总结：Unity Catalog 治理数据，Unity Gateway 治理 AI 流量。
+
+== ch05 | Experiments：测试跑道
+
+[p020]
+Experiments 就是托管的 MLflow。一个实验是一个装满尝试的文件夹。对经典机器学习来说，每次尝试是一次 run：它记录参数，比如学习率；指标，比如准确率或误差；产物，像是图表；以及模型本身。你可以在表格或图表里比较各次 run，挑出最好的，就像比较圈速。
+
+[p021]
+对生成式 AI，MLflow 3 加入了 trace。每次智能体或模型调用都会记录一棵 span 树：提示词、检索返回了什么、每一次工具调用、token 数、延迟和成本。它就是一次对话的黑匣子。trace 来自开发阶段、来自 Playground，也来自生产端点。
+
+[p022]
+然后是评估。一个评估数据集，就是带着预期要点的一组问题，被逐条送进智能体；评审，也叫打分器，给每个回答打分：正确性、是否以检索到的文本为依据，也就是有据性、相关性、安全性、你自己定的准则，或者你自己写的自定义评审。结果可以跨版本比较。标注会话和 Review App 让领域专家阅读 trace、给出反馈，这些反馈又变成新的评估数据。Prompt Registry 像管理代码一样给提示词做版本管理。logged model 则把每个智能体版本和它的代码、参数、trace、评估结果关联在一起。
+
+[p023]
+生产监控会在线上流量的一个样本上持续运行同样的打分器，于是质量下滑会显示为图表上的一条曲线，而不是一封客户投诉。
+
+[p024]
+两条边界。实验存放在工作区里，是文件夹中的对象；它不是 Unity Catalog 的安全对象，但它产出的模型会注册到目录里。另外，MLflow 的 run 是一次训练尝试，和侧边栏的 Runs 毫无关系，后者列的是作业运行和管道更新。同一个词，不同的东西。
+
+== ch06 | Features：备菜间
+
+[p025]
+特征就是模型的一个输入，比如某条航线过去三十天里延误的航班数。Features 页面就是 Unity Catalog 中的特征工程，像一个备菜间，食材切一次，所有厨师共用。特征表就是一个带主键的目录 Delta 表，时间序列还要再加一个时间戳键。任何团队都能找到并复用它。
+
+[p026]
+Feature Views 从 2026 年 10 月起正式可用，以声明的方式定义特征：来源、聚合方式和时间窗口，并自动保持新鲜。训练集把特征和你的标签连接起来，并保证时间点正确，模型永远不会“看到未来”。用明天的天气去预测今天的延误，测试时看起来神准，上线就会失灵。
+
+[p027]
+要做实时预测，特征会发布到在线存储，现在用的是 Lakebase，它取代了以前第三方的在线表。特征服务端点可以把特征提供给那些不是模型的应用。而且因为模型记得自己用了哪些特征，服务时 Databricks 会自动查找特征：调用方只需要发一个 ID，比如客户 ID 或航班 ID。
+
+[p028]
+历史：Unity Catalog 之前的那个 Workspace Feature Store 已经是旧版。还要注意，生成式 AI 智能体很少需要 Features，它们用的是 AI Search 和目录函数。Features 主要用于经典问题：欺诈、流失、需求、延误。
+
+== ch07 | Models：展厅
+
+[p029]
+Models 页面列出 Unity Catalog 中的注册模型；旧的 Workspace Model Registry 已经是旧版。模型和表一样有三级名称，比如 prod 点 aviation 点 delay predictor。每注册一次就产生一个新版本，一、二、三，关联着产生它的那次 run、它的代码、通过血缘关联的训练数据，以及它的评估结果。
+
+[p030]
+别名取代了过去的阶段，也就是 Staging 和 Production。你让一个叫 champion 的别名指向第七版，再让一个叫 challenger 的别名指向第八版。服务端点和批处理作业按 champion 别名加载模型，所以推广一个新模型，只需要挪动别名，就像把冠军腰带从一位拳手交给下一位，海报不用重印。
+
+[p031]
+权限就是目录授权，比如用来调用模型的 EXECUTE、APPLY TAG，以及 MANAGE。模型可以跨工作区共享，甚至通过 OpenSharing 分享给其他公司。智能体也以同样的方式注册成模型，所以它们同样有版本和别名。部署作业会在每次注册新版本时，自动完成评估、审批、部署这几步。经验法则：Experiments 装的是尝试，Models 装的是赢家。
+
+[p032]
+小测验。延误模型的第八版通过了评估，要在生产环境里替换第七版。用 Unity Catalog 的方式该怎么推广？选项 A：把它移到 Production 阶段。选项 B：让 champion 别名指向第八版。选项 C：删除第七版。选项 D：给模型改名。
+
+[pause 5]
+
+[p033]
+答案是 B。在 Unity Catalog 里已经没有阶段了；端点加载的是 champion 别名，挪动别名就完成了推广。
+
+== ch08 | Serving 与 AI Search
+
+[p034]
+Serving 列出 Model Serving 端点：托管的、serverless 的 Web API，随流量伸缩，甚至可以缩容到零，按使用计费。一个端点可以服务你自己的自定义模型和智能体，跑在 CPU 或 GPU 上。可以服务 Foundation Model API，要么按 token 付费，共享资源、上手快；要么用预置吞吐量，专属容量、按小时计费，适合生产级流量和微调过的模型。好比打车和长租一辆车。还可以服务外部模型，来自 OpenAI、Anthropic、Google 等，通过 Databricks 调用，密钥和用量都受治理，现在以 Unity Gateway 模型服务的形式管理。
+
+[p035]
+端点支持流量拆分，比如百分之九十给 champion、百分之十给 challenger，用来做 A B 测试。它们会写推理表，也支持路由优化。应用、笔记本、仪表板、其他智能体，甚至 SQL 通过 ai query 函数，都可以调用它们。有一个区别：端点是给机器用的 API，不是界面。Databricks App 才给人一个网页，而它背后往往调用一个端点。
+
+[p036]
+AI Search 在 2026 年 6 月 1 日之前叫 Vector Search，是基于文档问答的检索引擎。你要创建一个 AI Search 端点，也就是计算资源，再创建索引，索引会出现在 Catalog 里，挨着表。Delta Sync 索引自动与一个源 Delta 表保持同步，Databricks 还能替你计算嵌入，这叫托管嵌入。Direct Access 索引则由你自己通过 API 写入向量。它支持混合检索，也就是关键词加向量，还支持过滤和重排，智能体把它当作工具来调用。
+
+[p037]
+小测验。你的手册被解析成一个每周都会变化的分块表，你希望索引自动跟着它变，而不用自己写向量。该用哪种索引？选项 A：Direct Access。选项 B：带托管嵌入的 Delta Sync。选项 C：一个指标视图。选项 D：一个 Genie 基准测试。
+
+[pause 5]
+
+[p038]
+答案是 B。Delta Sync 索引会与源表保持同步，还能替你计算嵌入。
+
+== ch09 | 场景：航班延误助手
+
+[p039]
+回到运营团队，先做预测。建一个特征表 prod 点 aviation 点 flight features，以航班 ID 为键，在笔记本里训练。MLflow 把每次 run 记录到一个实验里，和你的 aircarrier 实验很像。
+
+[p040]
+把最好的那次 run 注册为 prod 点 aviation 点 delay predictor，第 3 版，让 champion 别名指向它。部署一个服务端点，它会自动查找特征，调用方只需发送航班 ID。
+
+[p041]
+接着做手册助手。把手册解析成分块表，在上面建一个 AI Search 的 Delta Sync 索引。在 Playground 里用一个模型加上 AI Search 工具做原型，然后导出成代码智能体。
+
+[p042]
+建一个包含 50 个问题、带预期要点的评估数据集，运行评审，反复迭代，直到有据性达标。注册智能体并部署。
+
+[p043]
+最后，让每一次模型调用都经过 Unity Gateway，设置每月预算、能拦住个人数据的护栏，并打开推理表。再打开生产监控。现在两个项目跑在同一条流水线上，遵守同一套规则。
+
+== ch10 | 陷阱
+
+[p044]
+陷阱来了。“Experiments 里的 run 就是侧边栏的 Runs。”不对：MLflow 的 run 是训练尝试，侧边栏的 Runs 是作业和管道。“AI Gateway 和 Unity Gateway 是两个互相竞争的产品。”不对：是同一个产品，改了名并并入 Unity Catalog，2026 年 8 月正式可用。
+
+[p045]
+“Vector Search 被下线了。”不对：它在 2026 年 6 月 1 日改名为 AI Search。“把模型移到 Production 阶段就完成推广。”不对：在 Unity Catalog 里，你挪动的是 champion 别名。
+
+[p046]
+“Playground 里的结果证明这个智能体很好。”不对：只有在实验里用带评审的评估数据集才能证明。“服务端点给人提供了界面。”不对：它是 API，提供界面的是 Databricks App。
+
+== ch11 | 如果只记住五件事
+
+[p047]
+第一。这七个入口是一条流水线：在 Playground 里试，在 Agents 里搭或在 Features 里备料，在 Experiments 里记录，在 Models 里注册，在 Serving 里部署，全程由网关治理。
+
+[p048]
+第二。Agent Bricks 是声明式的路；代码智能体用 Agent Framework 和 MLflow；Knowledge Assistant 和 Supervisor Agent 从 2026 年 10 月起是旧版。
+
+[p049]
+第三。Mosaic AI Gateway，然后是 AI Gateway，然后是 Unity Gateway：它治理模型服务、MCP、编程智能体、预算、护栏和用量。
+
+[p050]
+第四。Experiments 装着 run、trace 和打过分的评估；Models 装着赢家，用版本和 champion 别名，而不是阶段。
+
+[p051]
+第五。Serving 托管自定义模型、智能体、基础模型和外部模型；AI Search 负责检索；特征表就是带主键的目录表。
+
+== ch12 | 下一课
+
+[p052]
+下一课，第八课：应用切换器，就是右上角那个网格图标。Analytics and AI、Genie One、Lakebase Postgres、Databricks Apps 和 Lakewatch：同一个工作区里的其他几个世界。

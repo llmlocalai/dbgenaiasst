@@ -1,0 +1,155 @@
+== ch00 | Lesson 2.3. Retrieval evaluation and re-ranking
+
+[p001 K01 K02]
+Lesson two point three. Retrieval evaluation and re-ranking.
+
+[p002 K24]
+An aerospace supplier, call it Meridian Aerostructures, builds an assistant for its engineers. They type questions like, what's the torque spec for fastener A X dash seven seven three one dash B? On the team's evaluation set, the assistant gets sixty-two percent of answers right. Management asks the obvious question: is it the model, the documents, or the search? Nobody can say. Three teams propose three fixes: a bigger model, re-chunking everything, and buying more GPUs.
+
+[p003 K03]
+All three would have wasted weeks. The real answer was hiding in a handful of retrieval metrics that nobody had computed. If the retriever doesn't return the right chunks, the language model can't give the right answer. So this lesson is about measuring retrieval on its own, reading those numbers like a doctor reads a blood test, and using a re-ranker to fix the order in which candidates reach the prompt.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02]
+This lesson covers two objectives in the Data Preparation domain. Objective two point three point one asks you to use tools and metrics to evaluate retrieval performance. Objective two point three point two asks you to explain the role of re-ranking in the information retrieval process.
+
+== ch02 | Measure retrieval separately
+
+[p005 K03]
+A RAG failure has two possible origins. Either the retriever missed the evidence, or the generator misused it. It's like a wrong verdict in court: either the detective never found the key evidence, or the jury ignored it. You can't fix the case until you know which. So evaluate retrieval and generation separately, and fix the stage that actually failed.
+
+[p006 K04]
+The classic approach uses labeled data. Build an evaluation set of questions, and for each question record the ids of the chunks or documents that contain the answer. That's the ground truth. Then run the retriever, and compare its top k list against those expected ids.
+
+[p007 K05 K06]
+Five ranking metrics come from that comparison. Precision at k: of the k chunks retrieved, what fraction are relevant? Low precision means noise in the prompt. Recall at k: of all the relevant chunks, what fraction made it into the top k? Low recall means the evidence never reaches the language model at all. For RAG, recall is usually the most important retrieval metric, because evidence that wasn't retrieved can never be recovered later in the pipeline.
+
+[p008 K05 K06]
+A fishing analogy helps. Precision asks, of the fish in your net, how many are the kind you wanted? Recall asks, of all the fish you wanted in the lake, how many ended up in your net? A tiny net can have perfect precision and terrible recall.
+
+[p009 K07 K08 K09]
+Hit rate at k is simpler: the share of questions with at least one relevant chunk somewhere in the top k. Mean reciprocal rank, M R R, averages one over the rank of the first relevant chunk. If the right chunk is first, the score is one; if it's fifth, one fifth. It rewards putting the right chunk first. And N D C G at k is a rank-weighted score that handles graded relevance, where some chunks are more relevant than others, again rewarding relevant chunks near the top.
+
+[p010 K10]
+In MLflow, you can evaluate a retriever with built-in retrieval metrics, precision at k, recall at k, and n d c g at k, as long as you supply the expected document ids. And when the agent runs with tracing, retriever spans, the spans of type RETRIEVER, record exactly which chunks were returned for each question, so you can inspect a failure chunk by chunk.
+
+[p011 K11]
+What if you don't have labels yet? MLflow's G E N A I evaluate offers LLM judges that read the trace. Retrieval relevance asks, is each retrieved chunk relevant to the question? It needs no ground truth. Retrieval sufficiency asks, do the retrieved chunks contain everything needed for the expected answer? That one needs expected facts or an expected response. And retrieval groundedness asks, is the final answer supported by the retrieved chunks? That's really a check on the generator.
+
+[p012 K12]
+Now use the metrics as diagnostics. Low recall points to chunking, the embedding model, missing sources, or over-restrictive filters. Good recall but poor M R R points to ranking: the evidence is there but buried, so add hybrid search or a re-ranker. Good retrieval but unsupported answers points to the prompt or the L L M. And whenever you compare variants, chunk size, embedding model, k, hybrid on or off, use the same evaluation set every time, and track the variants as MLflow runs, so the comparison is fair.
+
+[p013 K26 K11]
+Let's check that it stuck. A team has no labeled relevant ids yet, but wants to know if retrieved chunks relate to user questions. Which tool fits? Option A: recall at k. Option B: the retrieval relevance judge in MLflow G E N A I evaluate. Option C: the retrieval sufficiency judge. Option D: N D C G at k.
+
+[pause 5]
+
+[p014 K26 K11 K04]
+The answer is B. Retrieval relevance judges each chunk against the question with no ground truth. Recall and N D C G need labeled ids, and retrieval sufficiency needs expected facts.
+
+== ch03 | How search finds candidates: vectors, keywords, and fusion
+
+[p015 K19]
+Before we fix ranking, let's be clear on how candidates are found. Vector search, which the course calls semantic search, finds the stored embeddings most similar in meaning to the query, the closest vectors by cosine similarity or another distance, and returns their chunks, ranked. An embedding stores meaning as a position, in a space of hundreds or thousands of dimensions. That's why vector search can match with zero shared words. Laptop won't power on matches machine is dead, no lights.
+
+[p016 K19]
+Two technical details from the course. AI Search scores L two distance as one over one plus the distance squared, which produces the same ranking as cosine similarity on normalized vectors. And exact nearest-neighbor search, comparing the query to every row in the table, is accurate but far too slow in production, which is why indexes use approximate nearest neighbors.
+
+[p017 K20]
+Keyword search, using the B M twenty-five algorithm, ranks exact-term matches. It's best for names, codes, SKUs, and error strings, where the precise wording matters. Its score combines three factors. Term frequency: the more often a term appears in a document, the more relevant. Inverse document frequency: rare terms across the corpus weigh more than common ones, so a part number counts for more than the word the. And length normalization, so long documents don't win just by being long.
+
+[p018 K21 K17]
+Hybrid search runs both and merges the two ranked lists with Reciprocal Rank Fusion. Results ranked well by either signal surface, and results ranked well by both rise to the top. Think of two film critics: a film that one loves gets noticed, but a film both love goes to the top of the list. On AI Search you turn it on with query type HYBRID. It's a strong default when queries mix intent with specific terms, and it's how exact identifiers like part numbers make it into the candidate set at all.
+
+== ch04 | Re-ranking: the second opinion
+
+[p019 K13]
+Vector search is fast because the query and every chunk are embedded independently, ahead of time. That design is called a bi-encoder. The price is that subtle relationships between this particular query and this particular chunk are lost. A re-ranker, usually a cross-encoder, reads the query and each candidate chunk together and scores how well the chunk answers the query. It's far more accurate per pair, but far too slow to run over millions of chunks.
+
+[p020 K14]
+So retrieval becomes two-stage, like hiring. Stage one is the recall stage, the résumé screen: cheap, fast, and generous. Vector or hybrid search returns, say, the top fifty candidates. Stage two is the precision stage, the interview: expensive, careful, and only for the shortlist. The re-ranker scores those fifty, and the best few, say the top five, go into the prompt.
+
+[p021 K15]
+The benefits: better precision and better M R R, fewer irrelevant chunks in the prompt, which means less noise, fewer tokens, and a lower cost per L L M call, and better use of a small context window. The costs: extra latency per query, tens to hundreds of milliseconds, extra compute, and one more component to monitor. And the crucial limit: a re-ranker cannot recover a chunk that stage one never retrieved. No interview can hire a candidate whose résumé was thrown away. It fixes ordering, not recall.
+
+[p022 K16]
+On Databricks, AI Search has a built-in reranker. You pass a reranker configuration with columns to rerank, for example the text and title columns, in the similarity search call. Databricks reports quality gains of around ten percent on its benchmarks, with latency staying sub-second. The course notes it's available only in AI Search, as hybrid plus reranker. Alternatives include a cross-encoder model served on Model Serving, or asking an L L M to rank the candidates, which is accurate but costly.
+
+[p023 K18]
+When should you add re-ranking? When recall at fifty is good but the right chunk is often not in the top five. When prompts are filled with marginal chunks. Or when you must cut k to save tokens without losing quality. And confirm it worked with M R R, precision at k, and end-to-end answer correctness, before and after.
+
+[p024 K22]
+The R A G course frames this whole stage as search and rank: vector search, then rerank, then an evidence set handed to the model. Around it runs a feedback loop, where traces, L L M judges, and human feedback are used to tune retrieval over time. Retrieval sufficiency is one of those judges, and remember, it requires expectations.
+
+[p025 K23]
+This isn't academic. In Databricks' ebook on agent fleets, Hawaiian Electric uses Agent Bricks for a regulatory assistant that helps teams search and interpret more than sixty thousand documents, and Franklin Templeton turned days of manual fund analysis into seconds. At that scale, getting the right document into the top five is the whole game.
+
+[p026 K26 K14]
+Let's check that it stuck. Recall at fifty is zero point nine five, but recall at five is zero point five five, and the prompt can hold only five chunks. What's the best improvement? Option A: re-chunk with smaller chunks. Option B: re-rank the top fifty and keep the best five. Option C: switch to a larger L L M. Option D: increase the temperature.
+
+[pause 5]
+
+[p027 K26 K14 K15]
+The answer is B. The evidence is retrieved, it's just ranked too low. Re-ranking fixes order. Re-chunking would risk the recall you already have.
+
+[p028 K26 K15]
+And the mirror image. Recall at fifty is zero point four zero on a well-labeled evaluation set. Which change is least likely to help? Option A: adding a re-ranker. Option B: revisiting chunking and the embedding model. Option C: indexing missing sources. Option D: relaxing over-restrictive filters.
+
+[pause 5]
+
+[p029 K26 K15 K12]
+The answer is A. A re-ranker can't surface chunks that stage one never retrieved. Low recall is fixed upstream: chunking, embeddings, sources, and filters.
+
+== ch05 | Meridian, diagnosed
+
+[p030 K24]
+Back to Meridian Aerostructures. The team finally computes the numbers on their three hundred questions, which already had expected document ids. Recall at fifty: zero point nine three. Recall at five: zero point five eight. M R R: zero point four one. And groundedness is high for the answers that are correct.
+
+[p031 K24 K12]
+Read it like a doctor. Recall at fifty is high, so the evidence is in the candidate set. This is not a chunking or a sources problem, so re-chunking everything would have been wasted effort. Recall at five and M R R are low, so the right chunk is ranked too low. It's a ranking problem. And a bigger model wouldn't help either, because the model answers well whenever it's given the right chunk.
+
+[p032 K24 K17 K16]
+The fix comes in two moves. First, turn on hybrid search, so exact part numbers like A X dash seven seven three one dash B score highly. Second, enable the AI Search reranker on the title and text columns, over the top fifty, keeping five. Then re-run the same three hundred questions, and track recall at five, M R R, answer correctness, and p ninety-five latency, each as an MLflow run, so the gain and the latency cost are both on the record.
+
+[p033 K26 K20 K21]
+Let's check that it stuck. Users search for error code E dash four zero one two and get semantically similar but wrong manuals. What's the best fix? Option A: increase chunk size. Option B: switch to hybrid search, B M twenty-five plus vectors with Reciprocal Rank Fusion, optionally with the reranker. Option C: use a larger L L M. Option D: lower the number of results.
+
+[pause 5]
+
+[p034 K26 K20]
+The answer is B. Exact codes need keyword matching. Hybrid keeps semantic recall, while B M twenty-five pins the exact term.
+
+== ch06 | Traps
+
+[p035 K25 K03]
+Now the traps. Each one is a wrong answer that looks right. Trap one: judging retrieval only by the final answer quality, so you can't tell whether retrieval or generation failed. Trap two: adding a re-ranker to fix low recall. It can't reorder chunks that were never retrieved.
+
+[p036 K25 K11 K14]
+Trap three: expecting retrieval sufficiency to work without expected facts or responses. Trap four: re-ranking only the top five candidates. Re-rank a larger set, say fifty, and keep the top five. Trap five: ignoring the latency and compute a re-ranker adds.
+
+[p037 K25 K12]
+Trap six: comparing chunking variants on different question sets, which makes the comparison meaningless. And trap seven: optimizing precision at k while recall at k collapses. A perfectly clean top three is useless if the answer isn't in it.
+
+[p038 K26 K13]
+One more conceptual check the exam likes. Why isn't a cross-encoder re-ranker used to search the whole index directly? Because scoring every query and chunk pair over millions of chunks is far too slow. Cross-encoders are accurate per pair but expensive, so they only score a small candidate set.
+
+== ch07 | If you remember only five things
+
+[p039 K03 K06]
+If you remember only five things from this lesson, make it these. One. Evaluate retrieval separately from generation, so you know which stage failed. And recall is usually the most important retrieval metric, because missing evidence can't be recovered later.
+
+[p040 K05 K08 K04]
+Two. Precision at k is the relevant share of what you retrieved. Recall at k is the share of what's relevant that you retrieved. M R R and N D C G reward putting the right chunk near the top. All of them need ground-truth ids.
+
+[p041 K11]
+Three. Retrieval relevance needs no ground truth. Retrieval sufficiency needs expected facts. Retrieval groundedness checks the generator.
+
+[p042 K12 K15]
+Four. Low recall: fix chunking, embeddings, sources, or filters. Good recall but poor M R R: add hybrid search or a re-ranker. A re-ranker fixes order, never recall.
+
+[p043 K13 K14 K16 K21]
+Five. Two-stage retrieval: a fast bi-encoder retrieves fifty, a cross-encoder re-ranks and keeps five. AI Search has a built-in reranker with columns to rerank, and hybrid search fuses B M twenty-five and vectors with Reciprocal Rank Fusion.
+
+[p044 K02]
+That completes the Data Preparation domain. In the next lesson, three point one, we move to application development: agent frameworks, MLflow, and how agents pull data from Genie.

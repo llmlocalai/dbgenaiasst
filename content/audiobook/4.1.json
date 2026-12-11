@@ -1,0 +1,655 @@
+{
+ "id": "4.1",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 4.1. Chains, pyfunc models and Unity Catalog registration",
+    "zh": "第 4.1 课 链、pyfunc 模型与 Unity Catalog 注册"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02",
+      "K03",
+      "K04"
+     ],
+     "en": "Lesson four point one. Chains, pyfunc models, and Unity Catalog registration.",
+     "zh": "第 4.1 课，链、pyfunc 模型与 Unity Catalog 注册。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K28"
+     ],
+     "en": "An appliance maker, call it Cobalt Appliances, built a warranty assistant in a notebook. Ask it, is the compressor on my fridge still covered? and it finds the right page of the manual and answers well. Everyone's happy, until three teams show up with requests.",
+     "zh": "有一家家电厂商，我们叫它 Cobalt 家电。他们在 notebook 里做了一个保修助手。你问它：我冰箱的压缩机还在保修期内吗？它能找到说明书里对的那一页，回答得也很好。大家都很满意，直到三个团队带着需求找上门来。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K28"
+     ],
+     "en": "The front-end team needs every answer as a stable JSON object with two fields, answer and sources, so the website never breaks. The legal team wants serial numbers removed before any text reaches the model. And the platform team wants governed promotion between development and production, with a clean way to roll back. None of these is about making the answers smarter. They're all about packaging. And packaging is where many notebooks die on their way to production.",
+     "zh": "前端团队要求，每个回答都必须是一个稳定的 JSON 对象，只有两个字段：答案和来源，这样网站永远不会出错。法务团队要求，在任何文字送进模型之前，先把序列号去掉。平台团队则要求，开发环境和生产环境之间的发布要受治理，还要能干净利落地回滚。这些需求没有一个是让回答变得更聪明的，全都关乎打包。而很多 notebook，恰恰就倒在从开发走向生产的打包这一步。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02",
+      "K03",
+      "K04"
+     ],
+     "en": "This is the first lesson of the Assembling and Deploying Applications domain, and it covers four objectives. Objective four point one point one: code a chain using a pyfunc model with pre- and post-processing. Objective four point one point two: code a simple chain according to requirements. Objective four point one point three: choose the basic elements needed to create a RAG application: model flavor, embedding model, retriever, dependencies, input examples, and model signature. Objective four point one point four: register the model to Unity Catalog using MLflow.",
+     "zh": "这是组装与部署应用领域的第一课，覆盖四个考点。考点 4.1.1：用带有前处理和后处理的 pyfunc 模型编写一条链。考点 4.1.2：按照需求编写一条简单的链。考点 4.1.3：选择构建 RAG 应用所需的基本要素：模型 flavor、嵌入模型、检索器、依赖、输入示例和模型签名。考点 4.1.4：使用 MLflow 注册模型到 Unity Catalog。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "What a chain is",
+    "zh": "什么是链"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K05"
+     ],
+     "en": "A chain is a fixed sequence of steps where each step's output feeds the next, like an assembly line where every station does one job and passes the part along. The classic RAG chain has five stations. Take the question. Retrieve relevant chunks. Format a prompt that contains those chunks. Call the language model. Parse its output into what your code needs.",
+     "zh": "链就是一个固定的步骤序列，每一步的输出都是下一步的输入，就像一条流水线，每个工位只干一件事，然后把零件传下去。经典的 RAG 链有五个工位：接收问题；检索相关的文本块；把这些文本块填进提示词；调用语言模型；把输出解析成代码需要的样子。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K06"
+     ],
+     "en": "In LangChain's expression language, that reads almost like a sentence. You start with a small dictionary with two entries. Context comes from the retriever, piped into a helper called format docs that joins the chunks into text. Question comes from Runnable Passthrough, which simply passes the user's question through untouched. That dictionary is piped into the prompt, the prompt into Chat Databricks pointed at an endpoint such as Llama three point three seventy B instruct, and finally into Str Output Parser, which turns the model's message into a plain string.",
+     "zh": "用 LangChain 的表达式语言写出来，读起来几乎就是一句话。先写一个小字典，有两项：context 来自检索器，再接到一个叫 format docs 的辅助函数，把文本块拼成一段文字；question 来自 RunnablePassthrough，它只是把用户的问题原样传过去。这个字典接到提示词上，提示词接到 ChatDatabricks，指向 Llama 3.3 70B instruct 这样的端点，最后接到 StrOutputParser，把模型的消息变成一个普通字符串。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K07"
+     ],
+     "en": "Those pieces map straight onto exam vocabulary. The retriever: on Databricks, a vector search retriever, for example Databricks Vector Search with as retriever on the end, or the Vector Search Retriever Tool. The prompt template: system instructions plus placeholders for the context and the question, like a form letter with blanks. The language model: a chat model wrapper pointed at a Model Serving endpoint, such as Chat Databricks. And the output parser, which turns the model's message into a string or a structured object.",
+     "zh": "这些组件和考试用语一一对应。检索器：在 Databricks 上就是向量检索的检索器，比如在 DatabricksVectorSearch 后面加上 as retriever，或者用 VectorSearchRetrieverTool。提示词模板：系统指令，加上给上下文和问题预留的占位符，就像一封留了空格的格式信。语言模型：一个指向 Model Serving 端点的聊天模型封装，比如 ChatDatabricks。还有输出解析器，把模型的消息变成字符串或者结构化对象。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K02",
+      "K08"
+     ],
+     "en": "When do you need a chain, and when an agent? If the requirements say answer from documents, cite sources, no tool use, a chain is enough, and it's easier to test than an agent because it always takes the same path. If the steps depend on the question, sometimes look up an order, sometimes search the policies, you need an agent that chooses tools. And code the chain to the stated requirements, no more. If the requirement says return citations, keep the source column in the retriever output and include it in the parser. If it says remember the last few turns, add the chat history to the prompt.",
+     "zh": "什么时候用链，什么时候用 agent？如果需求写的是：根据文档回答、注明来源、不用工具，那么一条链就够了，而且它比 agent 更容易测试，因为它永远走同一条路。如果步骤取决于问题本身，有时要查订单，有时要查政策，那就需要一个能自己选工具的 agent。还有，链要严格按照需求来写，不多不少。需求说要返回引用，就在检索器的输出里保留来源列，并在解析器里带上它；需求说要记住最近几轮对话，就把聊天历史加进提示词。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K08",
+      "K28"
+     ],
+     "en": "Cobalt's flow never changes: retrieve manual chunks, prompt, model, parse. No tools needed. So it stays a chain.",
+     "zh": "Cobalt 的流程是固定不变的：检索说明书的文本块，拼提示词，调模型，解析。不需要工具，所以它就保持是一条链。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "The pyfunc wrapper",
+    "zh": "pyfunc 外壳"
+   },
+   "items": [
+    {
+     "id": "p010",
+     "kp": [
+      "K01",
+      "K09"
+     ],
+     "en": "Now objective four point one point one. M L flow dot pyfunc is MLflow's generic Python model flavor, the universal adapter. You write a class that subclasses Python Model and implement two methods. Load context runs once, when the model loads. That's where you create clients, read configuration, and load artifacts. Predict runs per request; it receives the context, the model input, and optional params.",
+     "zh": "现在看考点 4.1.1。mlflow 点 pyfunc 是 MLflow 通用的 Python 模型 flavor，相当于万能转接头。你写一个类，继承 PythonModel，实现两个方法。load context 在模型加载时只运行一次，在这里创建客户端、读取配置、加载附件。predict 则是每个请求都运行一次，它接收 context、模型输入，以及可选的参数。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K09",
+      "K29"
+     ],
+     "en": "Why the split? Think of a restaurant. Load context is setting up the kitchen before opening: lighting the ovens, laying out the knives. Predict is cooking each order. If you lit the ovens for every order, service would crawl. In the same way, creating a vector search client or a model client inside predict, on every request, is a classic trap. Build them once in load context.",
+     "zh": "为什么要这样分开？想想一家餐厅。load context 就像开门营业之前把厨房准备好：点燃烤炉，摆好刀具。predict 就是给每一张单子做菜。如果每来一张单子都重新点一次炉子，出菜就会慢得要命。同理，在 predict 里为每个请求都新建一个向量检索客户端或模型客户端，是一个经典陷阱。它们应该在 load context 里只建一次。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K10"
+     ],
+     "en": "Pre-processing and post-processing are simply code around the chain call inside predict. Picture a class called Support Chain. Its predict method takes the question, strips extra spaces, and calls a helper to redact account numbers. That's pre-processing. Then it invokes the chain. Then it truncates the answer to twelve hundred characters and returns a small dictionary with the answer and the extracted sources. That's post-processing.",
+     "zh": "前处理和后处理，其实就是在 predict 里面、围绕着链的调用写的代码。想象一个叫 SupportChain 的类。它的 predict 方法拿到问题后，先去掉多余的空格，再调用一个辅助函数把账号打码，这是前处理。然后调用链。接着把回答截断到 1200 个字符，返回一个小字典，里面是答案和提取出来的来源，这是后处理。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K10"
+     ],
+     "en": "Typical pre-processing: input validation, normalisation, P I I masking, adding user or session metadata, and routing by intent. Typical post-processing: parsing JSON, adding citations, truncation, safety filtering, and mapping the result to the response schema the front end expects. Think of them as the security desk on the way in and the packing station on the way out.",
+     "zh": "典型的前处理有：输入校验、规范化、个人敏感信息掩码、附加用户或会话的元数据，以及按意图路由。典型的后处理有：解析 JSON、添加引用、截断、安全过滤，以及把结果映射成前端期望的响应结构。可以把它们想成入口的安检台和出口的打包台。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K11"
+     ],
+     "en": "For agents, Databricks now recommends the Responses Agent interface. It's a pyfunc subclass that follows the OpenAI Responses schema, with predict and predict stream. Older material shows Chat Agent and Chat Model. These interfaces give you a known signature automatically, plus streaming, tool-call messages, and compatibility with the Review App, evaluation, and the A I Playground. When an exam answer says wrap the chain in a custom pyfunc and put the extra logic in predict, it's describing exactly this pattern.",
+     "zh": "对于 agent，Databricks 现在推荐 ResponsesAgent 接口。它是 pyfunc 的一个子类，遵循 OpenAI Responses 的格式，有 predict 和 predict stream 两个方法。较早的资料里会看到 ChatAgent 和 ChatModel。这些接口会自动给你一个确定的签名，还有流式输出、工具调用消息，以及与 Review App、评估和 AI Playground 的兼容。考题里说“包装这条链，放进一个自定义 pyfunc，把额外逻辑写在 predict 里”，说的正是这种模式。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K10",
+      "K28"
+     ],
+     "en": "Cobalt wraps its chain in a pyfunc. Predict masks serial numbers before the chain runs, and returns the answer and the sources after it. The retriever and the model client are created in load context, so they're built once per container.",
+     "zh": "Cobalt 把它的链包进一个 pyfunc。predict 在链运行之前给序列号打码，在链运行之后返回答案和来源。检索器和模型客户端在 load context 里创建，每个容器只建一次。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Quiz: where does the logic live?",
+    "zh": "小测验：逻辑放在哪"
+   },
+   "items": [
+    {
+     "id": "p016",
+     "kp": [
+      "K30"
+     ],
+     "en": "Quiz. A front end needs every answer as an object with answer and sources, and inputs must have account numbers removed. Where should this logic live? Option A: in the system prompt. Option B: in predict, in a pyfunc that wraps the chain. Option C: in the vector search index. Option D: in the model signature only.",
+     "zh": "小测验。前端要求每个回答都是包含答案和来源的对象，而且输入里的账号必须去掉。这些逻辑应该放在哪里？选项 A：系统提示词里。选项 B：包装这条链的 pyfunc 的 predict 里。选项 C：向量检索索引里。选项 D：只放在模型签名里。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K30"
+     ],
+     "en": "B. Pre- and post-processing are code around the chain call in predict. A prompt can ask the model to behave, but it can't guarantee either the masking or the format. The index stores documents, and the signature describes the shape but doesn't do any work.",
+     "zh": "答案是 B。前处理和后处理是 predict 里围绕链调用的代码。提示词可以请模型配合，但保证不了打码，也保证不了格式。索引存的是文档，签名只描述形状，自己不干活。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "The six elements of a RAG application",
+    "zh": "RAG 应用的六个要素"
+   },
+   "items": [
+    {
+     "id": "p018",
+     "kp": [
+      "K03",
+      "K12"
+     ],
+     "en": "Objective four point one point three lists six basic elements you choose when packaging a RAG application. For each, know what it does and what breaks without it. Think of moving house with a fragile piece of equipment: you need the right box, the right parts inside, the manual, the list of cables, a test run, and a label on the outside.",
+     "zh": "考点 4.1.3 列出了打包 RAG 应用时要选的六个基本要素。每一个都要知道它是干什么的，缺了它会坏在哪里。可以想象搬一台精密仪器：你需要合适的箱子、箱子里对的零件、说明书、线缆清单、一次试运行，以及箱子外面的标签。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K12"
+     ],
+     "en": "Element one: the model flavor. That's how MLflow saves and loads the model. Use the langchain or openai flavors for framework chains, and pyfunc for custom logic or a Responses Agent. Pick the flavor that matches your code; pyfunc is the universal fallback. Get it wrong and the model can't load, or it loads but loses your custom logic.",
+     "zh": "第一个要素：模型 flavor，也就是 MLflow 保存和加载模型的方式。框架写的链，用 langchain 或 openai 的 flavor；自定义逻辑或 ResponsesAgent，用 pyfunc。选和你的代码匹配的那个，pyfunc 是万能的后备。选错了，模型要么加载不了，要么加载了却丢了你的自定义逻辑。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K13"
+     ],
+     "en": "Element two: the embedding model. It must be the same model at query time as at index time, so the vectors share one space; otherwise similarity scores are meaningless. With managed embeddings, A I Search handles this for you. With self-managed embeddings, your own code must call the same endpoint.",
+     "zh": "第二个要素：嵌入模型。查询时和建索引时必须是同一个模型，向量才在同一个空间里，否则相似度分数毫无意义。用托管嵌入的话，AI Search 会替你保证；用自管理嵌入的话，你自己的代码必须调用同一个端点。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K14"
+     ],
+     "en": "Element three: the retriever. It queries the index with num results, which is k, with filters, and with the columns to return, for example the text and the source U R L. Get it wrong and you'll see missing citations or the wrong chunks.",
+     "zh": "第三个要素：检索器。它查询索引时要设定 num results，也就是 k，还有过滤条件，以及要返回哪些列，比如正文和来源 URL。设错了，就会出现引用缺失，或者取回错误的文本块。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K15"
+     ],
+     "en": "Element four: dependencies. Pip requirements, or a conda env, handle the pinning of library versions, for example databricks dash langchain, the vector search or A I search client, and MLflow. Alongside them you declare Databricks resources, the model endpoint and the index, for authentication passthrough. Missing or unpinned dependencies are the most common reason a model works in a notebook but fails to serve. It's like a recipe that says some flour; the serving kitchen buys a different kind and the cake collapses.",
+     "zh": "第四个要素：依赖。用 pip requirements 或者 conda env 来固定版本，比如 databricks 横杠 langchain、向量检索或 AI Search 的客户端，以及 MLflow。与此同时，还要声明 Databricks 资源，也就是模型端点和索引，用于认证透传。依赖缺失或者没固定版本，是“notebook 里能跑、部署就失败”最常见的原因。就像菜谱上只写了“面粉若干”，结果服务端的厨房买了另一种面粉，蛋糕就塌了。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K15"
+     ],
+     "en": "Two related details from the course labs. If MLflow warns that the serving environment has a different library version than the one you logged with, you can inspect what was recorded with get model dependencies. And log model can also carry a model config, such as a YAML file of settings, plus extra artifacts, so configuration travels with the model.",
+     "zh": "课程实验里还有两个相关细节。如果 MLflow 警告服务环境里的库版本和你记录时用的不一样，可以用 get model dependencies 查看当时记录了什么。另外，log model 还可以带上一个 model config，比如一份 YAML 配置文件，再加上额外的附件，让配置跟着模型一起走。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K16"
+     ],
+     "en": "Element five: the input example. It's a sample request saved with the model. MLflow uses it to infer the signature, and to validate the model before deployment with M L flow dot models dot predict. Without it, you have no inferred signature and no pre-deployment test.",
+     "zh": "第五个要素：输入示例，也就是 input example，一个和模型一起保存的样例请求。MLflow 用它来推断签名，并在部署之前用 mlflow 点 models 点 predict 做验证。没有它，你就既没有推断出的签名，也没有部署前的测试。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K17"
+     ],
+     "en": "Element six: the model signature, the input and output schema. Serving uses it to validate requests, and the front end relies on it. It can be inferred from the input example, defined with infer signature, or provided automatically by Responses Agent. Get it wrong and you get requests rejected at the endpoint, or a broken front end.",
+     "zh": "第六个要素：模型签名，也就是输入和输出的结构。服务端用它来校验请求，前端也依赖它。它可以从输入示例推断出来，也可以用 infer signature 定义，或者由 ResponsesAgent 自动提供。签名不对，就会出现请求被拒绝，或者前端出错。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Quiz: unrelated chunks",
+    "zh": "小测验：不相关的文本块"
+   },
+   "items": [
+    {
+     "id": "p026",
+     "kp": [
+      "K30"
+     ],
+     "en": "Quiz. After deployment, retrieval returns unrelated chunks, although the index looks fine. What's the most likely cause? Option A: the signature is missing. Option B: queries are embedded with a different model than the index. Option C: the model is registered in Unity Catalog. Option D: num results is five.",
+     "zh": "小测验。部署之后，检索返回的都是不相关的文本块，可索引看起来一切正常。最可能的原因是什么？选项 A：缺少签名。选项 B：查询用的嵌入模型和索引用的不一样。选项 C：模型注册在 Unity Catalog 里。选项 D：num results 设成了五。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K30"
+     ],
+     "en": "B. Mismatched embedding models put the queries and the documents in different vector spaces, so the nearest neighbours are nonsense. A missing signature would cause request errors, not unrelated chunks.",
+     "zh": "答案是 B。嵌入模型不一致，查询和文档就落在不同的向量空间里，找到的最近邻自然是乱的。缺少签名会导致请求报错，而不是返回不相关的文本块。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Recap: chains and elements",
+    "zh": "小结：链和要素"
+   },
+   "items": [
+    {
+     "id": "p028",
+     "kp": [
+      "K05",
+      "K09",
+      "K10",
+      "K12",
+      "K13",
+      "K14",
+      "K15",
+      "K16",
+      "K17"
+     ],
+     "en": "Recap. A chain is a fixed sequence: retriever, prompt, model, parser. A pyfunc builds clients once in load context and runs predict per request, with pre- and post-processing around the chain. The six elements are flavor, embedding model, retriever, dependencies, input example, and signature. Same embedder at query and index time. Pin your dependencies.",
+     "zh": "小结。链是一个固定序列：检索器、提示词、模型、解析器。pyfunc 在 load context 里一次性建好客户端，每个请求运行一次 predict，前处理和后处理围绕着链的调用。六个要素是 flavor、嵌入模型、检索器、依赖、输入示例和签名。查询和建索引用同一个嵌入模型。依赖要固定版本。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Logging with models from code",
+    "zh": "用 models from code 记录模型"
+   },
+   "items": [
+    {
+     "id": "p029",
+     "kp": [
+      "K18"
+     ],
+     "en": "Objective four point one point four. Databricks recommends models from code. The agent lives in a Python file that ends with a call to M L flow dot models dot set model, passing your agent. When you log, you log the path to that file, rather than pickling a Python object. Pickling a live object is like freeze-drying a phone call in progress: the clients and network connections inside don't survive. Models from code avoids those serialisation errors entirely.",
+     "zh": "考点 4.1.4。Databricks 推荐 models from code。agent 写在一个 Python 文件里，文件最后调用 mlflow 点 models 点 set model，把你的 agent 传进去。记录模型时，记录的是这个文件的路径，而不是去 pickle 一个 Python 对象。pickle 一个活的对象，就像想把一通正在进行的电话冻干保存：里面的客户端和网络连接根本活不下来。models from code 彻底避开了这些序列化错误。"
+    },
+    {
+     "id": "p030",
+     "kp": [
+      "K18"
+     ],
+     "en": "The logging call looks like this, in words. First set the registry, which we'll come to in a moment. Inside start run, call M L flow dot pyfunc dot log model with python model set to agent dot py, an artifact path such as agent, an input example containing a sample user message like what is the refund policy?, a resources list containing a Databricks Serving Endpoint for the model and a Databricks Vector Search Index for the index, and pip requirements listing MLflow and databricks dash langchain. Then register the resulting model U R I.",
+     "zh": "记录模型的调用，用语言描述是这样的。先设置注册表，这个马上会讲到。在 start run 里，调用 mlflow 点 pyfunc 点 log model：python model 设为 agent 点 py；artifact path 比如叫 agent；input example 里放一条样例用户消息，比如“退款政策是什么”；resources 列表里放一个指向模型的 DatabricksServingEndpoint，和一个指向索引的 DatabricksVectorSearchIndex；pip requirements 列出 MLflow 和 databricks 横杠 langchain。然后，用得到的模型 URI 去注册。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Registering to Unity Catalog",
+    "zh": "注册到 Unity Catalog"
+   },
+   "items": [
+    {
+     "id": "p031",
+     "kp": [
+      "K19"
+     ],
+     "en": "To register into Unity Catalog, call set registry U R I with databricks dash u c. In newer workspaces it's already the default. The model name is three-level: catalog, then schema, then model, for example main dot support dot support agent. You need CREATE MODEL permission on the schema. And if you prefer, pass registered model name to log model, and it logs and registers in one step.",
+     "zh": "要注册到 Unity Catalog，就调用 set registry uri，参数是 databricks 横杠 uc。在较新的工作区里，这已经是默认设置。模型名称是三级的：catalog，然后 schema，然后模型名，比如 main 点 support 点 support agent。你需要在这个 schema 上有 CREATE MODEL 权限。如果愿意，也可以直接给 log model 传 registered model name，一步完成记录和注册。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K20"
+     ],
+     "en": "Each registration creates a new version. To mark which version is which, Unity Catalog uses aliases, such as champion and challenger, instead of the old workspace registry stages called Staging and Production. Deployments and C I C D pipelines point at an alias. So promotion is just moving the alias to a new version, and rollback is moving it back. It's like the sign on a shop that says today's special. You don't rebuild the menu; you move the sign.",
+     "zh": "每注册一次，就生成一个新版本。为了标明哪个版本是什么角色，Unity Catalog 使用别名，比如 champion 和 challenger，取代了旧的工作区注册表里叫 Staging 和 Production 的阶段。部署和 CI CD 流水线都指向某个别名。所以上线就是把别名挪到新版本上，回滚就是再挪回去。就像店门口“今日特价”的牌子：你不用重做菜单，只要把牌子挪个位置。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K21"
+     ],
+     "en": "Registering in Unity Catalog gives the model the same governance as a table. Permissions, with EXECUTE to use the model. Lineage back to the training or index tables. And cross-workspace access.",
+     "zh": "注册在 Unity Catalog 里，模型就享有和数据表一样的治理：权限，用 EXECUTE 来授权使用；血缘，可以追溯到训练表或索引表；还有跨工作区访问。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K22"
+     ],
+     "en": "Before deploying, validate with M L flow dot models dot predict, passing the model U R I, some input data, and env manager set to uv. That rebuilds the environment from your declared dependencies in a fresh sandbox and runs the model, so a missing import shows up now, on your laptop, rather than at midnight on the endpoint.",
+     "zh": "部署之前，用 mlflow 点 models 点 predict 做验证：传入模型 URI、一些输入数据，并把 env manager 设成 uv。它会在一个全新的沙盒里，按你声明的依赖重建环境，再运行模型。这样，缺失的导入现在就会在你的电脑上暴露出来，而不是半夜在端点上爆雷。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K28"
+     ],
+     "en": "Cobalt logs from code with an input example, pinned requirements, and resources for the model endpoint and the index. They validate with models dot predict, register as main dot support dot warranty assistant, and point the production endpoint at the champion alias. Promotion and rollback are now alias moves.",
+     "zh": "Cobalt 用 models from code 记录模型，带上输入示例、固定版本的依赖，以及模型端点和索引这两个资源。他们用 models 点 predict 做了验证，注册为 main 点 support 点 warranty assistant，并把生产端点指向 champion 别名。从此，上线和回滚都只是挪一下别名。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Quiz: the correct registration",
+    "zh": "小测验：正确的注册方式"
+   },
+   "items": [
+    {
+     "id": "p036",
+     "kp": [
+      "K30"
+     ],
+     "en": "Quiz. Which call registers a model to Unity Catalog correctly? Option A: register model with the name support agent. Option B: register model with the name main dot support dot support agent, after setting the registry U R I to databricks dash u c. Option C: log artifact with the model U R I. Option D: transition the model to the Production stage.",
+     "zh": "小测验。下面哪种调用能正确地把模型注册到 Unity Catalog？选项 A：用 support agent 这个名字调用 register model。选项 B：先把注册表 URI 设为 databricks 横杠 uc，再用 main 点 support 点 support agent 这个名字调用 register model。选项 C：用模型 URI 调用 log artifact。选项 D：把模型转到 Production 阶段。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K30"
+     ],
+     "en": "B. Unity Catalog needs the databricks dash u c registry and a three-level name. Stages don't exist in Unity Catalog; aliases replace them.",
+     "zh": "答案是 B。Unity Catalog 需要 databricks 横杠 uc 注册表和三级名称。Unity Catalog 里没有阶段，取而代之的是别名。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Quiz: the import error",
+    "zh": "小测验：导入错误"
+   },
+   "items": [
+    {
+     "id": "p038",
+     "kp": [
+      "K30"
+     ],
+     "en": "Quiz. A model serves fine in the notebook but fails to start on the endpoint with an import error. What prevents this? Option A: pinned pip requirements and validation with models dot predict. Option B: a larger language model. Option C: hybrid search. Option D: a champion alias.",
+     "zh": "小测验。一个模型在 notebook 里运行正常，但在端点上启动时报了导入错误。怎样才能预防？选项 A：固定版本的 pip requirements，加上用 models 点 predict 做验证。选项 B：更大的语言模型。选项 C：混合检索。选项 D：一个 champion 别名。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K30"
+     ],
+     "en": "A. Declared, pinned dependencies plus validation that rebuilds the environment catch missing imports before serving.",
+     "zh": "答案是 A。声明并固定版本的依赖，再加上会重建环境的验证，就能在上线之前抓住缺失的导入。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Any framework, one interface",
+    "zh": "任何框架，同一个接口"
+   },
+   "items": [
+    {
+     "id": "p040",
+     "kp": [
+      "K23"
+     ],
+     "en": "The agentic apps course gives one rule for every framework: wrap the agent in MLflow's Responses Agent interface to deploy it. That holds for the OpenAI Agents SDK, for LangChain or LangGraph, where create agent replaced the old Agent Executor, and for DSPy, through databricks dash dspy.",
+     "zh": "构建 agent 应用的课程给出了一条适用于所有框架的规则：要部署，就把 agent 包装进 MLflow 的 ResponsesAgent 接口。无论是 OpenAI Agents SDK，还是 LangChain 或 LangGraph，在那里 create agent 取代了旧的 AgentExecutor，还是通过 databricks 横杠 dspy 使用的 DSPy，任何框架都是如此。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K23"
+     ],
+     "en": "Two small details from the course demos. In the LangChain demo, tools that arrive from an M C P server describe their inputs as JSON schema, and a small lookup turns those into the Python types LangChain expects; then the agent is rebuilt with the M C P tools and autolog switched on. In DSPy, an adapter formats each call. Chat Adapter is the default, and you can swap in JSON Adapter or Two Step Adapter through dspy dot configure, without changing the program.",
+     "zh": "课程演示里有两个小细节。在 LangChain 演示中，从 MCP 服务器来的工具用 JSON schema 描述输入，一个小小的映射把它们转换成 LangChain 需要的 Python 类型；然后用这些 MCP 工具重建 agent，并打开 autolog。在 DSPy 里，每次调用都由一个适配器来格式化。默认是 ChatAdapter，你可以通过 dspy 点 configure 换成 JSONAdapter 或 TwoStepAdapter，程序本身不用改。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K24"
+     ],
+     "en": "Turn on the matching autolog. M L flow dot openai dot autolog, which covers any OpenAI-compatible client. Then langchain dot autolog, dspy dot autolog, llama index dot autolog, or anthropic dot autolog. For your own code, use the M L flow trace decorator.",
+     "zh": "打开对应的 autolog：mlflow 点 openai 点 autolog，它覆盖所有兼容 OpenAI 的客户端；还有 langchain 点 autolog、dspy 点 autolog、llama index 点 autolog，或者 anthropic 点 autolog。你自己写的代码，用 mlflow 的 trace 装饰器。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K25"
+     ],
+     "en": "Why do agents need traces when classic machine learning models didn't? A classic model is one call; you observe it by its input and output. An agent is multi-step, so you need a span per step, with that step's inputs and outputs, tokens, and tool arguments. A trace is a tree with one root span and child spans typed AGENT, CHAT MODEL, TOOL, and RETRIEVER. There are also general-purpose types, CHAIN and FUNCTION, for higher-level chains and helper functions.",
+     "zh": "为什么传统机器学习模型不需要 trace，agent 却需要？传统模型就是一次调用，看输入和输出就够了。agent 是多步骤的，所以需要每一步一个 span，记录这一步的输入、输出、token 和工具参数。一条 trace 是一棵树：一个根 span，下面是类型为 AGENT、CHAT MODEL、TOOL 和 RETRIEVER 的子 span。另外还有通用类型 CHAIN 和 FUNCTION，用于更高层的链和辅助函数。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K25"
+     ],
+     "en": "Extra data such as token counts, or per-turn details in a conversation, is stored as span attributes, following the OpenTelemetry specification. With autolog on, calling a tool and then the model inside a chain automatically nests a TOOL span and a CHAT MODEL span under that CHAIN. In the course demo, the first trace showed only the language model call and no tool calls; when M C P tools were added, new child spans appeared without any change to the tracing code. A typical tree reads like a diary: predict, predict stream, a completion, execute tool, then another completion. The first completion ends with a finish reason of tool calls, which is the model saying, I need a tool before I can answer.",
+     "zh": "token 数量这类额外数据，或者对话中每一轮的细节，都作为 span 的属性保存，遵循 OpenTelemetry 规范。打开 autolog 之后，在一个链里先调工具再调模型，就会自动在这个 CHAIN 下面嵌套一个 TOOL span 和一个 CHAT MODEL span。在课程演示中，第一条 trace 只显示了语言模型的调用，没有任何工具调用；加上 MCP 工具之后，新的子 span 自己就出现了，追踪代码一行没改。一棵典型的树读起来像一篇日记：predict，predict stream，一次补全，execute tool，再一次补全。第一次补全的 finish reason 是 tool calls，意思是模型在说：我得先用个工具，才能回答。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K26"
+     ],
+     "en": "The course demos assemble a RAG application from six concrete pieces. A Unity Catalog volume with the source files. A chunk table with Change Data Feed enabled, so the index can sync incrementally. An A I Search endpoint and index with an embedding model. A language model on Model Serving or behind a model service. The retriever tool, either an index exposed through the managed M C P server at api slash two point oh slash mcp slash vector search slash catalog slash schema, or McpServer from vector search with the catalog, schema and index name. And MLflow tracing, so RETRIEVER spans exist for the groundedness judges to read.",
+     "zh": "课程演示用六个具体部件组装了一个 RAG 应用：一个存放源文件的 Unity Catalog volume；一张开启了 Change Data Feed 的文本块表，让索引可以增量同步；一个带嵌入模型的 AI Search 端点和索引；一个部署在 Model Serving 上或者藏在 model service 后面的语言模型；检索工具，要么是通过托管 MCP 服务器暴露的索引，路径是 api 斜杠 2.0 斜杠 mcp 斜杠 vector search 斜杠 catalog 斜杠 schema，要么是用 catalog、schema 和索引名创建的 McpServer from vector search；还有 MLflow 追踪，这样才有 RETRIEVER span 供有依据性评审器去读。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "An agent as a model, or as an application",
+    "zh": "agent 是模型，还是应用"
+   },
+   "items": [
+    {
+     "id": "p046",
+     "kp": [
+      "K27"
+     ],
+     "en": "The deployment course adds one more comparison: Model Serving versus Databricks Apps. Model Serving asks, how do I host this artifact? Databricks Apps asks, how do I run this software? With Model Serving, the unit of deployment is a versioned model artifact: you log, register, and deploy an endpoint, and versions live in the registry. With Apps, the unit is a codebase: you edit the code and deploy the app, often through Git C I C D, and versions are Git commits and branches.",
+     "zh": "部署课程还给了一个对比：Model Serving 和 Databricks Apps。Model Serving 问的是：我怎么托管这个制品？Databricks Apps 问的是：我怎么运行这个软件？用 Model Serving，部署的单位是一个有版本的模型制品：记录、注册、部署成端点，版本保存在注册表里。用 Apps，部署的单位是一个代码库：改代码、部署应用，通常走 Git 的 CI CD，版本就是 Git 的提交和分支。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K27"
+     ],
+     "en": "With Model Serving, Databricks owns the server and you fit its interface. With Apps, you own the routes and middleware, for example an async chat function that handles each request, and Databricks hosts your server code; importing the agent registers its invoke and stream handlers with that server. Iteration with Model Serving is slower, because each change means repackaging and redeploying. With Apps, you change code, redeploy in seconds, and debug locally.",
+     "zh": "用 Model Serving，服务器归 Databricks 管，你去适配它的接口。用 Apps，路由和中间件归你管，比如一个处理每个请求的异步 chat 函数，Databricks 负责托管你的服务器代码；导入 agent 时，它的 invoke 和 stream 处理函数就注册到这个服务器上。Model Serving 迭代较慢，每次改动都要重新打包、重新部署。Apps 则是改完代码几秒就能重新部署，还能在本地调试。"
+    },
+    {
+     "id": "p048",
+     "kp": [
+      "K27"
+     ],
+     "en": "Model Serving fits request and response. Apps fit long-running, async or streaming interactions. For identity, a serving endpoint uses the endpoint owner's credentials or on-behalf-of-user access; an app uses its service principal, the user's identity, or both. And with Model Serving, the front end is separate, such as the Review App, while an app can ship its own chat U I with the agent.",
+     "zh": "Model Serving 适合一问一答的请求响应模式；Apps 适合长时间运行、异步或流式的交互。身份方面，服务端点使用端点所有者的凭证，或者代表用户访问；应用则使用它的服务主体、用户自己的身份，或者两者兼用。还有，Model Serving 的前端是分开的，比如 Review App；而一个应用可以连同 agent 一起带上自己的聊天界面。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K27"
+     ],
+     "en": "The course's view is that packaging an agent as a static model artifact adds friction, and treating it as an application fits how agents are actually built and changed. So Apps are recommended for new custom agents, and the platform handles the infrastructure. But note: Apps host the agent; serving endpoints still host the models behind it. The evaluation course even registers its agent in Unity Catalog, evaluates it in notebooks, and then deploys the same registered model as an app, using bundle deploy plus apps deploy.",
+     "zh": "课程的观点是：把 agent 打包成静态的模型制品会带来摩擦，而把它当作应用来对待，更符合 agent 实际的开发和变更方式。所以新的自定义 agent 推荐用 Apps，基础设施交给平台处理。但要注意：Apps 托管的是 agent，背后的模型仍然由服务端点托管。评估课程甚至是先把 agent 注册到 Unity Catalog，在 notebook 里做评估，再用 bundle deploy 加 apps deploy，把同一个注册好的模型部署成应用。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p050",
+     "kp": [
+      "K29"
+     ],
+     "en": "The traps. Creating the vector search client or model client inside predict, on every request, instead of in load context. Embedding queries with a different model from the one used to build the index. Registering with a two-level name, or forgetting to set the registry U R I to databricks dash u c.",
+     "zh": "陷阱如下。在 predict 里为每个请求新建向量检索客户端或模型客户端，而不是放在 load context 里。查询用的嵌入模型和建索引时的不一样。用两级名称注册，或者忘了把注册表 URI 设成 databricks 横杠 uc。"
+    },
+    {
+     "id": "p051",
+     "kp": [
+      "K29"
+     ],
+     "en": "And more. Looking for Staging and Production stages in Unity Catalog; it uses aliases. Omitting the input example, so there's no inferred signature and no pre-deployment validation. Leaving dependencies unpinned, so the serving environment installs a different library version. And choosing an agent when the requirements describe a fixed retrieve-then-answer flow.",
+     "zh": "还有。在 Unity Catalog 里找 Staging 和 Production 阶段，它用的是别名。省略输入示例，结果既没有推断出的签名，也没有部署前的验证。依赖没固定版本，服务环境装上了另一个版本的库。以及需求明明描述的是固定的“先检索再回答”流程，却选了 agent。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p052",
+     "kp": [
+      "K05",
+      "K08"
+     ],
+     "en": "One. A chain is a fixed sequence of retriever, prompt, model and parser. Use an agent only when the steps depend on the question.",
+     "zh": "第一，链是检索器、提示词、模型、解析器组成的固定序列。只有当步骤取决于问题时，才用 agent。"
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K09",
+      "K10"
+     ],
+     "en": "Two. In a pyfunc, load context runs once and predict runs per request. Pre- and post-processing live inside predict.",
+     "zh": "第二，pyfunc 里，load context 只运行一次，predict 每个请求运行一次。前处理和后处理放在 predict 里。"
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K12",
+      "K13",
+      "K15",
+      "K16",
+      "K17"
+     ],
+     "en": "Three. The six RAG elements: flavor, embedding model, retriever, dependencies, input example, signature. Same embedder at query and index time, and pin everything.",
+     "zh": "第三，RAG 的六个要素：flavor、嵌入模型、检索器、依赖、输入示例、签名。查询和建索引用同一个嵌入模型，所有依赖都固定版本。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K18",
+      "K19",
+      "K20"
+     ],
+     "en": "Four. Log from code, set the registry to databricks dash u c, use a three-level name, and promote with aliases, not stages.",
+     "zh": "第四，用 models from code 记录，把注册表设为 databricks 横杠 uc，用三级名称，用别名而不是阶段来上线。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K22",
+      "K23"
+     ],
+     "en": "Five. Validate with models dot predict before serving, and wrap any framework in Responses Agent to deploy it.",
+     "zh": "第五，上线前用 models 点 predict 验证；任何框架，都包装进 ResponsesAgent 来部署。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p057",
+     "kp": [
+      "K28"
+     ],
+     "en": "Cobalt's warranty assistant now returns clean JSON, never sees a serial number, and moves between development and production with one alias. Next, in lesson four point two, we turn to the index behind the retriever: how to create and query a vector search index, its key concepts and components, and how to configure it for the number of embeddings, update frequency, latency and cost.",
+     "zh": "现在，Cobalt 的保修助手返回干净的 JSON，永远看不到序列号，在开发和生产之间切换只需要挪一个别名。下一课，第 4.2 课，我们来看检索器背后的索引：怎样创建和查询向量检索索引，它的核心概念和组件，以及怎样根据嵌入数量、更新频率、延迟和成本来配置它。"
+    }
+   ]
+  }
+ ]
+}

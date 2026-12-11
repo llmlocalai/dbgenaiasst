@@ -1,0 +1,793 @@
+{
+ "id": "4.5",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 4.5. CI CD, index updates and prompt version control",
+    "zh": "第 4.5 课 CI CD、索引更新与提示词版本控制"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "Lesson four point five. Shipping agents safely: C I C D, keeping the index fresh, testing each component, and putting prompts under version control.",
+     "zh": "第 4.5 课，安全地发布 agent：CI CD、让索引保持新鲜、逐个组件做测试，以及把提示词纳入版本控制。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K53"
+     ],
+     "en": "Northwind Insurance runs a claims assistant for its adjusters. On Monday morning, the compliance team flags a problem: when the assistant summarises a claim, it often leaves out the policy number, and regulators require it in every customer-facing summary. Compliance wants three things. The fix live this week. The right to approve the exact wording before it goes live. And if anything goes wrong, a one-click way back.",
+     "zh": "Northwind 保险公司给理赔员用着一个理赔助手。周一早上，合规团队发现了一个问题：助手在总结理赔时，经常漏掉保单号，而监管要求每一份面向客户的摘要都必须写上保单号。合规团队提了三个要求。这周之内修好上线。上线前，他们要亲自批准具体措辞。万一出了问题，要能一键回到原来的样子。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K53",
+      "K36"
+     ],
+     "en": "Priya, the M L engineer who owns the assistant, opens the code and finds the system prompt pasted into agent dot py as one long string. Changing a single sentence means a code change, a review, a full redeploy, and no record of which wording produced last Tuesday's complaints. This lesson is about building the machinery that turns Monday's request into a calm, auditable, reversible change, not a weekend of nerves.",
+     "zh": "负责这个助手的机器学习工程师 Priya 打开代码，发现系统提示词被当成一长串字符串直接粘在 agent 点 py 里，也就是硬编码。改一句话，就意味着改代码、走评审、整个重新部署，而且根本没有记录能说明，上周二那些投诉是哪一版措辞造成的。这一课要搭建的，就是一套机制，把周一的这个需求变成一次从容、可审计、可撤回的变更，而不是一个提心吊胆的周末。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "This lesson closes the Assembling and Deploying domain with two objectives. Objective four point five point one: apply C I C D best practices, such as updating a Vector Search index, promoting prompts across environments, and testing individual components of an agent. Objective four point five point two: apply prompt version control and manage the prompt lifecycle.",
+     "zh": "这一课是组装与部署领域的收尾，有两个考点。考点 4.5.1：应用 CI CD 最佳实践，比如更新向量检索索引、在环境之间推广提示词，以及对 agent 的单个组件做测试。考点 4.5.2：应用提示词版本控制，并管理提示词的生命周期。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "An agent is a convoy, not a single file",
+    "zh": "agent 是一支车队，不是一个文件"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K03"
+     ],
+     "en": "Start with a mental shift. A production generative A I application isn't one file you deploy. It's a convoy of resources that must move together. The ingestion and chunking jobs. The Delta table that holds the chunks. The A I Search index, formerly Vector Search, and its endpoint. The agent code, logged as an MLflow model and registered as a version in Unity Catalog. The serving endpoint or app that hosts it. The prompts. The evaluation dataset. And the monitoring configuration. Change one carelessly and the others fall out of step, like changing the gauge of one rail on a railway line.",
+     "zh": "先转换一下思路。一个生产级的生成式 AI 应用，不是你部署的某一个文件，而是一支必须一起行进的资源车队。数据接入和分块的作业。存放文本块的 Delta 表。AI Search 索引，也就是以前的 Vector Search，以及它的端点。agent 代码，被记录成一个 MLflow 模型，并在 Unity Catalog 里注册成一个版本。托管它的服务端点或者应用。提示词。评估数据集。还有监控配置。随便改动其中一个，其他的就会跟不上，就像只改了铁路上一段铁轨的轨距。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K04",
+      "K05"
+     ],
+     "en": "That's why Databricks recommends defining all of these resources as code. The tool for that is Declarative Automation Bundles, the new name for Databricks Asset Bundles, still widely called DABs. Older notebooks say Asset; newer lectures say Declarative Automation. They're the same thing.",
+     "zh": "所以 Databricks 推荐把所有这些资源都用代码来定义。工具就是 Declarative Automation Bundles，它是 Databricks Asset Bundles 的新名字，大家仍然习惯叫它 DABs。旧的 notebook 里写的是 Asset，新的课程里写的是 Declarative Automation，它们是同一个东西。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K06",
+      "K07"
+     ],
+     "en": "A bundle centres on one file, databricks dot yml. It describes jobs, pipelines, registered models, serving endpoints, apps and experiments, and it defines targets, typically dev, staging and prod. Think of it as a recipe card. The same recipe is cooked in three kitchens, and only the variables change from kitchen to kitchen: which catalog to use, which endpoint names, which workspace.",
+     "zh": "一个 bundle 的核心是一个文件：databricks 点 yml。它描述作业、管道、注册模型、服务端点、应用和实验，并且定义目标，通常是 dev、staging 和 prod。可以把它想成一张菜谱卡。同一张菜谱在三个厨房里做，每个厨房只换几样变量：用哪个 catalog，端点叫什么名字，在哪个工作区。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K08"
+     ],
+     "en": "Three C L I commands drive it. databricks bundle validate checks the definition without changing anything. databricks bundle deploy, with dash t and a target name, creates or updates the resources in that target. And databricks bundle run starts a job or pipeline defined in the bundle.",
+     "zh": "驱动它的是三条 CLI 命令。databricks bundle validate 只检查定义，不改任何东西。databricks bundle deploy 加上横杠 t 和目标名，会在那个目标里创建或更新资源。databricks bundle run 则启动 bundle 里定义的某个作业或管道。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "The pipeline from pull request to production",
+    "zh": "从拉取请求到生产的流水线"
+   },
+   "items": [
+    {
+     "id": "p009",
+     "kp": [
+      "K09"
+     ],
+     "en": "Now put a C I system around it, such as GitHub Actions, Azure DevOps or GitLab. When someone opens a pull request, the pipeline runs unit tests, runs bundle validate, deploys to a dev or staging target, runs an evaluation job, and only if the quality gate passes, promotes to prod. A human may still approve the final step, but no human copies files by hand.",
+     "zh": "现在给它套上一个 CI 系统，比如 GitHub Actions、Azure DevOps 或 GitLab。有人提交拉取请求时，流水线会运行单元测试，执行 bundle validate，部署到 dev 或 staging 目标，运行一个评估作业，只有通过质量关卡，才推广到 prod。最后一步也许仍然需要人来批准，但绝不会有人手工去拷文件。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K10"
+     ],
+     "en": "The pipeline needs an identity, and it must never be a developer's personal access token. Use a service principal, authenticated with OAuth, ideally through workload identity federation, so the C I system proves who it is without storing a long-lived secret. When the developer leaves the company, the pipeline keeps working.",
+     "zh": "流水线需要一个身份，而且绝不能是某个开发者的个人访问令牌。要用服务主体，通过 OAuth 认证，最好用工作负载身份联合，这样 CI 系统不用保存长期有效的密钥，也能证明自己是谁。开发者离职了，流水线照样能跑。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K11"
+     ],
+     "en": "Environments map naturally to Unity Catalog catalogs: dev dot rag, staging dot rag, prod dot rag. The three-level names stay identical apart from the catalog, so the same code points at different data, indexes, models and prompts just by switching one variable. Each environment is isolated from the others.",
+     "zh": "环境可以很自然地对应到 Unity Catalog 的 catalog：dev 点 rag、staging 点 rag、prod 点 rag。三级名称除了 catalog 之外完全一样，所以同一份代码只要切换一个变量，就能指向不同的数据、索引、模型和提示词。各个环境之间彼此隔离。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K12"
+     ],
+     "en": "The golden rule is promote, don't rebuild. In the deploy code pattern, the same reviewed code is deployed to each environment, and each environment produces its own artifacts from it. Alternatively, an approved model version is copied, or given an alias, from staging to prod. Either way, nobody hand-edits production. It's like a theatre production moving from dress rehearsal to opening night: same script, same cues, no improvised rewrites in the wings.",
+     "zh": "黄金法则是：只推广，不重建。在部署代码模式下，同一份经过评审的代码被部署到每个环境，每个环境用它生成自己的产物。另一种做法是，把一个已批准的模型版本从 staging 复制到 prod，或者给它打上别名。无论哪种，都没有人手工去改生产环境。就像一出戏从彩排走到首演：同样的剧本，同样的提示，绝不在侧幕临时改词。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K38"
+     ],
+     "en": "It helps to know what changes and how each piece is promoted. Agent code lives in Git and becomes an MLflow logged model; it's promoted with bundle deploy per target and a model alias in Unity Catalog. Prompts live in the Prompt Registry; they're promoted by moving the production alias. Chunks and the index live in a Delta table and a Delta Sync index; a job writes the table, then syncs the index. And serving endpoint configuration lives in the bundle's YAML; it's promoted with bundle deploy, with a traffic split for the rollout.",
+     "zh": "了解每样东西怎么变、怎么推广，会很有帮助。agent 代码放在 Git 里，变成一个 MLflow 已记录的模型；推广方式是按目标执行 bundle deploy，再加上 Unity Catalog 里的模型别名。提示词放在 Prompt Registry 里；推广方式是移动 production 别名。文本块和索引放在一张 Delta 表和一个 Delta Sync 索引里；由一个作业先写表，再同步索引。服务端点的配置放在 bundle 的 YAML 里；推广方式是 bundle deploy，上线时配合流量分配。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Deploying an agent app: two independent steps",
+    "zh": "部署 agent 应用：两个独立的步骤"
+   },
+   "items": [
+    {
+     "id": "p014",
+     "kp": [
+      "K39",
+      "K61"
+     ],
+     "en": "Course fifty-eight fifty-five walks through a concrete deployment of an agent as a Databricks App. You write the source files. agent dot py holds the agent logic, built with the OpenAI Agents SDK and pointed at a model service through Unity Gateway. server dot py is a FastAPI wrapper. chat dot html is an optional chat page. And pyproject dot toml lists dependencies; its project scripts entry creates the start-server command. The basic agent needs six files in all.",
+     "zh": "课程 5855 完整演示了把 agent 部署成 Databricks App 的过程。源文件由你来写。agent 点 py 放 agent 逻辑，用 OpenAI Agents SDK 构建，通过 Unity Gateway 指向一个 model service。server 点 py 是一个 FastAPI 封装。chat 点 html 是一个可选的聊天页面。pyproject 点 toml 列出依赖，它的 project scripts 条目会生成 start-server 这个命令。一个基础 agent 总共需要六个文件。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K40",
+      "K61"
+     ],
+     "en": "Then the configuration files. databricks dot yml declares the app's name, its resources and the permissions on each. app dot yaml holds the startup command, uv run start-server, and the environment variables to inject. And requirements dot txt installs uv; Databricks Apps automatically runs pip install on that file during deployment. Each app runs under its own service principal, and that identity decides which resources it may touch.",
+     "zh": "然后是配置文件。databricks 点 yml 声明应用的名字、它的资源以及每个资源上的权限。app 点 yaml 写着启动命令 uv run start-server，以及要注入的环境变量。requirements 点 txt 负责安装 uv；部署时，Databricks Apps 会自动对这个文件执行 pip install。每个应用都以自己的服务主体运行，这个身份决定了它能碰哪些资源。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K41"
+     ],
+     "en": "Deployment happens in two independent steps. First, databricks bundle deploy creates or updates the app resource and its configuration. Second, databricks apps deploy, with the app's name and a source code path, pushes your source code to the running infrastructure. In one line: bundle deploy manages resource declarations; apps deploy pushes the code.",
+     "zh": "部署分两个独立的步骤。第一步，databricks bundle deploy 创建或更新应用资源及其配置。第二步，databricks apps deploy，加上应用名和 source code path，把你的源代码推送到正在运行的基础设施上。一句话概括：bundle deploy 管资源声明，apps deploy 推代码。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K42"
+     ],
+     "en": "Because the steps are independent, you can redeploy code without touching resources, or the other way round. A code-only change needs only apps deploy. And because the code reads its configuration from environment variables instead of hardcoding workspace-specific values, you promote across environments by changing only the resource declarations. Resource injection decouples the agent's logic from the infrastructure.",
+     "zh": "因为两个步骤彼此独立，你可以只重新部署代码而不动资源，反过来也行。如果只改了代码，只需要 apps deploy。而且因为代码从环境变量里读取配置，而不是把工作区相关的值写死，所以跨环境推广时只需要改资源声明。资源注入把 agent 的逻辑和基础设施解耦了。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K45",
+      "K46",
+      "K47"
+     ],
+     "en": "In the demo, agent dot py builds an Agent and runs it with Runner, after setting the default OpenAI client to an async databricks openai client, and reads the model from an environment variable called serving endpoint name. server dot py serves the chat page on GET at the root, and answers POST requests at invocations. app dot yaml declares serving endpoint name with value from, pointing at the resource key serving-endpoint, and the app needs can query on that endpoint. A plain value entry is a literal; value from points at a resource key. In databricks dot yml, environment variables nest under config dot env, while in app dot yaml they sit under a top-level env. And DATABRICKS HOST is automatically available in every app.",
+     "zh": "在演示里，agent 点 py 先把默认的 OpenAI 客户端设成 AsyncDatabricksOpenAI，再构建一个 Agent，用 Runner 运行它，模型名从一个叫 SERVING ENDPOINT NAME 的环境变量里读。server 点 py 在根路径用 GET 提供聊天页面，在 invocations 路径响应 POST 请求。app 点 yaml 用 value from 声明 SERVING ENDPOINT NAME，指向资源键 serving-endpoint，应用需要这个端点上的 CAN QUERY 权限。普通的 value 条目是字面值，value from 指向资源键。在 databricks 点 yml 里，环境变量放在 config 点 env 下面；在 app 点 yaml 里，它们放在顶层的 env 下面。另外，DATABRICKS HOST 在每个应用里都会自动提供。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K60",
+      "K46"
+     ],
+     "en": "The app's name uses bundle substitutions, the workspace's current user id and the bundle target, so every learner gets a unique app. The demo bundle deploys to dev only, and the dev target prefixes resource names with dev and your user name, so you can always tell a dev experiment from a production one.",
+     "zh": "应用名使用了 bundle 的替换变量，也就是工作区的 current user id 和 bundle target，所以每个学员都会得到一个唯一的应用。演示用的 bundle 只部署到 dev，而 dev 目标会给资源名加上 dev 和你的用户名作为前缀，这样你一眼就能分清 dev 的实验和生产的实验。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K61"
+     ],
+     "en": "Notice what does not carry configuration. Values aren't hardcoded in pyproject, and they aren't read from a dot env file committed beside the code. A dot env file is for local development only, loaded before the agent is imported. In the deployed app, configuration arrives as environment variables declared in databricks dot yml and surfaced through the env section of app dot yaml.",
+     "zh": "注意哪些地方不该放配置。配置值不会写死在 pyproject 里，也不会从和代码一起提交的点 env 文件里读取。点 env 文件只用于本地开发，在导入 agent 之前加载。在已部署的应用里，配置是以环境变量的形式到达的：先在 databricks 点 yml 里声明，再通过 app 点 yaml 的 env 段暴露出来。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K48"
+     ],
+     "en": "There are two ways to deploy in the workspace. From a Git folder, open databricks dot yml, click the rocket icon, choose Deploy, and pick the dev target. Without a Git folder, use New, then App, create a custom app, add a serving endpoint resource with Can query and the key serving-endpoint, then Deploy and select the source folder. The bundle user interface even detects new resources in databricks dot yml, such as an experiment, and creates them for you. One warning from the demo: an app's name cannot be changed after creation.",
+     "zh": "在工作区里部署有两种方式。如果在 Git 文件夹里，打开 databricks 点 yml，点击火箭图标，选择 Deploy，再选 dev 目标。如果没有 Git 文件夹，就点 New，再点 App，创建一个自定义应用，添加一个服务端点资源，权限选 Can query，资源键填 serving-endpoint，然后点 Deploy 并选择源代码文件夹。bundle 界面甚至会检测到 databricks 点 yml 里新增的资源，比如一个实验，并自动替你创建。演示里还有一个提醒：应用名一旦创建就不能修改。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K49"
+     ],
+     "en": "After deployment, the app's overview shows its address ending in databricksapps dot com, its compute size, Medium, up to two v C P Us, and a deployment history: source code downloaded, packages installed, app started. The logs show the pip installs and finally the line Application startup complete.",
+     "zh": "部署完成后，应用概览页会显示它以 databricksapps 点 com 结尾的网址、计算规格 Medium，也就是最多两个 vCPU，以及部署历史：源代码已下载、依赖包已安装、应用已启动。日志里能看到 pip 安装的过程，最后是一行 Application startup complete。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K63",
+      "K44"
+     ],
+     "en": "For code-first agents outside bundles, the Agent Bricks C L I offers a parallel path with three verbs: init, dev and deploy. Its declarative source of truth is agent dot toml, which declares every Databricks-managed resource the agent depends on. Compare the two: with Apps and bundles, resource wiring is declared in databricks dot yml; with the C L I, it's declared in agent dot toml, and the C L I provisions model access so you don't manage credentials or endpoints. In both cases, the file, not hand-written setup code, is what deploys.",
+     "zh": "对于不走 bundle 的代码优先型 agent，Agent Bricks CLI 提供了一条平行的路径，有三个动词：init、dev 和 deploy。它的声明式唯一事实来源是 agent 点 toml，里面声明了 agent 依赖的所有 Databricks 托管资源。两者对比一下：用 Apps 加 bundle 时，资源接线声明在 databricks 点 yml 里；用 CLI 时，声明在 agent 点 toml 里，而且 CLI 会替你开通模型访问，你不用管理凭证或端点。两种方式下，真正负责部署的都是这个文件，而不是手写的配置代码。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Quiz: the change that isn't live",
+    "zh": "小测验：没有生效的改动"
+   },
+   "items": [
+    {
+     "id": "p024",
+     "kp": [
+      "K60",
+      "K41"
+     ],
+     "en": "Quiz. A team ran databricks bundle deploy for their agent app. The app resource and its configuration were created, but the latest code changes don't show up. What's missing? Option A: databricks bundle validate. Option B: databricks apps deploy with the source code path. Option C: restarting the S Q L warehouse. Option D: a new model service.",
+     "zh": "小测验。一个团队对他们的 agent 应用执行了 databricks bundle deploy。应用资源和配置都创建好了，可最新的代码改动没有出现。缺了什么？选项 A：databricks bundle validate。选项 B：带上 source code path 的 databricks apps deploy。选项 C：重启 SQL 仓库。选项 D：一个新的 model service。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K60",
+      "K41"
+     ],
+     "en": "B. Bundle deploy manages resources; apps deploy pushes the code. Until the second step runs, the source changes are not live.",
+     "zh": "答案是 B。bundle deploy 管资源，apps deploy 推代码。第二步没执行之前，源代码的改动还没有生效。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Keeping the index in step with the data",
+    "zh": "让索引和数据保持同步"
+   },
+   "items": [
+    {
+     "id": "p026",
+     "kp": [
+      "K13",
+      "K14"
+     ],
+     "en": "Now the index. A Delta Sync index follows its source table, and Change Data Feed must be enabled on that table so the index knows which rows changed. A triggered index is refreshed only when you call index dot sync. In a pipeline, that call is a task that runs right after the write, typically in the same Lakeflow Job: step one writes new chunks to the table, step two syncs the index.",
+     "zh": "再来看索引。Delta Sync 索引会跟随它的源表，而源表上必须开启 Change Data Feed，这样索引才知道哪些行变了。触发式索引只有在你调用 index 点 sync 时才会刷新。在流水线里，这个调用是一个紧跟在写入之后的任务，通常放在同一个 Lakeflow 作业里：第一步把新的文本块写进表，第二步同步索引。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K15",
+      "K16"
+     ],
+     "en": "A continuous index updates on its own, within seconds, but at a higher cost, because compute keeps running. And storage-optimized endpoints support only triggered sync. So the choice is a trade-off between freshness and cost, like a newspaper delivered every morning versus a live news ticker.",
+     "zh": "连续模式的索引会自己在几秒内更新，但成本更高，因为计算资源一直在跑。另外，存储优化型端点只支持触发式同步。所以这是新鲜度和成本之间的取舍，就像每天早上送来的报纸和实时滚动的新闻快讯。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K18"
+     ],
+     "en": "The classic trap: a team adds new documents to the table, never calls sync on a triggered index, and wonders why the agent can't find them. A triggered index forgets nothing, but it also learns nothing until you tell it to.",
+     "zh": "经典陷阱是：团队往表里加了新文档，却没有调用触发式索引的 sync，然后纳闷 agent 为什么找不到它们。触发式索引什么都不会忘，但在你告诉它之前，它也什么都学不到。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K17"
+     ],
+     "en": "Bigger changes need a bigger move. If you change the chunking strategy or the embedding model, the old vectors become incompatible with the new ones, so you need a new index, usually built on a new table. Build it alongside the old one, evaluate the agent against it, and then switch the agent's configuration to point at the new index. Never edit the production index in place. It's like building a new bridge next to the old one, and only redirecting traffic once the new one has passed inspection.",
+     "zh": "更大的改动需要更大的动作。如果你改了分块策略或嵌入模型，旧向量和新向量就不再兼容，所以需要一个新索引，通常建在一张新表上。在旧索引旁边并行把它建起来，用它评估 agent，然后再把 agent 的配置切换到新索引。绝不要在原地修改生产索引。这就像在旧桥旁边造一座新桥，等新桥验收通过之后，才把车流引过去。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Quiz: the missing documents",
+    "zh": "小测验：找不到的文档"
+   },
+   "items": [
+    {
+     "id": "p030",
+     "kp": [
+      "K18",
+      "K14"
+     ],
+     "en": "Quiz. A nightly job appends new policy documents to a chunk table feeding a triggered Delta Sync index. A week later, the agent still can't answer questions about the new policies. What's the most likely fix? Option A: switch to a larger language model. Option B: add an index dot sync task after the write in the same job. Option C: rebuild the agent's serving endpoint. Option D: increase the retriever's top k.",
+     "zh": "小测验。一个夜间作业把新的保单文档追加到一张文本块表里，这个表供给一个触发式 Delta Sync 索引。一周过去了，agent 仍然回答不了关于新保单的问题。最可能的修复方法是什么？选项 A：换一个更大的语言模型。选项 B：在同一个作业里，写入之后加一个 index 点 sync 任务。选项 C：重建 agent 的服务端点。选项 D：调大检索器的 top k。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K18",
+      "K14"
+     ],
+     "en": "B. A triggered index only refreshes when sync is called. Without that task, the new rows never reach the index, whatever the model or top k.",
+     "zh": "答案是 B。触发式索引只有在调用 sync 时才会刷新。没有调用这一步，新行永远进不了索引，模型再大、top k 再高都没用。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Testing the pieces, not just the whole",
+    "zh": "测试每个零件，而不只是整体"
+   },
+   "items": [
+    {
+     "id": "p032",
+     "kp": [
+      "K20"
+     ],
+     "en": "An agent can fail in many places. The retriever returns the wrong chunks. A tool throws an error or returns a bad format. The prompt loses an instruction. The language model picks the wrong tool. If you test only the final answer, you know something is wrong but not where, which makes diagnosis slow. A car mechanic doesn't just test-drive; they check the brakes, the battery and the engine separately. So test each component, then the whole.",
+     "zh": "agent 可能在很多地方出错。检索器返回了错误的块。某个工具报错，或者返回了错误的格式。提示词丢了一条指令。语言模型选错工具。如果你只测试最终答案，你只知道出了问题，却不知道问题在哪，诊断起来很慢。汽车修理工不会只去试驾一圈，他会分别检查刹车、电瓶和发动机。所以要先测试每个组件，再测试整体。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K21"
+     ],
+     "en": "Unit tests for tools and functions come first. Call the Unity Catalog function or Python tool with known inputs and assert on the output schema and values. They're fast, deterministic, and need no language model at all.",
+     "zh": "第一层是工具和函数的单元测试。用已知输入调用 Unity Catalog 函数或 Python 工具，对输出的 schema 和取值做断言。它们速度快、结果确定，而且完全不需要 LLM。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K22"
+     ],
+     "en": "Retriever tests use a fixed set of queries, each with the document ids it should find in the top k results. They measure recall at k, precision at k, and M R R, mean reciprocal rank. Changes to chunking or the embedding model are judged here first, before anything else.",
+     "zh": "检索器测试使用一组固定的查询，每个查询都标注了应该出现在前 k 个结果里的文档 ID。它们衡量 recall at k、precision at k 和 MRR，也就是平均倒数排名。分块方式或嵌入模型的改动，首先要在这一层接受评判。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K23",
+      "K59"
+     ],
+     "en": "Prompt tests render the template with sample variables and check that the required instructions and variables are present, then run a small evaluation set to confirm the output format, for example valid JSON. Keep the agent's configuration, the system prompts, names and routing instructions, in a YAML config outside the code; the course's multi-agent lab edits the supervisor's YAML, reloads it, rebuilds the supervisor, and re-runs the routing tests. And keep tool documentation current: out-of-date documentation is worse than none, because the agent follows it confidently.",
+     "zh": "提示词测试会用样例变量渲染模板，检查必需的指令和变量都在，然后跑一个小评估集，确认输出格式，比如是合法的 JSON。agent 的配置，包括系统提示词、名字和路由指令，要放在代码之外的 YAML 配置里；课程的多 agent 实验就是修改 supervisor 的 YAML，重新加载，重建 supervisor，再把路由测试重跑一遍。还要让工具文档保持最新：过时的文档比没有文档更糟，因为 agent 会非常自信地照着它做。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K24"
+     ],
+     "en": "Before deploying, a local model check catches packaging problems. mlflow dot models dot predict, or loading the logged model and calling predict, validates the logged agent and its dependencies in a clean environment. Missing packages surface here, not in production.",
+     "zh": "部署之前，做一次本地模型检查，可以抓住打包上的问题。mlflow 点 models 点 predict，或者加载已记录的模型再调用 predict，会在一个干净的环境里验证已记录的 agent 及其依赖。缺失的包会在这里暴露出来，而不是到了生产环境才发现。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K26"
+     ],
+     "en": "When something fails anyway, traces tell you where. MLflow Tracing records each span: the retrieval, the tool call, the language model call. Expanding a trace shows the span hierarchy, the language model call, then the tool calls, then the tool responses. So a failing evaluation row leads straight to the broken component.",
+     "zh": "如果还是出了错，追踪会告诉你错在哪。MLflow 追踪会记录每一个 span：检索、工具调用、语言模型调用。展开一条追踪，就能看到 span 的层级：先是语言模型调用，然后是工具调用，再是工具返回。所以一条评估失败的记录，能直接把你带到出故障的那个组件。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "The quality gate and a careful rollout",
+    "zh": "质量关卡与谨慎上线"
+   },
+   "items": [
+    {
+     "id": "p038",
+     "kp": [
+      "K25"
+     ],
+     "en": "End-to-end testing is the quality gate. Run mlflow dot genai dot evaluate on an evaluation dataset, with judges and scorers. Compare the candidate with the current production version, and promote only if it's no worse on correctness, groundedness, safety and latency.",
+     "zh": "端到端测试就是质量关卡。在评估数据集上运行 mlflow 点 genai 点 evaluate，配上评审器和评分器。把候选版本和当前的生产版本做比较，只有在正确性、有据性、安全性和延迟上都不比生产差，才推广。"
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K27"
+     ],
+     "en": "After deployment, run a smoke test against the staging endpoint, a handful of quick requests that prove it's alive and sane. Then roll out gradually, with a traffic split between versions or an alias swap, which limits the blast radius if something slipped through. Rollback is simply repointing the traffic or the alias. That only works if versions are immutable: version seven must always mean exactly the same thing.",
+     "zh": "部署之后，先对 staging 端点做一次冒烟测试，发几个快速请求，证明它活着而且正常。然后逐步上线，用版本之间的流量分配或者别名切换，万一有问题漏过去，也能控制影响范围。回滚就是把流量或别名指回去。这一切的前提是版本不可变：第 7 版必须永远代表完全相同的东西。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K58",
+      "K33"
+     ],
+     "en": "Agents registered in Unity Catalog are loaded by name and alias, for example the agent at champion. In the evaluation course, after a prompt change, you register a new version of the agent with the alias challenger, then compare challenger against champion. The course's feedback app has no agent code of its own at all: it simply loads the champion version from Unity Catalog.",
+     "zh": "注册在 Unity Catalog 里的 agent，按名称加别名来加载，比如 champion 别名对应的那个 agent。在评估课程里，改完提示词之后，你会注册一个新版本的 agent，打上 challenger 别名，然后拿 challenger 和 champion 做比较。课程里那个收集反馈的应用自己完全没有 agent 代码：它只是从 Unity Catalog 加载 champion 版本。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K19"
+     ],
+     "en": "Put it all together as a map. A pull request triggers C I tests and bundle validate. The bundle deploys to staging. In parallel, the ingest job writes chunks and calls index dot sync, and a new prompt version is registered with the staging alias. Then mlflow dot genai dot evaluate runs as the quality gate. If there's no regression, promote with bundle deploy to prod and move the production alias. If there is a regression, fix it and retry.",
+     "zh": "把这些串成一张流程。一个拉取请求触发 CI 测试和 bundle validate。bundle 部署到 staging。与此同时，接入作业写入文本块并调用 index 点 sync，一个新的提示词版本被注册并打上 staging 别名。然后 mlflow 点 genai 点 evaluate 作为质量关卡运行。如果没有出现退化，就用 bundle deploy 推广到 prod，并移动 production 别名。如果出现了退化，就修复，然后重试。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Observability is part of the pipeline",
+    "zh": "可观测性是流水线的一部分"
+   },
+   "items": [
+    {
+     "id": "p042",
+     "kp": [
+      "K43",
+      "K62"
+     ],
+     "en": "Course fifty-eight fifty-five frames the lifecycle as four stages. Deploy, with Apps and bundles. Observe, with MLflow Tracing on every request. Evaluate, with scorers attached to the experiment. And Monitor, by backfilling and running SQL over traces stored in Unity Catalog, and even rescore history with new judges. The stages are incremental and not strictly sequential: you can add tracing before deployment, attach scorers to an already-live agent, or backfill evaluation onto old traces. But the first step of any monitoring setup is making traces flow to an MLflow experiment.",
+     "zh": "课程 5855 把生命周期分成四个阶段。部署，用 Apps 和 bundle。观测，用 MLflow 追踪记录每一个请求。评估，把评分器挂到实验上。监控，对存放在 Unity Catalog 里的追踪做回填，并用 SQL 查询，甚至用新的评审器对历史重新评分。这些阶段是渐进的，不是严格按顺序的：你可以在部署之前就加上追踪，可以给一个已经上线的 agent 挂评分器，也可以对旧追踪回填评估。但任何监控设置的第一步，都是让追踪流入一个 MLflow 实验。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K50"
+     ],
+     "en": "In the demo, agent dot py gains a few lines. mlflow dot set tracking u r i to databricks, so traces go to the workspace. set experiment, with the experiment id read from an environment variable. An mlflow dot trace decorator on the function that runs the agent. And start run with nested set to true, logging parameters and artifacts for each invocation, which appear as nested runs on the experiment's Evaluation runs tab. In app dot yaml, MLFLOW EXPERIMENT ID uses value from to resolve the id from the app-experiment resource, granted Can edit.",
+     "zh": "在演示里，agent 点 py 多了几行。mlflow 点 set tracking URI 设成 databricks，让追踪写到工作区。set experiment，实验 ID 从环境变量里读。在运行 agent 的函数上加一个 mlflow 点 trace 装饰器。再用 start run 并把 nested 设为 true，为每次调用记录参数和产物，它们会作为嵌套运行出现在实验的 Evaluation runs 标签页里。在 app 点 yaml 里，MLFLOW EXPERIMENT ID 用 value from 从 app-experiment 这个资源解析出 ID，权限是 Can edit。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K51",
+      "K62"
+     ],
+     "en": "Where traces are stored matters. With Unity Catalog storage, the recommended option, traces are unlimited, governed, and have lineage, and the experiment unlocks p fifty, p ninety and p ninety-nine latency, token usage and cost charts. Plain experiment storage caps at one hundred thousand traces. With Unity Catalog storage, MLflow writes traces into four tables, and the app needs SELECT and MODIFY on them. This replaces the older trace archival job that copied traces out of the experiment. The experiment's tabs include Traces, Sessions, Judges, Datasets and Labeling sessions.",
+     "zh": "追踪存在哪里很重要。用 Unity Catalog 存储是推荐的方式，追踪数量无限，受治理，有血缘，实验还会解锁 p50、p90 和 p99 延迟、token 用量和成本图表。普通的实验存储最多只能存十万条追踪。用 Unity Catalog 存储时，MLflow 会把追踪写进四张表，应用需要这四张表上的 SELECT 和 MODIFY 权限。这取代了以前那种把追踪从实验里拷出来的追踪归档作业。实验的标签页包括 Traces、Sessions、Judges、Datasets 和标注会话。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K52"
+     ],
+     "en": "When the demo adds a tool, it creates an Mcp Server from u c function, with the catalog, the schema agent deployment, a workspace client, and a timeout of sixty seconds, and passes it to the Agent. The run function gets an mlflow dot trace decorator with a name and span type AGENT, the server is opened with async with inside each request, and the service principal needs EXECUTE on the function and SELECT on the tables it reads.",
+     "zh": "演示加工具的时候，用 McpServer 的 from UC function 方法创建服务器，传入 catalog、名为 agent deployment 的 schema、一个 workspace client，以及 60 秒的 timeout，再把它交给 Agent。运行函数加上 mlflow 点 trace 装饰器，带一个名字，span type 设为 AGENT；服务器在每个请求里用 async with 打开；服务主体需要函数上的 EXECUTE 和它读取的表上的 SELECT。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Quiz: scores dropped",
+    "zh": "小测验：分数下降了"
+   },
+   "items": [
+    {
+     "id": "p046",
+     "kp": [
+      "K57",
+      "K56"
+     ],
+     "en": "Quiz. After a release, the agent's evaluation scores dropped. What should the team do first? Option A: re-run the end-to-end evaluation until scores recover. Option B: switch to a larger model. Option C: test retriever recall at k, the tools and the prompt separately, and inspect the traces. Option D: raise max tokens.",
+     "zh": "小测验。一次发布之后，agent 的评估分数下降了。团队首先应该做什么？选项 A：反复重跑端到端评估，直到分数恢复。选项 B：换一个更大的模型。选项 C：分别测试检索器的 recall at k、各个工具和提示词，并检查追踪。选项 D：调高最大 token 数。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K57",
+      "K56"
+     ],
+     "en": "C. Testing only the final answer can't tell you whether retrieval, a tool or the prompt broke. Component tests and traces locate the regression; a bigger model or more tokens just hides it, if it helps at all.",
+     "zh": "答案是 C。只测试最终答案，没法告诉你坏的是检索、某个工具还是提示词。组件测试和追踪才能定位退化在哪；换更大的模型或者给更多 token，就算有点用，也只是把问题掩盖起来。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Why prompts need a registry",
+    "zh": "提示词为什么需要注册表"
+   },
+   "items": [
+    {
+     "id": "p048",
+     "kp": [
+      "K28"
+     ],
+     "en": "Now objective four point five point two. Prompts change behaviour as much as code does, yet they're often edited by people who don't deploy code: product owners, compliance officers, domain experts. The MLflow Prompt Registry stores prompts as Unity Catalog objects, versioned, governed, and changeable without redeploying the agent.",
+     "zh": "现在进入考点 4.5.2。提示词对行为的影响不亚于代码，可修改提示词的人往往并不部署代码：产品负责人、合规人员、领域专家。MLflow 的 Prompt Registry，也就是提示词注册表，把提示词作为 Unity Catalog 对象来保存，有版本、受治理，而且修改时不用重新部署 agent。"
+    },
+    {
+     "id": "p049",
+     "kp": [
+      "K36"
+     ],
+     "en": "The wrong answers on the exam look familiar. Hard-coding the prompt string in the agent, which means a redeploy for every change and no history. Keeping prompts in a notebook cell or a wiki. Overwriting the prompt in place. Or loading a fixed version number in production code, which brings back the redeploy problem.",
+     "zh": "考试里的错误选项看起来都很眼熟。在 agent 里硬编码提示词字符串，于是每次改动都要重新部署，也没有历史记录。把提示词放在 notebook 单元格或者 wiki 里。在原地覆盖提示词。或者在生产代码里加载一个固定的版本号，这又把重新部署的问题带回来了。"
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K37"
+     ],
+     "en": "Compare the two worlds side by side. To change the wording: a hard-coded prompt needs a code change and a redeploy; the registry needs a new version. To roll back: a hard-coded prompt means a revert and a redeploy; the registry means moving the alias back. Who may edit: with hard-coding, anyone with repo access; with the registry, whoever holds Unity Catalog permissions. And which prompt produced a given answer: with hard-coding, often unknown; with the registry, linked in the traces and evaluation runs.",
+     "zh": "把两种做法并排比较一下。要改措辞：硬编码需要改代码再重新部署；注册表只需要一个新版本。要回滚：硬编码意味着回退提交再重新部署；注册表只需要把别名移回去。谁能改：硬编码时，任何有仓库权限的人都能改；用注册表时，是持有 Unity Catalog 权限的人。某个回答是哪条提示词产生的：硬编码时常常不知道；用注册表时，它和追踪、评估运行都关联在一起。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Registering a prompt",
+    "zh": "注册一条提示词"
+   },
+   "items": [
+    {
+     "id": "p051",
+     "kp": [
+      "K29"
+     ],
+     "en": "A registered prompt has a three-level name, like any Unity Catalog object, for example prod dot claims dot answer underscore prompt. Unity Catalog schema permissions, create, execute and manage, control who may register new versions and who may read them. The catalog separates environments, just as it does for tables.",
+     "zh": "注册的提示词和任何 Unity Catalog 对象一样，有一个三级名称，比如 prod 点 claims 点 answer 下划线 prompt。Unity Catalog 的 schema 权限，也就是 create、execute 和 manage，控制谁可以注册新版本、谁可以读取。catalog 用来隔离环境，和数据表一样。"
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K30"
+     ],
+     "en": "You create it with register underscore prompt, passing a name, a template and a commit message. The first call creates version one, and each later call creates the next number. Versions are immutable. You never edit one; you register a new one. It's like a published edition of a book: you don't scribble on the printed copies, you print a second edition.",
+     "zh": "创建时用 register 下划线 prompt，传入名称、模板和一条提交说明。第一次调用生成版本 1，之后每次调用生成下一个编号。版本是不可变的。你永远不去修改一个版本，而是注册一个新的。这就像一本书的正式出版版次：你不会在印好的书上涂改，而是印第二版。"
+    },
+    {
+     "id": "p053",
+     "kp": [
+      "K31"
+     ],
+     "en": "Templates use variables written in double curly braces, such as question, filled in at runtime by calling format with question equals the user's text. Chat-style templates are a list of messages, each with a role and content. And because LangChain and LlamaIndex expect single brace variables, a helper called to single brace format converts the template for them.",
+     "zh": "模板里的变量用双花括号来写，比如 question，在运行时通过调用 format、传入用户的问题来填充。对话式模板是一个消息列表，每条消息都有 role 和 content。因为 LangChain 和 LlamaIndex 要求的是单花括号变量，所以有一个叫 to single brace format 的辅助函数，帮你把模板转换过去。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Aliases: the movable label",
+    "zh": "别名：可以移动的标签"
+   },
+   "items": [
+    {
+     "id": "p054",
+     "kp": [
+      "K32"
+     ],
+     "en": "The key idea is the alias. An alias is a movable pointer to a version. You call set underscore prompt underscore alias, with the prompt's name, the alias production, and version three. The agent never asks for a version number; it loads prompts colon, slash slash, the prompt name, at production, at runtime. Promoting a new wording, or rolling back, is just moving the alias. No code change, no redeploy. Think of the sign on a hotel's main ballroom: the event behind the door changes, but the guests just follow the sign.",
+     "zh": "核心概念是别名。别名是一个指向某个版本、可以移动的指针。你调用 set 下划线 prompt 下划线 alias，传入提示词名、别名 production 和版本 3。agent 从来不问版本号，它在运行时加载的是 prompts 冒号、两个斜杠、提示词名、艾特 production。推广一版新措辞或者回滚，都只是移动别名。不改代码，也不重新部署。想象酒店主宴会厅门口的指示牌：门后的活动换了，客人只要跟着指示牌走就行。"
+    },
+    {
+     "id": "p055",
+     "kp": [
+      "K33"
+     ],
+     "en": "Common alias names are staging and production, and champion and challenger for A B tests, where the challenger gets a slice of traffic to prove itself against the champion.",
+     "zh": "常见的别名有 staging 和 production，做 A B 测试时还有 champion 和 challenger，让 challenger 分到一部分流量，跟 champion 正面比一比。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K34"
+     ],
+     "en": "Registry prompts also give you lineage. When a traced agent loads a registered prompt, the prompt version is linked to its traces, to the logged models, and to the evaluation runs; a trace even has a Linked prompts tab. So the question which prompt produced this answer finally has an answer.",
+     "zh": "注册表里的提示词还能带来血缘。一个开启了追踪的 agent 加载注册过的提示词时，这个提示词版本就会和它的追踪、已记录的模型以及评估运行关联起来；追踪里甚至有一个 Linked prompts 标签页。于是，这个回答是哪条提示词产生的，终于有了答案。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K35"
+     ],
+     "en": "The lifecycle is a loop. Draft a new version. Evaluate the agent with the candidate prompt. Compare it with the version behind production. Then move the alias. Two more functions are worth knowing: search underscore prompts finds prompts, and delete underscore prompt underscore alias removes an alias without deleting any versions.",
+     "zh": "生命周期是一个循环。起草一个新版本。用候选提示词评估 agent。和当前 production 背后的版本比较。然后移动别名。还有两个函数值得知道：search 下划线 prompts 用来查找提示词，delete 下划线 prompt 下划线 alias 只删除别名，不删除任何版本。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "Northwind's Monday, done right",
+    "zh": "Northwind 的周一，正确的做法"
+   },
+   "items": [
+    {
+     "id": "p058",
+     "kp": [
+      "K53"
+     ],
+     "en": "Back to Northwind. Priya moves the prompt into the registry once, and from then on the agent loads it by alias. For compliance's request, she registers a new version of prod dot claims dot answer underscore prompt, with a commit message explaining that summaries must include the policy number. She points the staging alias at it. The staging agent already loads the prompt at staging, so it picks up the change with no redeploy.",
+     "zh": "回到 Northwind。Priya 先一次性把提示词搬进注册表，从此 agent 按别名加载它。针对合规的要求，她为 prod 点 claims 点 answer 下划线 prompt 注册了一个新版本，提交说明里写明摘要必须包含保单号。她把 staging 别名指向这个新版本。staging 环境的 agent 本来就按 staging 别名加载提示词，所以不用重新部署就能用上新版本。"
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K53",
+      "K25"
+     ],
+     "en": "Then she evaluates. A guideline judge checks one rule, the summary includes the policy number, and the usual scorers check correctness and groundedness, comparing the candidate with the version currently behind production. The new version passes, and compliance reads and approves the exact wording.",
+     "zh": "接着她做评估。一个准则评审器只检查一条规则：摘要里是否包含保单号；常规的评分器检查正确性和有据性，把候选版本和当前 production 背后的版本做比较。新版本通过了，合规团队也阅读并批准了具体措辞。"
+    },
+    {
+     "id": "p060",
+     "kp": [
+      "K53",
+      "K32"
+     ],
+     "en": "On Thursday, she moves the production alias to the new version. Nothing is redeployed. And if a regression appears on Friday, moving the alias back is an instant rollback, the one-click way back compliance asked for. Monday's request has become a calm, auditable, reversible change.",
+     "zh": "周四，她把 production 别名移到新版本上。什么都没有重新部署。如果周五发现退化，把别名移回去就是即时回滚，正是合规要的那个一键回退。周一的需求，变成了一次从容、可审计、可撤回的变更。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "Quiz: the quick rollback",
+    "zh": "小测验：快速回滚"
+   },
+   "items": [
+    {
+     "id": "p061",
+     "kp": [
+      "K32",
+      "K55"
+     ],
+     "en": "Quiz. A new prompt version went live through the production alias, and answers got worse. What's the fastest safe rollback? Option A: edit the current version's text back to the old wording. Option B: redeploy the agent with the old prompt hard-coded. Option C: move the production alias back to the previous version. Option D: delete the new version and its traces.",
+     "zh": "小测验。一个新的提示词版本通过 production 别名上线了，结果回答质量变差。最快又安全的回滚方式是什么？选项 A：把当前版本的文字改回旧措辞。选项 B：重新部署 agent，把旧提示词硬编码进去。选项 C：把 production 别名移回上一个版本。选项 D：删除新版本和它的追踪。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p062",
+     "kp": [
+      "K32",
+      "K55"
+     ],
+     "en": "C. Moving the alias back is instant and keeps the full history. Versions are immutable, so you never overwrite one, and a redeploy is slow and throws away the registry's benefits.",
+     "zh": "答案是 C。把别名移回去是即时的，而且完整保留了历史。版本不可变，所以你永远不会覆盖某个版本；而重新部署又慢，还丢掉了注册表的所有好处，第 3 版也好、第 4 版也好，都应该原样保留。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "Traps",
+    "zh": "常见陷阱"
+   },
+   "items": [
+    {
+     "id": "p063",
+     "kp": [
+      "K54",
+      "K55",
+      "K56"
+     ],
+     "en": "The traps. Editing a production prompt or index by hand instead of promoting through the pipeline. Overwriting a prompt version instead of registering a new one and moving the alias. Testing only the final answer, so you can't tell whether retrieval, a tool or the prompt broke.",
+     "zh": "常见陷阱。手工修改生产环境的提示词或索引，而不是通过流水线推广。覆盖一个提示词版本，而不是注册一个新版本再移动别名。只测试最终答案，结果分不清坏的是检索、某个工具还是提示词。"
+    },
+    {
+     "id": "p064",
+     "kp": [
+      "K18",
+      "K36",
+      "K10"
+     ],
+     "en": "And four more. Expecting a triggered index to pick up new rows without calling sync. Loading a fixed prompt version number in production code. Running C I with a developer's personal access token instead of a service principal. And believing bundle deploy alone pushes your latest source code.",
+     "zh": "还有四个。以为触发式索引不调用 sync 也能拿到新行，其实没有调用就不会更新。在生产代码里加载固定的提示词版本号，这和硬编码一样麻烦。用开发者的个人访问令牌跑 CI，而不是用服务主体。以为光执行 bundle deploy 就能把最新的源代码推上去。"
+    }
+   ]
+  },
+  {
+   "id": "ch18",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p065",
+     "kp": [
+      "K04",
+      "K12"
+     ],
+     "en": "One. Define everything as code with Declarative Automation Bundles, deploy the same code to dev, staging and prod, and promote, don't rebuild.",
+     "zh": "第一，用 Declarative Automation Bundles 把一切都定义成代码，把同一份代码部署到 dev、staging 和 prod：只推广，不重建。"
+    },
+    {
+     "id": "p066",
+     "kp": [
+      "K14",
+      "K17"
+     ],
+     "en": "Two. A triggered index needs index dot sync after each write; a new chunking strategy or embedding model needs a new index, built alongside.",
+     "zh": "第二，触发式索引在每次写入之后都需要 index 点 sync；新的分块策略或嵌入模型需要一个新索引，在旧索引旁边并行建好。"
+    },
+    {
+     "id": "p067",
+     "kp": [
+      "K20",
+      "K25"
+     ],
+     "en": "Three. Test each component, then gate the whole with mlflow dot genai dot evaluate against production.",
+     "zh": "第三，先测试每个组件，再用 mlflow 点 genai 点 evaluate 对照生产版本给整体把关。"
+    },
+    {
+     "id": "p068",
+     "kp": [
+      "K30",
+      "K32"
+     ],
+     "en": "Four. Prompts are immutable versions in the Prompt Registry; the agent loads them by alias, at production, so promotion and rollback are alias moves.",
+     "zh": "第四，提示词是 Prompt Registry 里不可变的版本；agent 按别名加载，艾特 production，所以推广和回滚都只是移动别名。"
+    },
+    {
+     "id": "p069",
+     "kp": [
+      "K41",
+      "K42"
+     ],
+     "en": "Five. For apps, bundle deploy manages resources and apps deploy pushes code, and configuration arrives as environment variables.",
+     "zh": "第五，对于应用，bundle deploy 管资源，apps deploy 推代码，配置以环境变量的形式到达。"
+    }
+   ]
+  },
+  {
+   "id": "ch19",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课预告"
+   },
+   "items": [
+    {
+     "id": "p070",
+     "kp": [
+      "K53"
+     ],
+     "en": "Northwind's pipeline now ships changes safely. But a safe pipeline can still ship an unsafe agent: one that leaks a customer's personal data into a summary, obeys a malicious instruction hidden in a claim note, or learns from documents it had no licence to use. Next, in lesson five point one, governance: masking as a guardrail that still meets a performance goal, guardrails against malicious user input, legal and licensing requirements for data sources, and what to do when a source contains problematic text.",
+     "zh": "Northwind 的流水线现在能安全地发布变更了。可是，一条安全的流水线，照样可能发布一个不安全的 agent：它可能把客户的个人数据泄露进摘要里，可能听从藏在理赔备注里的恶意指令，也可能用了它根本没有授权使用的文档。下一课，第 5.1 课，讲治理：既能保护数据、又能满足性能目标的脱敏护栏，防御恶意用户输入的护栏，数据来源的法律和许可要求，以及当数据源里有问题文本时该怎么办。"
+    }
+   ]
+  }
+ ]
+}

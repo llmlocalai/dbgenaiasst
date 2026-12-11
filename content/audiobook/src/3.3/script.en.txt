@@ -1,0 +1,225 @@
+== ch00 | Lesson 3.3. Selecting LLMs and embedding models
+
+[p001 K01 K02 K03 K04]
+Lesson three point three. Selecting language models and embedding models.
+
+[p002 K27]
+A bank in Hong Kong, call it Lantau Bank, is building a support agent for its staff. It must answer in English and in Traditional Chinese. The source material is policy manuals whose sections run to about three thousand tokens each. The agent calls account lookup tools. It must respond within three seconds. And regulators insist that customer data never leaves the bank's Databricks workspace.
+
+[p003 K27]
+The team ran an experiment with four candidate models. Model A scored the best correctness, zero point nine one, but its ninety-fifth percentile latency was five point two seconds. Model B scored zero point eight eight at two point one seconds. Model C was lightning fast at zero point nine seconds but scored only zero point seven nine. And Model D topped a public benchmark, but its model card showed a C C BY N C licence. Which one would you pick? By the end of this episode, the answer will feel obvious, and so will the reasoning behind it.
+
+== ch01 | Where this lesson fits on the exam
+
+[p004 K01 K02 K03 K04]
+This lesson sits in the Application Development domain and covers four objectives. Objective three point three point one: select the best language model based on the attributes of the application to be developed. Objective three point three point two: select an embedding model context length based on source documents, expected queries, and optimization strategy. Objective three point three point three: select a model from a model hub or marketplace based on model metadata and model cards. Objective three point three point four: select the best model for a task based on common metrics generated in experiments.
+
+== ch02 | There is no best model
+
+[p005 K05]
+Here's the mindset for the whole lesson. There is no single best model. There's only the best model for these requirements. Choosing a model is like hiring. You don't hire the most decorated candidate in the world; you hire the person who meets the job's requirements at a salary you can afford. So list the application's attributes, filter the candidates, and pick the smallest model that meets the quality bar on your own evaluation set. Bigger is not the exam's default answer.
+
+[p006 K06]
+First attribute: the task and its quality bar. Complex reasoning, tool calling and multi-step agents need a frontier-class model. Classification, extraction, or short summaries can often use a small, cheap model. And check capabilities, not just scores. If your design needs the model to call tools, it must support function or tool calling. If your code parses its answer, it should support structured output. An agent built on a model that can't call tools is a manager who can't use the phone.
+
+[p007 K07]
+Second: context length. Everything has to fit in the window at once: the instructions, the k retrieved chunks, the conversation history, the tool results, plus the answer the model will write. Long documents or long conversations need a long-context model. But a bigger window costs more per call and can dilute attention, the way a reader handed a thousand pages skims rather than studies.
+
+[p008 K08]
+Third: latency. Interactive chat needs a fast time to first token and good throughput, because people watch the screen and wait. A batch job overnight doesn't care about the first token; it cares about tokens per hour. Smaller models and provisioned throughput both reduce latency.
+
+[p009 K09]
+Fourth: cost. On pay-per-token, it's the price per input and output token. On provisioned throughput, it's an hourly cost for reserved capacity. Either way, multiply by the expected volume. A model that costs a fraction of a cent more per call can cost a fortune at a million calls a day.
+
+[p010 K10]
+Fifth: languages and domain. Does it handle multilingual input? Code? Medical or legal terminology? Sixth: licence and data governance. Is commercial use allowed? Is data allowed to leave the region or the platform? Open-weights models can be served inside Databricks, so data stays put. External models send your data to a third party. For Lantau Bank, that rule alone shapes the shortlist.
+
+[p011 K11]
+Seventh: customisation. If you plan to fine-tune, the base model has to be one you're allowed and able to fine-tune, and the result has to be served with provisioned throughput.
+
+== ch03 | Where models live on Databricks
+
+[p012 K12]
+On Databricks there are four homes for a language model. The first is the Foundation Model A P Is on pay-per-token: shared endpoints for popular hosted models. They're quick to start and suit variable traffic, like a taxi you hail when you need it. But they're shared capacity, and you can't put your own fine-tuned model there.
+
+[p013 K12]
+The second is provisioned throughput: dedicated, reserved capacity, more like leasing your own car. You pay for it whether you drive or not, but it's there when you need it. It's required for fine-tuned models, and it's how you get guaranteed performance for production service level agreements.
+
+[p014 K12]
+The third is external models. Model Serving and Unity Gateway route your requests to third-party providers such as OpenAI, Anthropic or Google, with the A P I keys stored in secrets. You get central governance, but the data does leave for the provider. The fourth is custom models, for example specialised open models from the Databricks Marketplace or the Hugging Face Hub, registered in Unity Catalog and served on Model Serving.
+
+[p015 K11 K12]
+If an exam question says a team fine-tuned a model and asks how to serve it, the answer is provisioned throughput, never the shared pay-per-token endpoints.
+
+== ch04 | Reading a model card
+
+[p016 K03 K13]
+When you browse a model hub or the Marketplace, every model comes with model cards, the nutrition label of a model. Read them before you commit. A card tells you the intended use and the out-of-scope uses. The licence. The training data and its cut-off date. The supported languages. The context window. The parameter count. Benchmark results. Known limitations and bias. And safety evaluations.
+
+[p017 K13]
+The licence line deserves special attention. C C BY N C means non-commercial use only. A card that says research use only means the same for practical purposes. A model with an excellent benchmark but a non-commercial licence fails a commercial product requirement, full stop. That's like finding the perfect apartment and then reading that the lease forbids you from living there.
+
+[p018 K13 K27]
+So Lantau Bank's Model D is out before any metric is read. It topped the benchmark, but its licence rules it out for a commercial bank.
+
+== ch05 | Quiz: research use only
+
+[p019 K29]
+Quiz. A model from the hub tops a benchmark, but its card lists research use only. The product is commercial. What should the engineer do? Option A: use it anyway. Option B: select another model whose licence permits commercial use. Option C: fine-tune it first. Option D: hide it behind Unity Gateway.
+
+[pause 5]
+
+[p020 K29]
+B, select another model. Licence terms in the model card are a hard constraint. Fine-tuning doesn't change the licence, and a gateway governs traffic, not legal rights.
+
+== ch06 | Recap: choosing a language model
+
+[p021 K05 K06 K12 K13]
+Recap. List the attributes: task, context, latency, cost, languages, licence and customisation. Agents need tool calling and structured output. Pay-per-token for a quick start and variable traffic. Provisioned throughput for fine-tuned models and guaranteed performance. External models through Unity Gateway with keys in secrets. And read the model card, especially the licence.
+
+== ch07 | How embeddings work
+
+[p022 K20]
+Now the second kind of model: the embedding model. It's what turns text into numbers so that search can work by meaning. The course puts it beautifully: meaning becomes position. Imagine a giant map where every sentence gets a pin. Cozy apartment near the park and comfortable flat close to green space share almost no words, but their pins land right next to each other. Cat and dog sit close; car sits far away. Words about animals form one neighbourhood, words about royalty like king and queen another, and vehicles a third.
+
+[p023 K17 K20]
+Every piece of text, short or long, becomes a fixed-length list of numbers, often one thousand twenty-four of them. Those are the dimensions. More dimensions can capture more nuance, but each vector then costs more storage and more search time.
+
+[p024 K20]
+At query time, the question, say, is it pet-friendly? is embedded with the same model, and the index looks for the nearest pins. Checking every pin would be slow, so A I Search uses approximate nearest neighbour search, with an algorithm called H N S W, which is like asking for directions from neighbourhood to street to house rather than knocking on every door. The top results come back ranked by similarity score, for example zero point nine four for the best chunk and zero point eight seven for the next. And because A I Search is built into the platform, it's integrated with the same governance as everything else.
+
+[p025 K21]
+How do you measure nearest? The distance metric should match how the embedding model was trained. Cosine similarity, which compares the angle between two vectors, is the default for most text, and ranks by the smallest angle. Euclidean distance, called L two, and inner product are also available. Inner product ranks the same way as cosine only when the vectors are normalized, meaning they all have the same length.
+
+[p026 K21]
+A I Search turns an L two distance into a score with the formula one over one plus the distance squared, which ranks the same as cosine for normalized vectors. And in Lakebase, where search runs on Postgres with pgvector, you pick an operator class for the index, such as vector i p ops for inner product.
+
+[p027 K14]
+The most important rule: the same embedding model must embed both the chunks and the queries. The pins have to live on one map, one shared vector space. Use two different models and it's like measuring one city in miles and another in kilometres, then comparing addresses. Nothing matches well. A managed-embedding index handles this for you. And if you ever change the embedding model, that means re-embedding the whole corpus. A different model with the same number of dimensions is still a different map.
+
+== ch08 | Quiz: the new query model
+
+[p028 K14]
+Quiz. A team switched the model that embeds incoming queries to a newer one, but left the document index as it was. Recall collapsed. Why? Option A: the new model has a different number of dimensions, so a model with the same number of dimensions would have been fine. Option B: query and index embeddings must come from the same model to share one vector space. Option C: the index should rank by vector magnitude. Option D: only exact nearest neighbour search works with new models.
+
+[pause 5]
+
+[p029 K14]
+B. Matching dimensions isn't enough; the two models place meaning differently. Magnitude ranking and exact search are distractors from the course quiz. Re-embed the documents with the new model, or go back to the old one for queries.
+
+== ch09 | Embedding context length
+
+[p030 K02 K15]
+Objective three point three point two zooms in on one attribute, and it's the most tested one: the embedding model's context length, its maximum input tokens. Text beyond the limit is silently truncated before embedding. No error, no warning. It simply never becomes part of the vector, so it can never be found. It's like a filing clerk who reads only the first page of every report before filing it under a topic.
+
+[p031 K15]
+Many embedding models take about five hundred twelve tokens. So chunks must fit within the window. Choose the context length from three inputs. First, the source documents. If the natural unit is a long section that must stay together, you need a long-context embedder, for example G T E large E N, hosted as databricks dash gte dash large dash en, with eight thousand one hundred ninety-two tokens. Or you must chunk smaller. Short FAQ entries fit any model, for example B G E large E N, with five hundred twelve tokens.
+
+[p032 K15]
+Second, the expected queries. Queries are usually short, so they rarely drive the limit. But if users have pasted long error logs or whole documents as their question, the limit applies to the query too. Third, the optimization strategy. Smaller chunks with a five hundred twelve token model give more precise matches and cheaper embedding. Longer chunks with an eight thousand token model keep more context, but blur the vector, because one pin has to stand for many ideas. Parent-document retrieval offers a middle path: embed small and return big.
+
+[p033 K16]
+Language and domain matter for embedders too. An English-only embedder performs poorly on Chinese or Spanish content; choose a multilingual embedder for a multilingual corpus. And domain-specific models, for code or biomedical text, can beat general ones in their field.
+
+[p034 K18]
+For a shortlist, the M T E B leaderboard on Hugging Face ranks embedding models by task, such as retrieval and clustering. It's a useful starting point, like restaurant reviews. But always confirm on your own evaluation set, because your documents are not the benchmark's documents.
+
+[p035 K19]
+Hosting and compatibility close the list. Databricks-hosted embedding endpoints work with managed embeddings in a Delta Sync index, where Databricks computes the vectors for you. Any other model can be served on Model Serving, or used to compute your own self-managed embedding column. The course lists the hosted endpoints you can pick: G T E large, B G E large, and Qwen three embedding zero point six B, or an external embedding model of your own. Some features accept only specific embedders. Knowledge Assistant, for example, supports G T E large, B G E large and qwen three embedding zero point six B for its index sources.
+
+[p036 K22]
+The exam phrases these as patterns. Documents are long technical sections, and the team wants fewer, larger chunks: choose a long-context embedder. Queries in Japanese against Japanese manuals: choose a multilingual embedder. Switching the embedder: re-embed into a new index.
+
+[p037 K16 K15 K27]
+For Lantau Bank, the embedder must be multilingual to handle Traditional Chinese, and its context must cover three thousand token policy sections. If no suitable model is long enough, chunk smaller and use parent-document retrieval to hand the full section to the language model.
+
+== ch10 | Quiz: eighteen hundred tokens
+
+[p038 K29]
+Quiz. Chunks are about eighteen hundred tokens, and the index uses a five hundred twelve token embedder. What should change? Option A: use a long-context embedder, or chunk smaller, then re-embed. Option B: increase top k. Option C: use a bigger language model. Option D: raise the temperature.
+
+[pause 5]
+
+[p039 K29]
+A. Text beyond five hundred twelve tokens is truncated and never searchable, so more than two thirds of every chunk is invisible. Top k, the language model and temperature all act after retrieval and can't recover what was never embedded.
+
+== ch11 | Recap: embedding models
+
+[p040 K14 K15 K16 K17 K18]
+Recap. Meaning becomes position. Use the same embedder for chunks and queries, and re-embed if you change it. Context length must cover the chunk: B G E large at five hundred twelve, G T E large at eight thousand one hundred ninety-two. Multilingual corpora need a multilingual embedder. Dimensions trade nuance for cost. Check M T E B, then confirm on your own data.
+
+== ch12 | Choosing from experiment metrics
+
+[p041 K04 K23]
+Objective three point three point four. When several models meet the requirements on paper, stop debating and run an experiment. Use the same evaluation dataset, the same prompt, and the same retrieval for every candidate. Log each candidate as its own MLflow run, and compare them side by side in the MLflow U I. It's a fair race only if everyone runs the same track.
+
+[p042 K24]
+You'll meet several families of metrics in exam tables. Quality judges from M L flow genai: Correctness, Relevance To Query, Retrieval Groundedness, also called faithfulness, Safety, and the Guidelines pass rate. Higher is better for all of them.
+
+[p043 K24]
+Reference-based text metrics compare the output with a reference answer. ROUGE measures overlap and is common for summarisation. BLEU is the classic for translation. Exact match and F one suit extraction and short answers. They're useful when outputs have a clear reference.
+
+[p044 K24]
+Perplexity measures how surprised a model is by a piece of text. Lower is better; it means the model predicts the text well. But it's a language modelling metric, not a direct measure of answer quality. A toxicity score should also be lower. And then the operational metrics: latency at the median and at p ninety-five, time to first token, tokens per second, input and output tokens per request, and cost per thousand requests.
+
+[p045 K25]
+How do you decide? First apply the hard constraints: latency under two seconds, cost under budget, the licence, a safety threshold. Those are pass or fail gates, like the height limit on a roller coaster. Then, among the survivors, pick the best quality. Exam distractors love two mistakes: picking the model with the single best quality score even though it breaks the latency or cost limit, and picking the cheapest model even though it fails the quality bar. If two models tie on quality, choose the cheaper or faster one.
+
+[p046 K25]
+Also check variance across categories. A model that's great on average but fails a critical category, for example it refuses every billing question, may be unacceptable. An average can hide a hole.
+
+[p047 K26]
+The same discipline applies elsewhere. Compare embedding models on recall at k and end-to-end correctness. And when you're tempted by fine-tuning, the fine-tuned model must beat a well-prompted base model by enough to justify the cost of provisioned throughput.
+
+[p048 K27]
+Now Lantau Bank's choice is easy. Model D is out on its licence. Model A has the best correctness but breaks the three-second limit, so it's out. Models B and C both meet latency, and Model B clears the quality bar by a wide margin, so Model B wins, after confirming it supports tool calling for the account lookups. They serve an open-weights model inside Databricks rather than an external one, so the data stays in the workspace, and pair it with a multilingual embedder.
+
+== ch13 | Quiz: constraints first
+
+[p049 K29]
+Quiz. Requirements: p ninety-five latency under two seconds, and correctness of at least zero point eight five. Results: Model A, zero point nine three at three point four seconds. Model B, zero point eight seven at one point six seconds. Model C, zero point eight zero at zero point seven seconds. Which model? Option A: Model A. Option B: Model B. Option C: Model C. Option D: none of them.
+
+[pause 5]
+
+[p050 K29]
+B. Model A breaks the latency limit, Model C misses the quality bar, and only Model B meets both.
+
+== ch14 | Quiz: the fine-tuned model
+
+[p051 K29]
+Quiz. A team fine-tuned a model and wants to serve it on Databricks. Which option is required? Option A: Foundation Model A P I pay-per-token. Option B: a provisioned throughput endpoint. Option C: the A I Playground. Option D: a Genie space.
+
+[pause 5]
+
+[p052 K29]
+B, a provisioned throughput endpoint. Fine-tuned models are served on dedicated capacity, not on the shared pay-per-token endpoints.
+
+== ch15 | Traps
+
+[p053 K28]
+The traps. Choosing the model with the top quality score even though it breaks the latency or cost limit. Ignoring a model card's non-commercial licence or its out-of-scope uses. Using an English-only embedder for multilingual documents. Embedding queries with a different model than the chunks.
+
+[p054 K28]
+And three more. Choosing a five hundred twelve token embedder for two thousand token chunks. Serving a fine-tuned model on pay-per-token endpoints; it needs provisioned throughput. And treating low perplexity as proof of correct answers.
+
+== ch16 | If you remember only five things
+
+[p055 K05]
+One. There's no best model, only the best model for these requirements. Pick the smallest one that clears your quality bar.
+
+[p056 K12]
+Two. Pay-per-token to start and for variable traffic; provisioned throughput for fine-tuned models and guaranteed performance; external models through Unity Gateway when you accept the data leaving.
+
+[p057 K13]
+Three. Read the model card. A non-commercial licence ends the conversation for a commercial product.
+
+[p058 K14 K15]
+Four. Same embedder for chunks and queries, and the embedder's context length must cover the chunk, or the tail is silently truncated.
+
+[p059 K25]
+Five. Hard constraints first, then the best quality among the survivors.
+
+== ch17 | What's next
+
+[p060 K27]
+Lantau Bank's agent now runs on a model it may legally use, within three seconds, in two languages. Next, in lesson three point four, we judge the answers themselves: how to spot quality and safety problems by reading responses, how to put guardrails around a model, and how evaluation before launch differs from monitoring after it.

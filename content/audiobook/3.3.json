@@ -1,0 +1,684 @@
+{
+ "id": "3.3",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 3.3. Selecting LLMs and embedding models",
+    "zh": "第 3.3 课 选择语言模型和嵌入模型"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02",
+      "K03",
+      "K04"
+     ],
+     "en": "Lesson three point three. Selecting language models and embedding models.",
+     "zh": "第 3.3 课，选择语言模型和嵌入模型。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K27"
+     ],
+     "en": "A bank in Hong Kong, call it Lantau Bank, is building a support agent for its staff. It must answer in English and in Traditional Chinese. The source material is policy manuals whose sections run to about three thousand tokens each. The agent calls account lookup tools. It must respond within three seconds. And regulators insist that customer data never leaves the bank's Databricks workspace.",
+     "zh": "香港有一家银行，我们叫它 Lantau 银行。它要给员工做一个支持 agent，必须能用英文和繁体中文回答。资料来源是政策手册，每一节大约 3000 个 token。这个 agent 要调用账户查询工具，必须在 3 秒内响应。监管还要求，客户数据绝不能离开银行的 Databricks 工作区。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K27"
+     ],
+     "en": "The team ran an experiment with four candidate models. Model A scored the best correctness, zero point nine one, but its ninety-fifth percentile latency was five point two seconds. Model B scored zero point eight eight at two point one seconds. Model C was lightning fast at zero point nine seconds but scored only zero point seven nine. And Model D topped a public benchmark, but its model card showed a C C BY N C licence. Which one would you pick? By the end of this episode, the answer will feel obvious, and so will the reasoning behind it.",
+     "zh": "团队拿四个候选模型做了实验。模型 A 正确率最高，零点九一，但 p95 延迟是五点二秒。模型 B 正确率零点八八，延迟二点一秒。模型 C 快如闪电，零点九秒，但正确率只有零点七九。模型 D 在公开基准上排第一，可它的模型卡片上写着 CC BY-NC 许可。你会选哪一个？听完这一集，答案会显而易见，背后的道理也一样。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "这一课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02",
+      "K03",
+      "K04"
+     ],
+     "en": "This lesson sits in the Application Development domain and covers four objectives. Objective three point three point one: select the best language model based on the attributes of the application to be developed. Objective three point three point two: select an embedding model context length based on source documents, expected queries, and optimization strategy. Objective three point three point three: select a model from a model hub or marketplace based on model metadata and model cards. Objective three point three point four: select the best model for a task based on common metrics generated in experiments.",
+     "zh": "这一课属于应用开发领域，覆盖四个考点。考点 3.3.1：根据要开发的应用的属性，选择最合适的语言模型。考点 3.3.2：根据源文档、预期的查询和优化策略，选择嵌入模型的上下文长度。考点 3.3.3：根据模型元数据和模型卡片，从模型中心或 Marketplace 里为任务选择模型。考点 3.3.4：根据实验产生的常见指标，为任务选出最好的模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "There is no best model",
+    "zh": "没有最好的模型"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K05"
+     ],
+     "en": "Here's the mindset for the whole lesson. There is no single best model. There's only the best model for these requirements. Choosing a model is like hiring. You don't hire the most decorated candidate in the world; you hire the person who meets the job's requirements at a salary you can afford. So list the application's attributes, filter the candidates, and pick the smallest model that meets the quality bar on your own evaluation set. Bigger is not the exam's default answer.",
+     "zh": "先定下整节课的心态：没有绝对最好的模型，只有最符合这些需求的模型。选模型就像招聘。你不会去招全世界履历最耀眼的人，而是招一个满足岗位要求、薪水你也付得起的人。所以，先列出应用的属性，筛掉不合格的候选，再在你自己的评估集上，挑出达到质量门槛的最小的模型。越大越好，并不是考试的默认答案。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K06"
+     ],
+     "en": "First attribute: the task and its quality bar. Complex reasoning, tool calling and multi-step agents need a frontier-class model. Classification, extraction, or short summaries can often use a small, cheap model. And check capabilities, not just scores. If your design needs the model to call tools, it must support function or tool calling. If your code parses its answer, it should support structured output. An agent built on a model that can't call tools is a manager who can't use the phone.",
+     "zh": "第一个属性：任务和质量门槛。复杂推理、工具调用、多步骤 agent，需要前沿级别的模型；分类、信息抽取、简短摘要，通常用一个小而便宜的模型就够了。还要检查能力，而不只是分数。如果设计里要模型调用工具，它就必须支持函数调用或工具调用；如果你的代码要解析它的回答，它最好支持结构化输出。一个不会调用工具的模型做 agent，就像一个不会打电话的经理。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K07"
+     ],
+     "en": "Second: context length. Everything has to fit in the window at once: the instructions, the k retrieved chunks, the conversation history, the tool results, plus the answer the model will write. Long documents or long conversations need a long-context model. But a bigger window costs more per call and can dilute attention, the way a reader handed a thousand pages skims rather than studies.",
+     "zh": "第二个：上下文长度。所有东西必须同时装进窗口：指令、检索到的 k 个文本块、对话历史、工具结果，再加上回答本身。长文档或长对话需要长上下文模型。但窗口越大，每次调用越贵，还可能稀释注意力，就像把一千页材料塞给一个读者，他只会扫读，不会细读。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K08"
+     ],
+     "en": "Third: latency. Interactive chat needs a fast time to first token and good throughput, because people watch the screen and wait. A batch job overnight doesn't care about the first token; it cares about tokens per hour. Smaller models and provisioned throughput both reduce latency.",
+     "zh": "第三个：延迟。交互式聊天要求首个 token 来得快、吞吐量要好，因为用户正盯着屏幕等。夜里跑的批处理任务不在乎首个 token，它在乎的是每小时能处理多少 token。更小的模型和预置吞吐量都能降低延迟。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K09"
+     ],
+     "en": "Fourth: cost. On pay-per-token, it's the price per input and output token. On provisioned throughput, it's an hourly cost for reserved capacity. Either way, multiply by the expected volume. A model that costs a fraction of a cent more per call can cost a fortune at a million calls a day.",
+     "zh": "第四个：成本。按 token 付费时，看的是每个输入和输出 token 的单价；用预置吞吐量时，是按小时计费的预留容量。不管哪种，都要乘以预期的调用量。每次调用只贵一点点的模型，一天一百万次调用下来，就是一大笔钱。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K10"
+     ],
+     "en": "Fifth: languages and domain. Does it handle multilingual input? Code? Medical or legal terminology? Sixth: licence and data governance. Is commercial use allowed? Is data allowed to leave the region or the platform? Open-weights models can be served inside Databricks, so data stays put. External models send your data to a third party. For Lantau Bank, that rule alone shapes the shortlist.",
+     "zh": "第五个：语言和领域。能不能处理多语言输入？代码？医疗或法律术语？第六个：许可和数据治理。允许商业用途吗？数据能不能离开所在地区或者平台？开放权重的模型可以在 Databricks 内部提供服务，数据不出门；外部模型则会把你的数据发给第三方。对 Lantau 银行来说，光这一条就决定了候选名单的样子。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K11"
+     ],
+     "en": "Seventh: customisation. If you plan to fine-tune, the base model has to be one you're allowed and able to fine-tune, and the result has to be served with provisioned throughput.",
+     "zh": "第七个：定制。如果你打算微调，基础模型必须是你被允许、也有能力微调的，而且微调后的模型必须用预置吞吐量来提供服务。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Where models live on Databricks",
+    "zh": "模型在 Databricks 上住在哪里"
+   },
+   "items": [
+    {
+     "id": "p012",
+     "kp": [
+      "K12"
+     ],
+     "en": "On Databricks there are four homes for a language model. The first is the Foundation Model A P Is on pay-per-token: shared endpoints for popular hosted models. They're quick to start and suit variable traffic, like a taxi you hail when you need it. But they're shared capacity, and you can't put your own fine-tuned model there.",
+     "zh": "在 Databricks 上，语言模型有四个家。第一个是按 token 付费的 Foundation Model API：热门托管模型的共享端点，上手快，适合流量起伏不定的场景，就像需要时随手拦的出租车。但它是共享容量，你自己微调的模型放不上去。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K12"
+     ],
+     "en": "The second is provisioned throughput: dedicated, reserved capacity, more like leasing your own car. You pay for it whether you drive or not, but it's there when you need it. It's required for fine-tuned models, and it's how you get guaranteed performance for production service level agreements.",
+     "zh": "第二个是预置吞吐量：专属的、预留的容量，更像长租一辆自己的车。开不开都得付钱，但需要的时候它一定在。微调后的模型必须用它，生产环境要保证服务等级协议、要有性能保证，也靠它。"
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K12"
+     ],
+     "en": "The third is external models. Model Serving and Unity Gateway route your requests to third-party providers such as OpenAI, Anthropic or Google, with the A P I keys stored in secrets. You get central governance, but the data does leave for the provider. The fourth is custom models, for example specialised open models from the Databricks Marketplace or the Hugging Face Hub, registered in Unity Catalog and served on Model Serving.",
+     "zh": "第三个是外部模型。Model Serving 和 Unity Gateway 把请求路由到 OpenAI、Anthropic、Google 等第三方供应商，API 密钥存放在 secrets 里。你得到了集中治理，但数据确实会离开，交给供应商。第四个是自定义模型，比如来自 Databricks Marketplace 或 Hugging Face Hub 的专用开放模型，注册到 Unity Catalog，再在 Model Serving 上提供服务。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K11",
+      "K12"
+     ],
+     "en": "If an exam question says a team fine-tuned a model and asks how to serve it, the answer is provisioned throughput, never the shared pay-per-token endpoints.",
+     "zh": "如果考题说团队微调了一个模型，问该怎么部署，答案是预置吞吐量，绝不是共享的按 token 付费端点。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Reading a model card",
+    "zh": "读懂模型卡片"
+   },
+   "items": [
+    {
+     "id": "p016",
+     "kp": [
+      "K03",
+      "K13"
+     ],
+     "en": "When you browse a model hub or the Marketplace, every model comes with model cards, the nutrition label of a model. Read them before you commit. A card tells you the intended use and the out-of-scope uses. The licence. The training data and its cut-off date. The supported languages. The context window. The parameter count. Benchmark results. Known limitations and bias. And safety evaluations.",
+     "zh": "在模型中心或 Marketplace 里浏览时，每个模型都附带模型卡片，相当于模型的营养成分表。下决定之前一定要读。卡片会告诉你：预期用途，以及不适用的用途；许可；训练数据和截止日期；支持的语言；上下文窗口；参数量；基准测试结果；已知的局限和偏见；以及安全评估。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K13"
+     ],
+     "en": "The licence line deserves special attention. C C BY N C means non-commercial use only. A card that says research use only means the same for practical purposes. A model with an excellent benchmark but a non-commercial licence fails a commercial product requirement, full stop. That's like finding the perfect apartment and then reading that the lease forbids you from living there.",
+     "zh": "许可这一行要特别留意。CC BY-NC 的意思是只允许非商业使用。卡片上写着仅限研究使用，实际效果也一样。一个基准成绩出色、却是非商业许可的模型，在商业产品的要求面前直接出局，没有商量余地。这就像找到一套完美的公寓，结果租约上写着不许你住进去。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K13",
+      "K27"
+     ],
+     "en": "So Lantau Bank's Model D is out before any metric is read. It topped the benchmark, but its licence rules it out for a commercial bank.",
+     "zh": "所以 Lantau 银行的模型 D，还没看任何指标就已经出局了。它在基准上排第一，但它的许可让它没法用于一家商业银行。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Quiz: research use only",
+    "zh": "小测验：仅限研究使用"
+   },
+   "items": [
+    {
+     "id": "p019",
+     "kp": [
+      "K29"
+     ],
+     "en": "Quiz. A model from the hub tops a benchmark, but its card lists research use only. The product is commercial. What should the engineer do? Option A: use it anyway. Option B: select another model whose licence permits commercial use. Option C: fine-tune it first. Option D: hide it behind Unity Gateway.",
+     "zh": "小测验。模型中心里有个模型在基准上排第一，但卡片上写着仅限研究使用，而产品是商业性质的。工程师该怎么办？选项 A：照用不误。选项 B：换一个许可允许商业使用的模型。选项 C：先微调它。选项 D：把它藏在 Unity Gateway 后面。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K29"
+     ],
+     "en": "B, select another model. Licence terms in the model card are a hard constraint. Fine-tuning doesn't change the licence, and a gateway governs traffic, not legal rights.",
+     "zh": "答案是 B，换一个模型。模型卡片上的许可条款是硬约束。微调改变不了许可，网关管的是流量，管不了法律上的权利。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Recap: choosing a language model",
+    "zh": "小结：选择语言模型"
+   },
+   "items": [
+    {
+     "id": "p021",
+     "kp": [
+      "K05",
+      "K06",
+      "K12",
+      "K13"
+     ],
+     "en": "Recap. List the attributes: task, context, latency, cost, languages, licence and customisation. Agents need tool calling and structured output. Pay-per-token for a quick start and variable traffic. Provisioned throughput for fine-tuned models and guaranteed performance. External models through Unity Gateway with keys in secrets. And read the model card, especially the licence.",
+     "zh": "小结。列出属性：任务、上下文、延迟、成本、语言、许可和定制。agent 需要工具调用和结构化输出。快速起步、流量起伏用按 token 付费；微调模型和性能保证用预置吞吐量；外部模型经过 Unity Gateway，密钥放在 secrets 里。还有，一定要读模型卡片，尤其是许可。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "How embeddings work",
+    "zh": "嵌入是怎么工作的"
+   },
+   "items": [
+    {
+     "id": "p022",
+     "kp": [
+      "K20"
+     ],
+     "en": "Now the second kind of model: the embedding model. It's what turns text into numbers so that search can work by meaning. The course puts it beautifully: meaning becomes position. Imagine a giant map where every sentence gets a pin. Cozy apartment near the park and comfortable flat close to green space share almost no words, but their pins land right next to each other. Cat and dog sit close; car sits far away. Words about animals form one neighbourhood, words about royalty like king and queen another, and vehicles a third.",
+     "zh": "现在说第二类模型：嵌入模型。它负责把文字变成数字，让搜索可以按含义来进行。课程里有一句话说得特别好：含义变成了位置。想象一张巨大的地图，每个句子都插上一根图钉。“公园旁边的舒适的公寓”和“靠近绿地的惬意住所”几乎没有一个字相同，但它们的图钉紧挨在一起。猫和狗挨得很近，汽车离得很远。关于动物的词聚成一个街区，关于皇室的词，比如国王、王后，聚成另一个，交通工具又是一个。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K17",
+      "K20"
+     ],
+     "en": "Every piece of text, short or long, becomes a fixed-length list of numbers, often one thousand twenty-four of them. Those are the dimensions. More dimensions can capture more nuance, but each vector then costs more storage and more search time.",
+     "zh": "每一段文字，不管长短，都会变成一个固定长度的数字列表，常见的是 1024 个数字，这就是维度。维度越多，能捕捉的细微差别越多，但每个向量占用的存储和搜索时间也越多。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K20"
+     ],
+     "en": "At query time, the question, say, is it pet-friendly? is embedded with the same model, and the index looks for the nearest pins. Checking every pin would be slow, so A I Search uses approximate nearest neighbour search, with an algorithm called H N S W, which is like asking for directions from neighbourhood to street to house rather than knocking on every door. The top results come back ranked by similarity score, for example zero point nine four for the best chunk and zero point eight seven for the next. And because A I Search is built into the platform, it's integrated with the same governance as everything else.",
+     "zh": "查询时，用户的问题，比如“可以带宠物吗”，会用同一个模型做嵌入，然后在索引里找最近的图钉。逐个检查每根图钉太慢了，所以 AI Search 用的是近似最近邻搜索，算法叫 HNSW，就像问路时先问街区、再问街道、再问门牌，而不是挨家挨户敲门。最靠前的结果按相似度分数排好序返回，比如最好的块零点九四，第二名零点八七。而且 AI Search 是平台内置的，和其他一切共享同一套治理。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K21"
+     ],
+     "en": "How do you measure nearest? The distance metric should match how the embedding model was trained. Cosine similarity, which compares the angle between two vectors, is the default for most text, and ranks by the smallest angle. Euclidean distance, called L two, and inner product are also available. Inner product ranks the same way as cosine only when the vectors are normalized, meaning they all have the same length.",
+     "zh": "“最近”怎么衡量？距离度量要和嵌入模型训练时用的方式一致。余弦相似度比较两个向量之间的夹角，按夹角最小来排序，是大多数文本的默认选择。另外还有欧氏距离，也叫 L2，以及内积。只有当向量都做了归一化，也就是长度都一样时，内积的排序才和余弦一致。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K21"
+     ],
+     "en": "A I Search turns an L two distance into a score with the formula one over one plus the distance squared, which ranks the same as cosine for normalized vectors. And in Lakebase, where search runs on Postgres with pgvector, you pick an operator class for the index, such as vector i p ops for inner product.",
+     "zh": "AI Search 会把 L2 距离换算成一个分数，公式是 1 除以 1 加距离的平方，对于归一化的向量，它的排序和余弦完全相同。而在 Lakebase 里，搜索跑在带 pgvector 的 Postgres 上，你要为索引选一个运算符类，比如做内积用的 vector ip ops。"
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K14"
+     ],
+     "en": "The most important rule: the same embedding model must embed both the chunks and the queries. The pins have to live on one map, one shared vector space. Use two different models and it's like measuring one city in miles and another in kilometres, then comparing addresses. Nothing matches well. A managed-embedding index handles this for you. And if you ever change the embedding model, that means re-embedding the whole corpus. A different model with the same number of dimensions is still a different map.",
+     "zh": "最重要的一条规则：文本块和查询必须用同一个模型来做嵌入。图钉必须插在同一张地图上，也就是同一个向量空间。用两个不同的模型，就像一座城市用英里量、另一座用公里量，然后去比门牌号，什么都对不上。托管嵌入的索引会帮你保证这一点。如果你换了嵌入模型，就意味着整个语料都要重新嵌入。哪怕新模型和旧模型维度相同，它也是另一张地图。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "Quiz: the new query model",
+    "zh": "小测验：换了查询模型"
+   },
+   "items": [
+    {
+     "id": "p028",
+     "kp": [
+      "K14"
+     ],
+     "en": "Quiz. A team switched the model that embeds incoming queries to a newer one, but left the document index as it was. Recall collapsed. Why? Option A: the new model has a different number of dimensions, so a model with the same number of dimensions would have been fine. Option B: query and index embeddings must come from the same model to share one vector space. Option C: the index should rank by vector magnitude. Option D: only exact nearest neighbour search works with new models.",
+     "zh": "小测验。团队把负责给查询做嵌入的模型换成了一个新模型，文档索引却原封不动，结果召回率暴跌。为什么？选项 A：新模型的维度不同，只要维度相同就没问题。选项 B：查询和索引的嵌入必须来自同一个模型，才能处于同一个向量空间。选项 C：索引应该按向量的长度排序。选项 D：新模型只能用精确最近邻搜索。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K14"
+     ],
+     "en": "B. Matching dimensions isn't enough; the two models place meaning differently. Magnitude ranking and exact search are distractors from the course quiz. Re-embed the documents with the new model, or go back to the old one for queries.",
+     "zh": "答案是 B。维度相同是不够的，两个模型摆放含义的方式不一样。按长度排序和只能精确搜索，都是课程测验里的干扰项。解决办法是用新模型把文档重新嵌入，或者查询端换回旧模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "Embedding context length",
+    "zh": "嵌入模型的上下文长度"
+   },
+   "items": [
+    {
+     "id": "p030",
+     "kp": [
+      "K02",
+      "K15"
+     ],
+     "en": "Objective three point three point two zooms in on one attribute, and it's the most tested one: the embedding model's context length, its maximum input tokens. Text beyond the limit is silently truncated before embedding. No error, no warning. It simply never becomes part of the vector, so it can never be found. It's like a filing clerk who reads only the first page of every report before filing it under a topic.",
+     "zh": "考点 3.3.2 聚焦在一个属性上，也是考得最多的一个：嵌入模型的上下文长度，也就是最大输入 token 数。超出上限的文字，在嵌入之前会被静默截断。没有报错，没有警告，它就是不会进入向量，所以永远搜不到。就像一个档案员，每份报告只读第一页，就把它归了档。"
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K15"
+     ],
+     "en": "Many embedding models take about five hundred twelve tokens. So chunks must fit within the window. Choose the context length from three inputs. First, the source documents. If the natural unit is a long section that must stay together, you need a long-context embedder, for example G T E large E N, hosted as databricks dash gte dash large dash en, with eight thousand one hundred ninety-two tokens. Or you must chunk smaller. Short FAQ entries fit any model, for example B G E large E N, with five hundred twelve tokens.",
+     "zh": "很多嵌入模型的上限大约是 512 个 token，所以文本块必须装得进这个窗口。上下文长度要根据三个因素来选。第一，源文档。如果天然的单位是一整节必须放在一起的长内容，就需要长上下文的嵌入模型，比如 gte-large-en，在 Databricks 上的端点叫 databricks 横杠 gte 横杠 large 横杠 en，上限 8192 个 token；要么就把块切小。简短的常见问题条目，任何模型都装得下，比如 bge-large-en，上限 512 个 token。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K15"
+     ],
+     "en": "Second, the expected queries. Queries are usually short, so they rarely drive the limit. But if users have pasted long error logs or whole documents as their question, the limit applies to the query too. Third, the optimization strategy. Smaller chunks with a five hundred twelve token model give more precise matches and cheaper embedding. Longer chunks with an eight thousand token model keep more context, but blur the vector, because one pin has to stand for many ideas. Parent-document retrieval offers a middle path: embed small and return big.",
+     "zh": "第二，预期的查询。查询通常很短，很少会成为限制。但如果用户粘贴了长长的错误日志或整篇文档来提问，这个上限对查询同样适用。第三，优化策略。用 512 token 的模型配小块，匹配更精确，嵌入也更便宜；用 8 千 token 的模型配大块，保留更多上下文，但向量会变得模糊，因为一根图钉要代表好多个意思。父文档检索提供了一条中间路线：小块嵌入，大块返回。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K16"
+     ],
+     "en": "Language and domain matter for embedders too. An English-only embedder performs poorly on Chinese or Spanish content; choose a multilingual embedder for a multilingual corpus. And domain-specific models, for code or biomedical text, can beat general ones in their field.",
+     "zh": "嵌入模型同样要看语言和领域。只支持英文的嵌入模型，处理中文或西班牙文内容效果很差；多语言的语料，就要选多语言嵌入模型。代码、生物医学这类领域专用模型，在各自领域里可能胜过通用模型。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K18"
+     ],
+     "en": "For a shortlist, the M T E B leaderboard on Hugging Face ranks embedding models by task, such as retrieval and clustering. It's a useful starting point, like restaurant reviews. But always confirm on your own evaluation set, because your documents are not the benchmark's documents.",
+     "zh": "做候选名单时，可以参考 Hugging Face 上的 MTEB 排行榜，它按任务给嵌入模型排名，比如检索、聚类。这是个不错的起点，就像餐厅点评。但一定要在自己的评估集上验证，因为你的文档不是基准测试的文档。"
+    },
+    {
+     "id": "p035",
+     "kp": [
+      "K19"
+     ],
+     "en": "Hosting and compatibility close the list. Databricks-hosted embedding endpoints work with managed embeddings in a Delta Sync index, where Databricks computes the vectors for you. Any other model can be served on Model Serving, or used to compute your own self-managed embedding column. The course lists the hosted endpoints you can pick: G T E large, B G E large, and Qwen three embedding zero point six B, or an external embedding model of your own. Some features accept only specific embedders. Knowledge Assistant, for example, supports G T E large, B G E large and qwen three embedding zero point six B for its index sources.",
+     "zh": "最后是托管方式和兼容性。Databricks 托管的嵌入端点可以配合 Delta Sync 索引里的托管嵌入，由 Databricks 替你计算向量。其他任何模型，都可以在 Model Serving 上提供服务，或者用来计算你自己的自管理嵌入列。课程列出的托管端点有：gte large、bge large，以及 qwen3 embedding 零点六 B，或者你自己的外部嵌入模型。有些功能只接受特定的嵌入模型，比如 Knowledge Assistant 的索引来源，只支持 gte large、bge large 和 qwen3 embedding 零点六 B。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K22"
+     ],
+     "en": "The exam phrases these as patterns. Documents are long technical sections, and the team wants fewer, larger chunks: choose a long-context embedder. Queries in Japanese against Japanese manuals: choose a multilingual embedder. Switching the embedder: re-embed into a new index.",
+     "zh": "考试会把这些写成固定套路。文档是很长的技术章节，团队想要更少、更大的块：选长上下文嵌入模型。用日语查询日语手册：选多语言嵌入模型。更换嵌入模型：重新嵌入到一个新索引里。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K16",
+      "K15",
+      "K27"
+     ],
+     "en": "For Lantau Bank, the embedder must be multilingual to handle Traditional Chinese, and its context must cover three thousand token policy sections. If no suitable model is long enough, chunk smaller and use parent-document retrieval to hand the full section to the language model.",
+     "zh": "对 Lantau 银行来说，嵌入模型必须支持多语言，才能处理繁体中文，上下文还要能覆盖 3000 token 的政策章节。如果找不到足够长的合适模型，就把块切小，再用父文档检索把完整章节交给语言模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch10",
+   "title": {
+    "en": "Quiz: eighteen hundred tokens",
+    "zh": "小测验：1800 个 token"
+   },
+   "items": [
+    {
+     "id": "p038",
+     "kp": [
+      "K29"
+     ],
+     "en": "Quiz. Chunks are about eighteen hundred tokens, and the index uses a five hundred twelve token embedder. What should change? Option A: use a long-context embedder, or chunk smaller, then re-embed. Option B: increase top k. Option C: use a bigger language model. Option D: raise the temperature.",
+     "zh": "小测验。文本块大约 1800 个 token，索引用的是 512 token 的嵌入模型。应该改什么？选项 A：换长上下文的嵌入模型，或者把块切小，然后重新嵌入。选项 B：调大 top k。选项 C：换更大的语言模型。选项 D：调高温度。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p039",
+     "kp": [
+      "K29"
+     ],
+     "en": "A. Text beyond five hundred twelve tokens is truncated and never searchable, so more than two thirds of every chunk is invisible. Top k, the language model and temperature all act after retrieval and can't recover what was never embedded.",
+     "zh": "答案是 A。超出 512 个 token 的文字会被截断，永远搜不到，也就是说每个块有三分之二以上是隐形的。top k、语言模型和温度都在检索之后起作用，找不回从来没被嵌入的东西。"
+    }
+   ]
+  },
+  {
+   "id": "ch11",
+   "title": {
+    "en": "Recap: embedding models",
+    "zh": "小结：嵌入模型"
+   },
+   "items": [
+    {
+     "id": "p040",
+     "kp": [
+      "K14",
+      "K15",
+      "K16",
+      "K17",
+      "K18"
+     ],
+     "en": "Recap. Meaning becomes position. Use the same embedder for chunks and queries, and re-embed if you change it. Context length must cover the chunk: B G E large at five hundred twelve, G T E large at eight thousand one hundred ninety-two. Multilingual corpora need a multilingual embedder. Dimensions trade nuance for cost. Check M T E B, then confirm on your own data.",
+     "zh": "小结。含义变成了位置。文本块和查询用同一个嵌入模型，换了模型就要重新嵌入。上下文长度要能覆盖整个块：bge large 是 512，gte large 是 8192。多语言语料需要多语言嵌入模型。维度是在细微程度和成本之间做取舍。先看 MTEB，再在自己的评估集上确认。"
+    }
+   ]
+  },
+  {
+   "id": "ch12",
+   "title": {
+    "en": "Choosing from experiment metrics",
+    "zh": "用实验指标做选择"
+   },
+   "items": [
+    {
+     "id": "p041",
+     "kp": [
+      "K04",
+      "K23"
+     ],
+     "en": "Objective three point three point four. When several models meet the requirements on paper, stop debating and run an experiment. Use the same evaluation dataset, the same prompt, and the same retrieval for every candidate. Log each candidate as its own MLflow run, and compare them side by side in the MLflow U I. It's a fair race only if everyone runs the same track.",
+     "zh": "考点 3.3.4。当几个模型在纸面上都满足要求时，就别争了，做实验。每个候选都用同一个评估数据集、同一个提示词、同一套检索。每个候选记录成一个独立的 MLflow run，然后在 MLflow 界面里并排比较。只有大家跑在同一条赛道上，比赛才公平。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K24"
+     ],
+     "en": "You'll meet several families of metrics in exam tables. Quality judges from M L flow genai: Correctness, Relevance To Query, Retrieval Groundedness, also called faithfulness, Safety, and the Guidelines pass rate. Higher is better for all of them.",
+     "zh": "考题表格里会出现几类指标。第一类是 mlflow genai 的质量评审器：Correctness、RelevanceToQuery、RetrievalGroundedness，也叫忠实度，Safety，以及 Guidelines 通过率。这些都是越高越好。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K24"
+     ],
+     "en": "Reference-based text metrics compare the output with a reference answer. ROUGE measures overlap and is common for summarisation. BLEU is the classic for translation. Exact match and F one suit extraction and short answers. They're useful when outputs have a clear reference.",
+     "zh": "第二类是基于参考答案的文本指标，拿输出和参考答案做比较。ROUGE 衡量重叠程度，常用于摘要；BLEU 是翻译的经典指标；精确匹配和 F1 适合信息抽取和简短回答。当输出有明确的参考答案时，它们很有用。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K24"
+     ],
+     "en": "Perplexity measures how surprised a model is by a piece of text. Lower is better; it means the model predicts the text well. But it's a language modelling metric, not a direct measure of answer quality. A toxicity score should also be lower. And then the operational metrics: latency at the median and at p ninety-five, time to first token, tokens per second, input and output tokens per request, and cost per thousand requests.",
+     "zh": "困惑度衡量的是一段文字让模型有多“意外”。越低越好，说明模型对这段文字预测得好。但它是语言建模的指标，不能直接衡量回答质量。毒性分数也是越低越好。然后是运维指标：中位数延迟和 p95 延迟、首个 token 时间、每秒 token 数、每次请求的输入输出 token 数，以及每千次请求的成本。"
+    },
+    {
+     "id": "p045",
+     "kp": [
+      "K25"
+     ],
+     "en": "How do you decide? First apply the hard constraints: latency under two seconds, cost under budget, the licence, a safety threshold. Those are pass or fail gates, like the height limit on a roller coaster. Then, among the survivors, pick the best quality. Exam distractors love two mistakes: picking the model with the single best quality score even though it breaks the latency or cost limit, and picking the cheapest model even though it fails the quality bar. If two models tie on quality, choose the cheaper or faster one.",
+     "zh": "怎么做决定？先套用硬约束：延迟低于两秒、成本在预算内、许可、安全阈值。这些是过或不过的关卡，就像过山车入口的身高线。然后，在剩下的模型里挑质量最好的。考试的干扰项最爱两种错误：挑了质量分最高、却突破延迟或成本上限的模型；或者挑了最便宜、却达不到质量门槛的模型。如果两个模型质量打平，就选更便宜或更快的那个。"
+    },
+    {
+     "id": "p046",
+     "kp": [
+      "K25"
+     ],
+     "en": "Also check variance across categories. A model that's great on average but fails a critical category, for example it refuses every billing question, may be unacceptable. An average can hide a hole.",
+     "zh": "还要检查不同类别之间的波动。一个平均分很好、却在某个关键类别上翻车的模型，比如所有账单问题它都拒绝回答，可能就是不可接受的。平均数会掩盖漏洞。"
+    },
+    {
+     "id": "p047",
+     "kp": [
+      "K26"
+     ],
+     "en": "The same discipline applies elsewhere. Compare embedding models on recall at k and end-to-end correctness. And when you're tempted by fine-tuning, the fine-tuned model must beat a well-prompted base model by enough to justify the cost of provisioned throughput.",
+     "zh": "同样的纪律也适用于别处。比较嵌入模型，看召回率和端到端的正确率。想做微调时，微调后的模型必须比一个提示词写得好的基础模型强出足够多，才值得付预置吞吐量的成本。"
+    },
+    {
+     "id": "p048",
+     "kp": [
+      "K27"
+     ],
+     "en": "Now Lantau Bank's choice is easy. Model D is out on its licence. Model A has the best correctness but breaks the three-second limit, so it's out. Models B and C both meet latency, and Model B clears the quality bar by a wide margin, so Model B wins, after confirming it supports tool calling for the account lookups. They serve an open-weights model inside Databricks rather than an external one, so the data stays in the workspace, and pair it with a multilingual embedder.",
+     "zh": "现在 Lantau 银行的选择就很简单了。模型 D 因为许可出局。模型 A 正确率最高，但突破了 3 秒的上限，也出局。模型 B 和模型 C 都满足延迟要求，而模型 B 以明显优势跨过了质量门槛，所以模型 B 胜出，前提是确认它支持账户查询所需的工具调用。他们在 Databricks 内部部署一个开放权重的模型，而不是外部模型，这样数据就留在工作区里，再配上一个多语言嵌入模型。"
+    }
+   ]
+  },
+  {
+   "id": "ch13",
+   "title": {
+    "en": "Quiz: constraints first",
+    "zh": "小测验：先看约束"
+   },
+   "items": [
+    {
+     "id": "p049",
+     "kp": [
+      "K29"
+     ],
+     "en": "Quiz. Requirements: p ninety-five latency under two seconds, and correctness of at least zero point eight five. Results: Model A, zero point nine three at three point four seconds. Model B, zero point eight seven at one point six seconds. Model C, zero point eight zero at zero point seven seconds. Which model? Option A: Model A. Option B: Model B. Option C: Model C. Option D: none of them.",
+     "zh": "小测验。要求是：p95 延迟低于两秒，正确率至少零点八五。结果：模型 A 零点九三，三点四秒；模型 B 零点八七，一点六秒；模型 C 零点八零，零点七秒。选哪个？选项 A：模型 A。选项 B：模型 B。选项 C：模型 C。选项 D：都不选。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p050",
+     "kp": [
+      "K29"
+     ],
+     "en": "B. Model A breaks the latency limit, Model C misses the quality bar, and only Model B meets both.",
+     "zh": "答案是 B。模型 A 突破了延迟上限，模型 C 没达到质量门槛，只有模型 B 两条都满足。"
+    }
+   ]
+  },
+  {
+   "id": "ch14",
+   "title": {
+    "en": "Quiz: the fine-tuned model",
+    "zh": "小测验：微调后的模型"
+   },
+   "items": [
+    {
+     "id": "p051",
+     "kp": [
+      "K29"
+     ],
+     "en": "Quiz. A team fine-tuned a model and wants to serve it on Databricks. Which option is required? Option A: Foundation Model A P I pay-per-token. Option B: a provisioned throughput endpoint. Option C: the A I Playground. Option D: a Genie space.",
+     "zh": "小测验。一个团队微调了一个模型，想在 Databricks 上提供服务。必须用哪种方式？选项 A：按 token 付费的 Foundation Model API。选项 B：预置吞吐量端点。选项 C：AI Playground。选项 D：Genie space。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p052",
+     "kp": [
+      "K29"
+     ],
+     "en": "B, a provisioned throughput endpoint. Fine-tuned models are served on dedicated capacity, not on the shared pay-per-token endpoints.",
+     "zh": "答案是 B，预置吞吐量端点。微调后的模型要放在专属容量上提供服务，而不是共享的按 token 付费端点。"
+    }
+   ]
+  },
+  {
+   "id": "ch15",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p053",
+     "kp": [
+      "K28"
+     ],
+     "en": "The traps. Choosing the model with the top quality score even though it breaks the latency or cost limit. Ignoring a model card's non-commercial licence or its out-of-scope uses. Using an English-only embedder for multilingual documents. Embedding queries with a different model than the chunks.",
+     "zh": "陷阱如下。挑了质量分最高的模型，却突破了延迟或成本上限。忽视了模型卡片上的非商业许可或不适用的用途。多语言文档用了只支持英文的嵌入模型。查询和文本块用了不同的嵌入模型。"
+    },
+    {
+     "id": "p054",
+     "kp": [
+      "K28"
+     ],
+     "en": "And three more. Choosing a five hundred twelve token embedder for two thousand token chunks. Serving a fine-tuned model on pay-per-token endpoints; it needs provisioned throughput. And treating low perplexity as proof of correct answers.",
+     "zh": "还有三个。2000 token 的文本块配了 512 token 的嵌入模型。把微调后的模型放在按 token 付费的端点上，它需要的是预置吞吐量。以及把困惑度低当成回答正确的证明。"
+    }
+   ]
+  },
+  {
+   "id": "ch16",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p055",
+     "kp": [
+      "K05"
+     ],
+     "en": "One. There's no best model, only the best model for these requirements. Pick the smallest one that clears your quality bar.",
+     "zh": "第一，没有最好的模型，只有最符合这些需求的模型。挑一个能跨过质量门槛的最小的模型。"
+    },
+    {
+     "id": "p056",
+     "kp": [
+      "K12"
+     ],
+     "en": "Two. Pay-per-token to start and for variable traffic; provisioned throughput for fine-tuned models and guaranteed performance; external models through Unity Gateway when you accept the data leaving.",
+     "zh": "第二，起步和流量起伏用按 token 付费；微调模型和性能保证用预置吞吐量；能接受数据外流时，通过 Unity Gateway 使用外部模型。"
+    },
+    {
+     "id": "p057",
+     "kp": [
+      "K13"
+     ],
+     "en": "Three. Read the model card. A non-commercial licence ends the conversation for a commercial product.",
+     "zh": "第三，读模型卡片。对商业产品来说，非商业许可一票否决。"
+    },
+    {
+     "id": "p058",
+     "kp": [
+      "K14",
+      "K15"
+     ],
+     "en": "Four. Same embedder for chunks and queries, and the embedder's context length must cover the chunk, or the tail is silently truncated.",
+     "zh": "第四，文本块和查询用同一个嵌入模型，而且嵌入模型的上下文长度必须覆盖整个块，否则后半部分会被静默截断。"
+    },
+    {
+     "id": "p059",
+     "kp": [
+      "K25"
+     ],
+     "en": "Five. Hard constraints first, then the best quality among the survivors.",
+     "zh": "第五，先过硬约束，再在剩下的模型里挑质量最好的。"
+    }
+   ]
+  },
+  {
+   "id": "ch17",
+   "title": {
+    "en": "What's next",
+    "zh": "下一课"
+   },
+   "items": [
+    {
+     "id": "p060",
+     "kp": [
+      "K27"
+     ],
+     "en": "Lantau Bank's agent now runs on a model it may legally use, within three seconds, in two languages. Next, in lesson three point four, we judge the answers themselves: how to spot quality and safety problems by reading responses, how to put guardrails around a model, and how evaluation before launch differs from monitoring after it.",
+     "zh": "现在，Lantau 银行的 agent 跑在一个合法可用的模型上，3 秒内响应，支持两种语言。下一课，第 3.4 课，我们来审视回答本身：怎样通过阅读回答发现质量和安全问题，怎样给模型加上护栏，以及上线前的评估和上线后的监控有什么不同。"
+    }
+   ]
+  }
+ ]
+}

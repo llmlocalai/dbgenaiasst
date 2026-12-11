@@ -1,0 +1,475 @@
+{
+ "id": "2.3",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Lesson 2.3. Retrieval evaluation and re-ranking",
+    "zh": "第 2.3 课：检索评估与重排序"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "Lesson two point three. Retrieval evaluation and re-ranking.",
+     "zh": "第 2.3 课：检索评估与重排序。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K24"
+     ],
+     "en": "An aerospace supplier, call it Meridian Aerostructures, builds an assistant for its engineers. They type questions like, what's the torque spec for fastener A X dash seven seven three one dash B? On the team's evaluation set, the assistant gets sixty-two percent of answers right. Management asks the obvious question: is it the model, the documents, or the search? Nobody can say. Three teams propose three fixes: a bigger model, re-chunking everything, and buying more GPUs.",
+     "zh": "有一家航空零部件供应商，我们叫它 Meridian Aerostructures，为工程师做了一个助手。工程师会问这样的问题：“紧固件 AX 7731 B 的扭矩规格是多少？”在团队的评估集上，助手答对了百分之六十二。管理层问了一个再自然不过的问题：问题出在模型、文档，还是搜索？没人说得上来。三个团队提了三个方案：换更大的模型、把所有东西重新切块、再多买些 GPU。"
+    },
+    {
+     "id": "p003",
+     "kp": [
+      "K03"
+     ],
+     "en": "All three would have wasted weeks. The real answer was hiding in a handful of retrieval metrics that nobody had computed. If the retriever doesn't return the right chunks, the language model can't give the right answer. So this lesson is about measuring retrieval on its own, reading those numbers like a doctor reads a blood test, and using a re-ranker to fix the order in which candidates reach the prompt.",
+     "zh": "这三个方案都会白白浪费好几周。真正的答案，藏在几个根本没人算过的检索指标里。如果检索器没返回正确的文本块，语言模型就不可能给出正确的答案。所以本课讲的是：单独衡量检索，像医生看验血报告一样解读这些数字，并用重排序器来修正候选结果进入提示的顺序。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "Where this lesson fits on the exam",
+    "zh": "本课在考试中的位置"
+   },
+   "items": [
+    {
+     "id": "p004",
+     "kp": [
+      "K01",
+      "K02"
+     ],
+     "en": "This lesson covers two objectives in the Data Preparation domain. Objective two point three point one asks you to use tools and metrics to evaluate retrieval performance. Objective two point three point two asks you to explain the role of re-ranking in the information retrieval process.",
+     "zh": "本课覆盖数据准备领域的两个考试目标。目标 2.3.1：使用工具和指标评估检索效果。目标 2.3.2：解释重排序在信息检索过程中的作用。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Measure retrieval separately",
+    "zh": "把检索单独拿出来衡量"
+   },
+   "items": [
+    {
+     "id": "p005",
+     "kp": [
+      "K03"
+     ],
+     "en": "A RAG failure has two possible origins. Either the retriever missed the evidence, or the generator misused it. It's like a wrong verdict in court: either the detective never found the key evidence, or the jury ignored it. You can't fix the case until you know which. So evaluate retrieval and generation separately, and fix the stage that actually failed.",
+     "zh": "RAG 出错有两个可能的源头：要么检索器漏掉了证据，要么生成器用错了证据。这就像法庭上的一桩错判：要么是侦探根本没找到关键证据，要么是陪审团无视了它。不弄清是哪一种，这个案子就没法纠正。所以要把检索器和生成器分开评估，去修真正出错的那一环。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K04"
+     ],
+     "en": "The classic approach uses labeled data. Build an evaluation set of questions, and for each question record the ids of the chunks or documents that contain the answer. That's the ground truth. Then run the retriever, and compare its top k list against those expected ids.",
+     "zh": "经典做法是使用带标注的数据。建一个由问题组成的评估集，每个问题都记下包含答案的文本块或文档的 ID，这就是标准答案。然后运行检索器，把它返回的前 k 个结果和这些预期的 ID 进行比较。"
+    },
+    {
+     "id": "p007",
+     "kp": [
+      "K05",
+      "K06"
+     ],
+     "en": "Five ranking metrics come from that comparison. Precision at k: of the k chunks retrieved, what fraction are relevant? Low precision means noise in the prompt. Recall at k: of all the relevant chunks, what fraction made it into the top k? Low recall means the evidence never reaches the language model at all. For RAG, recall is usually the most important retrieval metric, because evidence that wasn't retrieved can never be recovered later in the pipeline.",
+     "zh": "从这种比较中，可以得出五个排序指标。precision at k：检索到的 k 个块里，相关的占多少比例？精确率低，意味着提示里有噪声。recall at k：所有相关的块里，有多少进入了前 k？召回率低，意味着证据根本到不了语言模型手里。对 RAG 来说，召回率通常是最重要的检索指标，因为没被检索到的证据，在流水线后面的任何环节都再也补不回来。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K05",
+      "K06"
+     ],
+     "en": "A fishing analogy helps. Precision asks, of the fish in your net, how many are the kind you wanted? Recall asks, of all the fish you wanted in the lake, how many ended up in your net? A tiny net can have perfect precision and terrible recall.",
+     "zh": "打个钓鱼的比方。精确率问的是：你网里的鱼，有多少是你想要的那种？召回率问的是：湖里你想要的鱼，有多少进了你的网？一张很小的网，可以精确率满分，召回率却糟糕透顶。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K07",
+      "K08",
+      "K09"
+     ],
+     "en": "Hit rate at k is simpler: the share of questions with at least one relevant chunk somewhere in the top k. Mean reciprocal rank, M R R, averages one over the rank of the first relevant chunk. If the right chunk is first, the score is one; if it's fifth, one fifth. It rewards putting the right chunk first. And N D C G at k is a rank-weighted score that handles graded relevance, where some chunks are more relevant than others, again rewarding relevant chunks near the top.",
+     "zh": "hit rate at k 更简单：在前 k 个结果里至少有一个相关块的问题，占多大比例。平均倒数排名，也就是 MRR，是对第一个相关块的排名取几分之一，再求平均。正确的块排第一，得分就是 1；排第五，就是五分之一。它奖励把正确的块排在第一。NDCG at k 是一个按排名加权的分数，能处理分级相关性，也就是有些块比另一些更相关的情况，同样奖励把相关的块排在前面。"
+    },
+    {
+     "id": "p010",
+     "kp": [
+      "K10"
+     ],
+     "en": "In MLflow, you can evaluate a retriever with built-in retrieval metrics, precision at k, recall at k, and n d c g at k, as long as you supply the expected document ids. And when the agent runs with tracing, retriever spans, the spans of type RETRIEVER, record exactly which chunks were returned for each question, so you can inspect a failure chunk by chunk.",
+     "zh": "在 MLflow 里，只要提供预期的文档 ID，就能用内置的检索指标来评估检索器，包括 precision at k、recall at k 和 ndcg at k。而当 agent 开着追踪运行时，类型为 RETRIEVER 的 span 会准确记录每个问题返回了哪些块，让你可以一个块一个块地排查失败原因。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K11"
+     ],
+     "en": "What if you don't have labels yet? MLflow's G E N A I evaluate offers LLM judges that read the trace. Retrieval relevance asks, is each retrieved chunk relevant to the question? It needs no ground truth. Retrieval sufficiency asks, do the retrieved chunks contain everything needed for the expected answer? That one needs expected facts or an expected response. And retrieval groundedness asks, is the final answer supported by the retrieved chunks? That's really a check on the generator.",
+     "zh": "如果还没有标注数据怎么办？MLflow 的 genai evaluate 提供了会读取 trace 的 LLM 评审。RetrievalRelevance 问的是：检索到的每个块，和问题相关吗？它不需要标准答案。RetrievalSufficiency 问的是：检索到的块，是否包含了预期答案所需的全部内容？这个需要预期事实或预期回答。RetrievalGroundedness 问的是：最终答案是否有检索到的块作为依据？这其实是在检查生成器。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K12"
+     ],
+     "en": "Now use the metrics as diagnostics. Low recall points to chunking, the embedding model, missing sources, or over-restrictive filters. Good recall but poor M R R points to ranking: the evidence is there but buried, so add hybrid search or a re-ranker. Good retrieval but unsupported answers points to the prompt or the L L M. And whenever you compare variants, chunk size, embedding model, k, hybrid on or off, use the same evaluation set every time, and track the variants as MLflow runs, so the comparison is fair.",
+     "zh": "接下来，把这些指标当成诊断工具。召回率低，指向切块、嵌入模型、缺失的源文档，或者过于严格的筛选条件。召回率不错但 MRR 差，指向排序问题：证据在里面，只是被埋住了，所以要加混合搜索或重排序器。检索没问题、回答却没有依据，指向的是提示或 LLM。每次比较不同变体，比如块大小、嵌入模型、k 值、混合搜索开或关，都要用同一个评估集，并把每个变体记录为一次 MLflow run，这样比较才公平。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K26",
+      "K11"
+     ],
+     "en": "Let's check that it stuck. A team has no labeled relevant ids yet, but wants to know if retrieved chunks relate to user questions. Which tool fits? Option A: recall at k. Option B: the retrieval relevance judge in MLflow G E N A I evaluate. Option C: the retrieval sufficiency judge. Option D: N D C G at k.",
+     "zh": "我们来检验一下。一个团队还没有标注好的相关 ID，但想知道检索到的块和用户问题是否相关。哪个工具合适？选项 A：recall at k。选项 B：MLflow genai evaluate 里的 RetrievalRelevance 评审。选项 C：RetrievalSufficiency 评审。选项 D：NDCG at k。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p014",
+     "kp": [
+      "K26",
+      "K11",
+      "K04"
+     ],
+     "en": "The answer is B. Retrieval relevance judges each chunk against the question with no ground truth. Recall and N D C G need labeled ids, and retrieval sufficiency needs expected facts.",
+     "zh": "答案是 B。RetrievalRelevance 不需要标准答案，就能拿每个块和问题对照着评判。召回率和 NDCG 需要标注好的 ID，RetrievalSufficiency 需要预期事实。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "How search finds candidates: vectors, keywords, and fusion",
+    "zh": "搜索如何找出候选：向量、关键词与融合"
+   },
+   "items": [
+    {
+     "id": "p015",
+     "kp": [
+      "K19"
+     ],
+     "en": "Before we fix ranking, let's be clear on how candidates are found. Vector search, which the course calls semantic search, finds the stored embeddings most similar in meaning to the query, the closest vectors by cosine similarity or another distance, and returns their chunks, ranked. An embedding stores meaning as a position, in a space of hundreds or thousands of dimensions. That's why vector search can match with zero shared words. Laptop won't power on matches machine is dead, no lights.",
+     "zh": "在修排序之前，先弄清候选结果是怎么找出来的。向量搜索，课程里也叫语义搜索，会找出和查询在意思上最相似的那些已存储的嵌入，也就是按余弦相似度或其他距离最接近的向量，再按排名返回它们对应的文本块。嵌入把意思存成一个位置，位于一个几百维甚至数千维的空间里。所以向量搜索在两句话没有一个相同的词时，也能匹配上。“笔记本开不了机”能匹配到“机器彻底没反应，灯都不亮”。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K19"
+     ],
+     "en": "Two technical details from the course. AI Search scores L two distance as one over one plus the distance squared, which produces the same ranking as cosine similarity on normalized vectors. And exact nearest-neighbor search, comparing the query to every row in the table, is accurate but far too slow in production, which is why indexes use approximate nearest neighbors.",
+     "zh": "课程里还有两个技术细节。AI Search 把 L2 距离换算成分数的方式，是用 1 除以 1 加上距离的平方；在归一化的向量上，这和余弦相似度给出的排序完全相同。另外，精确最近邻搜索要拿查询和表里的每一行逐一比较，虽然准确，但在生产环境里慢得没法用，所以索引用的是近似最近邻。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K20"
+     ],
+     "en": "Keyword search, using the B M twenty-five algorithm, ranks exact-term matches. It's best for names, codes, SKUs, and error strings, where the precise wording matters. Its score combines three factors. Term frequency: the more often a term appears in a document, the more relevant. Inverse document frequency: rare terms across the corpus weigh more than common ones, so a part number counts for more than the word the. And length normalization, so long documents don't win just by being long.",
+     "zh": "关键词搜索用的是 BM25 算法，它给精确匹配的词打分排序，最适合人名、编码、SKU 和报错字符串这类措辞至关重要的场景。它的分数综合了三个因素。词频：一个词在文档里出现得越多，越相关。逆文档频率：在整个语料库里越罕见的词，权重越高，所以一个零件号比“的”字重要得多。还有长度归一化，免得长文档光靠篇幅长就占便宜。"
+    },
+    {
+     "id": "p018",
+     "kp": [
+      "K21",
+      "K17"
+     ],
+     "en": "Hybrid search runs both and merges the two ranked lists with Reciprocal Rank Fusion. Results ranked well by either signal surface, and results ranked well by both rise to the top. Think of two film critics: a film that one loves gets noticed, but a film both love goes to the top of the list. On AI Search you turn it on with query type HYBRID. It's a strong default when queries mix intent with specific terms, and it's how exact identifiers like part numbers make it into the candidate set at all.",
+     "zh": "混合搜索把两种搜索都跑一遍，再用倒数排名融合，也就是 RRF，把两份排序结果合并。在任意一个信号里排名靠前的结果都会浮现出来，在两者中都排名靠前的，则会升到最顶上。想象两位影评人：有一位特别喜欢的电影会被注意到，但两位都喜欢的电影，会冲到榜单第一。在 AI Search 里，把查询类型设为 HYBRID 就能打开它。当查询里既有意图又有具体术语时，它是很强的默认选择；像零件号这样的精确标识符，也正是靠它才能进入候选集。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Re-ranking: the second opinion",
+    "zh": "重排序：请第二位专家再看一遍"
+   },
+   "items": [
+    {
+     "id": "p019",
+     "kp": [
+      "K13"
+     ],
+     "en": "Vector search is fast because the query and every chunk are embedded independently, ahead of time. That design is called a bi-encoder. The price is that subtle relationships between this particular query and this particular chunk are lost. A re-ranker, usually a cross-encoder, reads the query and each candidate chunk together and scores how well the chunk answers the query. It's far more accurate per pair, but far too slow to run over millions of chunks.",
+     "zh": "向量搜索之所以快，是因为查询和每个文本块都是各自独立、提前嵌入好的，这种设计叫双编码器。代价是，这一个查询和这一个文本块之间的微妙关系丢失了。重排序器通常是一个交叉编码器，它把查询和每个候选块放在一起读，给这个块回答该查询的程度打分。按每一对来说，它准确得多，但要在数百万个块上运行，就慢得没法接受了。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K14"
+     ],
+     "en": "So retrieval becomes two-stage, like hiring. Stage one is the recall stage, the résumé screen: cheap, fast, and generous. Vector or hybrid search returns, say, the top fifty candidates. Stage two is the precision stage, the interview: expensive, careful, and only for the shortlist. The re-ranker scores those fifty, and the best few, say the top five, go into the prompt.",
+     "zh": "所以检索变成了两阶段，就像招聘。第一阶段是召回阶段，相当于筛简历：便宜、快速、宽松。向量搜索或混合搜索返回比如前 50 个候选。第二阶段是精确阶段，相当于面试：昂贵、仔细，只针对入围名单。重排序器给这 50 个打分，最好的几个，比如前 5 个，才进入提示。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K15"
+     ],
+     "en": "The benefits: better precision and better M R R, fewer irrelevant chunks in the prompt, which means less noise, fewer tokens, and a lower cost per L L M call, and better use of a small context window. The costs: extra latency per query, tens to hundreds of milliseconds, extra compute, and one more component to monitor. And the crucial limit: a re-ranker cannot recover a chunk that stage one never retrieved. No interview can hire a candidate whose résumé was thrown away. It fixes ordering, not recall.",
+     "zh": "好处是：精确率和 MRR 更高；提示里无关的块更少，也就是噪声更少、token 更少、每次调用 LLM 的成本更低；小的上下文窗口也能用得更充分。代价是：每次查询多出几十到几百毫秒的延迟，多出额外的计算，还多了一个需要监控的组件。最关键的限制是：重排序器无法找回第一阶段根本没检索到的块。简历被扔掉的人，再怎么面试也招不进来。它修正的是顺序，不是召回。"
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K16"
+     ],
+     "en": "On Databricks, AI Search has a built-in reranker. You pass a reranker configuration with columns to rerank, for example the text and title columns, in the similarity search call. Databricks reports quality gains of around ten percent on its benchmarks, with latency staying sub-second. The course notes it's available only in AI Search, as hybrid plus reranker. Alternatives include a cross-encoder model served on Model Serving, or asking an L L M to rank the candidates, which is accurate but costly.",
+     "zh": "在 Databricks 上，AI Search 自带一个重排序器。在相似度搜索调用里传入一个重排序配置，用 columns to rerank 指定要参与重排序的列，比如正文列和标题列。Databricks 报告说，在它的基准测试上质量提升大约百分之十，延迟仍保持在一秒以内。课程指出，它只在 AI Search 里提供，形式是混合搜索加重排序器。其他选择包括：在 Model Serving 上部署一个交叉编码器模型，或者让 LLM 来给候选结果排序，后者准确但成本高。"
+    },
+    {
+     "id": "p023",
+     "kp": [
+      "K18"
+     ],
+     "en": "When should you add re-ranking? When recall at fifty is good but the right chunk is often not in the top five. When prompts are filled with marginal chunks. Or when you must cut k to save tokens without losing quality. And confirm it worked with M R R, precision at k, and end-to-end answer correctness, before and after.",
+     "zh": "什么时候该加重排序？当 recall at 50 不错，但正确的块常常不在前 5 时；当提示里塞满了勉强相关的块时；或者当你必须减小 k 来节省 token，又不想牺牲质量时。加完之后，要用 MRR、precision at k 和端到端的回答正确率，比较前后的变化，确认真的有效。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K22"
+     ],
+     "en": "The R A G course frames this whole stage as search and rank: vector search, then rerank, then an evidence set handed to the model. Around it runs a feedback loop, where traces, L L M judges, and human feedback are used to tune retrieval over time. Retrieval sufficiency is one of those judges, and remember, it requires expectations.",
+     "zh": "RAG 课程把整个这一阶段称为搜索与排序：先向量搜索，再重排序，最后得到一个交给模型的证据集。围绕它运转的是一个反馈循环：用 trace、LLM 评审和人工反馈，持续调优检索。RetrievalSufficiency 就是其中一个评审，别忘了，它需要预期结果。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K23"
+     ],
+     "en": "This isn't academic. In Databricks' ebook on agent fleets, Hawaiian Electric uses Agent Bricks for a regulatory assistant that helps teams search and interpret more than sixty thousand documents, and Franklin Templeton turned days of manual fund analysis into seconds. At that scale, getting the right document into the top five is the whole game.",
+     "zh": "这可不是纸上谈兵。在 Databricks 关于 agent 舰队的电子书里，Hawaiian Electric 用 Agent Bricks 做了一个监管事务助手，帮助团队检索和解读六万多份文档；Franklin Templeton 则把过去要花好几天的人工基金分析，缩短到几秒钟。在这样的规模下，能不能把正确的文档送进前五名，就是全部的胜负所在。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K26",
+      "K14"
+     ],
+     "en": "Let's check that it stuck. Recall at fifty is zero point nine five, but recall at five is zero point five five, and the prompt can hold only five chunks. What's the best improvement? Option A: re-chunk with smaller chunks. Option B: re-rank the top fifty and keep the best five. Option C: switch to a larger L L M. Option D: increase the temperature.",
+     "zh": "我们来检验一下。recall at 50 是 0.95，但 recall at 5 只有 0.55，而提示只能放下五个块。最好的改进是什么？选项 A：用更小的块重新切块。选项 B：对前 50 个重排序，保留最好的 5 个。选项 C：换一个更大的 LLM。选项 D：调高 temperature。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K26",
+      "K14",
+      "K15"
+     ],
+     "en": "The answer is B. The evidence is retrieved, it's just ranked too low. Re-ranking fixes order. Re-chunking would risk the recall you already have.",
+     "zh": "答案是 B。证据已经检索到了，只是排得太靠后。重排序修正的就是顺序。重新切块反而可能损害你已有的召回率。"
+    },
+    {
+     "id": "p028",
+     "kp": [
+      "K26",
+      "K15"
+     ],
+     "en": "And the mirror image. Recall at fifty is zero point four zero on a well-labeled evaluation set. Which change is least likely to help? Option A: adding a re-ranker. Option B: revisiting chunking and the embedding model. Option C: indexing missing sources. Option D: relaxing over-restrictive filters.",
+     "zh": "再看它的镜像。在一个标注良好的评估集上，recall at 50 只有 0.40。下面哪项改动最不可能有帮助？选项 A：加一个重排序器。选项 B：重新审视切块方式和嵌入模型。选项 C：把缺失的源文档建进索引。选项 D：放宽过于严格的筛选条件。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K26",
+      "K15",
+      "K12"
+     ],
+     "en": "The answer is A. A re-ranker can't surface chunks that stage one never retrieved. Low recall is fixed upstream: chunking, embeddings, sources, and filters.",
+     "zh": "答案是 A。重排序器没法把第一阶段从未检索到的块翻出来。召回率低，要在上游解决：切块、嵌入、源文档和筛选条件。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Meridian, diagnosed",
+    "zh": "给 Meridian 下诊断"
+   },
+   "items": [
+    {
+     "id": "p030",
+     "kp": [
+      "K24"
+     ],
+     "en": "Back to Meridian Aerostructures. The team finally computes the numbers on their three hundred questions, which already had expected document ids. Recall at fifty: zero point nine three. Recall at five: zero point five eight. M R R: zero point four one. And groundedness is high for the answers that are correct.",
+     "zh": "回到 Meridian Aerostructures。团队终于在他们那 300 个问题上算出了数字，这些问题本来就标好了预期的文档 ID。recall at 50：0.93。recall at 5：0.58。MRR：0.41。而对于那些答对的问题，回答的有据性很高。"
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K24",
+      "K12"
+     ],
+     "en": "Read it like a doctor. Recall at fifty is high, so the evidence is in the candidate set. This is not a chunking or a sources problem, so re-chunking everything would have been wasted effort. Recall at five and M R R are low, so the right chunk is ranked too low. It's a ranking problem. And a bigger model wouldn't help either, because the model answers well whenever it's given the right chunk.",
+     "zh": "像医生一样读这份报告。recall at 50 很高，说明证据就在候选集里，这不是切块或源文档的问题，所以把一切重新切块纯属白费力气。recall at 5 和 MRR 都很低，说明正确的块排得太靠后，这是排序问题。更大的模型同样帮不上忙，因为只要给它正确的块，模型就答得很好。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K24",
+      "K17",
+      "K16"
+     ],
+     "en": "The fix comes in two moves. First, turn on hybrid search, so exact part numbers like A X dash seven seven three one dash B score highly. Second, enable the AI Search reranker on the title and text columns, over the top fifty, keeping five. Then re-run the same three hundred questions, and track recall at five, M R R, answer correctness, and p ninety-five latency, each as an MLflow run, so the gain and the latency cost are both on the record.",
+     "zh": "修复分两步。第一，打开混合搜索，让 AX 7731 B 这样的精确零件号得到高分。第二，在标题和正文两列上启用 AI Search 的重排序器，对前 50 个重排，保留 5 个。然后重新跑同样的 300 个问题，把 recall at 5、MRR、回答正确率和 p95 延迟各自记录为 MLflow run，让效果的提升和延迟的代价都有据可查。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K26",
+      "K20",
+      "K21"
+     ],
+     "en": "Let's check that it stuck. Users search for error code E dash four zero one two and get semantically similar but wrong manuals. What's the best fix? Option A: increase chunk size. Option B: switch to hybrid search, B M twenty-five plus vectors with Reciprocal Rank Fusion, optionally with the reranker. Option C: use a larger L L M. Option D: lower the number of results.",
+     "zh": "我们来检验一下。用户搜索错误码 E 4012，得到的却是语义上相似、但内容不对的手册。最好的解决办法是什么？选项 A：增大块的大小。选项 B：改用混合搜索，也就是 BM25 加向量，用倒数排名融合合并，可以再加上重排序器。选项 C：用更大的 LLM。选项 D：减少返回结果的数量。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K26",
+      "K20"
+     ],
+     "en": "The answer is B. Exact codes need keyword matching. Hybrid keeps semantic recall, while B M twenty-five pins the exact term.",
+     "zh": "答案是 B。精确的错误码需要关键词匹配。混合搜索保住了语义上的召回，而 BM25 能牢牢钉住那个精确的词。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p035",
+     "kp": [
+      "K25",
+      "K03"
+     ],
+     "en": "Now the traps. Each one is a wrong answer that looks right. Trap one: judging retrieval only by the final answer quality, so you can't tell whether retrieval or generation failed. Trap two: adding a re-ranker to fix low recall. It can't reorder chunks that were never retrieved.",
+     "zh": "现在讲陷阱。每一个都是看起来对、其实错的选项。陷阱一：只看最终答案的质量来评判检索，结果分不清是检索出了错，还是生成出了错。陷阱二：加一个重排序器来解决召回率低的问题。它没法给从未被检索到的块重新排序。"
+    },
+    {
+     "id": "p036",
+     "kp": [
+      "K25",
+      "K11",
+      "K14"
+     ],
+     "en": "Trap three: expecting retrieval sufficiency to work without expected facts or responses. Trap four: re-ranking only the top five candidates. Re-rank a larger set, say fifty, and keep the top five. Trap five: ignoring the latency and compute a re-ranker adds.",
+     "zh": "陷阱三：指望 RetrievalSufficiency 在没有预期事实或预期回答的情况下也能工作。陷阱四：只对前 5 个候选做重排序。应该对一个更大的集合，比如 50 个，做重排序，再保留前 5 个。陷阱五：忽视重排序器带来的延迟和计算开销。"
+    },
+    {
+     "id": "p037",
+     "kp": [
+      "K25",
+      "K12"
+     ],
+     "en": "Trap six: comparing chunking variants on different question sets, which makes the comparison meaningless. And trap seven: optimizing precision at k while recall at k collapses. A perfectly clean top three is useless if the answer isn't in it.",
+     "zh": "陷阱六：在不同的问题集上比较不同的切块方案，这种比较毫无意义。陷阱七：一味优化 precision at k，却让 recall at k 崩了。前三名干干净净，可答案不在里面，也一点用都没有。"
+    },
+    {
+     "id": "p038",
+     "kp": [
+      "K26",
+      "K13"
+     ],
+     "en": "One more conceptual check the exam likes. Why isn't a cross-encoder re-ranker used to search the whole index directly? Because scoring every query and chunk pair over millions of chunks is far too slow. Cross-encoders are accurate per pair but expensive, so they only score a small candidate set.",
+     "zh": "考试还爱考一个概念题：为什么不直接用交叉编码器重排序器去搜索整个索引？因为在数百万个块上给每一对查询和文本块打分，实在太慢了。交叉编码器按每一对来说很准，但很昂贵，所以只用来给一小批候选打分。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p039",
+     "kp": [
+      "K03",
+      "K06"
+     ],
+     "en": "If you remember only five things from this lesson, make it these. One. Evaluate retrieval separately from generation, so you know which stage failed. And recall is usually the most important retrieval metric, because missing evidence can't be recovered later.",
+     "zh": "如果本课你只记住五件事，那就是这些。第一，把检索和生成分开评估，才能知道是哪一环出了错。召回率通常是最重要的检索指标，因为漏掉的证据后面再也补不回来。"
+    },
+    {
+     "id": "p040",
+     "kp": [
+      "K05",
+      "K08",
+      "K04"
+     ],
+     "en": "Two. Precision at k is the relevant share of what you retrieved. Recall at k is the share of what's relevant that you retrieved. M R R and N D C G reward putting the right chunk near the top. All of them need ground-truth ids.",
+     "zh": "第二，precision at k 是你检索到的结果里相关的比例；recall at k 是所有相关内容里被你检索到的比例。MRR 和 NDCG 奖励把正确的块排在前面。它们都需要标准答案里的 ID。"
+    },
+    {
+     "id": "p041",
+     "kp": [
+      "K11"
+     ],
+     "en": "Three. Retrieval relevance needs no ground truth. Retrieval sufficiency needs expected facts. Retrieval groundedness checks the generator.",
+     "zh": "第三，RetrievalRelevance 不需要标准答案；RetrievalSufficiency 需要预期事实；RetrievalGroundedness 检查的是生成器。"
+    },
+    {
+     "id": "p042",
+     "kp": [
+      "K12",
+      "K15"
+     ],
+     "en": "Four. Low recall: fix chunking, embeddings, sources, or filters. Good recall but poor M R R: add hybrid search or a re-ranker. A re-ranker fixes order, never recall.",
+     "zh": "第四，召回率低：修切块、嵌入、源文档或筛选条件。召回率好但 MRR 差：加混合搜索或重排序器。重排序器修正的是顺序，永远不是召回。"
+    },
+    {
+     "id": "p043",
+     "kp": [
+      "K13",
+      "K14",
+      "K16",
+      "K21"
+     ],
+     "en": "Five. Two-stage retrieval: a fast bi-encoder retrieves fifty, a cross-encoder re-ranks and keeps five. AI Search has a built-in reranker with columns to rerank, and hybrid search fuses B M twenty-five and vectors with Reciprocal Rank Fusion.",
+     "zh": "第五，两阶段检索：快速的双编码器取回 50 个，交叉编码器重排后保留 5 个。AI Search 自带重排序器，用 columns to rerank 指定列；混合搜索用倒数排名融合把 BM25 和向量结合起来。"
+    },
+    {
+     "id": "p044",
+     "kp": [
+      "K02"
+     ],
+     "en": "That completes the Data Preparation domain. In the next lesson, three point one, we move to application development: agent frameworks, MLflow, and how agents pull data from Genie.",
+     "zh": "数据准备领域到这里就讲完了。下一课是 3.1，我们进入应用开发：agent 框架、MLflow，以及 agent 怎样从 Genie 获取数据。"
+    }
+   ]
+  }
+ ]
+}

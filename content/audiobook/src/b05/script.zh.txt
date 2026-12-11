@@ -1,0 +1,150 @@
+== ch00 | Databricks 101 第五课：用 Lakeflow 做数据工程
+
+[p001]
+Databricks 101 第五课。数据工程：Data Ingestion、Jobs and Pipelines、Runs 和 Visual Data Prep。这是平台的管道系统，负责把杂乱的数据源变成干净的表，准时，每一次都准时。
+
+[p002]
+场景是这样的。联邦航空管理局新的航班延误文件，以 CSV 的形式，每小时落进一个 volume。航空公司清单放在一个 PostgreSQL 数据库里。现在，每天早上由一个队友手动运行一个笔记本；他一休假，仪表板就过期了。你想让这一切端到端地自动化：数据进来、清洗、汇总、告警、刷新，不需要任何人按按钮。
+
+== ch01 | Lakeflow：四个产品，四个侧边栏入口
+
+[p003]
+从 2025 年 6 月起，Databricks 所有的数据工程工具都归到了一个品牌下，叫 Lakeflow。四个产品对应侧边栏里的四个地方。Lakeflow Connect 就是 Data Ingestion：从 SaaS 应用、数据库、文件和数据流把数据引进来。Spark Declarative Pipelines，也叫 Lakeflow 管道，放在 Jobs and Pipelines 下面：你声明要哪些表，引擎负责构建它们并保持最新。它们以前叫 Delta Live Tables，也就是 DLT，后来又叫 Lakeflow Declarative Pipelines。
+
+[p004]
+Lakeflow Jobs，以前叫 Databricks Jobs，再早叫 Workflows，也放在 Jobs and Pipelines 下面，Runs 页面就是它们的日志：它们按计划和触发器编排任务。Lakeflow Designer 就是 Visual Data Prep：无代码、拖拽式的数据准备，最终编译成管道，从 2026 年 6 月起正式可用。
+
+[p005]
+它们合起来讲的故事是：Connect 把数据引进来；管道或者 Designer 把数据加工成 bronze、silver、gold 三层表；作业负责定时和串联一切；Runs 显示发生了什么。每个结果都是一张 Unity Catalog 表。2025 年 6 月，原本分开的 Workflows 和 Delta Live Tables 两个侧边栏入口合并成了一个 Jobs and Pipelines。这就是为什么老教程里提到的菜单，你现在找不到了。
+
+== ch02 | 数据进来的各种方式
+
+[p006]
+Data Ingestion 页面，也可以从 New 里选“添加或上传数据”进入，它是所有引入数据方式的启动台。最简单的是上传：拖进一个 CSV、JSON、Parquet 或 Excel 文件来建表，或者把文件放进一个 volume。
+
+[p007]
+接下来是托管连接器，Lakeflow Connect 的核心。用点选的方式，从 Salesforce、Workday、ServiceNow、HubSpot、Google Analytics、Jira、SharePoint、Google Drive、Okta 这些 SaaS 应用，以及 SQL Server、PostgreSQL、MySQL、Oracle 这些数据库摄取数据，用的是变更数据捕获，只复制变了的部分。管道由 Databricks 来跑；你只要选好对象和目标 schema。2026 年新增了几十个连接器，很多要在 Previews 页面里开启。基于查询的连接器从 2026 年 5 月起正式可用，用一条 SQL 查询从数据库增量拉取数据。
+
+[p008]
+然后是写代码的方式。Auto Loader，代码里叫 cloudFiles，只增量地拾取云存储或 volume 里的新文件，支持 schema 推断和演进，是文件摄取的主力。COPY INTO 是一条幂等的 SQL 命令，把文件加载进表：更简单，批量，跑两次也安全。Zerobus Ingest 通过 gRPC、REST 或兼容 Kafka 的 API，把事件直接推进 Delta 表，不需要消息总线。Kafka、Kinesis、Event Hubs 这样的流式来源，通过 Structured Streaming 进来。还有第三课讲过的 Lakehouse Federation，干脆不摄取，就地查询。
+
+[p009]
+经验法则是：SaaS 应用或数据库走托管连接器；持续到达的文件，在管道里用 Auto Loader；一次性的文件直接上传；你自己应用发出的事件走 Zerobus 或 Kafka。就像收发室：固定供应商的包裹坐定时的货车来，信件一整天从投信口掉进来，偶尔一个包裹由人亲手送进来。
+
+== ch03 | 管道：声明你要的表
+
+[p010]
+管道和从头跑到尾的笔记本不一样。你声明应该有哪些表、每张表怎么定义；引擎负责算出顺序，增量地运行，失败时重试，并跟踪数据质量。这就像坐出租车：一种是一路告诉司机在哪儿拐弯，另一种是只报上目的地。
+
+[p011]
+管道产出两种数据集。流式表是追加式的：每条新数据只处理一次。它非常适合用 Auto Loader 或 Kafka 做 bronze 层摄取，也适合用 AUTO CDC 做变更数据捕获，AUTO CDC 以前叫 APPLY CHANGES。物化视图是一条查询的结果，始终保持最新，能增量重算时就增量重算。它非常适合 silver 和 gold 层的转换和汇总。
+
+[p012]
+在 SQL 里，你写 CREATE OR REFRESH 流式表 bronze flights，内容是用 read files 以流的方式读取那个 volume 路径，格式是 CSV。再写 CREATE OR REFRESH 物化视图 gold delays by carrier，内容是从 silver flights 里按航空公司分组，算出平均起飞延误。在 Python 里，从 pyspark 导入 pipelines as dp，然后用 dp 点 table 或 dp 点 materialized view 来装饰函数。写着 import dlt 的老代码依然能跑。
+
+[p013]
+你还会遇到这些管道概念。期望是数据质量规则：比如一个叫 valid id 的约束，期望 id 不为空，违反时 ON VIOLATION DROP ROW，也就是丢弃这一行，每条规则都有通过和失败的指标。还有 flow、sink 和参数，以及实时模式，从 2026 年 10 月起正式可用，延迟低于一秒。管道可以以触发式或连续方式运行，也可以以开发模式或生产模式运行。
+
+[p014]
+事件日志和管道图放在 Lakeflow Pipelines Editor 里，从 2026 年 5 月起正式可用，能显示每个数据集和它的行数。独立管道，以前叫 Databricks SQL 上的管道，就是用 SQL 创建的单个物化视图或流式表，由 Databricks 帮你刷新。管道默认跑在 serverless 上，计费的产品代码仍然以 DLT 开头。
+
+== ch04 | 作业：编排任务
+
+[p015]
+一个作业，也就是 Lakeflow Jobs 里的作业，是一个装着任务的容器，任务排成一张图，再加上触发器、计算、参数、通知和权限。能串起来的任务类型很多：笔记本、Python 脚本、Python wheel、JAR，SQL 任务比如查询、文件、告警或仪表板刷新，管道任务，dbt，调用另一个作业的 Run Job，用于逻辑和循环的 If else 和 For each，AI Function 任务，比如解析、抽取或分类文档，还有 Genie Code 任务。
+
+[p016]
+触发器决定它什么时候跑。定时，像 cron 那样，或者连续运行。文件到达，当新文件落进某个位置或 volume 时。表更新，当某张 Unity Catalog 表、共享表或系统表变化时，从 2026 年 9 月起正式可用。上游作业完成，2026 年 11 月起 Beta，甚至可以跨工作区。还有手动：Run now、REST API、命令行，或者 bundle。
+
+[p017]
+值得了解的功能：动态值，比如作业的开始时间，从 2026 年 11 月起还支持日期运算；在任务之间传递的任务值；重试和超时；Repair run，只重跑失败的任务和依赖它们的任务；以服务主体的身份 run as；禁用某些任务；以及排队和最大并发运行数，限制同时有多少次运行重叠。
+
+[p018]
+还有一个人人都会问的问题：用作业还是用管道？管道定义表怎样构建；作业决定什么时候、按什么顺序运行。想想交响乐团：管道是乐谱，规定每件乐器演奏什么；作业是指挥，决定乐曲什么时候开始、后面接什么。大多数生产环境的做法，是一个作业里包含一条或几条管道任务，再加上笔记本、SQL、告警和仪表板刷新。
+
+[p019]
+小测验。团队问你：每晚两点的定时，应该放在管道里还是作业里？选项 A：放在管道里，因为管道负责定时。选项 B：放在作业里，作业把管道当作一个任务来运行。选项 C：放在笔记本里，写一个 sleep 循环。选项 D：放在 Query History 里。
+
+[pause 5]
+
+[p020]
+答案是 B。管道定义表怎样构建；作业决定什么时候、按什么顺序运行，后面还可以接上告警或刷新。
+
+== ch05 | Runs：日志本
+
+[p021]
+Runs，也就是统一的运行列表，从 2026 年 5 月起正式可用，在一个列表里显示每一次作业运行和每一次管道更新，可以按状态、所有者、作业和时间筛选，还有一张前五个错误码的图表。在它出现之前，你得一个一个地打开作业去看。
+
+[p022]
+这些词容易混，慢慢来。作业是定义。作业运行是整个作业的一次执行。任务运行是这次运行里的某一个任务。同样，管道是定义，管道更新是刷新部分或全部表的一次执行。运行状态有排队、等待、运行中、成功、失败、取消、超时和跳过，还有部分失败的成功，也就是有些任务失败了，但被允许失败。
+
+[p023]
+从一次失败的运行出发，你可以打开任务的输出和日志，查看它用的计算资源，修复这次运行，或者让 Genie Code 来诊断。Genie ZeroOps 从 2026 年 11 月起 Beta，会盯着作业、管道和表，主动提出修复建议。别把 Runs 和 Query History 搞混：Runs 列出自动化的作业和管道，Query History 列出一条条 SQL 语句。而 Experiments 里 MLflow 的 run 又是另一回事：一次训练或评估的尝试。做报表时，同样的信息也在系统表里，比如 system 点 lakeflow 点 jobs 和作业运行时间线表。
+
+[p024]
+小测验。一个夜间作业有六个任务，只有第五个因为一个拼写错误失败了。改好之后，最高效的恢复办法是什么？选项 A：把整个作业重跑一遍。选项 B：Repair run，只重跑失败的任务和依赖它的任务。选项 C：删掉作业再重建。选项 D：打开 Query History。
+
+[pause 5]
+
+[p025]
+答案是 B。Repair run 只重跑失败的部分和依赖它的部分，那四个好好的任务不用再跑一遍。
+
+== ch06 | Visual Data Prep：不写代码的管道
+
+[p026]
+Visual Data Prep 是 Lakeflow Designer 在侧边栏里的入口，2026 年 4 月公开预览，6 月正式可用。它是一块画布，分析师在上面拖放算子，比如数据源、筛选、关联、准备、选择列、透视、聚合、公式、AI 函数、地理空间、可视化和输出，再把它们连起来，每一步都有实时数据预览。Genie Code 还能根据一句提示来搭建或修改这个流程。
+
+[p027]
+它为什么不只是个玩具？这个流程以文件的形式保存在你的工作区里，也可以放进 Git 文件夹，有版本，可以比较差异。它会编译成 Spark Declarative Pipelines，所以跑在受治理的计算上，写出 Unity Catalog 的表或物化视图，也可以把 CSV 和 Excel 文件写到 volume、Google Drive 或 SharePoint。你可以把它安排成一个 Lakeflow Job 定时运行，用 bundle 部署，血缘也会像记录其他管道一样记录它。
+
+[p028]
+那么谁用哪个工具？Designer 给习惯用电子表格、习惯 Alteryx 那种流程的人；笔记本给代码优先的工程师；SQL 管道给会写 SQL 的分析师。三者产出的都是同一类受治理的表。2026 年 10 月，用户自定义算子改名为自定义算子。
+
+== ch07 | 从点鼠标到写代码：bundle
+
+[p029]
+凡是能在界面上搭建的东西，作业、管道、仪表板、告警、serving endpoint、应用和 Designer 文件，也都能在一个 Declarative Automation Bundle 里定义成代码，它在 2026 年 3 月由 Databricks Asset Bundles 改名而来。一个 bundle 就是一个 YAML 文件，里面有名字、资源清单，比如一条航空数据管道，和一个每晚两点运行这条管道的作业，还有 targets，比如 dev 和 prod，catalog 名字这样的变量随 target 而变。
+
+[p030]
+在你的笔记本电脑上或者持续集成里，先运行 bundle validate，再用 prod 这个 target 执行 deploy，然后运行那个夜间作业。从 2026 年 5 月起，在界面上修改一个由 bundle 管理的作业，会自动更新 YAML。为什么重要？同一份定义可以用不同的 catalog 部署到 dev 和 prod，改动在 Git 里审查，生产环境里没有任何东西依赖某个人记得去点对按钮。
+
+== ch08 | 把航空数据自动化
+
+[p031]
+回到航空数据。第一步：在 Data Ingestion 里配置 PostgreSQL 托管连接器，把航空公司表引入 bronze 这个 schema。第二步：创建一条管道，用一个流式表通过 read files 读取那个 volume，底层就是 Auto Loader，写进 bronze flights。
+
+[p032]
+第三步：加一个 silver 物化视图，关联航空公司表，再加一条期望，丢弃 flight id 为空的行。第四步：加上 gold 物化视图 gold delays by carrier。
+
+[p033]
+第五步：创建一个作业，在 volume 里有文件到达时触发，按顺序跑三个任务：先跑管道，再跑一个 SQL 告警，最后刷新仪表板，以服务主体的身份运行。第六步：盯着 Runs。有任务失败时，读错误信息，修好它，然后 Repair run。最后，把这些定义都搬进一个 bundle，让同样的配置部署到 prod。从此再也不用有人在休假时按按钮了。
+
+== ch09 | 陷阱
+
+[p034]
+来看陷阱。Runs 里能看到我的 SQL 查询。不能：Runs 是作业和管道；SQL 语句在 Query History 里。管道不过是定时运行的笔记本。不对：它是声明式的；引擎负责规划顺序和增量刷新。
+
+[p035]
+我在侧边栏里找不到 Delta Live Tables 或 Workflows。它们在 2025 年 6 月合并进了 Jobs and Pipelines。Visual Data Prep 的输出只是一张电子表格。不对：它通过管道写出受治理的 Unity Catalog 表，还能定时运行。一个任务失败了，就把整个作业重跑一遍。不对：用 Repair run。
+
+== ch10 | 如果只记住五件事
+
+[p036]
+第一。Lakeflow 就是 Connect，也就是 Data Ingestion；Spark Declarative Pipelines；Jobs；以及 Designer，也就是 Visual Data Prep。
+
+[p037]
+第二。SaaS 和数据库用托管连接器，文件用 Auto Loader，事件用 Zerobus 或 Kafka，一次性的就上传。
+
+[p038]
+第三。管道声明流式表和物化视图；引擎负责排序、增量、重试和检查期望。
+
+[p039]
+第四。管道定义表怎样构建；作业决定什么时候、按什么顺序；Runs 列出每一次作业运行和管道更新，Repair run 只重跑失败的部分。
+
+[p040]
+第五。Declarative Automation Bundles，以前叫 Asset Bundles，用 YAML 把这一切定义成代码，用于持续交付。
+
+== ch11 | 接下来
+
+[p041]
+下一课，第六课：SQL 和分析。SQL Editor、Queries 和 Query History，仪表板和告警，指标视图，以及 Genie Agents，让业务用户可以直接向你刚建好的 gold 表提问。

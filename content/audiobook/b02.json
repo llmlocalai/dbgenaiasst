@@ -1,0 +1,395 @@
+{
+ "id": "b02",
+ "chapters": [
+  {
+   "id": "ch00",
+   "title": {
+    "en": "Databricks one-oh-one, lesson two. Finding things",
+    "zh": "Databricks 101 第二课：找东西"
+   },
+   "items": [
+    {
+     "id": "p001",
+     "kp": [
+      "K01"
+     ],
+     "en": "Databricks one-oh-one, lesson two. Finding things: the Workspace, Recents, Discover and Marketplace. Last lesson gave you the map. This one is about where things live, how to find them again, and how data from outside your company gets in.",
+     "zh": "Databricks 101 第二课。找东西：Workspace、Recents、Discover 和 Marketplace。上一课给了你地图，这一课讲东西都放在哪里，怎样再次找到它们，以及公司外部的数据是怎样进来的。"
+    },
+    {
+     "id": "p002",
+     "kp": [
+      "K19"
+     ],
+     "en": "Our scene continues on the hackathon team. You've written a notebook that works. It's called New Notebook, followed by a date, it sits in your personal folder, and the team now wants it versioned, reviewed and running every night. Along the way, you also need to find a trusted revenue table without knowing its name, and a partner wants to give you live access to their data. Three small problems, and each one points to a different part of the sidebar.",
+     "zh": "场景还是那个黑客松团队。你写了一个能跑通的笔记本，名字叫 New Notebook 加一个日期，一个典型的新笔记本，放在你的个人文件夹里。现在团队希望它有版本管理、经过审查，并且每晚自动运行。在这过程中，你还要找一张可靠的收入表，却不知道它叫什么；另外，一家合作伙伴想把他们的数据实时开放给你。三个小问题，各自指向侧边栏的不同地方。"
+    }
+   ]
+  },
+  {
+   "id": "ch01",
+   "title": {
+    "en": "The Workspace: a file system for work",
+    "zh": "Workspace：工作的文件系统"
+   },
+   "items": [
+    {
+     "id": "p003",
+     "kp": [
+      "K01"
+     ],
+     "en": "Click Workspace in the sidebar and you get a file system, but a file system for work, not for data. It has three top-level areas. Home is your personal folder, under Workspace, Users, and your name. It's private by default. Your own Home holds Drafts, a hackathon demo folder, notebooks, an alert and experiments. Shared is a folder everyone in the workspace can see, good for team assets that shouldn't belong to one person. And then there are Git folders, and other users' folders if they've given you permission.",
+     "zh": "点开侧边栏里的 Workspace，你会看到一个文件系统，不过是工作的文件系统，不是数据的。它的顶层有三块。Home 是你的个人文件夹，路径是 Workspace、Users，再加上你的名字，默认私有。你自己的 Home 里有 Drafts、一个黑客松演示文件夹、几个笔记本、一个告警和几个实验。Shared 是工作区里所有人都能看到的文件夹，适合放不该只属于某一个人的团队资产。再就是 Git 文件夹，以及别人授权给你的他们的文件夹。"
+    },
+    {
+     "id": "p004",
+     "kp": [
+      "K02"
+     ],
+     "en": "What can live here? Folders, which organise anything below them. Git folders, which we'll come to in a moment. Notebooks: cells of Python, SQL, Scala or R, plus text, attached to compute. Plain files, such as Python modules, SQL files, YAML configuration and requirements files, which notebooks can import. And reports and machine learning objects too: queries, dashboards, alerts and Genie Agents, MLflow experiments with their runs and traces, and Visual Data Prep files, the canvases of the no-code Lakeflow Designer.",
+     "zh": "这里能放什么？文件夹，用来整理下面的一切。Git 文件夹，马上就讲。笔记本：由 Python、SQL、Scala 或 R 的单元格加上文字组成，挂在计算资源上运行。普通文件，比如 Python 模块、SQL 文件、YAML 配置和依赖清单，笔记本可以导入它们。还有报表和机器学习对象：查询、仪表板、告警、Genie Agents，带着运行记录和追踪的 MLflow 实验，以及 Visual Data Prep 文件，也就是无代码工具 Lakeflow Designer 的画布。"
+    },
+    {
+     "id": "p005",
+     "kp": [
+      "K03"
+     ],
+     "en": "You may also notice hidden folders, dot databricks and dot assistant. Dot databricks holds bundle and command-line state; dot assistant holds your personal Genie Code instructions and skills. They're normal. Leave them alone; deleting them to tidy up causes strange problems later.",
+     "zh": "你可能还会注意到两个隐藏文件夹：点 databricks 和点 assistant。点 databricks 存放 bundle 和命令行工具的状态；点 assistant 存放你个人的 Genie Code 指令和技能。它们都是正常的，别动它们；为了整洁把它们删掉，后面会出现各种奇怪的问题。"
+    },
+    {
+     "id": "p006",
+     "kp": [
+      "K04"
+     ],
+     "en": "Every object has workspace permissions, set on the object or inherited from its folder: can view, can run, can edit and can manage. And here's the first trap of the lesson. Sharing a dashboard or a notebook grants one of these levels on the object, not access to the data underneath. A colleague you share a dashboard with also needs access to the tables, unless the dashboard runs with embedded credentials, the owner's own. Giving someone a key to the reading room doesn't give them a library card.",
+     "zh": "每个对象都有工作区权限，可以单独设置，也可以从所在文件夹继承：CAN VIEW、CAN RUN、CAN EDIT 和 CAN MANAGE。这一课的第一个陷阱来了。分享一个仪表板或笔记本，授予的是对这个对象的某一级权限，而不是对底层数据的访问权。你把仪表板分享给同事，同事还得有表的访问权限，除非这个仪表板用的是嵌入的凭证，也就是所有者自己的身份。给人一把阅览室的钥匙，不等于给了他借书证。"
+    }
+   ]
+  },
+  {
+   "id": "ch02",
+   "title": {
+    "en": "Getting around fast",
+    "zh": "快速穿梭"
+   },
+   "items": [
+    {
+     "id": "p007",
+     "kp": [
+      "K05"
+     ],
+     "en": "Three helpers make navigation fast. The New button, first in the sidebar, is the universal create button. It lists notebook, query, dashboard, Genie Agent, alert, job, pipeline, Visual Data Prep, data upload, compute, SQL warehouse, experiment, model, serving endpoint, app and more. When you don't know where something is created, start there.",
+     "zh": "有三个帮手能让你快速找到东西。侧边栏顶部的 New 按钮是万能的创建按钮。它列出笔记本、查询、仪表板、Genie Agent、告警、作业、数据管道、Visual Data Prep、数据上传、计算、SQL warehouse、实验、模型、serving endpoint、应用等等。不知道某样东西在哪里创建时，就从这里开始。"
+    },
+    {
+     "id": "p008",
+     "kp": [
+      "K06"
+     ],
+     "en": "Recents lists what you opened lately, across every type, notebooks, tables, dashboards and jobs. It's per user, and it's the fastest way back to yesterday's work. Search, the bar at the top, opened with control P or command P, searches both workspace objects and Unity Catalog objects, by name, comment, tag and even column name, and it can answer natural-language questions. Filters narrow the results by type, owner and last modified date.",
+     "zh": "Recents 列出你最近打开过的所有类型的东西，笔记本、表、仪表板、作业都有。它是按用户区分的，是回到昨天工作的最快办法。顶部的搜索栏，用 Control P 或 Command P 打开，既能搜工作区对象，也能搜 Unity Catalog 对象，可以按名字、注释、标签，甚至列名来搜，还能回答自然语言提问。筛选条件可以按类型、所有者和最后修改时间缩小范围。"
+    },
+    {
+     "id": "p009",
+     "kp": [
+      "K07"
+     ],
+     "en": "A few more conveniences once you know they exist. Favorites: the star next to a name pins it. Spaces, in the editor, group your open tabs by project and let you restore a recent tab session. And the Workspace tree view, in public preview since March twenty twenty-six, shows the folder hierarchy in a side panel while you edit.",
+     "zh": "知道之后会很好用的几个小功能。收藏：名字旁边的星标可以把它钉住。编辑器里的 Spaces，按项目把打开的标签页分组，还能恢复最近的一组标签页。还有 Workspace 树状视图，2026 年 3 月起公开预览，编辑时在侧面板里显示文件夹层级。"
+    }
+   ]
+  },
+  {
+   "id": "ch03",
+   "title": {
+    "en": "Git folders: where real code lives",
+    "zh": "Git 文件夹：真正的代码住在这里"
+   },
+   "items": [
+    {
+     "id": "p010",
+     "kp": [
+      "K08"
+     ],
+     "en": "In your Workspace list, one folder carries a branch badge reading main. That's a Git folder, formerly called Repos. It connects a workspace folder to a remote Git repository, on GitHub, GitLab or Azure DevOps, and mirrors it. Your hackathon creator and agent project is one. You pull, commit, push and switch branches from the interface, or, since twenty twenty-six, with ordinary Git commands in the web terminal.",
+     "zh": "在你的 Workspace 列表里，有一个文件夹带着写着 main 的分支标记。那就是 Git 文件夹，以前叫 Repos。它把一个工作区文件夹连接到 GitHub、GitLab 或 Azure DevOps 上的远程 Git 仓库，并保持同步。你那个黑客松的创建器和智能体项目就是一个。你可以在界面上拉取、提交、推送和切换分支，从 2026 年起，也可以在网页终端里用普通的 Git 命令。"
+    },
+    {
+     "id": "p011",
+     "kp": [
+      "K09"
+     ],
+     "en": "Why does it matter? Three reasons. First, review: changes go through commits and pull requests, instead of being edited live in a shared folder where anyone can break anything. Second, deployment: Declarative Automation Bundles, formerly Databricks Asset Bundles, describe jobs, pipelines, dashboards, apps and serving endpoints as YAML files in the repo, so the same project deploys to dev, staging and prod with one bundle deploy command. Third, real software: Python modules in a Git folder can be imported by notebooks in the same folder, so you can write proper packages and unit tests; the workspace has had a Tests page in the sidebar since early twenty twenty-six.",
+     "zh": "为什么重要？三个原因。第一，审查：改动要经过提交和 pull request，而不是在一个谁都能弄坏的共享文件夹里直接改。第二，部署：Declarative Automation Bundles，以前叫 Databricks Asset Bundles，用仓库里的 YAML 文件来描述作业、管道、仪表板、应用和 serving endpoint，同一个项目用一条 bundle deploy 命令就能部署到开发、预发布和生产环境。第三，像真正的软件一样开发：Git 文件夹里的 Python 模块，可以被同一文件夹里的笔记本导入，所以你能写正经的包和单元测试；从 2026 年初起，侧边栏里还有一个 Tests 页面。"
+    },
+    {
+     "id": "p012",
+     "kp": [
+      "K10"
+     ],
+     "en": "The usual flow has seven steps. Clone the repository into a Git folder. Create a feature branch. Edit notebooks and files. Commit and push. Open a pull request. Continuous integration deploys the bundle. And a Lakeflow Job runs the code on schedule. Jobs can also point straight at a Git branch or tag, so production always runs reviewed code. Think of a recipe book in a restaurant: cooks try ideas on scrap paper, but only recipes the head chef has signed go into the book the kitchen cooks from.",
+     "zh": "常见流程有七步。把仓库克隆到一个 Git 文件夹。创建一个功能分支。编辑笔记本和文件。提交并推送。发起 pull request。持续集成部署 bundle。然后由一个 Lakeflow Job 按计划运行代码。作业也可以直接指向某个 Git 分支或标签，这样生产环境跑的永远是审查过的代码。想想餐厅的菜谱：厨师可以在草稿纸上试新点子，但只有主厨签过字的菜谱，才会进入厨房照着做的那本书。"
+    },
+    {
+     "id": "p013",
+     "kp": [
+      "K19",
+      "K09"
+     ],
+     "en": "Now your notebook. Give it a meaningful name and move it into the Git folder, on a new branch. Move the shared helper functions into a Python file in the same folder, and import them. Commit and push from the Git dialog, and open a pull request. Add a job definition to the repo's bundle YAML. Continuous integration runs bundle deploy dash t prod, and the job now runs from the main branch. Finally, check Runs for the first scheduled run, and star the job so it shows up in Recents and Favorites.",
+     "zh": "现在处理你的笔记本。给它起个有意义的名字，挪进 Git 文件夹的一个新分支里。把共用的辅助函数挪到同一个文件夹里的一个 Python 文件中，再导入进来。在 Git 对话框里提交并推送，发起 pull request。在仓库的 bundle YAML 里加上一个作业定义。持续集成运行 bundle deploy，把它部署到 prod，这个作业从此从 main 分支运行。最后，到 Runs 里看第一次定时运行的结果，再给这个作业加上星标，让它出现在 Recents 和收藏里。"
+    }
+   ]
+  },
+  {
+   "id": "ch04",
+   "title": {
+    "en": "Discover: the shop window for data",
+    "zh": "Discover：数据的橱窗"
+   },
+   "items": [
+    {
+     "id": "p014",
+     "kp": [
+      "K11"
+     ],
+     "en": "Your second problem: you need a trusted revenue table, and you don't know its name. That's what Discover is for. It's a curated browsing page for Unity Catalog assets, designed for people who don't know the catalog, schema and table names. It went from beta in February to general availability in October twenty twenty-six.",
+     "zh": "第二个问题：你需要一张可靠的收入表，但不知道它叫什么。Discover 就是为此而生的。它是一个精选的浏览页面，展示 Unity Catalog 里的资产，专门给那些不知道 catalog、schema 和表名的人用。它在 2026 年 2 月进入 Beta，2026 年 10 月正式发布。"
+    },
+    {
+     "id": "p015",
+     "kp": [
+      "K11"
+     ],
+     "en": "Data stewards organise assets into domains and subdomains, such as Finance, then Revenue, so you browse by business area instead of technical schema. Discover highlights certified and popular assets, tables, metric views, dashboards and Genie Agents, with descriptions and owners. It's the shop window rather than the warehouse: fewer items, chosen and labelled for customers.",
+     "zh": "数据管理员把资产整理成领域和子领域，比如财务下面的收入，这样你就能按业务领域浏览，而不是按技术上的 schema。Discover 会突出展示经过认证和受欢迎的资产，包括表、指标视图、仪表板和 Genie Agents，附带说明和负责人。它是橱窗而不是仓库：东西少一些，但都为顾客挑选好、贴好了标签。"
+    },
+    {
+     "id": "p016",
+     "kp": [
+      "K12"
+     ],
+     "en": "Since November twenty twenty-six, Discover also hosts Pages: governed definitions of business concepts, such as what active customer means, protected by a MANAGE PAGES permission, with search across connected sources. So when two teams argue about whether a customer who bought once last year still counts, there's one agreed page to point at.",
+     "zh": "从 2026 年 11 月起，Discover 还承载 Pages：受治理的业务概念定义，比如“活跃客户”到底指什么，由 MANAGE PAGES 权限保护，并且能跨已连接的来源搜索。这样，两个团队为“去年只买过一次的客户算不算活跃”争论时，就有一个大家认可的页面可以指给对方看。"
+    },
+    {
+     "id": "p017",
+     "kp": [
+      "K13"
+     ],
+     "en": "How does it compare? Catalog Explorer is the complete, technical view of every securable, with permissions, lineage and history. Discover is the curated, business view, organised by meaning. Both read the same Unity Catalog; Discover is not a separate store and copies nothing. And search finds anything whose name you know, while Discover helps you find what you should trust when you don't.",
+     "zh": "它们怎么比较？Catalog Explorer 是所有 securable 的完整技术视图，带着权限、血缘和历史。Discover 是精选的业务视图，按含义来组织。两者读的是同一个 Unity Catalog；Discover 不是另一个存储，什么都不复制。搜索能找到任何你知道名字的东西，而 Discover 帮你在不知道名字时，找到信得过的那一个。"
+    }
+   ]
+  },
+  {
+   "id": "ch05",
+   "title": {
+    "en": "Marketplace, OpenSharing and Clean Rooms",
+    "zh": "Marketplace、OpenSharing 和 Clean Rooms"
+   },
+   "items": [
+    {
+     "id": "p018",
+     "kp": [
+      "K14"
+     ],
+     "en": "Your third problem: a partner wants to give you live access to their data. Start with the Marketplace, where data, models, notebooks and apps arrive from outside your organisation, or are published to it. A listing can be free or paid, instant or approval-based. And installing a data listing does not copy files into your storage. It creates a read-only catalog in your metastore, backed by a share, with no copy.",
+     "zh": "第三个问题：一家合作伙伴想把数据实时开放给你。先从 Marketplace 说起，数据、模型、笔记本和应用就是从这里从组织外部进来的，或者发布出去。一个上架项可以免费或付费，可以即时获取或需要审批。而且安装一个数据上架项，不会把文件复制到你的存储里，而是在你的 metastore 里创建一个只读的 catalog，背后是一个 share，不复制任何数据。"
+    },
+    {
+     "id": "p019",
+     "kp": [
+      "K15"
+     ],
+     "en": "The mechanism underneath is OpenSharing, called Delta Sharing until June twenty twenty-six. It's an open protocol for sharing live tables, views, volumes, models, metric views, and since November twenty twenty-six, agent skills, across organisations and clouds. The provider creates a share, which is a list of objects, and a recipient, which says who receives it. Between two Databricks accounts, the recipient mounts the share as a catalog in its own Unity Catalog. For recipients without Databricks, open sharing gives them a token or credential file that works with pandas, Spark, Power B I and other tools.",
+     "zh": "底层机制是 OpenSharing，在 2026 年 6 月之前叫 Delta Sharing。它是一个开放协议，用来跨组织、跨云实时共享表、视图、volume、模型、指标视图，从 2026 年 11 月起还包括智能体技能。提供方创建一个 share，也就是一份对象清单，再创建一个接收方，说明谁来接收。两个 Databricks 账户之间，接收方会把这个 share 挂载成自己 Unity Catalog 里的一个 catalog。对于没有 Databricks 的接收方，开放共享会给他们一个令牌或凭证文件，可以在 pandas、Spark、Power BI 等工具里使用。"
+    },
+    {
+     "id": "p020",
+     "kp": [
+      "K16"
+     ],
+     "en": "Clean Rooms go one step further. Two or more parties bring data and code into a privacy-safe environment, where approved notebooks run on the combined data, but no party sees the other's raw rows; only results come out. Packaged clean rooms, generally available since July twenty twenty-six, let a provider ship notebooks and data that consumers run on their own data without seeing the code. A simple way to remember all three: the Marketplace is the store, OpenSharing is the delivery truck, and a Clean Room is a sealed meeting room where both sides compute, and only the minutes leave.",
+     "zh": "Clean Rooms 更进一步。两方或多方把数据和代码带进一个保护隐私的环境，经过批准的笔记本在合并后的数据上运行，但任何一方都看不到对方的原始数据行，出来的只有结果。打包的 Clean Rooms 从 2026 年 7 月起正式可用，让提供方把笔记本和数据打包发出去，消费方在自己的数据上运行，却看不到代码。一个简单的记法：Marketplace 是商店，OpenSharing 是送货的卡车，Clean Room 是一间密封的会议室，双方在里面计算，带出来的只有会议纪要。"
+    },
+    {
+     "id": "p021",
+     "kp": [
+      "K21",
+      "K15"
+     ],
+     "en": "Quiz. A partner wants to give you live access to one of their tables, without sending files. What do they use? Option A: a Marketplace download into your bucket. Option B: OpenSharing. Option C: a Clean Room. Option D: a shared Workspace folder.",
+     "zh": "小测验。一家合作伙伴想让你实时访问他们的一张表，又不想发送文件。他们该用什么？选项 A：从 Marketplace 下载到你的存储桶。选项 B：OpenSharing。选项 C：Clean Room。选项 D：一个共享的 Workspace 文件夹。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p022",
+     "kp": [
+      "K21",
+      "K15"
+     ],
+     "en": "B, OpenSharing. They add the table to a share, you become a recipient, and it appears as a read-only catalog in your metastore. Nothing is copied, and the data stays live. A Clean Room would only be needed if neither side may see the other's raw rows.",
+     "zh": "答案是 B，OpenSharing。他们把这个表加进一个 share，你成为接收方，它就作为一个只读 catalog 出现在你的 metastore 里。不复制任何东西，数据保持实时。只有在双方都不能看到对方原始数据行的时候，才需要 Clean Room。"
+    }
+   ]
+  },
+  {
+   "id": "ch06",
+   "title": {
+    "en": "Genie Code, and the Genie family",
+    "zh": "Genie Code 和 Genie 家族"
+   },
+   "items": [
+    {
+     "id": "p023",
+     "kp": [
+      "K17"
+     ],
+     "en": "Almost every page in the workspace has an assistant panel. Its name has changed: Databricks Assistant became Genie Code in March twenty twenty-six, and since June it only runs in agent mode. That means it can read your notebook and tables, write and run code, fix errors, build dashboards and pipelines, and run a web search, generally available since December.",
+     "zh": "工作区里几乎每个页面都有一个助手面板。它的名字变过：Databricks Assistant 在 2026 年 3 月变成了 Genie Code，从 6 月起只以智能体模式运行。这意味着它能读你的笔记本和表，写代码、跑代码，修复错误，搭建仪表板和管道，还能做网页搜索，这项功能 12 月正式可用。"
+    },
+    {
+     "id": "p024",
+     "kp": [
+      "K17"
+     ],
+     "en": "Where you meet it: in notebooks and the SQL editor, as a side panel, inline with control I, or as a full-page Genie Code with parallel threads. In Catalog Explorer, where it drafts table and column comments. In jobs, where a Genie Code task can run inside a Lakeflow Job and Genie Code can schedule recurring tasks. And on the command line, through the Genie Code C L I. Even the Academy course pages show its prompt box.",
+     "zh": "你会在哪里遇到它：在笔记本和 SQL 编辑器里，作为侧面板，用 Control I 在行内调出，或者打开整页的 Genie Code，同时开多个对话线程。在 Catalog Explorer 里，它帮你起草表和列的注释。在作业里，一个 Genie Code 任务可以在 Lakeflow Job 里运行，Genie Code 还能安排周期性任务。在命令行里，则有 Genie Code 的命令行工具。连 Academy 的课程页面上都能看到它的输入框。"
+    },
+    {
+     "id": "p025",
+     "kp": [
+      "K18"
+     ],
+     "en": "Don't confuse the Genie family; same family name, four different jobs. Genie Code is for builders, the coding and authoring agent inside the workspace. Genie Agents, formerly Genie spaces, are governed chats over a set of tables, with instructions and example SQL, built by analysts for business users. Genie One is the coworker app for business users, which uses Genie Agents, dashboards and more. And Genie Migrate, formerly the agentic code converter, converts legacy SQL and jobs to Databricks.",
+     "zh": "别把 Genie 家族搞混了；名字一样，却是四种不同的工作。Genie Code 给开发者用，是工作区里的编码和创作智能体。Genie Agents，以前叫 Genie spaces，是基于一组表的受治理聊天，带有说明和示例 SQL，由分析师为业务用户搭建。Genie One 是给业务用户的同事型应用，会用到 Genie Agents、仪表板等等。Genie Migrate，以前叫智能体代码转换器，负责把旧的 SQL 和作业迁移到 Databricks。"
+    },
+    {
+     "id": "p026",
+     "kp": [
+      "K21",
+      "K18"
+     ],
+     "en": "Quiz. A data engineer wants help writing and debugging a pipeline notebook. Which Genie do they use? Option A: Genie One. Option B: Genie Agents. Option C: Genie Code. Option D: Genie Migrate.",
+     "zh": "小测验。一位数据工程师想让人帮忙编写和调试一个管道笔记本。他该用哪个 Genie？选项 A：Genie One。选项 B：Genie Agents。选项 C：Genie Code。选项 D：Genie Migrate。"
+    },
+    {
+     "pause": 5
+    },
+    {
+     "id": "p027",
+     "kp": [
+      "K21",
+      "K18"
+     ],
+     "en": "C. Genie Code is the builder's agent inside notebooks and editors. Genie Agents and Genie One serve business users, and Genie Migrate converts legacy code.",
+     "zh": "答案是 C。Genie Code 是笔记本和编辑器里给开发者用的智能体。Genie Agents 和 Genie One 服务业务用户，Genie Migrate 负责迁移旧代码。"
+    }
+   ]
+  },
+  {
+   "id": "ch07",
+   "title": {
+    "en": "Traps",
+    "zh": "陷阱"
+   },
+   "items": [
+    {
+     "id": "p028",
+     "kp": [
+      "K20",
+      "K04"
+     ],
+     "en": "The traps. I shared my dashboard, so they can see the data. Not necessarily: viewers also need data access, or the dashboard must use embedded credentials. Marketplace downloads a copy into my bucket. No: data listings mount as a shared, read-only catalog.",
+     "zh": "来看陷阱。我分享了仪表板，所以他们能看到数据。不一定：查看者也需要数据访问权限，或者仪表板必须使用嵌入的凭证。Marketplace 会把一份拷贝下载到我的存储桶。不对：数据上架项是作为共享的只读 catalog 挂载进来的。"
+    },
+    {
+     "id": "p029",
+     "kp": [
+      "K20",
+      "K03",
+      "K13"
+     ],
+     "en": "Discover is a different data store. No: it's a curated view over the same Unity Catalog. Delete dot databricks and dot assistant to clean up. Don't: they hold bundle state and Genie Code instructions. And Genie Code and Genie Agents are the same. No: one helps builders write code, the other answers business questions over curated tables.",
+     "zh": "Discover 是另一个数据存储。不对：它是同一个 Unity Catalog 上的精选视图。为了清理，把点 databricks 和点 assistant 删掉。别动：它们存着 bundle 状态和 Genie Code 指令。Genie Code 和 Genie Agents 是一回事。不对：一个帮开发者写代码，另一个基于精选的表回答业务问题。"
+    }
+   ]
+  },
+  {
+   "id": "ch08",
+   "title": {
+    "en": "If you remember only five things",
+    "zh": "如果只记住五件事"
+   },
+   "items": [
+    {
+     "id": "p030",
+     "kp": [
+      "K01",
+      "K04"
+     ],
+     "en": "One. The Workspace is a file system for work, Home, Shared and Git folders, never data, and its permissions don't grant data access.",
+     "zh": "第一。Workspace 是工作的文件系统，有 Home、Shared 和 Git 文件夹，从不装数据；它的权限也不会授予数据访问权。"
+    },
+    {
+     "id": "p031",
+     "kp": [
+      "K05",
+      "K06"
+     ],
+     "en": "Two. New creates anything; Recents and control P search are the fastest way back.",
+     "zh": "第二。New 能创建任何东西；Recents 和 Control P 搜索是回到工作的最快办法。"
+    },
+    {
+     "id": "p032",
+     "kp": [
+      "K08",
+      "K09"
+     ],
+     "en": "Three. Git folders, formerly Repos, sync with Git, and bundles in the repo take jobs and pipelines to production.",
+     "zh": "第三。Git 文件夹，以前叫 Repos，和 Git 同步；仓库里的 bundle 把作业和管道带进生产环境。"
+    },
+    {
+     "id": "p033",
+     "kp": [
+      "K11",
+      "K14",
+      "K15"
+     ],
+     "en": "Four. Discover is the curated, business view of Unity Catalog; Marketplace and OpenSharing bring outside data in as a read-only catalog, without copies.",
+     "zh": "第四。Discover 是 Unity Catalog 的精选业务视图；Marketplace 和 OpenSharing 把外部数据作为只读 catalog 引进来，不复制。"
+    },
+    {
+     "id": "p034",
+     "kp": [
+      "K17",
+      "K18"
+     ],
+     "en": "Five. Genie Code is the builder's agent; Genie Agents and Genie One are for business users.",
+     "zh": "第五。Genie Code 是开发者的智能体；Genie Agents 和 Genie One 是给业务用户的。"
+    }
+   ]
+  },
+  {
+   "id": "ch09",
+   "title": {
+    "en": "What's next",
+    "zh": "接下来"
+   },
+   "items": [
+    {
+     "id": "p035",
+     "kp": [
+      "K01"
+     ],
+     "en": "Next, in lesson three, the big one: Unity Catalog itself. Catalogs, schemas, tables and volumes, managed versus external storage, grants and ownership, lineage, and the governed home of every data and A I asset you'll ever build.",
+     "zh": "下一课，第三课，重头戏：Unity Catalog 本身。catalog、schema、表和 volume，托管存储和外部存储，授权和所有权，血缘，以及你将来构建的每一个数据和 AI 资产的受治理之家。"
+    }
+   ]
+  }
+ ]
+}
